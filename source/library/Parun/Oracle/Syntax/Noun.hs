@@ -42,6 +42,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
@@ -358,7 +359,7 @@ hues f = case f of
   _ -> False
 
 hue :: Grammar.Grammar s Conjunct
-hue = Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound])
+hue = Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) Color.five)
 
 -- | "White or blue", "white and/or blue".
 colored :: Grammar.Grammar s Conjunct
@@ -397,14 +398,14 @@ adjectiveWords =
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) Supertype.every
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) Supertype.every
         <> [(Text.pack "nontoken", Filter.Not Filter.IsToken), (Text.pack "noncommander", Filter.Not Filter.IsCommander), (Text.pack "non-outlaw", Filter.Not Oracle.Filter.outlawFilter)]
-        <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound]
+        <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) Color.five
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "monocolored", colorCount Comparison.Exactly 1), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
         -- CR 301.5a, CR 303.4b, CR 700.9.
         <> [(Text.pack "enchanted", enchanted), (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment))), (Text.pack "modified", Oracle.Filter.modifiedFilter), (Text.pack "transformed", Filter.Transformed)]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) Subtype.everyWorded
-        <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
+        <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) Color.five
 
 -- | Whether an Aura is attached (CR 303.4b).
 enchanted :: Conjunct

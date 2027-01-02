@@ -453,6 +453,8 @@ manaType t = Text.pack $ case t of
   ManaType.Colored Color.Black -> "B"
   ManaType.Colored Color.Red -> "R"
   ManaType.Colored Color.Green -> "G"
+  ManaType.Colored Color.Gold -> "Gold"
+  ManaType.Colored Color.Pink -> "Pink"
   ManaType.Colorless -> "C"
 
 -- | How much of each type a pool holds (CR 106.4), in WUBRG order and then
@@ -1146,6 +1148,7 @@ designation d = Text.pack $ case d of
   Designation.Sprocket1 -> "is assigned to sprocket 1"
   Designation.Sprocket2 -> "is assigned to sprocket 2"
   Designation.Sprocket3 -> "is assigned to sprocket 3"
+  Designation.SharedFeelings -> "shares its feelings"
 
 planarFace :: PlanarDieFace.PlanarDieFace -> Text.Text
 planarFace f = Text.pack $ case f of

@@ -48,6 +48,7 @@ import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSide as CardSide
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.ChoiceReading as ChoiceReading
@@ -613,17 +614,19 @@ data View = MkView
     -- (Parun.Types.SpellWasCast.faceDown).
     faceDown :: Bool,
     -- | CR 708.12's "the characteristics of that object ignoring any continuous
-    -- effects": the view of the CARD REPRESENTING the candidate, built off its
-    -- printed face by Parun.Engine.Projection.View.viewOfCard, for
-    -- Filter.RepresentedByCard's nest.
+    -- effects": the view of each side of the CARD REPRESENTING the candidate,
+    -- built off its printed face by Parun.Engine.Projection.View.viewOfCard,
+    -- for Filter.RepresentedByCard's nest.
     --
-    -- Read through Parun.Engine.Game.faceUpFaceOf rather than Game.faceOf,
-    -- where CR 708.2a's substitution lives.
+    -- CardSide.Shown is read through Parun.Engine.Game.faceUpFaceOf rather than
+    -- Game.faceOf, where CR 708.2a's substitution lives.
     --
-    -- Nothing for an object with no card behind it. Nothing at
+    -- CardSide.Back is absent for a card with no back face (Card.backFace).
+    --
+    -- Empty for an object with no card behind it. Empty at
     -- Parun.Engine.Projection.View.viewOfCard's own site too, where the
     -- candidate IS a printed face and a nest would recur forever.
-    representedCard :: Maybe View,
+    representedCard :: Map.Map CardSide.CardSide View,
     -- | CR 406.3's "exiled face down", which has no correlation to `faceDown`
     -- (CR 110.5d).
     --
@@ -689,6 +692,8 @@ data View = MkView
     -- CR 701.37c: the value each of this candidate's marks was set with, off
     -- Object.designationValues.
     designationValues :: Map.Map Designation.Designation Natural.Natural,
+    -- Which side of each permanent this candidate was put to, off Object.sides.
+    sides :: Map.Map ObjectId.ObjectId SeatSide.SeatSide,
     -- CR 706.8a: the die results stored on this candidate for the abilities it
     -- has now (CR 607.5, Parun.Engine.Game.acquisitionOf), off
     -- Object.storedResults.
@@ -1008,7 +1013,7 @@ nobodyView =
       abilitySource = Nothing,
       tapped = False,
       faceDown = False,
-      representedCard = Nothing,
+      representedCard = Map.empty,
       exiledFaceDown = False,
       exileMarks = Set.empty,
       transformed = False,
@@ -1023,6 +1028,7 @@ nobodyView =
       haunted = False,
       designations = Set.empty,
       designationValues = Map.empty,
+      sides = Map.empty,
       storedResults = Map.empty,
       dieResult = Nothing,
       classLevel = Nothing,
@@ -1081,8 +1087,9 @@ data Context = MkContext
     -- Empty in contextFor and inside the CR 613 layer fold, whose contexts
     -- (Parun.Engine.SourceContext) cannot project their own source, but for the
     -- measures, counters and names Parun.Engine.Projection.affectedContext
-    -- fills there; the operand then matches nothing, and
-    -- Parun.FilterPositionLintSpec keeps a card out of those positions.
+    -- fills there and the measures and names modificationContext does; the
+    -- operand then matches nothing, and Parun.FilterPositionLintSpec keeps a
+    -- card out of those positions.
     sourceMeasures :: Map.Map Measure.Measure Integer,
     -- CR 105.2: the SOURCE's colours, for Shares Color Source. Filled with
     -- sourceMeasures. A SET rather than a Maybe: empty is the right answer both
@@ -1721,6 +1728,10 @@ soleInSlot side slot context = case Set.toList (Map.findWithDefault Set.empty sl
   [x] -> Just x
   _ -> Nothing
 
+-- CR 107.2: a view whose missing power or toughness reads 0.
+withMissingPowerToughness :: View -> View
+withMissingPowerToughness view = view {power = Just (Maybe.fromMaybe 0 (power view)), toughness = Just (Maybe.fromMaybe 0 (toughness view))}
+
 -- What Context.sourceMeasures and slotMeasures hold of one object.
 measuresOf :: View -> Map.Map Measure.Measure Integer
 measuresOf view =
@@ -1825,6 +1836,7 @@ measureOf measure = case measure of
   Measure.Power -> power
   Measure.Toughness -> toughness
   Measure.TotalPowerAndToughness -> \view -> (+) <$> power view <*> toughness view
+  Measure.TotalToughnessAndManaValue -> \view -> (+) <$> toughness view <*> manaValue view
   Measure.BasePower -> basePower
   Measure.BaseToughness -> baseToughness
   Measure.PrintedPower -> printedPower
@@ -3141,7 +3153,7 @@ matches context view predicate = case predicate of
   Filter.IsFaceDown -> faceDown view
   -- CR 708.12: the nest is matched against the PRINTED CARD's view in the SAME
   -- context, so CR 109.5's "you" stays the ability's controller.
-  Filter.RepresentedByCard f -> maybe False (\card -> matches context card f) (representedCard view)
+  Filter.RepresentedByCard side f -> maybe False (\card -> matches context card f) (Map.lookup side (representedCard view))
   -- CR 406.3, which is NOT IsFaceDown's status: CR 110.5d says the two have no
   -- correlation.
   Filter.IsExiledFaceDown -> exiledFaceDown view
@@ -3217,6 +3229,9 @@ matches context view predicate = case predicate of
   -- is picked up. NOT the menace or the can't-block CR 701.60c hangs off
   -- `Suspected`: a permanent can have either from somewhere else.
   Filter.HasDesignation d -> Set.member d (designations view)
+  -- The side is the source's own: another Problematic Volcano's don't matter
+  -- (its ruling).
+  Filter.OnSideOfSource side -> (source context >>= \x -> Map.lookup x (sides view)) == Just side
   -- CR 122.1: the candidate's count of the kind, by Measures' comparison
   -- (relatesTo).
   Filter.HasCounters comparison operand kind -> relatesTo context view comparison operand (countersOf kind view)
@@ -3425,6 +3440,7 @@ manaValueThresholds predicate = case predicate of
       Measure.Power -> []
       Measure.Toughness -> []
       Measure.TotalPowerAndToughness -> []
+      Measure.TotalToughnessAndManaValue -> []
       Measure.BasePower -> []
       Measure.BaseToughness -> []
       Measure.PrintedPower -> []
@@ -3551,7 +3567,7 @@ manaValueThresholds predicate = case predicate of
   Filter.AttachedTo f -> manaValueThresholds f
   Filter.BeforeMove f -> manaValueThresholds f
   -- OVER-reports, as Controls does: the represented CARD's mana value.
-  Filter.RepresentedByCard f -> manaValueThresholds f
+  Filter.RepresentedByCard _ f -> manaValueThresholds f
   -- OVER-reports, as Controls does: an ATTACHER's mana value.
   Filter.HasAttached f -> manaValueThresholds f
   Filter.IsAttachedTo anchor -> foldMap manaValueThresholds (anchorFilter anchor)
@@ -3585,6 +3601,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsBlockPartnerOf anchor _ -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.BandmateOfSource -> []
   Filter.HasDesignation _ -> []
+  Filter.OnSideOfSource _ -> []
   Filter.HasCounters {} -> []
   Filter.HasCountersOfAnyKind -> []
   Filter.HasSticker _ -> []
@@ -3750,7 +3767,7 @@ statesAQuality predicate = case predicate of
   Filter.IsTapped -> True
   Filter.IsFaceDown -> True
   -- True whatever the nest says, as Controls is.
-  Filter.RepresentedByCard _ -> True
+  Filter.RepresentedByCard _ _ -> True
   Filter.IsExiledFaceDown -> True
   Filter.HasExileMark _ -> True
   Filter.Transformed -> True
@@ -3763,6 +3780,7 @@ statesAQuality predicate = case predicate of
   Filter.IsBlockPartnerOf _ _ -> True
   Filter.BandmateOfSource -> True
   Filter.HasDesignation _ -> True
+  Filter.OnSideOfSource _ -> True
   Filter.HasCounters {} -> True
   Filter.HasCountersOfAnyKind -> True
   Filter.HasSticker _ -> True
@@ -3946,7 +3964,7 @@ readsSourceValues predicate = case predicate of
   Filter.FromSource f -> readsSourceValues f
   Filter.IsTapped -> False
   Filter.IsFaceDown -> False
-  Filter.RepresentedByCard f -> readsSourceValues f
+  Filter.RepresentedByCard _ f -> readsSourceValues f
   Filter.IsExiledFaceDown -> False
   Filter.HasExileMark _ -> False
   Filter.Transformed -> False
@@ -3959,6 +3977,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsBlockPartnerOf anchor _ -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.BandmateOfSource -> False
   Filter.HasDesignation _ -> False
+  Filter.OnSideOfSource _ -> False
   Filter.HasCounters _ operand _ -> operandReadsSource operand
   Filter.HasCountersOfAnyKind -> False
   Filter.HasSticker _ -> False
@@ -4122,6 +4141,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsBlockPartnerOf {} -> False
   Filter.BandmateOfSource -> False
   Filter.HasDesignation {} -> False
+  Filter.OnSideOfSource {} -> False
   Filter.HasCounters {} -> False
   Filter.HasCountersOfAnyKind {} -> False
   Filter.HasSticker {} -> False

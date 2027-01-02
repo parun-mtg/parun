@@ -7,4 +7,4 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Color as Color
 
 codec :: Codec.Codec Color.Color
-codec = Arm.enum
+codec = Arm.enumWith show Color.every

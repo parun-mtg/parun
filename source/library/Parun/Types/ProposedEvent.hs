@@ -73,7 +73,9 @@ data ProposedEvent
   | -- | CR 119.3 / 119.10: a player would gain this much life; Nothing where no effect causes it.
     WouldGainLife (Maybe Cause.Cause) PlayerId.PlayerId Natural.Natural
   | -- | CR 121.1 / 614.11: ONE draw (CR 121.2), raised before the library is looked at.
-    WouldDraw PlayerId.PlayerId DrawKind.DrawKind
+    --
+    -- The ObjectId is the card already settled on for it, one a row revealed.
+    WouldDraw PlayerId.PlayerId DrawKind.DrawKind (Maybe ObjectId.ObjectId)
   | -- | CR 614.1a: a player would do this the number of times NAMED, through that permanent if any.
     WouldPerform PlayerInstruction.PlayerInstruction (Maybe ObjectId.ObjectId) PlayerId.PlayerId Natural.Natural
   | -- | CR 705.1 / 706.1: a player would flip one coin, or roll all of one instruction's dice.

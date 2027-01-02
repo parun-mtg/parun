@@ -54,7 +54,8 @@ codec =
       <*> Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) Seat.draftNotes
 
 -- | A pool as one letter per unit, CR 105.1's W, U, B, R and G and CR 106.1b's
--- C: @"RRC"@.
+-- C: @"RRC"@. Unprinted: gold mana's O and pink's K, which Parun.CardsSpec's check
+-- keeps out of pools.
 symbols :: Codec.Codec [ManaType.ManaType]
 symbols =
   let letterOf manaType = case manaType of
@@ -63,6 +64,8 @@ symbols =
         ManaType.Colored Color.Black -> 'B'
         ManaType.Colored Color.Red -> 'R'
         ManaType.Colored Color.Green -> 'G'
+        ManaType.Colored Color.Gold -> 'O'
+        ManaType.Colored Color.Pink -> 'K'
         ManaType.Colorless -> 'C'
       typeOf letter = case letter of
         'W' -> Right (ManaType.Colored Color.White)
@@ -70,6 +73,8 @@ symbols =
         'B' -> Right (ManaType.Colored Color.Black)
         'R' -> Right (ManaType.Colored Color.Red)
         'G' -> Right (ManaType.Colored Color.Green)
+        'O' -> Right (ManaType.Colored Color.Gold)
+        'K' -> Right (ManaType.Colored Color.Pink)
         'C' -> Right ManaType.Colorless
         _ -> Left (Text.pack ("not a mana symbol: " <> [letter]))
    in Common.scalar

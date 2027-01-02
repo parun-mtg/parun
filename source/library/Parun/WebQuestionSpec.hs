@@ -186,6 +186,7 @@ import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.ScenarioFailure as Failure
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
@@ -418,6 +419,24 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "Grizzly Bears: pay ") (Html.content view)) "names the cost"
     Spec.assertEqWith s "pay" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "Pay")) (Just (Question.Web.MkReplied (R.Text (Text.pack "Pays"))))
     Spec.assertEqWith s "reads" (Protocol.decodeAnswer prompt (R.Text (Text.pack "Pays"))) (Right PaymentDecision.Pays)
+
+  Spec.it s "a side of a permanent is asked as left or right, naming both cards" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    volcano <- S.printingOf s registry "Problematic Volcano"
+    let (creature, g1) = S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)
+        (permanent, gs) = S.addPermanent volcano S.alice g1
+        prompt = Prompt.ChooseSide (Decider.MkDecider S.bob) S.bob creature permanent
+        request = requestFor gs prompt
+        view = Question.Web.view Wording.unnamed request Question.Web.blank
+        tapped label = do
+          path <- Html.labelled (Text.pack "button") (Text.pack label) view
+          event <- Html.handler (Text.pack "click") path view
+          case Question.Web.step Wording.unnamed request Set.empty event Text.empty of
+            Question.Web.MkReplied reply -> either (const Nothing) Just (Protocol.decodeAnswer prompt reply)
+            _ -> Nothing
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Put Grizzly Bears to the left or right of Problematic Volcano?") (Html.content view)) "names both"
+    Spec.assertEqWith s "left" (tapped "Left") (Just SeatSide.Leftward)
+    Spec.assertEqWith s "right" (tapped "Right") (Just SeatSide.Rightward)
 
   Spec.it s "CR 607.2h an exert's heading says what its paragraph triggers" $ do
     initiate <- S.printingOf s registry "Glory-Bound Initiate"
@@ -3135,11 +3154,13 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let ordered = asking (Text.pack "OrderTimestamps") (R.Object [(Text.pack "order", R.Array [R.Text (Text.pack "a"), R.Text (Text.pack "b")])])
         listed = asking (Text.pack "ChooseWhatever") (R.Object [(Text.pack "options", R.Array [R.Text (Text.pack "Up"), R.Text (Text.pack "Down")])])
         ranged = asking (Text.pack "ChooseNumber") (R.Object [(Text.pack "least", R.Number 1), (Text.pack "greatest", R.Number 3)])
+        fromTop = asking (Text.pack "ChooseNumber") (R.Object [(Text.pack "least", R.Number 1), (Text.pack "floor", R.Text (Text.pack "FromTop")), (Text.pack "greatest", R.Number 3)])
         gapped = asking (Text.pack "ChooseNumber") (R.Object [(Text.pack "least", R.Number 1), (Text.pack "greatest", R.Number 3), (Text.pack "except", R.Array [R.Number 2])])
     Spec.assertEqWith s "ordered" (Question.Web.step Wording.unnamed ordered (picking ordered [Question.Web.MkToggle 0 1, Question.Web.MkToggle 0 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array [R.Number 1, R.Number 0]))
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">Up</button><button type=\"button\" data-pending=\"Working\x2026\">Down</button>") (Html.toText (Question.Web.view Wording.unnamed listed Question.Web.blank))) "listed"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">1</button><button type=\"button\" data-pending=\"Working\x2026\">2</button><button type=\"button\" data-pending=\"Working\x2026\">3</button>") (Html.toText (Question.Web.view Wording.unnamed ranged Question.Web.blank))) "ranged"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" data-pending=\"Working\x2026\">1</button><button type=\"button\" data-pending=\"Working\x2026\">3</button>") (Html.toText (Question.Web.view Wording.unnamed gapped Question.Web.blank))) "a number chosen before is not offered"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "counting down from the top of your library (1 to 3)") (Html.toText (Question.Web.view Wording.unnamed fromTop Question.Web.blank))) "a place in a library says what it counts"
 
   Spec.it s "CR 701.20e library cards looked at are listed, linked and read by name while arranged" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

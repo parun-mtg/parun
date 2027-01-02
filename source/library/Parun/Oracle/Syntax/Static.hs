@@ -116,6 +116,7 @@ import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.DrawPlace as DrawPlace
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
@@ -1685,7 +1686,7 @@ aiming =
       colored negated c = (if negated then Filter.Not else id) (Filter.HasColor c)
       sources =
         Grammar.spelled $ do
-          c <- [minBound .. maxBound :: Color.Color]
+          c <- Color.five
           (prefix, negated) <- [("", False), ("non", True)]
           let w = Text.pack prefix <> Oracle.Filter.color c
           pure (w <> Text.pack " spells or abilities from " <> w <> Text.pack " sources", colored negated c)
@@ -2440,7 +2441,7 @@ choosable =
       -- "Artifact, creature, or enchantment", in the order the card gives.
       oneOf :: (Ord a) => [(Text.Text, a)] -> Grammar (NonEmpty.NonEmpty a)
       oneOf options = Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . NonEmpty.nonEmpty) (Monad.mfilter ((> 1) . Foldable.length) . Just . Foldable.toList) (Grammar.listed "or" (Grammar.spelled options))
-      every = [minBound .. maxBound] :: [Color.Color]
+      every = Color.five :: [Color.Color]
       hues = fmap (\c -> (Oracle.Filter.color c, c)) every
       otherThan :: Grammar (ChosenQuality.ChosenQuality Keyword.Keyword)
       otherThan = Grammar.partial (\c -> fmap among (NonEmpty.nonEmpty (filter (/= c) every))) (\q -> Foldable.find (\c -> fmap among (NonEmpty.nonEmpty (filter (/= c) every)) == Just q) every) (Grammar.spelled hues)
@@ -2591,9 +2592,10 @@ governing =
       twice = PlayerEffect.LoyaltyGrant LoyaltyGrant.MkLoyaltyGrant {LoyaltyGrant.relaxes = LoyaltyClause.TimesEachTurn 2, LoyaltyGrant.permanents = Filter.And [Filter.HasCardType CardType.Planeswalker, Filter.IsInZone Zone.Battlefield, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)], LoyaltyGrant.ability = Nothing}
    in Grammar.choice
         [ own "you have no maximum hand size" PlayerEffect.NoMaximumHandSize,
-          own "you draw cards from the bottom of your library rather than the top" PlayerEffect.DrawsFromBottom,
+          own "you draw cards from the bottom of your library rather than the top" (PlayerEffect.DrawsFrom DrawPlace.Bottom),
           -- Lantern of Undersight.
-          Scope.rarely (own "you draw cards from the bottom of your library instead of the top of your library" PlayerEffect.DrawsFromBottom),
+          Scope.rarely (own "you draw cards from the bottom of your library instead of the top of your library" (PlayerEffect.DrawsFrom DrawPlace.Bottom)),
+          own "you may draw cards from anywhere in your library" (PlayerEffect.DrawsFrom DrawPlace.Anywhere),
           own "you may play an additional land on each of your turns" (lands 1),
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),

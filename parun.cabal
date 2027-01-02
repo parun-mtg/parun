@@ -909,6 +909,8 @@ library
     Parun.Codec.DrawCountRSpec
     Parun.Codec.DrawnUnder
     Parun.Codec.DrawnUnderSpec
+    Parun.Codec.DrawPlace
+    Parun.Codec.DrawPlaceSpec
     Parun.Codec.DrawR
     Parun.Codec.DrawReveal
     Parun.Codec.DrawRevealSpec
@@ -2077,6 +2079,8 @@ library
     Parun.Codec.SpentOnSpec
     Parun.Codec.Splice
     Parun.Codec.SpliceSpec
+    Parun.Codec.SquareRoot
+    Parun.Codec.SquareRootSpec
     Parun.Codec.StackedAbility
     Parun.Codec.StackedAbilitySpec
     Parun.Codec.StackObjectKind
@@ -2611,6 +2615,7 @@ library
     Parun.Engine.Setup
     Parun.Engine.Shortcut
     Parun.Engine.Shown
+    Parun.Engine.Side
     Parun.Engine.Snapshot
     Parun.Engine.Soulbond
     Parun.Engine.SourceContext
@@ -3235,6 +3240,7 @@ library
     Parun.Types.CardName
     Parun.Types.CardSelection
     Parun.Types.CardsFromHand
+    Parun.Types.CardSide
     Parun.Types.CardTally
     Parun.Types.CardType
     Parun.Types.CardTypeOffer
@@ -3533,6 +3539,7 @@ library
     Parun.Types.DrawCountRewrite
     Parun.Types.DrawKind
     Parun.Types.DrawnUnder
+    Parun.Types.DrawPlace
     Parun.Types.DrawR
     Parun.Types.DrawReveal
     Parun.Types.DrawRewrite
@@ -4302,6 +4309,7 @@ library
     Parun.Types.SpendTrigger
     Parun.Types.SpentOn
     Parun.Types.Splice
+    Parun.Types.SquareRoot
     Parun.Types.StackedAbility
     Parun.Types.StackObjectKind
     Parun.Types.StackPlacement

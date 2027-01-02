@@ -523,6 +523,7 @@ printedBoxQuantity quantity = case quantity of
     Arithmetic.Quotient {} -> False
     Arithmetic.Times {} -> False
     Arithmetic.Exponentiation {} -> False
+    Arithmetic.SquareRoot {} -> False
     Arithmetic.NonNegative {} -> False
     Arithmetic.Negate inner -> printedBoxQuantity inner
   Quantity.Type.AtMost {} -> False
@@ -1381,7 +1382,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.TurnEffectsDontEnd -> False
   PlayerEffect.StackReversed -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
-  PlayerEffect.DrawsFromBottom -> False
+  PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
@@ -1472,7 +1473,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.TurnEffectsDontEnd -> False
   PlayerEffect.StackReversed -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
-  PlayerEffect.DrawsFromBottom -> False
+  PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
@@ -2042,6 +2043,7 @@ effectObjectRefs effect =
         Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
         Effect.Goad ref -> read_ [ref]
+        Effect.ChooseSides ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
         Effect.Pair ref -> [([OnePermanent], ref)]
         Effect.GrantLookAtExiled grant -> read_ [GrantLookAtExiled.cards grant]
@@ -6121,7 +6123,7 @@ ownHistoryOffends card =
         Quantity.Type.RollTotalsThisTurn _ -> True
         _ -> False
       swaps everything = zip everything (drop 1 everything <> take 1 everything)
-      changes = swaps (fmap TextWord.ColorWord [minBound .. maxBound]) <> swaps (fmap TextWord.SubtypeWord Subtype.Type.every)
+      changes = swaps (fmap TextWord.ColorWord Color.five) <> swaps (fmap TextWord.SubtypeWord Subtype.Type.every)
       changeable ability = Foldable.any (\swap -> Rewrite.rewriteActivatedAbility [swap] ability /= ability) changes
       alone ability = CardSpec.survey ((CardSpec.vanillaFace "Alone" CardSpec.instantLine) {Face.activatedAbilities = [ability]})
    in readsHistory card && Foldable.any (\ability -> readsHistory (alone ability) && changeable ability) (Face.activatedAbilities (CardSpec.surveyedFace card))
