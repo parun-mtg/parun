@@ -61,7 +61,9 @@
                     },
                     {
                       "type": "Noted",
-                      "value": "Noble Banneret"
+                      "value": {
+                        "card": "Noble Banneret"
+                      }
                     }
                   ]
                 }
@@ -94,7 +96,9 @@
                       },
                       {
                         "type": "Noted",
-                        "value": "Noble Banneret"
+                        "value": {
+                          "card": "Noble Banneret"
+                        }
                       }
                     ]
                   },

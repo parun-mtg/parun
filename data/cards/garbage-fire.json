@@ -33,10 +33,12 @@
                       "parts": [
                         {
                           "quantity": {
-                            "type": "DraftNotes",
+                            "type": "NoteTally",
                             "value": {
-                              "card": "Garbage Fire",
                               "fold": "Highest",
+                              "list": {
+                                "card": "Garbage Fire"
+                              },
                               "player": {
                                 "type": "Relative",
                                 "value": "You"

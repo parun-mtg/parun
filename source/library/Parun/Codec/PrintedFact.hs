@@ -1,0 +1,25 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Codec.PrintedFact where
+
+import qualified Parun.Codec.PrintingMark as PrintingMark
+import qualified Parun.Codec.Rarity as Rarity
+import qualified Parun.JsonCodec.Arm as Arm
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Types.PrintedFact as PrintedFact
+
+codec :: Codec.Codec PrintedFact.PrintedFact
+codec =
+  Arm.tagged
+    tagOf
+    [ Arm.payload "InSet" Common.text PrintedFact.InSet (\x -> case x of PrintedFact.InSet y -> Just y; _ -> Nothing),
+      Arm.payload "AtRarity" Rarity.codec PrintedFact.AtRarity (\x -> case x of PrintedFact.AtRarity y -> Just y; _ -> Nothing),
+      Arm.payload "Marked" PrintingMark.codec PrintedFact.Marked (\x -> case x of PrintedFact.Marked y -> Just y; _ -> Nothing)
+    ]
+
+tagOf :: PrintedFact.PrintedFact -> String
+tagOf x = case x of
+  PrintedFact.InSet {} -> "InSet"
+  PrintedFact.AtRarity {} -> "AtRarity"
+  PrintedFact.Marked {} -> "Marked"

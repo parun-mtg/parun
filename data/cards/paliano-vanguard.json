@@ -54,7 +54,9 @@
                 },
                 {
                   "type": "Noted",
-                  "value": "Paliano Vanguard"
+                  "value": {
+                    "card": "Paliano Vanguard"
+                  }
                 }
               ]
             }

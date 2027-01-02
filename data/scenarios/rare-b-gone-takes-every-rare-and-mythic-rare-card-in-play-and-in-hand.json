@@ -1,0 +1,291 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Serra Angel",
+            "label": "acommon",
+            "printing": {
+              "number": "39",
+              "set": "30A"
+            }
+          },
+          {
+            "card": "Serra Angel",
+            "label": "arare",
+            "printing": {
+              "number": "39",
+              "set": "10E"
+            }
+          }
+        ],
+        "hand": [
+          {
+            "card": "Rare-B-Gone",
+            "label": "gone"
+          },
+          {
+            "card": "Clone",
+            "label": "ahandrare",
+            "printing": {
+              "number": "73",
+              "set": "10E"
+            }
+          },
+          {
+            "card": "Clone",
+            "label": "ahandcommon",
+            "printing": {
+              "number": "51",
+              "set": "30A"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "BRCC",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Serra Angel",
+            "label": "token",
+            "printing": {
+              "number": "39",
+              "set": "10E"
+            },
+            "token": true
+          },
+          {
+            "card": "Serra Angel",
+            "label": "bare"
+          },
+          {
+            "card": "Royal Assassin",
+            "label": "brare",
+            "printing": {
+              "number": "174",
+              "set": "10E"
+            }
+          }
+        ],
+        "hand": [
+          {
+            "card": "Clone",
+            "label": "bhandrare",
+            "printing": {
+              "number": "73",
+              "set": "10E"
+            }
+          },
+          {
+            "card": "Baneslayer Angel",
+            "label": "bhandmythic",
+            "printing": {
+              "number": "4",
+              "set": "M10"
+            }
+          },
+          {
+            "card": "Clone",
+            "label": "bhandcommon",
+            "printing": {
+              "number": "51",
+              "set": "30A"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Rare-B-Gone has each player sacrifice their rare and mythic rare permanents, then reveal their hand and discard its rare and mythic rare cards",
+  "note": "Each seat has the same card at two rarities, on the battlefield and in hand, so only the printing tells which goes. Bob's token of a rare card and his card of no known printing stay.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [],
+          "object": "$gone"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$acommon"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$token",
+            "$bare"
+          ],
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$ahandcommon"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$bhandcommon"
+          ],
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Clone",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Serra Angel",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Clone",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Baneslayer Angel",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Royal Assassin",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

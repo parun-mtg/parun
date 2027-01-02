@@ -4466,11 +4466,11 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           [CounterTrigger.grouping t]
         entered text = do
           TriggerCondition.Enters t <- waits text
-          [(EntersTrigger.batching t, Set.toList (EntersTrigger.excluding t))]
+          [(EntersTrigger.batching t, EntersTrigger.created t)]
     -- Each counter is an event of its own.
     Spec.assertEqWith s "each counter" (counters "whenever you put a +1/+1 counter on a creature, draw a card.") [CounterGrouping.EachCounter]
     -- CR 111.13: a copy of a permanent spell becomes a token, which no one creates.
-    Spec.assertEqWith s "created" (Foldable.concatMap entered ["whenever you create a token, draw a card.", "whenever you create one or more tokens, draw a card."]) [(Batching.EachOccurrence, [Zone.Stack]), (Batching.OneOrMore, [Zone.Stack])]
+    Spec.assertEqWith s "created" (Foldable.concatMap entered ["whenever you create a token, draw a card.", "whenever you create one or more tokens, draw a card."]) [(Batching.EachOccurrence, True), (Batching.OneOrMore, True)]
     -- An Island is a land (CR 205.3i), and a creature is none.
     Spec.assertEqWith s "played" (Foldable.length (Foldable.concatMap waits ["whenever you play an island, draw a card.", "whenever you play a creature, draw a card."])) 1
     -- "No other" leaves this one out.

@@ -45,6 +45,7 @@ import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Leave as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Match as Match
 import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -851,8 +852,12 @@ triggeredEvent samples boards gs pending =
   let -- CR 603.6a: the permanent whose entering one member of the firing event
       -- was, by Parun.Engine.Event.Trigger's reading for Yarok, the Desecrated
       -- (docs/decisions/a-silenced-entry-silences-its-departure.md and
-      -- docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md).
-      entrantOf logged = foldMap (Set.singleton . ZoneChange.object) (Game.enteredBattlefieldChange (LoggedEvent.event logged))
+      -- docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md), and no
+      -- entry of a token the ability watched being created
+      -- (docs/decisions/creating-a-token-is-not-its-entering.md).
+      entrantOf logged
+        | Match.watchesCreation (TriggeredAbility.condition (PendingTrigger.ability pending)) = Set.empty
+        | otherwise = foldMap (Set.singleton . ZoneChange.object) (Game.enteredBattlefieldChange (LoggedEvent.event logged))
       attackersOf bearer logged = EventBinding.attackCausers (Map.findWithDefault Map.empty (LoggedEvent.group logged) samples) (Map.findWithDefault gs (LoggedEvent.group logged) boards) gs bearer (PendingTrigger.controller pending) (TriggeredAbility.condition (PendingTrigger.ability pending)) (LoggedEvent.event logged)
    in GameEvent.AbilityTriggered
         AbilityTriggered.MkAbilityTriggered
@@ -1038,7 +1043,7 @@ placeBorne srcId pending = do
       -- for the cycling cost, bound off the discard
       -- (data/scenarios/rampaging-war-mammoth-cycled-for-two-destroys-up-to-two-artifacts-before-the-draw.json).
       inheritedX = case TriggeredAbility.condition ability of
-        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) -> Game.announcedXOf srcId gs
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _ _) -> Game.announcedXOf srcId gs
         TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger ActingPermanent.Self _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
         TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self _ _ _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
         TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Maybe.fromMaybe 0 (Game.lookupObject srcId gs >>= Binding.amountOf Binding.variableX . Object.bindings)
@@ -1049,7 +1054,7 @@ placeBorne srcId pending = do
       -- Nothing for every other trigger, so a delayed ability's captured X (CR
       -- 107.3n) is not overwritten.
       enteredX = case TriggeredAbility.condition ability of
-        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) -> Just inheritedX
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _ _) -> Just inheritedX
         TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Just inheritedX
         _ -> Nothing
       -- CR 700.2b: a mode an earlier choice bars "can't be chosen", like an
