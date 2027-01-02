@@ -279,6 +279,7 @@ instancePool rename pool = case pool of
   Pool.PermanentsAnd _ -> pool
   Pool.CardsInExile -> pool
   Pool.CardsInAnte -> pool
+  Pool.CardsInHand -> pool
 
 instanceZoneScope :: (SlotName.SlotName -> SlotName.SlotName) -> ZoneScope.ZoneScope -> ZoneScope.ZoneScope
 instanceZoneScope rename scope = case scope of

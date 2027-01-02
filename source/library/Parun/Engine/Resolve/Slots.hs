@@ -3732,6 +3732,7 @@ poolSlot pool = case pool of
     ZoneScope.BoundPlayer _ -> Map.empty
   Pool.CardsInExile -> Map.empty
   Pool.CardsInAnte -> Map.empty
+  Pool.CardsInHand -> Map.empty
   -- The partner names no slot.
   Pool.CardsInGraveyardAnd _ scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty

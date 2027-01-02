@@ -693,7 +693,7 @@ resolvingNow controller source gs =
         Source.OfAbility activated -> Seq.singleton (GameEvent.ActivatedAbilityResolved activated)
         Source.OfTrigger triggered -> Seq.singleton (GameEvent.TriggeredAbilityResolved triggered)
         _ -> Seq.empty
-      logged = fmap (LoggedEvent.MkLoggedEvent (Bookkeeping.nextEventGroup (GameState.bookkeeping gs2))) filed
+      logged = fmap (LoggedEvent.logged (Bookkeeping.nextEventGroup (GameState.bookkeeping gs2))) filed
    in ( abilityId,
         gs2
           { GameState.objects = Map.insert abilityId (Object.newSettled controller source Zone.Stack timestamp) (GameState.objects gs2),

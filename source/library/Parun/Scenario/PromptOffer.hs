@@ -1142,7 +1142,7 @@ branchText self mode branch = Maybe.listToMaybe $ do
 delayedEvent :: Reply.Namer -> Maybe PlayerId.PlayerId -> GameEvent.GameEvent -> R.Reply
 delayedEvent namer seat event
   | Just pid <- seat,
-    Visibility.witnessed (Viewpoint.Seat pid) (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event) == Visibility.Type.Visible =
+    Visibility.witnessed (Viewpoint.Seat pid) (LoggedEvent.logged (EventGroup.MkEventGroup 0) event) == Visibility.Type.Visible =
       Reply.encode (Reply.viaCodec Codec.GameEvent.codec) namer event
   | otherwise = R.Null
 
