@@ -1608,8 +1608,10 @@ library
     Parun.Codec.PaidExpiry
     Parun.Codec.PaidExpirySpec
     Parun.Codec.PaidResource
+    Parun.Codec.Pair
     Parun.Codec.PairedAction
     Parun.Codec.PairedActionSpec
+    Parun.Codec.PairSpec
     Parun.Codec.PairwiseFrame
     Parun.Codec.PairwiseFrameSpec
     Parun.Codec.Parity
@@ -4062,6 +4064,7 @@ library
     Parun.Types.PaidCopies
     Parun.Types.PaidExpiry
     Parun.Types.PaidResource
+    Parun.Types.Pair
     Parun.Types.PairedAction
     Parun.Types.Pairing
     Parun.Types.PairwiseFrame

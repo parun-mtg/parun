@@ -43,6 +43,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Cost as Cost
@@ -1191,7 +1192,7 @@ soulbondSpec s registry =
                     (wurmId, g3) = S.addPermanent wurm S.alice g2
                     (bearsId, g4) = S.addPermanent bears S.bob g3
                     (elvesId, g5) = S.addPermanent elves S.bob g4
-                    paired = Soulbond.pair S.bob bearsId elvesId (Soulbond.pair S.alice giantId pikerId g5)
+                    paired = Soulbond.pair S.bob CardType.Creature bearsId elvesId (Soulbond.pair S.alice CardType.Creature giantId pikerId g5)
                     (gs, assaultId) = S.handOne assault paired
                     ids = [giantId, pikerId, wurmId, bearsId, elvesId]
                     target = Maybe.listToMaybe (drop (n :: Int) ids)

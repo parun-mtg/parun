@@ -1615,6 +1615,13 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.Soulbond
       " {\"type\":\"Soulbond\"} "
+  -- Nullary, as soulbond (Azra Matchthrower).
+  Spec.it s "Battlebond" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Battlebond
+      " {\"type\":\"Battlebond\"} "
   -- CR 702.131b. Nullary: the ten and the mark are the rule's, not the card's.
   Spec.it s "Ascend" $
     CommonSpec.assertCodec

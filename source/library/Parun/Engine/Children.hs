@@ -465,6 +465,7 @@ import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidExpiry as PaidExpiry
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayGate as PayGate
@@ -1598,7 +1599,7 @@ effectChildren c effect = case effect of
   Effect.Goad ref named -> Effect.Goad <$> onObjectRef c ref <*> traverse (onSlot c) named
   Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf ref which) -> fmap (\named -> Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf named which)) (onObjectRef c ref)
   Effect.ChooseSides ref -> fmap Effect.ChooseSides (onObjectRef c ref)
-  Effect.Pair ref -> fmap Effect.Pair (onObjectRef c ref)
+  Effect.Pair (Pair.MkPair ref partnerType) -> fmap Effect.Pair (Pair.MkPair <$> onObjectRef c ref <*> pure partnerType)
   Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext ref steps) -> fmap (\rewritten -> Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext rewritten steps)) (onObjectRef c ref)
   Effect.ReturnDuringNextUntap ref -> fmap Effect.ReturnDuringNextUntap (onObjectRef c ref)
   Effect.Transform ref -> fmap Effect.Transform (onObjectRef c ref)
@@ -2493,6 +2494,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Miracle (KeywordCost.Stated cost) -> fmap (Keyword.Miracle . KeywordCost.Stated) (keywordCost c cost)
   Keyword.Miracle (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Soulbond -> pure keyword_
+  Keyword.Battlebond -> pure keyword_
   Keyword.Overload cost -> fmap Keyword.Overload (keywordCost c cost)
   Keyword.Unleash -> pure keyword_
   Keyword.Cipher -> pure keyword_

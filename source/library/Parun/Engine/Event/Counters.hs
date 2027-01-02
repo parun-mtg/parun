@@ -319,7 +319,7 @@ removeCountersPure remover oid kind n gs
               -- did not happen would fire a counter-watching trigger off
               -- nothing. The snapshot is the object before the write.
               case Projection.objectSnapshot oid gs of
-                Just snapshot | before > 0 && not (CounterRestriction.prohibited CounterAct.Remove oid kind gs) -> Record.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after snapshot remover)) dropped
+                Just snapshot | before > 0 && not (CounterRestriction.prohibited CounterAct.Remove oid kind gs) -> Record.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after snapshot remover Set.empty)) dropped
                 _ -> gs
 
 -- CR 122.1 / 810.10b: remove up to this many counters of this kind from this

@@ -364,10 +364,11 @@ hasCounters keywordCodec =
       <*> Fields.required "kind" (CounterKind.codec keywordCodec) (\(_, _, k) -> k)
 
 -- | Which way the counters moved, a put's putter related to the perspective,
--- and their kind.
+-- and their kind. Refuses CounterMotion.TakenOff, whose damage no tally holds
+-- (Parun.Engine.Filter.countersMoved).
 countersMovedThisTurn :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (CounterMotion.CounterMotion, Maybe (CounterKind.CounterKind keyword))
 countersMovedThisTurn keywordCodec =
-  Fields.object $
+  Fields.objectWith (\moved -> case fst moved of CounterMotion.TakenOff _ -> Left (Text.pack "CountersMovedThisTurn: no tally holds what damage took off"); _ -> Right moved) $
     (,)
       <$> Fields.required "motion" CounterMotion.codec fst
       <*> Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec keywordCodec)) snd
