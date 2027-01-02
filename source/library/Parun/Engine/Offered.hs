@@ -241,6 +241,8 @@ withinOffer prompt chosen = case prompt of
   Prompt.NameToken _ _ _ letters _ -> Maybe.isJust (MadeUpName.accepted letters chosen)
   -- CR 706.2b: one of the dice shown, moved a way the modifier offers.
   Prompt.AdjustDieRoll _ _ results _ ways _ -> Foldable.all (\(index, way) -> indexInto (Foldable.toList results) index && Foldable.elem way ways) chosen
+  -- CR 706.2: one of the dice shown, and one of the numbers.
+  Prompt.SwapDieRoll _ _ _ results numbers -> Foldable.all (\(index, which) -> indexInto (Foldable.toList results) index && indexInto (Foldable.toList numbers) which) chosen
   -- A distribution rather than a pick from a list, judged whole by the engine.
   Prompt.AllocateDamage {} -> True
   Prompt.ArrangeGraveyardCards {} -> True

@@ -2620,7 +2620,7 @@ boundSlots effect = case effect of
   Effect.ChooseGroup choice -> Set.singleton (ChooseGroup.slot choice)
   -- CR 706.4: the result the roller used, the other result of the same
   -- instruction, and the players at one end of the results.
-  Effect.RollDie rollDie -> Set.singleton (RollDie.slot rollDie) <> foldMap Set.singleton (RollDie.other rollDie) <> foldMap (Set.singleton . RollExtreme.slot) (RollDie.extreme rollDie)
+  Effect.RollDie rollDie -> Set.singleton (RollDie.slot rollDie) <> foldMap Set.singleton (RollDie.other rollDie) <> foldMap Set.singleton (RollDie.natural rollDie) <> foldMap (Set.singleton . RollExtreme.slot) (RollDie.extreme rollDie)
   -- CR 705.2: the flips won (or heads), and those lost; where the coins belong
   -- to objects or players, those on either side.
   Effect.FlipCoin flipCoin -> Set.singleton (FlipCoin.slot flipCoin) <> foldMap Set.singleton (FlipCoin.misses flipCoin)

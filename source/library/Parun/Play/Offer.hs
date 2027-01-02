@@ -667,7 +667,7 @@ orderNote kind offer = case Text.unpack kind of
 -- entering shape (Parun.Types.EntryOption) by its power and toughness, keywords
 -- and subtypes, an event as the log tells it, an object stating something as
 -- sourcedName names it, a roll modifier as modifierName does, a die adjustment
--- by its way, die and amount, an unwitnessed event (null) as unseen, and
+-- by its way, die and amount, a number put in place of a die's result by both, an unwitnessed event (null) as unseen, and
 -- anything else as an option is named.
 entryName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 entryName naming view entry
@@ -676,6 +676,11 @@ entryName naming view entry
   | Just way <- Protocol.field "adjustment" entry >>= textOf,
     Just result <- Protocol.field "result" entry =
       way <> Text.pack " the die showing " <> landedName result <> foldMap (\amount -> Text.pack (" by " <> show amount)) (Protocol.field "amount" entry >>= Protocol.naturalOf)
+  | Just number <- Protocol.field "number" entry,
+    Just result <- Protocol.field "result" entry =
+      case Protocol.field "of" entry >>= decoded Codec.Measure.codec of
+        Just measure -> Text.pack "Exchange the die showing " <> landedName result <> Text.pack " with " <> Text.concat (take 1 (Oracle.Target.measure measure)) <> Text.pack " " <> landedName number
+        Nothing -> Text.pack "Use the stored " <> landedName number <> Text.pack " for the die showing " <> landedName result
   | Just measure <- Protocol.field "measure" entry >>= decoded Codec.Measure.codec =
       Text.concat (take 1 (Oracle.Target.measure measure)) <> foldMap (\amount -> Text.pack (" (" <> show amount <> ")")) (Protocol.field "amount" entry >>= Protocol.naturalOf)
   | Just shape <- decoded Codec.EntryOption.codec entry =

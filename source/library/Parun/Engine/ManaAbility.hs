@@ -210,6 +210,7 @@ costMovesLibraryCard component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
   CostComponent.DiscardCards {} -> False
@@ -311,6 +312,7 @@ costFills component = case component of
   -- Parun.Engine.Cost.afterDraws answers for.
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Nothing

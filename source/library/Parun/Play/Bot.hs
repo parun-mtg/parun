@@ -354,6 +354,8 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
           adjustment <- NonEmpty.toList ways
           pure (index, adjustment)
       )
+  -- CR 706.2: any number put on any die, or the offer declined.
+  Prompt.SwapDieRoll _ _ _ results numbers -> orNone ((,) <$> zipWith const [0 ..] (NonEmpty.toList results) <*> zipWith const [0 ..] (NonEmpty.toList numbers))
   prompt -> pure (Replay.defaultAnswer prompt)
 
 -- | Any index into the items, each equally likely, or the prompt's default

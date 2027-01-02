@@ -104,6 +104,7 @@ chosen namer thing response =
         Response.ChoseRethrow x -> word Codec.OptionalDecision.codec x
         Response.ChoseRerolledDice {} -> Nothing
         Response.ChoseRollAdjustment {} -> Nothing
+        Response.ChoseRollSwap {} -> Nothing
         Response.ChoseRollModifier {} -> Nothing
         Response.ChoseDefender x -> seat x
         Response.ChoseManaSource x -> maybe (Just R.Null) thing x

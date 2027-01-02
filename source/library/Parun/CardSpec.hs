@@ -4003,6 +4003,7 @@ costComponentFilters component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.UnstoreResult _ -> []
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []
@@ -7003,13 +7004,16 @@ facePlayerEffects surveyed =
       Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ effect) <- surveyedAuthoredEffects surveyed
       pure (Just duration, effect)
 
--- An increase or decrease of a die roll (CR 706.2b) whose cost has mana in it.
+-- An increase or decrease of a die roll (CR 706.2b) whose cost has mana in it, or
+-- a swap of its result with any cost.
 shiftsRollForMana :: (Surveyable a) => a -> Bool
 shiftsRollForMana face =
   let shifts effect = case effect of
         PlayerEffect.ModifyDieRoll offer -> case ModifiedRoll.modifier offer of
           RollModifier.Shift _ -> Foldable.any (not . Cost.requiresNoMana) (ModifiedRoll.cost offer >>= Cost.Type.mana)
           RollModifier.Reroll _ -> False
+          -- No cost at all: the numbers offered are read before one is paid.
+          RollModifier.Swap _ -> Maybe.isJust (ModifiedRoll.cost offer)
         _ -> False
    in Foldable.any (shifts . snd) (surveyedPlayerEffects (survey face))
 
@@ -8381,16 +8385,21 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (gateMixesX doctored) "Power Sink's {X} or {1} is rejected"
   -- Unprinted: an increase or decrease of a die roll with a mana cost, whose
   -- payment Parun.Engine.Resolve.Effect.throwSettled's `adjusting` does not run
-  -- with the roll open. None in data/cards (2026-12-31).
-  Spec.it s "CR 706.2a no card writes an increase or decrease of a die roll with a mana cost" $ do
+  -- with the roll open; or a swap of its result with any cost, whose payment
+  -- could change the numbers it offers. None in data/cards (2027-01-01).
+  Spec.it s "CR 706.2a no card writes an increase or decrease of a die roll with a mana cost, or a swap with any" $ do
     shift <- S.printingOf s registry "Night Shift of the Living Dead"
+    whacker <- S.printingOf s registry "Vedalken Squirrel-Whacker"
     let face = S.combinedFace shift
         priced effect = case effect of
           PlayerEffect.ModifyDieRoll offer -> PlayerEffect.ModifyDieRoll offer {ModifiedRoll.cost = Just (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])}
           _ -> effect
-        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = priced (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+        doctored printed = printed {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = priced (PlayerStaticAbility.effect ability)}) (Face.playerAbilities printed)}
+        swapping = S.combinedFace whacker
     Spec.assertBool s (not (shiftsRollForMana face)) "Night Shift of the Living Dead's 1 life is accepted"
-    Spec.assertBool s (shiftsRollForMana doctored) "Night Shift of the Living Dead for {1} is rejected"
+    Spec.assertBool s (shiftsRollForMana (doctored face)) "Night Shift of the Living Dead for {1} is rejected"
+    Spec.assertBool s (not (shiftsRollForMana swapping)) "Vedalken Squirrel-Whacker's free exchange is accepted"
+    Spec.assertBool s (shiftsRollForMana (doctored swapping)) "Vedalken Squirrel-Whacker for {1} is rejected"
     Spec.assertEqWith s "no shift for mana" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any shiftsRollForMana . snd) pool)) []
   -- Unprinted: a branch naming the option paid outside a CR 608.2f loop's
   -- per-member offer, whose reading in Parun.Engine.Resolve.Effect.payOffers no

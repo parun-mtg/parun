@@ -35,6 +35,7 @@ data PromptKind
   | Rethrow
   | RerollDice
   | AdjustDieRoll
+  | SwapDieRoll
   | ChooseRollModifier
   | ChooseDefender
   | ChooseManaSource

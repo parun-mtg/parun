@@ -121,6 +121,7 @@ codec keywordCodec =
       Arm.payload "RevealTopOfLibrary" Common.natural CostComponent.RevealTopOfLibrary (\x -> case x of CostComponent.RevealTopOfLibrary y -> Just y; _ -> Nothing),
       Arm.nullary "DrawCard" CostComponent.DrawCard,
       Arm.nullary "RevealSecretChoice" CostComponent.RevealSecretChoice,
+      Arm.payload "UnstoreResult" Common.natural CostComponent.UnstoreResult (\x -> case x of CostComponent.UnstoreResult y -> Just y; _ -> Nothing),
       Arm.payload "ChooseOpponent" Gift.codec CostComponent.ChooseOpponent (\x -> case x of CostComponent.ChooseOpponent y -> Just y; _ -> Nothing),
       Arm.payload "ChooseQuality" (chosenQuality keywordCodec) CostComponent.ChooseQuality (\x -> case x of CostComponent.ChooseQuality y -> Just y; _ -> Nothing),
       Arm.payload "Waterbend" CostAmount.codec CostComponent.Waterbend (\x -> case x of CostComponent.Waterbend y -> Just y; _ -> Nothing),
@@ -182,6 +183,7 @@ tagOf x = case x of
   CostComponent.RevealTopOfLibrary {} -> "RevealTopOfLibrary"
   CostComponent.DrawCard {} -> "DrawCard"
   CostComponent.RevealSecretChoice {} -> "RevealSecretChoice"
+  CostComponent.UnstoreResult {} -> "UnstoreResult"
   CostComponent.ChooseOpponent {} -> "ChooseOpponent"
   CostComponent.ChooseQuality {} -> "ChooseQuality"
   CostComponent.Waterbend {} -> "Waterbend"

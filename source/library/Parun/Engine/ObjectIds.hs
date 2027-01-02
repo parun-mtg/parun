@@ -102,6 +102,7 @@ response f answer = case answer of
   Response.ChoseRethrow _ -> pure answer
   Response.ChoseRerolledDice _ -> pure answer
   Response.ChoseRollAdjustment _ -> pure answer
+  Response.ChoseRollSwap _ -> pure answer
   Response.ChoseRollModifier _ -> pure answer
   Response.ChoseDefender _ -> pure answer
   Response.ChoseManaSource x -> fmap Response.ChoseManaSource (traverse f x)

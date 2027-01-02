@@ -1490,6 +1490,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (named (Prompt.RerollDice alice S.alice (chaos :| []) Nothing) "The die showing {CHAOS}") "CR 901.3a a reroll of several names the planar die's face"
     Spec.assertBool s (named (Prompt.RerollDice alice S.alice (ThrowResult.DieCameUp 5 :| [ThrowResult.DieCameUp 2]) Nothing) "The die showing 5") "CR 706.2b a reroll of several names each die by its result"
     Spec.assertBool s (named (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 RollShift.eitherWay Nothing) "Decrease the die showing {CHAOS} by 1") "CR 901.3a an adjustment names the planar die's face"
+    let swapped = Prompt.SwapDieRoll alice S.alice w1 (3 :| []) ((Just Measure.BaseToughness, 5) :| [(Nothing, 6)])
+    Spec.assertBool s (named swapped "Exchange the die showing 3 with base toughness 5") "CR 701.12g an exchange names its die and the characteristic"
+    Spec.assertBool s (named swapped "Use the stored 6 for the die showing 3") "CR 706.8a a stored result names its die"
     let reflip = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads.") (Html.content reflip)) "a reflip names its coin and every coin of its unit"
     Spec.assertBool s (button "Reflip" reflip && button "Keep it" reflip) "a reflip is a yes or no"

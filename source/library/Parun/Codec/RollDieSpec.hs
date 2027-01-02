@@ -34,7 +34,9 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.other = Nothing,
           RollDie.roller = PlayerRef.Relative PlayerRelation.You,
           RollDie.extreme = Nothing,
-          RollDie.store = Nothing
+          RollDie.store = Nothing,
+          RollDie.emptying = False,
+          RollDie.natural = Nothing
         }
       " {\"sides\":20,\"slot\":\"result\"} "
   -- CR 706.2's second sentence: the instruction's own modifier, which an
@@ -53,7 +55,9 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.other = Nothing,
           RollDie.roller = PlayerRef.Relative PlayerRelation.You,
           RollDie.extreme = Nothing,
-          RollDie.store = Nothing
+          RollDie.store = Nothing,
+          RollDie.emptying = False,
+          RollDie.natural = Nothing
         }
       " {\"modifier\":{\"type\":\"Literal\",\"value\":3},\"sides\":20,\"slot\":\"result\"} "
   -- CR 706.1's count beside CR 706.4's second reading, the Endeavor cycle's wire
@@ -73,7 +77,9 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.other = Just (SlotName.MkSlotName (Text.pack "other")),
           RollDie.roller = PlayerRef.Relative PlayerRelation.You,
           RollDie.extreme = Nothing,
-          RollDie.store = Nothing
+          RollDie.store = Nothing,
+          RollDie.emptying = False,
+          RollDie.natural = Nothing
         }
       " {\"count\":{\"type\":\"Literal\",\"value\":2},\"other\":\"other\",\"sides\":6,\"slot\":\"chosen\"} "
   -- CR 706.4's total, Neverwinter Hydra's wire form: the one reading that is
@@ -92,7 +98,9 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.other = Nothing,
           RollDie.roller = PlayerRef.Relative PlayerRelation.You,
           RollDie.extreme = Nothing,
-          RollDie.store = Nothing
+          RollDie.store = Nothing,
+          RollDie.emptying = False,
+          RollDie.natural = Nothing
         }
       " {\"count\":{\"type\":\"InSlot\",\"value\":\"X\"},\"reading\":{\"type\":\"Total\"},\"sides\":6,\"slot\":\"total\"} "
   -- CR 706.1's roller and the players who rolled highest, Chaos Dragon's wire
@@ -111,7 +119,9 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.other = Nothing,
           RollDie.roller = PlayerRef.Relative PlayerRelation.AnyPlayer,
           RollDie.extreme = Just RollExtreme.MkRollExtreme {RollExtreme.end = RollEnd.Highest, RollExtreme.slot = SlotName.MkSlotName (Text.pack "highest")},
-          RollDie.store = Nothing
+          RollDie.store = Nothing,
+          RollDie.emptying = False,
+          RollDie.natural = Nothing
         }
       " {\"extreme\":{\"end\":\"Highest\",\"slot\":\"highest\"},\"roller\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"sides\":20,\"slot\":\"result\"} "
   -- CR 706.8a's store, Centaur of Attention's wire form: the field elides
@@ -130,7 +140,9 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.other = Nothing,
           RollDie.roller = PlayerRef.Relative PlayerRelation.You,
           RollDie.extreme = Nothing,
-          RollDie.store = Just (SlotName.MkSlotName (Text.pack "self"))
+          RollDie.store = Just (SlotName.MkSlotName (Text.pack "self")),
+          RollDie.emptying = False,
+          RollDie.natural = Nothing
         }
       " {\"count\":{\"type\":\"Literal\",\"value\":5},\"sides\":6,\"slot\":\"result\",\"store\":\"self\"} "
   -- CR 706.6's kept roll, Berserker's Frenzy's wire form: an always-defaulted
@@ -149,6 +161,28 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.other = Nothing,
           RollDie.roller = PlayerRef.Relative PlayerRelation.You,
           RollDie.extreme = Nothing,
-          RollDie.store = Nothing
+          RollDie.store = Nothing,
+          RollDie.emptying = False,
+          RollDie.natural = Nothing
         }
       " {\"count\":{\"type\":\"Literal\",\"value\":2},\"keep\":1,\"sides\":20,\"slot\":\"result\"} "
+  -- CR 706.8a: Socketed Sprocketer, and CR 706.2's natural result beside it.
+  Spec.it s "MkRollDie emptying the store and binding the natural result" $
+    CommonSpec.assertCodec
+      s
+      RollDie.codec
+      RollDie.MkRollDie
+        { RollDie.sides = 6,
+          RollDie.count = Quantity.Literal 1,
+          RollDie.keep = Nothing,
+          RollDie.modifier = Nothing,
+          RollDie.reading = DiceReading.ChooseOne,
+          RollDie.slot = SlotName.MkSlotName (Text.pack "result"),
+          RollDie.other = Nothing,
+          RollDie.roller = PlayerRef.Relative PlayerRelation.You,
+          RollDie.extreme = Nothing,
+          RollDie.store = Just (SlotName.MkSlotName (Text.pack "self")),
+          RollDie.emptying = True,
+          RollDie.natural = Just (SlotName.MkSlotName (Text.pack "natural"))
+        }
+      " {\"emptying\":true,\"natural\":\"natural\",\"sides\":6,\"slot\":\"result\",\"store\":\"self\"} "

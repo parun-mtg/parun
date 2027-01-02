@@ -113,6 +113,7 @@ encode p answer = case p of
   Prompt.Rethrow {} -> Response.ChoseRethrow answer
   Prompt.RerollDice {} -> Response.ChoseRerolledDice answer
   Prompt.AdjustDieRoll {} -> Response.ChoseRollAdjustment answer
+  Prompt.SwapDieRoll {} -> Response.ChoseRollSwap answer
   Prompt.ChooseRollModifier {} -> Response.ChoseRollModifier answer
   Prompt.FlipCoin -> Response.FlippedCoin answer
   Prompt.CallCoin {} -> Response.CalledCoin answer
@@ -358,6 +359,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.AdjustDieRoll {} -> case response of
     Response.ChoseRollAdjustment d -> Just d
+    _ -> Nothing
+  Prompt.SwapDieRoll {} -> case response of
+    Response.ChoseRollSwap d -> Just d
     _ -> Nothing
   Prompt.ChooseRollModifier {} -> case response of
     Response.ChoseRollModifier n -> Just n
@@ -944,6 +948,7 @@ defaultAnswer p = case p of
   Prompt.Rethrow {} -> OptionalDecision.Declines
   Prompt.RerollDice {} -> Set.empty
   Prompt.AdjustDieRoll {} -> Nothing
+  Prompt.SwapDieRoll {} -> Nothing
   -- CR 706.2b.
   Prompt.ChooseRollModifier {} -> 0
   -- CR 705.1: neither side is the least eventful.

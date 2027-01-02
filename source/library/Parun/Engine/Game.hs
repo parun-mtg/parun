@@ -2593,6 +2593,13 @@ frozenAcquisition source = case source of
 storedResultsUnder :: Acquisition.Acquisition -> Object.Object -> Map.Map StoredResult.StoredResult Natural.Type.Natural
 storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Object.storedResults
 
+-- | The object with so many of each of these results stored on it no more
+-- (CR 706.8b).
+unstoring :: Acquisition.Acquisition -> Map.Map StoredResult.StoredResult Natural.Type.Natural -> Object.Object -> Object.Object
+unstoring acquisition gone obj =
+  let left have taken = if have > taken then Just (have - taken) else Nothing
+   in obj {Object.storedResults = Map.filter (not . Map.null) (Map.adjust (\held -> Map.differenceWith left held gone) acquisition (Object.storedResults obj))}
+
 -- | CR 607.2e / 607.5.
 noteUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe Noted.Noted
 noteUnder acquisition oid gs = Map.lookup acquisition =<< Map.lookup oid (Links.notes (GameState.links gs))

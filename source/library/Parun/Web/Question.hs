@@ -2259,6 +2259,7 @@ headingOf naming shown request =
         "ChooseDredge" -> Just (Text.pack "Draw a card, or dredge instead?")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")
+        "SwapDieRoll" -> Just (Text.pack "Put another number in place of a die's result with " <> self <> Text.pack "?")
         "ChooseRerolledDie" -> Just (Text.pack "Choose the die or coin to throw again.")
         -- CR 705.1, Krark's Thumb.
         "ChooseCoinResult" -> Just (Text.pack "Choose the coin to keep." <> Offer.flipsNote naming shown offer)
