@@ -320,6 +320,7 @@ withoutAnnouncement before entry between closed =
         couldAttackThisTurn <- setOf (TurnRegisters.couldAttackThisTurn . GameState.turn)
         wouldCreateTokens <- setOf (TurnRegisters.wouldCreateTokens . GameState.turn)
         wouldDraw <- setOf (TurnRegisters.wouldDraw . GameState.turn)
+        wayBehind <- setOf (TurnRegisters.wayBehind . GameState.turn)
         -- CR 602.5b: each kept activation counts, so the two sides' counts add up.
         activatedThisTurn <- tallies (TurnRegisters.activatedThisTurn . GameState.turn)
         -- An append-only log, `events`' shape: the announcement's own activation
@@ -433,6 +434,9 @@ withoutAnnouncement before entry between closed =
                     TurnRegisters.couldAttackThisTurn = couldAttackThisTurn,
                     TurnRegisters.wouldCreateTokens = wouldCreateTokens,
                     TurnRegisters.wouldDraw = wouldDraw,
+                    TurnRegisters.wayBehind = wayBehind,
+                    -- CR 605.3b: the window's mana abilities never used the stack.
+                    TurnRegisters.mostOnStack = TurnRegisters.mostOnStack (GameState.turn before),
                     TurnRegisters.activatedThisTurn = activatedThisTurn,
                     TurnRegisters.activationsThisTurn = activationsThisTurn,
                     TurnRegisters.castPermissionsUsedThisTurn = castPermissionsUsedThisTurn,

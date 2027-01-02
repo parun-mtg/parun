@@ -3208,7 +3208,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           fmap (\r -> (PlayerStaticAbility.scope r, PlayerStaticAbility.effect r)) (Maybe.fromMaybe [] (Ability.ruled a))
         yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
         placed = Filter.IsInZone Zone.Battlefield
-        caused relation bearers triggering move = (PlayerScope.Related relation, PlayerEffect.EntriesTrigger EntriesTrigger.MkEntriesTrigger {EntriesTrigger.entrants = Filter.HasCardType CardType.Creature, EntriesTrigger.bearers = bearers, EntriesTrigger.move = move, EntriesTrigger.triggering = triggering})
+        caused relation bearers triggering move = (PlayerScope.Related relation, PlayerEffect.EntriesTrigger EntriesTrigger.MkEntriesTrigger {EntriesTrigger.entrants = Filter.HasCardType CardType.Creature, EntriesTrigger.bearers = bearers, EntriesTrigger.move = move, EntriesTrigger.triggering = triggering, EntriesTrigger.tapping = Nothing})
     -- Two rules of one sentence, for everyone.
     Spec.assertEqWith s "none" (ruled "Creatures entering or dying don't cause abilities to trigger.") (fmap (caused PlayerRelation.AnyPlayer (Filter.And []) EntryTriggering.NoTrigger) [TriggeringMove.Entering, TriggeringMove.Dying])
     -- CR 109.5: "you" in a rule for each opponent is that opponent.

@@ -150,7 +150,7 @@ renderable card = do
         Layout.Normal -> True
         Layout.Meld _ -> True
         Layout.Split -> False
-        Layout.Room -> False
+        Layout.Room half -> Maybe.isJust half
         Layout.Flip -> False
         Layout.Adventure -> False
         Layout.Omen -> False

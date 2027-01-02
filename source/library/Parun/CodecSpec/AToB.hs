@@ -18,6 +18,7 @@ import qualified Parun.Codec.ActOnPermanentsSpec
 import qualified Parun.Codec.ActedOnSpec
 import qualified Parun.Codec.ActingPermanentSpec
 import qualified Parun.Codec.ActivateManaAbilitiesSpec
+import qualified Parun.Codec.ActivateWithoutPayingSpec
 import qualified Parun.Codec.ActivatedAbilitySourceSpec
 import qualified Parun.Codec.ActivatedAbilitySpec
 import qualified Parun.Codec.ActivationProhibitionSpec
@@ -142,6 +143,7 @@ spec s = do
   Parun.Codec.ActivatedAbilitySourceSpec.spec s
   Parun.Codec.ActivatedAbilitySpec.spec s
   Parun.Codec.ActivateManaAbilitiesSpec.spec s
+  Parun.Codec.ActivateWithoutPayingSpec.spec s
   Parun.Codec.ActOnPermanentsSpec.spec s
   Parun.Codec.ActivationProhibitionSpec.spec s
   Parun.Codec.ActivationRestrictionSpec.spec s

@@ -2327,6 +2327,16 @@ decreaseSpeed resolution d = do
              in State.modify' (\g -> g {GameState.players = Map.adjust slower pid (GameState.players g)})
       _ -> pure ()
 
+-- Rainbow Dash's "20% cooler" and "reset your coolness" alike.
+setCoolness :: Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
+setCoolness resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do
+  gs <- State.get
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+  Foldable.for_ (Slots.playerRefPlayers resolution gs ref) $ \pid ->
+    Foldable.for_ (Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity) $ \n ->
+      State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.coolness = Integer.toNaturalSaturating n}) pid (GameState.players g)})
+
 -- CR 701.21a: the players the slot names each sacrifice `quantity` permanents
 -- matching the filter, and EACH OF THEM chooses which.
 --

@@ -4318,6 +4318,14 @@ confinedToSource pat = case pat of
   Filter.And fs -> Foldable.any confinedToSource fs
   _ -> False
 
+-- Does this pattern name its own source, alone ("this creature") or beside
+-- others ("this creature or another Warrior you control")? One the source
+-- merely fits does not.
+namesSource :: Filter.Filter keyword -> Bool
+namesSource pat = case pat of
+  Filter.Or fs -> Foldable.any namesSource fs
+  _ -> confinedToSource pat
+
 -- | CR 607.2d: the number the source last chose.
 sourceChosenNumber :: Context -> Maybe Natural.Natural
 sourceChosenNumber = fmap NonEmpty.last . sourceChosenNumbers

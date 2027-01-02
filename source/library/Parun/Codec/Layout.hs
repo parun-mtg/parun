@@ -3,6 +3,7 @@
 module Parun.Codec.Layout where
 
 import qualified Parun.Codec.CardName as CardName
+import qualified Parun.Codec.RoomHalf as RoomHalf
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Layout as Layout
@@ -13,7 +14,8 @@ codec =
     tagOf
     [ Arm.nullary "Normal" Layout.Normal,
       Arm.nullary "Split" Layout.Split,
-      Arm.nullary "Room" Layout.Room,
+      Arm.nullary "Room" (Layout.Room Nothing),
+      Arm.payload "HalfRoom" RoomHalf.codec (Layout.Room . Just) (\x -> case x of Layout.Room y -> y; _ -> Nothing),
       Arm.nullary "Flip" Layout.Flip,
       Arm.nullary "Adventure" Layout.Adventure,
       Arm.nullary "Omen" Layout.Omen,
@@ -27,7 +29,8 @@ tagOf :: Layout.Layout -> String
 tagOf x = case x of
   Layout.Normal -> "Normal"
   Layout.Split -> "Split"
-  Layout.Room -> "Room"
+  Layout.Room Nothing -> "Room"
+  Layout.Room (Just _) -> "HalfRoom"
   Layout.Flip -> "Flip"
   Layout.Adventure -> "Adventure"
   Layout.Omen -> "Omen"
