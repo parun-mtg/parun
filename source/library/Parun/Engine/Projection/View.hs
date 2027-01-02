@@ -828,7 +828,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- `transformed` below is CR 701.27h's three conjuncts. Game.isFrontFaceUp
       -- reads Object.face, never the Object.turnedOverAt beside it: a permanent
       -- front face up is untransformed however it got there. Game.componentsOf
-      -- excludes a melded and a merged permanent.
+      -- excludes a melded and a merged permanent, and Game.sourceIsBacked lets in
+      -- one whose back face a card became.
       --
       -- That conjunct is LOAD-BEARING: EntryRewrite.EntersTransformed writes
       -- Object.face on a melded permanent too, so a combined face printing
@@ -2252,6 +2253,14 @@ withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
             -- CR 107.3i: a printed loyalty of X is the spell's X.
             PC.loyalty = fmap (\loyalty -> case loyalty of Loyalty.Variable -> Loyalty.Literal x; Loyalty.Literal n -> Loyalty.Literal n) (PC.loyalty pc)
           }
+  _ -> pc
+
+-- CR 702.47c: the keywords the cards spliced onto a spell print are the spell's
+-- too. Applied where withAnnouncedX is, ahead of every layer, so a text change
+-- and an ability loss reach them; a copy has its own Object.spliced (CR 707.10).
+withSplicedKeywords :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withSplicedKeywords oid gs pc = case fmap (\object -> Game.splicedKeywords object gs) (Game.lookupObject oid gs) of
+  Just keywords | not (Map.null keywords) -> pc {PC.keywords = Map.unionWith (+) (PC.keywords pc) keywords}
   _ -> pc
 
 -- CR 406.3a / 121.8: is this a card exiled face down, or one kept face down in

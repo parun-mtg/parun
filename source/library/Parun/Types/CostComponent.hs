@@ -146,6 +146,8 @@ data CostComponent keyword
     AddMana ManaType.ManaType
   | -- | CR 613.1b: the paying player gains control, indefinitely, of one matching permanent.
     GainControl (Filter.Filter keyword)
+  | -- | CR 108.3b: give an opponent a matching card the payer owns from outside the game.
+    GiveFromOutsideTheGame (Filter.Filter keyword)
   | -- | CR 702.174a: promise this gift to an opponent, recorded in ObjectChoices.players.
     ChooseOpponent Gift.Gift
   | -- | CR 601.2h: the paying player chooses this quality, recorded on the object the cost is on.

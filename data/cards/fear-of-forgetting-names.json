@@ -99,7 +99,10 @@
                           "modification": {
                             "type": "SetName",
                             "value": {
-                              "type": "Nameless"
+                              "mode": "Replace",
+                              "name": {
+                                "type": "Nameless"
+                              }
                             }
                           },
                           "ref": {

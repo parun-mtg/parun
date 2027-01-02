@@ -99,6 +99,8 @@ data Quantity
     LettersOnNameStickers Text.Text
   | -- | CR 201.1: how many of these letters, either case, or of the source's chosen one, are in its names.
     LettersInName (Maybe Text.Text)
+  | -- | How many cards and tokens of that printed name the object is made of (CR 731.2); made of one, 1.
+    ComponentsNamed CardName.CardName
   | -- | CR 123.6: how many name stickers passing the test are on the object.
     NameStickers NameStickerTest.NameStickerTest
   | -- | CR 123.8a: the printed power on the object's P/T stickers, summed.
@@ -277,7 +279,7 @@ data Quantity
     PhasesBegunThisTurn PhaseSelector.PhaseSelector
   | -- | CR 100.6a \/ 730.1a: how many subgames have begun this match, one in progress included.
     SubgamesThisMatch
-  | -- | CR 309.7 / 903.3 / 903.8 / 701.54c: the number of that player's the record names.
+  | -- | CR 309.7 / 903.3 / 903.8 / 701.54c / 702.139a: the number of that player's the record names.
     Recorded PlayerRecord.PlayerRecord PlayerRef.PlayerRef
   | -- | CR 903.4 / 702.124c: how many of those colours are in their commanders' combined identity.
     CommanderColors CommanderColors.CommanderColors

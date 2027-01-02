@@ -773,7 +773,7 @@ playLandAnswer p = case p of
           A.Plot {} -> False
           A.Foretell _ -> False
           A.Suspend _ -> False
-          A.PutCompanionIntoHand -> False
+          A.PutCompanionIntoHand _ -> False
           A.RollPlanarDie -> False
           A.RepeatPass -> False
           A.PassAhead -> False
@@ -1631,7 +1631,7 @@ addRegenShield oid gs =
             ActiveReplacement.condition = Nothing,
             ActiveReplacement.rider = Nothing,
             ActiveReplacement.slots = Map.empty,
-            ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Nothing Acquisition.Own Nothing
+            ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Map.empty Acquisition.Own Nothing
           }
    in addReplacement active gs1
 
@@ -1655,7 +1655,7 @@ addPlayerEffect expiry scope effect controller gs =
         ActivePlayerEffect.MkActivePlayerEffect
           { ActivePlayerEffect.source = ObjectId.MkObjectId 998,
             ActivePlayerEffect.controller = controller,
-            ActivePlayerEffect.choices = SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.empty, SourceChoices.subtype = Nothing, SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.watermark = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
+            ActivePlayerEffect.choices = SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.empty, SourceChoices.subtype = Nothing, SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.printed = Map.empty, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
             ActivePlayerEffect.timestamp = ts,
             ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
             ActivePlayerEffect.expiry = expiry,
@@ -1854,7 +1854,7 @@ isCastOf oid action = case action of
   A.Plot {} -> False
   A.Foretell _ -> False
   A.Suspend _ -> False
-  A.PutCompanionIntoHand -> False
+  A.PutCompanionIntoHand _ -> False
   A.RollPlanarDie -> False
   A.RepeatPass -> False
   A.PassAhead -> False

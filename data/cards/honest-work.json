@@ -97,8 +97,11 @@
             {
               "type": "SetName",
               "value": {
-                "type": "Printed",
-                "value": "Humble Merchant"
+                "mode": "Replace",
+                "name": {
+                  "type": "Printed",
+                  "value": "Humble Merchant"
+                }
               }
             }
           ]

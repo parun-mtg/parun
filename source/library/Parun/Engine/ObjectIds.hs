@@ -64,7 +64,7 @@ action f chosen = case chosen of
   Action.Plot oid price -> (\x -> Action.Plot x price) <$> f oid
   Action.Foretell oid -> Action.Foretell <$> f oid
   Action.Suspend oid -> Action.Suspend <$> f oid
-  Action.PutCompanionIntoHand -> pure chosen
+  Action.PutCompanionIntoHand card -> Action.PutCompanionIntoHand <$> outsideCard f card
   Action.EndEffect paid ended -> Action.EndEffect <$> f paid <*> f ended
   Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
@@ -93,7 +93,7 @@ response f answer = case answer of
   Response.PickedRandomNumber _ -> pure answer
   Response.LookedUpCard _ -> pure answer
   Response.ReferenceCardNames _ -> pure answer
-  Response.WatermarksInTable _ -> pure answer
+  Response.PrintedInTable _ -> pure answer
   Response.FlippedCoin _ -> pure answer
   Response.CalledCoin _ -> pure answer
   Response.ChoseCoinResult _ -> pure answer
@@ -402,8 +402,8 @@ spendTriggered f (SpendTrigger.MkSpendTrigger casts activations spender ability 
   (\casts' source' -> SpendTrigger.MkSpendTrigger casts' activations spender ability source' controller) <$> criterion f casts <*> f source <*> traverse (expiry f) duration
 
 chosenBySource :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> SourceChoices.SourceChoices -> f SourceChoices.SourceChoices
-chosenBySource f (SourceChoices.MkSourceChoices names colors subtype cardType number watermark acquired resolution) =
-  SourceChoices.MkSourceChoices names colors subtype cardType number watermark <$> acquisition f acquired <*> traverse f resolution
+chosenBySource f (SourceChoices.MkSourceChoices names colors subtype cardType number printed acquired resolution) =
+  SourceChoices.MkSourceChoices names colors subtype cardType number printed <$> acquisition f acquired <*> traverse f resolution
 
 acquisition :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Acquisition.Acquisition -> f Acquisition.Acquisition
 acquisition f acquired = case acquired of

@@ -255,6 +255,7 @@ isDiverted refusal = case refusal of
   EntryRefusal.Unpaid -> False
   EntryRefusal.Unhosted -> False
   EntryRefusal.Prohibited -> False
+  EntryRefusal.Merged _ -> False
 
 -- A minted object a redirect took is put straight into the redirect's zone. CR
 -- 614.6: the modified event occurs, so the arrival is logged as

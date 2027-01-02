@@ -1396,6 +1396,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.RevealAnyNumber _ -> True
   EntryRewrite.ExileFromGraveyard _ -> True
   EntryRewrite.EntersAttachedTo _ -> True
+  EntryRewrite.MergeInto _ -> True
   -- CR 702.155a's turn-scoped narrowing is not a condition on the ENTRY: it
   -- gates the chapter TRIGGERS, in Parun.Engine.Saga.
   EntryRewrite.ReadAhead -> True
@@ -1453,9 +1454,15 @@ admitsEntry gs oid rewrite = case rewrite of
   -- The layout half is Card.backFace, Nothing for the cards CR 712.1 does not
   -- count as double-faced, a meld card among them (CR 713.1). It is asked
   -- because daybound can be granted to a permanent with no second face.
+  --
+  -- An instant or sorcery card that became the back face leaves the permanent
+  -- on its front one (Werewhat's ruling), where CR 701.27j would refuse a
+  -- card printed so.
   EntryRewrite.EntersTransformed ->
-    GameState.daytime gs == Just Daytime.Night
-      && Maybe.isJust (Game.cardOf oid gs >>= Card.backFace)
+    let backed = Foldable.any (Game.sourceIsBacked . Object.source) (Game.lookupObject oid gs)
+        turnable face = not (backed && (Card.isInstant face || Card.isSorcery face))
+     in GameState.daytime gs == Just Daytime.Night
+          && Foldable.any turnable (Game.cardOf oid gs >>= Card.backFace)
   -- One ability, so one applicability: every member's rule condition. The
   -- conditional arms above are keyword-minted, and no printed sequence holds one.
   EntryRewrite.InOrder _ rewrites -> Foldable.all (admitsEntry gs oid) rewrites
@@ -1482,6 +1489,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ActOnPermanents _ -> Nothing
   EntryRewrite.ExileFromGraveyard _ -> Nothing
   EntryRewrite.EntersAttachedTo _ -> Nothing
+  EntryRewrite.MergeInto _ -> Nothing
   EntryRewrite.Riot -> Nothing
   EntryRewrite.ReadAhead -> Nothing
   EntryRewrite.Unleash -> Nothing
@@ -2205,6 +2213,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RevealAnyNumber _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.EntersAttachedTo _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.MergeInto _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ReadAhead) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Riot) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Unleash) -> ReplacementBucket.Other
@@ -2309,6 +2318,7 @@ readsApplier re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RevealAnyNumber _)) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard _)) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.EntersAttachedTo _)) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.MergeInto _)) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ReadAhead) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Riot) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Unleash) -> False
@@ -3055,6 +3065,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ _ PayToEnterBy.MayDiscarding) -> (spending [InHands] [InGraveyards]) {shared = Set.empty}
         EntryRewrite.ExileFromGraveyard _ -> spending [InGraveyards] [InExile]
         EntryRewrite.EntersAttachedTo _ -> reading [OnBattlefield]
+        EntryRewrite.MergeInto _ -> reading [OnBattlefield]
         EntryRewrite.Riot -> mempty
         EntryRewrite.ReadAhead -> mempty
         EntryRewrite.Unleash -> mempty
@@ -3440,6 +3451,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.PayToEnter {} -> False
     EntryRewrite.ExileFromGraveyard _ -> False
     EntryRewrite.EntersAttachedTo _ -> False
+    EntryRewrite.MergeInto _ -> False
     EntryRewrite.Riot -> False
     EntryRewrite.ReadAhead -> False
     EntryRewrite.Unleash -> False
@@ -3866,6 +3878,15 @@ countersOnEntry pid entering filter_ gs =
       matching = matchesPermanent (Projection.viewsOf board) gs (Just pid) Map.empty (Just entering) filter_
       carried = Map.filter (not . Map.null) (Map.fromSet (CounterRestriction.removable gs) (GameState.battlefield board))
    in Map.filterWithKey (\oid _ -> matching oid) carried
+
+-- CR 614.12: the permanents an entry rewrite may merge `entering` into
+-- (EntryRewrite.MergeInto), whoever controls them, on countersOnEntry's board,
+-- which holds nothing still entering.
+hostsOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+hostsOnEntry pid entering filter_ gs =
+  let board = Projection.boardAsEntering gs
+      matching = matchesPermanent (Projection.viewsOf board) gs (Just pid) Map.empty (Just entering) filter_
+   in filter matching (Set.toAscList (GameState.battlefield board))
 
 -- CR 614.3: a floating replacement whose `uses` is Once is spent by being
 -- applied; a permanent's static ability has no use count

@@ -1645,6 +1645,8 @@ effect context e = case e of
   Effect.LoseGame who -> Player.lostGame context who
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
+  Effect.AddCompanions {} -> []
+  Effect.GiveFromOutsideTheGame {} -> []
   Effect.BecomeStartingPlayer {} -> []
   Effect.RemoveCommanderDamage {} -> []
   Effect.RemoveFromGame {} -> []

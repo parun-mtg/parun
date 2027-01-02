@@ -417,7 +417,7 @@ shapeOf prompt = case prompt of
   Prompt.LookUpCard {} -> unsupported (Text.pack "a card")
   Prompt.ReferenceCards {} -> list (viaCodec Codec.CardName.codec)
   Prompt.ReferenceNames {} -> list (viaCodec Codec.CardName.codec)
-  Prompt.ReferenceWatermarks -> list (viaCodec Common.text)
+  Prompt.ReferencePrinted _ -> mapOf (viaCodec Common.text) (viaCodec Common.text)
   Prompt.ChooseDieResult {} -> natural
   Prompt.Rethrow {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.RerollDice {} -> setOf natural

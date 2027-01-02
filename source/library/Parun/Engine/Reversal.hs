@@ -250,6 +250,7 @@ withoutAnnouncement before entry between closed =
         enteredFrom <- mapOf (Scratch.enteredFrom . GameState.scratch)
         enteringPutters <- mapOf (Scratch.enteringPutters . GameState.scratch)
         putting <- one (Scratch.putting . GameState.scratch)
+        merging <- mapOf (Scratch.merging . GameState.scratch)
         enteringPending <- mapOf (Scratch.enteringPending . GameState.scratch)
         enteringSince <- one (Scratch.enteringSince . GameState.scratch)
         deferredLots <- one (Scratch.deferredLots . GameState.scratch)
@@ -476,6 +477,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.enteringSubjects = enteringSubjects,
                     Scratch.enteringPutters = enteringPutters,
                     Scratch.putting = putting,
+                    Scratch.merging = merging,
                     Scratch.enteringSpells = enteringSpells,
                     Scratch.enteredFrom = enteredFrom,
                     Scratch.enteringPending = enteringPending,
@@ -697,7 +699,7 @@ objectWith before entry between closed =
         chosenNumberBy <- field (ObjectChoices.numberBy . Object.chosen)
         chosenObjects <- field (ObjectChoices.objects . Object.chosen)
         chosenKeyword <- field (ObjectChoices.keyword . Object.chosen)
-        chosenWatermark <- field (ObjectChoices.watermark . Object.chosen)
+        chosenPrinted <- field (ObjectChoices.printed . Object.chosen)
         chosenCard <- field (ObjectChoices.card . Object.chosen)
         timestamp <- field Object.timestamp
         face <- field Object.face
@@ -792,7 +794,7 @@ objectWith before entry between closed =
                     ObjectChoices.numberBy = chosenNumberBy,
                     ObjectChoices.objects = chosenObjects,
                     ObjectChoices.keyword = chosenKeyword,
-                    ObjectChoices.watermark = chosenWatermark,
+                    ObjectChoices.printed = chosenPrinted,
                     ObjectChoices.card = chosenCard
                   },
               Object.timestamp = timestamp,

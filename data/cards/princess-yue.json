@@ -120,8 +120,11 @@
                               {
                                 "type": "SetName",
                                 "value": {
-                                  "type": "Printed",
-                                  "value": "Moon"
+                                  "mode": "Replace",
+                                  "name": {
+                                    "type": "Printed",
+                                    "value": "Moon"
+                                  }
                                 }
                               },
                               {

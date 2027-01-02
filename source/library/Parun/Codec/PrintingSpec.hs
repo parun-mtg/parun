@@ -39,7 +39,7 @@ circledMountainJson = CommonSpec.withMembers mountainJson "\"circled\":[\"White\
 
 -- | A Mountain from a deck list, which names its printing, with facts no Mountain has.
 printedMountain :: Printing.Printing
-printedMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack "LEA") (Text.pack "292")), Printing.facts = Just (PrintingFacts.MkPrintingFacts Rarity.MkRare PrintingBorder.MkSilver (Just (Text.pack "boros")) (Set.fromList [PrintingMark.FlavorText, PrintingMark.Playtest]))}
+printedMountain = (Printing.ofCard CardSpec.mountainCard) {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack "LEA") (Text.pack "292")), Printing.facts = Just (PrintingFacts.MkPrintingFacts Rarity.MkRare PrintingBorder.MkSilver (Just (Text.pack "boros")) (Set.fromList [PrintingMark.FlavorText, PrintingMark.Playtest]) (Just 1993))}
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Printing" $ do
@@ -72,4 +72,4 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
       s
       Printing.codec
       printedMountain
-      (CommonSpec.withMembers mountainJson "\"identity\":{\"set\":\"LEA\",\"number\":\"292\"},\"facts\":{\"rarity\":\"rare\",\"border\":\"silver\",\"watermark\":\"boros\",\"marks\":[\"FlavorText\",\"Playtest\"]}")
+      (CommonSpec.withMembers mountainJson "\"identity\":{\"set\":\"LEA\",\"number\":\"292\"},\"facts\":{\"rarity\":\"rare\",\"border\":\"silver\",\"watermark\":\"boros\",\"marks\":[\"FlavorText\",\"Playtest\"],\"year\":1993}")

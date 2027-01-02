@@ -14,6 +14,7 @@ import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 
 -- | CR 607.2d: what a source had chosen, as a stored effect bakes it when it
 -- begins (CR 608.2h, Parun.Types.ActivePlayerEffect.choices).
@@ -28,8 +29,8 @@ data SourceChoices = MkSourceChoices
     cardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
     -- | CR 607.2d: the numbers chosen, the last one newest.
     number :: Maybe (NonEmpty.NonEmpty Natural.Natural),
-    -- | CR 607.2d: the chosen watermark.
-    watermark :: Maybe Text.Text,
+    -- | CR 607.2d: ObjectChoices.printed.
+    printed :: Map.Map PrintedQuality.PrintedQuality Text.Text,
     -- | CR 607.5: the acquisition of the source's abilities these belong to.
     acquisition :: Acquisition.Acquisition,
     -- | CR 603.7 / 608.2c: the resolution whose entrants alone are read; Nothing reads all.

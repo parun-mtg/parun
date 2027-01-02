@@ -584,6 +584,7 @@ library
     Parun.Codec.CombatStep
     Parun.Codec.CombatStepSpec
     Parun.Codec.Combine
+    Parun.Codec.CombineAs
     Parun.Codec.CombineSpec
     Parun.Codec.CommanderChange
     Parun.Codec.CommanderChangeSpec
@@ -1156,6 +1157,8 @@ library
     Parun.Codec.GateXSpec
     Parun.Codec.Gift
     Parun.Codec.GiftSpec
+    Parun.Codec.GiveFromOutsideTheGame
+    Parun.Codec.GiveFromOutsideTheGameSpec
     Parun.Codec.Goal
     Parun.Codec.GoalSpec
     Parun.Codec.GrantCopyCast
@@ -1608,8 +1611,10 @@ library
     Parun.Codec.PaidExpiry
     Parun.Codec.PaidExpirySpec
     Parun.Codec.PaidResource
+    Parun.Codec.Pair
     Parun.Codec.PairedAction
     Parun.Codec.PairedActionSpec
+    Parun.Codec.PairSpec
     Parun.Codec.PairwiseFrame
     Parun.Codec.PairwiseFrameSpec
     Parun.Codec.Parity
@@ -1808,6 +1813,8 @@ library
     Parun.Codec.PrintedCard
     Parun.Codec.PrintedCardSpec
     Parun.Codec.PrintedFact
+    Parun.Codec.PrintedQuality
+    Parun.Codec.PrintedQualitySpec
     Parun.Codec.PrintedReplacement
     Parun.Codec.PrintedReplacementSpec
     Parun.Codec.PrintedTexts
@@ -3406,12 +3413,14 @@ library
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
     Parun.Types.Combine
+    Parun.Types.CombineAs
     Parun.Types.CommanderChange
     Parun.Types.CommanderColors
     Parun.Types.CommanderLife
     Parun.Types.CommandZoneDecision
     Parun.Types.Commitment
     Parun.Types.CommittedCrime
+    Parun.Types.Companion
     Parun.Types.CompanionCondition
     Parun.Types.CompanyCount
     Parun.Types.ComparedTo
@@ -3757,6 +3766,7 @@ library
     Parun.Types.GateX
     Parun.Types.Generator
     Parun.Types.Gift
+    Parun.Types.GiveFromOutsideTheGame
     Parun.Types.Goal
     Parun.Types.GrantCopyCast
     Parun.Types.GrantedAbility
@@ -3949,6 +3959,7 @@ library
     Parun.Types.Measure
     Parun.Types.Measures
     Parun.Types.Meld
+    Parun.Types.MeldKind
     Parun.Types.MeldSource
     Parun.Types.Mentored
     Parun.Types.MergeComponent
@@ -4061,6 +4072,7 @@ library
     Parun.Types.PaidCopies
     Parun.Types.PaidExpiry
     Parun.Types.PaidResource
+    Parun.Types.Pair
     Parun.Types.PairedAction
     Parun.Types.Pairing
     Parun.Types.PairwiseFrame
@@ -4197,6 +4209,7 @@ library
     Parun.Types.PreventNextDamage
     Parun.Types.PrintedCard
     Parun.Types.PrintedFact
+    Parun.Types.PrintedQuality
     Parun.Types.PrintedReplacement
     Parun.Types.PrintedTexts
     Parun.Types.Printing

@@ -220,6 +220,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GateX as GateX
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessSubject as GuessSubject
@@ -3863,11 +3864,15 @@ effectIsImpossible asked resolution gs effect =
               nothingToPut (searcher, owner) = Foldable.all (\zone -> not (Foldable.any (puttable searcher) (Game.cardsIn zone owner gs))) (Search.zones payload)
               mustPut = not (Search.upTo payload) && Foldable.any positive (Search.quantity payload)
               judged = Foldable.all bound (Map.keys (Slots.filterSlotsOf (Search.filter payload)))
-           in not (Search.outsideTheGame payload)
-                && not (Foldable.null pairs)
-                && if Set.member Zone.Library (Search.zones payload)
-                  then Search.zones payload == Set.singleton Zone.Library && Foldable.all forbidden pairs
-                  else mustPut && judged && Foldable.all nothingToPut pairs
+              -- docs/decisions/whether-a-player-may-choose-to-reveal-more-cards-than-they-have-outside-the-game.md
+              nothingOutside (searcher, _) = Map.null (Event.outsideOffer (Search.filter payload) (Resolution.source resolution) searcher gs)
+           in not (Foldable.null pairs)
+                && if Search.outsideTheGame payload
+                  then Set.null (Search.zones payload) && mustPut && judged && Foldable.all nothingOutside pairs
+                  else
+                    if Set.member Zone.Library (Search.zones payload)
+                      then Search.zones payload == Set.singleton Zone.Library && Foldable.all forbidden pairs
+                      else mustPut && judged && Foldable.all nothingToPut pairs
         Effect.ExileAllGraveyards {} -> False
         Effect.RestartGame {} -> False
         Effect.ControlPlayerNext {} -> False
@@ -4016,6 +4021,8 @@ effectIsImpossible asked resolution gs effect =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.AddCompanions {} -> False
+        Effect.GiveFromOutsideTheGame given -> Map.null (Event.givable (GiveFromOutsideTheGame.filter given) (Resolution.source resolution) (Resolution.controller resolution) gs) || Foldable.null (Players.offer (Resolution.controller resolution) gs PlayerRelation.Opponent)
         Effect.BecomeStartingPlayer {} -> False
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
@@ -5106,8 +5113,8 @@ changeLifeByDelta settle pid delta =
 -- CR 400.11b: where a card a search found outside the game arrives, and whether
 -- it is shown (CR 701.23e), for a destination that can take one. Nothing for
 -- the rest, which then offers nothing out there: only Invasion of Arcavios and
--- Turtles Forever search outside the game, and Grizzled Huntmaster chooses there
--- (MTGJSON, 2026-12-28); a search sending a card from out there onto the
+-- Turtles Forever search outside the game, and Grizzled Huntmaster and Wizened
+-- Arbiter choose there (MTGJSON, 2027-01-01); a search sending a card from out there onto the
 -- battlefield would refute it.
 --
 -- Just Nothing arrives nowhere: CR 400.11 keeps the card out there until a

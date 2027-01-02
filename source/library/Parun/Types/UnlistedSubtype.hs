@@ -14,6 +14,8 @@ data UnlistedSubtype
   | Nail -- The Countess of Counterspells' token
   | Note -- Saheeli, Poet's Muse's token
   | Scrap -- The Crafter's token
+  | -- The battle types.
+    ControlPoint -- Occupation of Kulrath
   | -- The enchantment types.
     Realm -- Immersturm Battlefield
   | -- The land types.
@@ -54,6 +56,7 @@ data UnlistedSubtype
   | Die -- Pippa, Duchess of Dice's token
   | Donkey -- Grek the Ogre's token
   | Elves -- Elvish Impersonators
+  | ExpansionSymbol -- Symbol Status' token
   | Fan -- The Sphere's token
   | Fighter -- Dungeon Master's token
   | Gorilla -- Gorilla Tactics' token
@@ -102,6 +105,7 @@ word subtype = case subtype of
   Nail -> Text.pack "Nail"
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
+  ControlPoint -> Text.pack "Control Point"
   Realm -> Text.pack "Realm"
   Barnyard -> Text.pack "Barnyard"
   Cloud -> Text.pack "Cloud"
@@ -137,6 +141,7 @@ word subtype = case subtype of
   Die -> Text.pack "Die"
   Donkey -> Text.pack "Donkey"
   Elves -> Text.pack "Elves"
+  ExpansionSymbol -> Text.pack "Expansion-Symbol"
   Fan -> Text.pack "Fan"
   Fighter -> Text.pack "Fighter"
   Gorilla -> Text.pack "Gorilla"
@@ -184,6 +189,7 @@ cardTypes subtype = case subtype of
   Nail -> Set.singleton CardType.Artifact
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
+  ControlPoint -> Set.singleton CardType.Battle
   Realm -> Set.singleton CardType.Enchantment
   Barnyard -> Set.singleton CardType.Land
   Cloud -> Set.singleton CardType.Land
@@ -219,6 +225,7 @@ cardTypes subtype = case subtype of
   Die -> Set.fromList [CardType.Creature, CardType.Kindred]
   Donkey -> Set.fromList [CardType.Creature, CardType.Kindred]
   Elves -> Set.fromList [CardType.Creature, CardType.Kindred]
+  ExpansionSymbol -> Set.fromList [CardType.Creature, CardType.Kindred]
   Fan -> Set.fromList [CardType.Creature, CardType.Kindred]
   Fighter -> Set.fromList [CardType.Creature, CardType.Kindred]
   Gorilla -> Set.fromList [CardType.Creature, CardType.Kindred]

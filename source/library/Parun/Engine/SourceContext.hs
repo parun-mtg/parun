@@ -164,7 +164,7 @@ choicesOf acquisition source gs =
       SourceChoices.subtype = Game.choiceWithLastKnown Chosen.Subtype acquisition source gs,
       SourceChoices.cardType = Game.choiceWithLastKnown Chosen.CardType acquisition source gs,
       SourceChoices.number = Game.choiceWithLastKnown Chosen.Number acquisition source gs,
-      SourceChoices.watermark = Game.choiceWithLastKnown Chosen.Watermark acquisition source gs,
+      SourceChoices.printed = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.Printed acquisition source gs),
       SourceChoices.acquisition = acquisition,
       SourceChoices.resolution = Nothing
     }
@@ -177,7 +177,7 @@ withChoices choices context =
     { Filter.sourceChosenColors = SourceChoices.colors choices,
       Filter.sourceChosenSubtype = SourceChoices.subtype choices,
       Filter.sourceChosenCardType = SourceChoices.cardType choices,
-      Filter.sourceChosenWatermark = SourceChoices.watermark choices,
+      Filter.sourceChosenPrinted = SourceChoices.printed choices,
       Filter.sourceChosenNumbers = SourceChoices.number choices,
       Filter.sourceChosenNames = SourceChoices.names choices,
       Filter.sourceAcquisition = Just (SourceChoices.acquisition choices)

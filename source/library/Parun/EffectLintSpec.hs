@@ -309,6 +309,7 @@ import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.Pair as Pair.Type
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -581,6 +582,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn {} -> False
   Quantity.Type.LettersOnNameStickers _ -> False
   Quantity.Type.LettersInName _ -> False
+  Quantity.Type.ComponentsNamed _ -> False
   Quantity.Type.NameStickers _ -> False
   Quantity.Type.PowerOfStickers -> False
   Quantity.Type.ToughnessOfStickers -> False
@@ -1998,6 +2000,8 @@ effectObjectRefs effect =
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
+        Effect.AddCompanions {} -> []
+        Effect.GiveFromOutsideTheGame {} -> []
         Effect.BecomeStartingPlayer {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.RemoveFromGame x -> case x of
@@ -2108,7 +2112,7 @@ effectObjectRefs effect =
         Effect.TriggerAbilityOf payload -> read_ [TriggerAbilityOf.ref payload]
         Effect.ChooseSides ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
-        Effect.Pair ref -> [([OnePermanent], ref)]
+        Effect.Pair x -> [([OnePermanent], Pair.Type.partner x)]
         Effect.GrantLookAtExiled grant -> read_ [GrantLookAtExiled.cards grant]
         Effect.MakePlotted ref -> read_ [ref]
         Effect.ChangeCommander x -> read_ [ChangeCommander.objects x]
@@ -2155,7 +2159,7 @@ effectObjectRefs effect =
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
         Effect.Specialize into -> read_ [SpecializeInto.ref into]
-        Effect.Combine (Combine.MkCombine card host _) -> read_ [card, host]
+        Effect.Combine (Combine.MkCombine card host _ _) -> read_ [card, host]
         Effect.BecomeProtector {} -> []
         Effect.Mentor {} -> []
         Effect.Exploit -> []
@@ -3482,6 +3486,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         sought = ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) anyCard (Quantity.Type.Literal 1))
         anyNumber = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         onePermanent = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
+        pairing ref = Effect.Pair (Pair.Type.MkPair ref CardType.Creature)
         sourceAndOne = ObjectRef.AllOf (onePermanent :| [ObjectRef.EachMatching Filter.Type.IsSource])
         moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
         reveals ref = Effect.Reveal (Reveal.MkReveal ref Nothing Nothing)
@@ -3526,9 +3531,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "one chosen permanent is allowed by transform, move and pair and by neither other site"
-      (inert [Effect.Transform onePermanent, moves onePermanent, Effect.Pair onePermanent, reveals onePermanent, Effect.Tap (Tap.plain onePermanent)])
+      (inert [Effect.Transform onePermanent, moves onePermanent, pairing onePermanent, reveals onePermanent, Effect.Tap (Tap.plain onePermanent)])
       [False, False, False, True, True]
-    Spec.assertBool s (not (Foldable.null (inertChoosers (Effect.Pair anyNumber)))) "a pair allows no plural choice"
+    Spec.assertBool s (not (Foldable.null (inertChoosers (pairing anyNumber)))) "a pair allows no plural choice"
     -- "Any number from among them" is tested under a reveal and a move.
     let anyFromAmong = ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong group anyCard (HowMany.UpTo Nothing) Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice False)
     Spec.assertEqWith s "any number from among them is allowed by a reveal and a move alone" (inert [reveals anyFromAmong, moves anyFromAmong, discardsThese anyFromAmong]) [False, False, True]
@@ -3548,7 +3553,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "an exile choice is allowed by a move alone"
-      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (Untap.plain (exiled (HowMany.UpTo Nothing))), Effect.Pair (exiled HowMany.one)])
+      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (Untap.plain (exiled (HowMany.UpTo Nothing))), pairing (exiled HowMany.one)])
       [False, True, True, True]
     -- Hanweir Battlements' "exile them": the source beside one chosen
     -- permanent, fenced by its member's question, and refused outside a move, a

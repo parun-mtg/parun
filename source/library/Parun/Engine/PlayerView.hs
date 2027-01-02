@@ -543,7 +543,7 @@ objectView viewpoint gs oid = do
               ObjectChoices.numberBy = ObjectChoices.numberBy (Object.chosen object),
               ObjectChoices.objects = chosen Chosen.Objects,
               ObjectChoices.keyword = chosen Chosen.Keyword,
-              ObjectChoices.watermark = chosen Chosen.Watermark,
+              ObjectChoices.printed = chosen Chosen.Printed,
               ObjectChoices.card = chosen Chosen.Card
             },
         ObjectView.links = objectLinks gs oid,
