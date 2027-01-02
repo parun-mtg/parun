@@ -116,26 +116,10 @@
             ];
           };
 
-          # The wasm GHC, set to end a function by calling the next rather than
-          # returning it to a loop in the runtime, which was 40% of the web
-          # client's time. GHC takes the flag from its settings alone, not from
-          # -optc. Its own libraries, built without it, still return (#16314).
-          tailCallingGhc = pkgs.runCommand "wasm32-wasi-ghc-tail-call" { } ''
-            ghc=$(dirname "$(dirname "$(readlink -f ${native.all_native_9_14}/bin/wasm32-wasi-ghc)")")
-            mkdir -p "$out/bin" "$out/lib"
-            ln -s "$ghc"/lib/* "$out/lib/"
-            rm "$out/lib/settings"
-            sed '/"C compiler flags"/s/", "/", "-mtail-call /' "$ghc/lib/settings" > "$out/lib/settings"
-            grep -q -e -mtail-call "$out/lib/settings"
-            ln -s "$ghc"/bin/wasm32-wasi-* "$out/bin/"
-            rm "$out/bin/wasm32-wasi-ghc"
-            printf '#!%s\nexec %s -B%s "$@"\n' ${pkgs.runtimeShell} "$ghc/bin/wasm32-wasi-ghc" "$out/lib" > "$out/bin/wasm32-wasi-ghc"
-            chmod +x "$out/bin/wasm32-wasi-ghc"
-          '';
-
           # The GHC wasm backend, for the web client (#8007), with the native
-          # big-integer backend, which keeps GMP (LGPL) out of parun.wasm. The
-          # bundle carries cabal, wasi-sdk, binaryen and node too.
+          # big-integer backend, which keeps GMP (LGPL) out of parun.wasm, and
+          # built, its libraries with it, to end a function in a Wasm tail call.
+          # The bundle carries cabal, wasi-sdk, binaryen and node too.
           wasm = pkgs.mkShell {
             # The WASI imports a page gives the module; script/build-web.sh
             # copies it into the site.
@@ -144,11 +128,7 @@
               hash = "sha256-lfKZk1ZFchBCqon+Pr+PoT1Kb6Hq8O+0NKsalWEfCnI=";
             };
 
-            # The bundle's own wasm GHC comes second on the PATH.
-            nativeBuildInputs = [
-              tailCallingGhc
-              native.all_native_9_14
-            ];
+            nativeBuildInputs = [ native.all_native_9_14 ];
           };
         in
         {

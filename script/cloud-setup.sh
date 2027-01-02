@@ -27,8 +27,7 @@ shell 'locate() { path=$(command -v "$1") || { echo "no $1 in the dev shell" >&2
   for tool in ast-grep ghc cabal cabal-gild hooky hlint ormolu nixfmt rg; do
   locate "$tool"; ln -sf "$(dirname "$path")"/* /usr/local/bin/; done
   for tool in wasm-opt node npm npx; do locate "$tool"; ln -sf "$path" /usr/local/bin/; done
-  for tool in wasm32-wasi-cabal wasm32-wasi-ghc; do
-  locate "$tool"; ln -sf "$(dirname "$path")"/wasm32-wasi-* /usr/local/bin/; done'
+  locate wasm32-wasi-ghc; ln -sf "$(dirname "$path")"/wasm32-wasi-* /usr/local/bin/'
 
 # 2. Configure cabal. cabal.project already turns off shared and dynamic objects.
 # GHC gets -j4 directly: the machine has four cores, the package graph is nearly
