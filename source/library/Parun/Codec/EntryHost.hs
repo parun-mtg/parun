@@ -22,7 +22,8 @@ codec :: Codec.Codec EntryHost.EntryHost
 codec =
   Arm.tagged
     tagOf
-    [ Arm.payload "Specified" SlotName.codec EntryHost.Specified (\x -> case x of EntryHost.Specified y -> Just y; _ -> Nothing),
+    [ Arm.payload "Specified" SlotName.codec (EntryHost.Specified False) (\x -> case x of EntryHost.Specified False y -> Just y; _ -> Nothing),
+      Arm.payload "SpecifiedRegardless" SlotName.codec (EntryHost.Specified True) (\x -> case x of EntryHost.Specified True y -> Just y; _ -> Nothing),
       Arm.payload "Chosen" chosen (\(selection, chooser, filter_) -> EntryHost.Chosen selection chooser filter_) (\x -> case x of EntryHost.Chosen selection chooser filter_ -> Just (selection, chooser, filter_); _ -> Nothing)
     ]
 
@@ -38,5 +39,6 @@ chosen =
 
 tagOf :: EntryHost.EntryHost -> String
 tagOf x = case x of
-  EntryHost.Specified {} -> "Specified"
+  EntryHost.Specified False _ -> "Specified"
+  EntryHost.Specified True _ -> "SpecifiedRegardless"
   EntryHost.Chosen {} -> "Chosen"

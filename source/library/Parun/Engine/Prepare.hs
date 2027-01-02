@@ -64,6 +64,7 @@ mayGain designation oid gs = case designation of
   Designation.Sprocket2 -> True
   Designation.Sprocket3 -> True
   Designation.SharedFeelings -> True
+  Designation.Stage -> True
 
 -- CR 723.3c, run immediately after the designation is written.
 mintOnDesignated :: Designation.Designation -> ObjectId.ObjectId -> Game.Type.Game ()
@@ -103,7 +104,7 @@ mint :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 mint oid gs =
   case (Game.prepareSpellOf oid gs, Projection.controllerOf oid gs) of
     (Just face, Just controller) ->
-      let copyCard = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.layout = Layout.Normal, Card.Type.faces = pure face}
+      let copyCard = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.variant = Nothing, Card.Type.layout = Layout.Normal, Card.Type.faces = pure face}
           (printingId, gs1) = Game.intern (Printing.ofCard copyCard) gs
           (copyId, gs2) = Game.freshObjectId gs1
           (ts, gs3) = Game.freshTimestamp gs2
