@@ -1,0 +1,130 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bursting Beebles",
+            "label": "beeb",
+            "ready": true
+          },
+          {
+            "card": "Goblin King",
+            "printing": {
+              "number": "236",
+              "set": "5ED"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bear"
+          },
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Killer Bees",
+            "printing": {
+              "number": "307",
+              "set": "5ED"
+            }
+          },
+          {
+            "card": "Mishra's Factory",
+            "printing": {
+              "number": "361",
+              "set": "4ED"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 509.1b: Bursting Beebles can be blocked when the defender's one artist in common is a land's, or the attacking player's permanent's",
+  "note": "Phil Foglio drew Killer Bees, Goblin King and, with Kaja Foglio, Mishra's Factory; the Bears are made by name alone, with no artist to share.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$beeb"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$bear": [
+            "$beeb"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$beeb",
+          "blockers": [
+            "$bear"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

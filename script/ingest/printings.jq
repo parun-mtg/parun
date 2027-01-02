@@ -8,7 +8,7 @@
 # its marks, a letter each (Parun.Codec.PrintingMark), read over all its faces;
 # and its year where that isn't its set's. Then the sets those printings are of,
 # each by its name, release date, type and whether it is digital-only. An artist
-# and an illustration are left out (#16825). $pool is
+# and an illustration are in data/printing-art.json. $pool is
 # those keys, one per pool card file. A funny card that shares a real
 # card's name goes by its variant's key, its set's name, "playtest" or
 # "Plane" in brackets, if the pool has that (Joven and Chandler); else it is left out (Red

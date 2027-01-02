@@ -289,6 +289,7 @@ ofYou =
           alike Aggregation.DistinctNames " with different names",
           Syntax.Scope.rarely (alikeAs "differently named " Aggregation.DistinctNames ""),
           alike (Aggregation.MostSharing Trait.CreatureType) " that share a creature type",
+          alike (Aggregation.MostSharing Trait.Artist) " that share an artist",
           always "you have more life than an opponent" (Condition.Compares (Compares.MkCompares lives Comparison.GreaterThan poorest)),
           seldom "you have less life than an opponent" (Condition.Compares (Compares.MkCompares (Comparing.mostOf PlayerRelation.Opponent (Quantity.LifeTotal PlayerRef.Candidate)) Comparison.GreaterThan lives)),
           Syntax.Scope.rarely (Comparing.compared (Quantity.Count (Count.members Zone.Graveyard you (Filter.And []))) (Grammar.before "you have " (Grammar.closed CounterWord.quantifier " cards in your graveyard"))),

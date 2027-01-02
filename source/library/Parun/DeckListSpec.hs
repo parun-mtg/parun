@@ -40,6 +40,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingArt as PrintingArt
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
@@ -89,6 +90,7 @@ printings =
             ]
         )
         Map.empty
+        PrintingArt.empty
 
 -- The lights of each printing in a deck's Attraction deck, by count.
 attractionLights :: Deck.Deck -> [(Set.Set Natural.Natural, Natural.Natural)]

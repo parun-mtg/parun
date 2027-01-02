@@ -18,9 +18,9 @@ import qualified Parun.Types.Subtype as Subtype
 data DifferingValue
   = -- | A name (CR 201.2b).
     MkName CardName.CardName
-  | -- | A word of a name, or the letter it begins with (CR 201.1).
+  | -- | A word of a name, the letter it begins with (CR 201.1), or an artist.
     MkWord Text.Text
-  | -- | A power, toughness or mana value (CR 208.1, 202.3).
+  | -- | A power, toughness or mana value (CR 208.1, 202.3), or which illustration.
     MkNumber Integer
   | -- | A card type (CR 205.2a).
     MkCardType CardType.CardType

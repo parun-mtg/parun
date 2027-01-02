@@ -152,6 +152,7 @@ import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -2373,6 +2374,10 @@ cardsOfWithLastKnown oid gs =
 sourceOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe Source.Source
 sourceOfWithLastKnown = liveOrLastKnown Object.source LastKnown.source
 
+-- The face an object shows or last showed, as shownFace names it.
+shownFaceWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe CardName.CardName
+shownFaceWithLastKnown oid gs = Monad.join (liveOrLastKnown shownFace LastKnown.face oid gs)
+
 -- CR 108.3 / 608.2h (data/scenarios/count's cr-108-3-* scenarios). Read off the
 -- object rather than a projected view, since nothing moves ownership.
 ownerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
@@ -3151,25 +3156,29 @@ isDoubleFacedCard oid gs = maybe False Card.isDoubleFaced (cardOf oid gs)
 shownPrintingOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Printing.Printing
 shownPrintingOf oid gs = do
   obj <- lookupObject oid gs
-  shownPrinting (Facing.isFaceDown (Object.facing obj)) (Object.source obj) gs
+  shownPrinting (Facing.isFaceDown (Object.facing obj)) (shownFace obj) (Object.source obj) gs
 
 -- The printing behind a Source, live or in CR 608.2h's record, given whether the
--- object is face down, which has none to show. Not printingOfObject, which
--- answers a copy by the printing it copies: a copy of a card is no card (CR
+-- object is face down, which has none to show, and the face it shows
+-- (shownFace), which `printingShowing` cuts the art to. Not printingOfObject,
+-- which answers a copy by the printing it copies: a copy of a card is no card (CR
 -- 707.10), and a printing is not copiable (CR 707.2).
 --
 -- A merged permanent answers by its topmost component (CR 731.2a) and a melded
 -- one by its first card
 -- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md).
-shownPrinting :: Bool -> Source.Source -> GameState.GameState -> Maybe Printing.Printing
-shownPrinting isFaceDown source gs =
+shownPrinting :: Bool -> Maybe CardName.CardName -> Source.Source -> GameState.GameState -> Maybe Printing.Printing
+shownPrinting isFaceDown face source gs =
   let meldCard = ComponentCard.printing . NonEmpty.head . MeldSource.components
+      showing = fmap (printingShowing face) . flip printingOf gs
+      -- CR 713.1a: the combined back face is by its cards' artist, and no land.
+      melded = fmap (\held -> held {Printing.facts = fmap (\facts -> facts {PrintingFacts.illustrations = []}) (Printing.facts held)}) . flip printingOf gs . meldCard
       ownPrinting = case source of
-        Source.OfCard pid -> Just pid
-        Source.OfMeld meld -> Just (meldCard meld)
+        Source.OfCard pid -> showing pid
+        Source.OfMeld meld -> melded meld
         Source.OfMerge components -> case ShownComponent.component (NonEmpty.head components) of
-          MergeComponent.OfCard card -> Just (ComponentCard.printing card)
-          MergeComponent.OfMeld meld -> Just (meldCard meld)
+          MergeComponent.OfCard card -> showing (ComponentCard.printing card)
+          MergeComponent.OfMeld meld -> melded meld
           MergeComponent.OfToken _ _ -> Nothing
         Source.OfToken _ -> Nothing
         Source.OfAbility _ -> Nothing
@@ -3178,7 +3187,22 @@ shownPrinting isFaceDown source gs =
         Source.OfSpellCopy _ -> Nothing
         Source.OfCardCopy _ -> Nothing
         Source.OfInherentTrigger _ -> Nothing
-   in if isFaceDown then Nothing else ownPrinting >>= flip printingOf gs
+   in if isFaceDown then Nothing else ownPrinting
+
+-- A printing with the artists and illustrations of the one face a double-faced
+-- card shows, its front where none is named. Any other card shows its every face
+-- (CR 709.1, 716.2;
+-- docs/decisions/which-artists-credits-name-the-same-person.md).
+printingShowing :: Maybe CardName.CardName -> Printing.Printing -> Printing.Printing
+printingShowing face held =
+  let names = fmap Face.name (NonEmpty.toList (Card.Type.faces (Printing.card held)))
+      place = Maybe.fromMaybe 0 (face >>= flip List.elemIndex names)
+      shown :: [a] -> [a]
+      shown each = case each of
+        _ : _ : _ | Card.isDoubleFaced (Printing.card held) -> take 1 (drop place each)
+        _ -> each
+      cut facts = facts {PrintingFacts.artists = shown (PrintingFacts.artists facts), PrintingFacts.illustrations = shown (PrintingFacts.illustrations facts)}
+   in held {Printing.facts = fmap cut (Printing.facts held)}
 
 -- CR 108.2: the cards among a player's zone's members: a token awaiting CR
 -- 704.5d sits in the zone without being one

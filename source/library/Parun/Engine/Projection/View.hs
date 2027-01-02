@@ -175,7 +175,7 @@ viewOfCard = viewOfCardLapsed Set.empty
 viewOfPrinting :: Printing.Printing -> Filter.View
 viewOfPrinting printing =
   let card = Printing.card printing
-   in (viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card, Filter.printing = Just printing, Filter.createdTokens = createdTokensOf card}
+   in (viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card, Filter.printing = Just (Game.printingShowing Nothing printing), Filter.createdTokens = createdTokensOf card}
 
 -- viewOfCard less the activated abilities whose "as long as" clause (CR 611.3a)
 -- is in `lapsed`: for a token lot's given text, all of whose clauses
@@ -821,7 +821,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CardSide.Original is a token's too (CR 111.3): the values a token copy
       -- was created with, or the face the token was made from.
       Filter.representedCard =
-        let sided face = (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}
+        let sided face = (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Just (Face.name face)) (Object.source obj) gs}
             front = fmap (Game.resolveFaceFor Nothing) (Game.cardOf oid gs)
             sides faces = fmap sided (Map.mapMaybe id (Map.fromList faces))
          in if Game.isCardObject oid gs
