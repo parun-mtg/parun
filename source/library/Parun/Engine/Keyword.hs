@@ -1387,6 +1387,10 @@ expansionOf keyword = case keyword of
         -- reach: `handReplacementsOf` mints it.
         KeywordExpansion.replacements = const []
       }
+  -- Its exile is minted at the move, as rebound's is
+  -- (Parun.Engine.Replacement.installBankExile), and its permission as the next
+  -- game begins (Parun.Engine.Bank).
+  Keyword.Bank -> mempty
   Keyword.Rebound ->
     mempty
       { -- CR 702.88a grants no standing permission: the free cast from exile is the
@@ -2575,6 +2579,7 @@ numberOf keyword = case keyword of
   Keyword.Mayhem _ -> Nothing
   Keyword.Madness _ -> Nothing
   Keyword.Rebound -> Nothing
+  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Nothing
   Keyword.Encore _ -> Nothing
 
@@ -4783,6 +4788,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Prototype _ -> False
   Keyword.Prowl _ -> False
   Keyword.Rebound -> False
+  Keyword.Bank -> False
   Keyword.Replicate _ -> False
   Keyword.Ripple _ -> False
   Keyword.Sneak _ -> False
@@ -5270,6 +5276,7 @@ familyOf keyword = case keyword of
   Keyword.Mayhem _ -> Just KeywordFamily.Mayhem
   Keyword.Madness _ -> Just KeywordFamily.Madness
   Keyword.Rebound -> Nothing
+  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Just KeywordFamily.Scavenge
   Keyword.Encore _ -> Just KeywordFamily.Encore
 
@@ -7769,6 +7776,10 @@ reboundSlot = SlotName.MkSlotName (Text.pack "rebounded")
 -- printed face.
 hasRebound :: Set.Set Keyword.Keyword -> Bool
 hasRebound = Set.member Keyword.Rebound
+
+-- Memory Bank: does this object have bank? Read where 'hasRebound' is.
+hasBank :: Set.Set Keyword.Keyword -> Bool
+hasBank = Set.member Keyword.Bank
 
 -- CR 702.50a: does this object have epic? Read by Parun.Engine.Resolve.applyEpic
 -- off Projection.keywordsOf and never off the printed face (CR 613.1f).

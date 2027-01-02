@@ -120,11 +120,11 @@ rules table settings format cardPool =
               <> [deckChoices, supplementary family settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted family)]
    in case Format.rules format of
         -- CR 100.2a / 100.4a.
-        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) Deck.cards, prohibitedBeside, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, deckChoices, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
+        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) inDeck, prohibitedBeside, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, deckChoices, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
         -- CR 100.2b: no copy limit beyond the product's own, but a card's own
         -- "up to N" still caps the deck: Nazgûl's ruling of 2023-06-16 keeps a
         -- tenth in the sideboard.
-        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) Deck.cards, prohibitedBeside, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing Deck.cards] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, deckChoices, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
+        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) inDeck, prohibitedBeside, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing inDeck] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, deckChoices, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
         -- CR 903.5.
         RuleFamily.Commander -> commander RuleFamily.Commander
         -- CR 903.12a: Commander's rules, with CR 903.12c's commander, CR
@@ -136,7 +136,12 @@ rules table settings format cardPool =
 -- Deck and sideboard together: CR 100.4a counts the sideboard, and a card
 -- barred from the deck is barred from both (CR 407.3).
 bothSections :: Deck.Deck -> Map.Map Printing.Printing Natural.Natural
-bothSections = Map.unionWith (+) <$> Deck.cards <*> Deck.sideboard
+bothSections = Map.unionWith (+) <$> inDeck <*> Deck.sideboard
+
+-- The cards a deck's size is counted from: its banked ones too, which "still
+-- count toward your deck minimum" (Memory Bank).
+inDeck :: Deck.Deck -> Map.Map Printing.Printing Natural.Natural
+inDeck = Map.unionWith (+) <$> Deck.cards <*> Deck.banked
 
 -- CR 100.2a / 100.2b: a minimum deck size, counting the cards `counted`
 -- picks: the deck and not the sideboard (CR 100.4), and its commanders where

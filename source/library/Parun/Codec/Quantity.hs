@@ -310,6 +310,7 @@ codec =
       Arm.payload "CommanderTax" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderTax) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderTax y -> Just y; _ -> Nothing),
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
       Arm.payload "Coolness" PlayerRef.codec (Quantity.Recorded PlayerRecord.Coolness) (\x -> case x of Quantity.Recorded PlayerRecord.Coolness y -> Just y; _ -> Nothing),
+      Arm.payload "GamesLost" PlayerRef.codec (Quantity.Recorded PlayerRecord.GamesLost) (\x -> case x of Quantity.Recorded PlayerRecord.GamesLost y -> Just y; _ -> Nothing),
       Arm.payload "CommanderColors" CommanderColors.codec Quantity.CommanderColors (\x -> case x of Quantity.CommanderColors y -> Just y; _ -> Nothing),
       -- CR 309.7 asked of ONE dungeon, so a player and a printed name go on the
       -- wire together -- PlayerCounters' payload shape. The threshold that turns
@@ -581,6 +582,7 @@ tagOf x = case x of
   Quantity.Recorded PlayerRecord.CommanderTax _ -> "CommanderTax"
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.Recorded PlayerRecord.Coolness _ -> "Coolness"
+  Quantity.Recorded PlayerRecord.GamesLost _ -> "GamesLost"
   Quantity.CommanderColors {} -> "CommanderColors"
   Quantity.CompletedDungeon {} -> "CompletedDungeon"
   Quantity.NoteTally {} -> "NoteTally"

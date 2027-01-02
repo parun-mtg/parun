@@ -219,6 +219,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.RemoveCommanderDamage {} -> Set.empty
         Effect.RemoveFromGame {} -> Set.empty
         Effect.DrawGame {} -> Set.empty
+        Effect.WinnerWinsMatch {} -> Set.empty
         Effect.ReverseTurnOrder {} -> Set.empty
         Effect.RedistributeLifeTotals -> Set.empty
         Effect.IncreaseSpeed {} -> Set.empty

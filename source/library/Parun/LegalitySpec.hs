@@ -345,6 +345,19 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     separate <- fmap (Legality.checkGame GameSettings.plain) (traverse (\share -> supplied s registry deck [(SideDeck.Planar, share)] Nothing) [tenPlanes, tenPlanes])
     Spec.assertEqWith s "own decks are not pooled" separate []
 
+  -- Memory Bank: "It still counts toward your deck minimum."
+  Spec.it s "CR 100.2a: a banked card counts toward the minimum deck size, and the most copies of a card" $ do
+    bank <- S.printingOf s registry "Memory Bank"
+    let checked lands left banked = do
+          deck <- deckOf s registry [("Island", lands), ("Memory Bank", left)] []
+          pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Constructed Nothing Set.empty) Nothing deck {Deck.banked = Map.singleton bank banked})
+    sixty <- checked 58 1 1
+    Spec.assertEqWith s "sixty with it" sixty []
+    short <- checked 57 1 1
+    Spec.assertEqWith s "one fewer" short [Violation.TooFewCards Nothing 59 60]
+    five <- checked 56 4 1
+    Spec.assertEqWith s "a fifth copy" five [Violation.TooManyCopies Nothing (nameOf "Memory Bank") 5 4]
+
   -- CR 607.2n with Arcane Savant's ruling of 2016-08-23: each Savant
   -- revealed exiles one instant or sorcery card, so a deck exiles no more
   -- than it has Savants, and nothing else.

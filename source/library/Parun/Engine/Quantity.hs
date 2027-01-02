@@ -1555,6 +1555,7 @@ recordOf record pid gs p = toInteger $ case record of
   PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Player.commanderCasts p)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
   PlayerRecord.Coolness -> Player.coolness p
+  PlayerRecord.GamesLost -> Map.findWithDefault 0 pid (MatchScope.losses (GameState.match gs))
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
 -- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX.

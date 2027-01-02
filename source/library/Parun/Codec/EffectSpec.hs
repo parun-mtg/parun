@@ -1589,6 +1589,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.DrawGame
       " {\"type\":\"DrawGame\"} "
+  Spec.it s "WinnerWinsMatch" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Effect.WinnerWinsMatch
+      " {\"type\":\"WinnerWinsMatch\"} "
   Spec.it s "ReverseTurnOrder" $
     CommonSpec.assertJsonCodec
       s

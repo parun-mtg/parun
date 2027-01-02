@@ -17,4 +17,6 @@ data PlayerRecord
     RingTemptations
   | -- | That player's percentage of coolness (Player.coolness).
     Coolness
+  | -- | CR 100.6a: games of this match that player has lost (MatchScope.losses).
+    GamesLost
   deriving (Bounded, Enum, Eq, Ord, Show)

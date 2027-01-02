@@ -2477,6 +2477,7 @@ library
     Parun.Engine.AttackCost
     Parun.Engine.AttackRequirement
     Parun.Engine.Attraction
+    Parun.Engine.Bank
     Parun.Engine.Battle
     Parun.Engine.Binding
     Parun.Engine.Blight
@@ -2823,6 +2824,7 @@ library
     Parun.ManaSpec
     Parun.ManaSymbolSpec
     Parun.MassEffectSpec
+    Parun.MatchScopeSpec
     Parun.MatchSpec
     Parun.MeldSpec
     Parun.MetaSpec
@@ -2956,6 +2958,8 @@ library
     Parun.Play.Ab.Score
     Parun.Play.Ab.ScoreSpec
     Parun.Play.AbSpec
+    Parun.Play.Banked
+    Parun.Play.BankedSpec
     Parun.Play.Booster
     Parun.Play.BoosterSpec
     Parun.Play.Bot
@@ -3234,6 +3238,7 @@ library
     Parun.Types.Backup
     Parun.Types.Ballot
     Parun.Types.BallotChoice
+    Parun.Types.Banked
     Parun.Types.Batching
     Parun.Types.BattlefieldCandidate
     Parun.Types.BeamMeUp

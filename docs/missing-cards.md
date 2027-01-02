@@ -322,7 +322,6 @@ section 6 says what is out of scope and why.
 | May of the Machine | UNK | Impossible | The players' surroundings or belongings (today's date) |  |
 | Meddling Kids | UNH | Impossible | Whether letters spell a word, which the players settle |  |
 | Meet and Greet "Sisay" | UNF | Impossible | Printed lines of text |  |
-| Memory Bank | CMB1, CMB2 | Not yet | Bank, a card exiled until the match ends and cast in a later game | #16678 |
 | Memory Test | UNF | Not yet | Naming five face-down exiled cards from memory, a card exiled twice named twice, then "if you named them correctly" | #16718 |
 | Mesa Chicken | UGL | Impossible | What a player says, does, knows or is |  |
 | Metagamer | CMB1, CMB2 | Impossible | The deck that won the latest major tournament |  |
@@ -422,7 +421,6 @@ section 6 says what is out of scope and why.
 | Rock Star | UNF | Impossible | People outside the game |  |
 | Rod of Spanking | UNH | Impossible | What a player says, does, knows or is |  |
 | Royal Booster | OUNK | Impossible | A booster pack opened as a deck the monarch draws from |  |
-| Ruff, Underdog Champ | CMB1, CMB2 | Not yet | Whether you have lost a game this match, and errata making Hound mean Dog once it is revealed | #16678 |
 | "Rumors of My Death . . ." | UST | Not yet | Watermarks | #16689 |
 | Runed Terror | MB2 | Impossible | Players take their phases in turn, so several turns are under way at once |  |
 | Sacrifice Play | UST | Impossible | People outside the game |  |
@@ -454,7 +452,6 @@ section 6 says what is out of scope and why.
 | Sly Spy | UST | Not yet | A way to tell the variants apart (a collector number, say); two variants read which way a creature faces in its art, and one takes a player's finger out of the game | #16689 |
 | Smart Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Smelt // Herd // Saw | CMB1, CMB2 | Not yet | Nothing known; its halves' names are other cards', so it is a variant | #16868 |
-| Snap Judgment | MB2 | Not yet | The winner of the game wins the match | #16691 |
 | Snapsail Rider | UNK | Impossible | A match's tournament points |  |
 | S.N.E.A.K. Dispatcher | UST | Not yet | Watermarks | #16689 |
 | S.N.O.T. | UNH | Not yet | A creature entering merged with another by its own words | #16682 |

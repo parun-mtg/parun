@@ -2003,6 +2003,7 @@ effectObjectRefs effect =
           RemoveFromGame.ChosenName -> []
           RemoveFromGame.FromSideboard {} -> []
         Effect.DrawGame {} -> []
+        Effect.WinnerWinsMatch {} -> []
         Effect.ReverseTurnOrder {} -> []
         Effect.RedistributeLifeTotals -> []
         Effect.IncreaseSpeed {} -> []

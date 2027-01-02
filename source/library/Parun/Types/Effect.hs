@@ -279,6 +279,8 @@ data Effect card ability
     RemoveFromGame RemoveFromGame.RemoveFromGame
   | -- | CR 104.4c / 801.15: the game is a draw for the controller and each player in range.
     DrawGame
+  | -- | Playtest (Snap Judgment): the player who wins this game also wins the match (CR 100.6a).
+    WinnerWinsMatch
   | -- | CR 119.7 / 119.8: redistribute any number of players' life totals, picked on resolution.
     RedistributeLifeTotals
   | -- | CR 702.179c: the players named each have their speed increased by this much.

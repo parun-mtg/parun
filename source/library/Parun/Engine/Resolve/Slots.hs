@@ -867,6 +867,7 @@ effectPlayerRefs effect = case effect of
     RemoveFromGame.ChosenName -> []
     RemoveFromGame.FromSideboard ref _ -> [ref]
   Effect.DrawGame -> []
+  Effect.WinnerWinsMatch -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
@@ -1306,6 +1307,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.RemoveFromGame {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
+  Effect.WinnerWinsMatch {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -2178,6 +2180,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.RemoveCommanderDamage {} -> True
   Effect.RemoveFromGame {} -> True
   Effect.DrawGame {} -> True
+  Effect.WinnerWinsMatch {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
@@ -2497,6 +2500,7 @@ hasRead wanted =
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
+        Effect.WinnerWinsMatch {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
         Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
@@ -2819,6 +2823,7 @@ boundSlots effect = case effect of
   Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.RemoveFromGame {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
+  Effect.WinnerWinsMatch {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
   Effect.IncreaseSpeed {} -> Set.empty
@@ -4082,6 +4087,7 @@ foreseen effect = case effect of
   Effect.DoesNotUntapNext {} -> Nothing
   Effect.Draw {} -> Nothing
   Effect.DrawGame {} -> Nothing
+  Effect.WinnerWinsMatch {} -> Nothing
   Effect.Earthbend {} -> Nothing
   Effect.EndCombatPhase {} -> Nothing
   Effect.EndTurn {} -> Nothing
