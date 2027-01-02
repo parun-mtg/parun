@@ -1528,7 +1528,7 @@ representativeEvents cond =
         -- A paying condition admits only CR 601.2h's TappedToPay for its keyword.
         TriggerCondition.BecomesTapState watched -> case (BecomesTapState.status watched, BecomesTapState.paying watched) of
           (TapState.Tapped, Just family) -> one (GameEvent.TappedToPay (TappedToPay.MkTappedToPay {TappedToPay.permanent = departed, TappedToPay.source = arrived, TappedToPay.keyword = Just family, TappedToPay.snapshot = Nothing}))
-          (TapState.Tapped, Nothing) -> one (GameEvent.BecameTapped (BecameTapped.MkBecameTapped departed S.alice (Maybe.fromMaybe TapCause.OtherTap (BecomesTapState.cause watched))))
+          (TapState.Tapped, Nothing) -> one (GameEvent.BecameTapped (BecameTapped.MkBecameTapped departed S.alice (Maybe.fromMaybe TapCause.OtherTap (BecomesTapState.cause watched)) Set.empty))
           (TapState.Untapped, _) -> one (GameEvent.BecameUntapped (BecameUntapped.MkBecameUntapped departed S.alice))
         -- CR 106.12a's own event, on `departed` under either subject: the arm
         -- stamps the tapped permanent under every relation it admits, so the floor
@@ -1590,7 +1590,8 @@ representativeEvents cond =
                     AbilityTriggered.causers = Map.fromList [(TriggeringMove.Attacking, Set.singleton departed), (TriggeringMove.Entering, Set.singleton departed)],
                     AbilityTriggered.printed = Nothing,
                     AbilityTriggered.acquisition = Acquisition.Own,
-                    AbilityTriggered.audience = Nothing
+                    AbilityTriggered.audience = Nothing,
+                    AbilityTriggered.firedIn = Nothing
                   }
               triggering = GameEvent.AbilityTriggered record {AbilityTriggered.stackObject = Just (ObjectId.MkObjectId 9)}
            in one $ case AbilityWatch.ability watcher of
@@ -1598,6 +1599,7 @@ representativeEvents cond =
                 WatchedAbility.SagaFinalChapter ChapterMoment.Resolves -> GameEvent.TriggeredAbilityFinished record
                 WatchedAbility.CausedByOwnAttack -> triggering
                 WatchedAbility.CausedByEntry _ -> triggering
+                WatchedAbility.OfBearer _ -> triggering
         -- CR 726.1's own event, and the only one this condition admits. CR 726.3
         -- makes it name exactly one player, so there is no second shape of the
         -- event for the floor to differ on. bob rather than the perspective
@@ -2044,6 +2046,7 @@ everyTriggerCondition =
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.SagaFinalChapter ChapterMoment.Triggers) PlayerRelation.You),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.SagaFinalChapter ChapterMoment.Resolves) PlayerRelation.You),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch WatchedAbility.CausedByOwnAttack PlayerRelation.You),
+    TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.OfBearer TriggerFrequency.FirstTimeEachTurn) PlayerRelation.AnyPlayer),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry (Filter.Type.And []) EntryBearer.AnyObject)) PlayerRelation.AnyPlayer),
     TriggerCondition.AbilityWatch (AbilityWatch.MkAbilityWatch (WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry (Filter.Type.And []) EntryBearer.TheEntrant)) PlayerRelation.Opponent),
     -- BOTH relations, on the SpellCast pair's reasoning above: an eventBindings

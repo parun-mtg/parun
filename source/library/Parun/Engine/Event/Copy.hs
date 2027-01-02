@@ -17,6 +17,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Choice as Choice
 import qualified Parun.Engine.Event.Delayed as Delayed
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
@@ -56,8 +57,8 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 -- CR 707.5 / 707.4: the copying process an AsCopy rewrite performs, on each
--- event class it rides (CR 614.1c, 614.1e, 701.3a). Answers the copied object
--- and the CR 707.9e counters of the clauses that applied, or Nothing where no
+-- event class it rides (CR 614.1c, 614.1e, 701.3a). Answers the copied object,
+-- the first of several (AsCopy.count), and the CR 707.9e counters of the clauses that applied, or Nothing where no
 -- copy was made.
 --
 -- `batch` is the entering siblings the offer excludes (CR 614.12a), empty for a
@@ -88,7 +89,9 @@ becomeCopyAs batch candidate asCopy oid = do
           offered =
             let now = Map.fromList (fmap (\(new, old) -> (old, new)) (Map.toList (Projection.cardsMoved gs)))
              in fmap (\src -> (Map.findWithDefault src src now, src)) eligible
-          legal = fmap fst offered
+          -- An X is the one announced (CR 107.3m), 0 where it was not cast.
+          howMany = Maybe.fromMaybe 0 (Quantity.evaluate (Projection.fullView gs) context gs (ReplacementCandidate.source candidate) (Quantity.substituteAnnouncedX (Game.announcedXOf oid gs) (AsCopy.count asCopy)))
+          legal = if howMany <= 0 then [] else fmap fst offered
           boardOf = Replacement.copyBoard (AsCopy.among asCopy)
           -- A permanent is asked as one, a card as one from among the rest.
           pick = case AsCopy.among asCopy of
@@ -122,9 +125,21 @@ becomeCopyAs batch candidate asCopy oid = do
               else Game.choose (Prompt.ChooseCopyTarget decider controller oid legal)
       -- FILTERED, NOT TRUSTED. legalCopyTargets is the ONLY thing enforcing CR
       -- 614.12a's same-batch exclusion and the printed noun phrase.
-      let chosen = case answer of
-            Just src -> List.lookup src offered
-            Nothing -> Nothing
+      --
+      -- AsCopy.count: the rest of them, different objects, and as many as there
+      -- are where there are too few
+      -- (docs/decisions/what-two-creature-cards-combined-into-one-become.md).
+      let more taken n
+            | n <= 0 = pure []
+            | otherwise = do
+                let left = filter (\x -> Foldable.notElem x taken) legal
+                next <- Game.chooseAmong (\chooser who -> pick chooser who oid) controller left
+                case next of
+                  Nothing -> pure []
+                  Just src -> fmap (src :) (more (src : taken) (n - 1))
+      others <- maybe (pure []) (\src -> more [src] (howMany - 1)) answer
+      let chosen = answer >>= \src -> List.lookup src offered
+          alsoChosen = Maybe.mapMaybe (\src -> List.lookup src offered) others
       applying <- case chosen of
         Nothing -> pure []
         Just src2 -> do
@@ -146,7 +161,7 @@ becomeCopyAs batch candidate asCopy oid = do
           let copier = case AsCopy.recipient asCopy of
                 CopyRecipient.ThisObject -> oid
                 CopyRecipient.ItsHost -> Maybe.fromMaybe oid (Game.hostOf oid g0)
-              stampWith excepted = Replacement.applyCopyExceptions (ReplacementCandidate.source candidate) Nothing (Just (copiedSnapshot copier g0)) excepted (copiedOf src2 (boardOf g0))
+              stampWith excepted = Replacement.applyCopyExceptions (ReplacementCandidate.source candidate) Nothing (Just (copiedSnapshot copier g0)) excepted (Foldable.foldl' (\base src -> Projection.withTotal (copiedOf src (boardOf g0)) base) (copiedOf src2 (boardOf g0)) alsoChosen)
               -- CR 707.3: no stated ending, so the copiable values go onto
               -- the object itself, over any stored row (CR 613.7).
               stampOnto pc g = Game.supersedeStoredCopies (Set.singleton copier) g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setCopy pc (Object.bindings o)}) copier (GameState.objects g)}
@@ -162,7 +177,9 @@ becomeCopyAs batch candidate asCopy oid = do
               holds = Condition.holds (Projection.fullView hypothetical) (Replacement.candidateContext hypothetical framing) hypothetical copier
               applies clause = Foldable.all holds (CopyClause.condition clause)
               held = filter applies clauses
-              stamped = stampWith (foldMap CopyClause.exceptions held)
+          -- CR 614.12a: chosen as it enters, once it is known what is copied.
+          settled <- traverse (Choice.settleChosenColors controller oid) (foldMap CopyClause.exceptions held)
+          let stamped = stampWith settled
           State.modify' $ \g -> case AsCopy.duration asCopy of
             Nothing -> case AsCopy.recipient asCopy of
               CopyRecipient.ThisObject -> stampOnto stamped g

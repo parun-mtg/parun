@@ -595,6 +595,7 @@ historyReads =
 -- included.
 records :: HistoryRead.HistoryRead -> GameEvent.GameEvent -> Bool
 records reading event = case reading of
+  HistoryRead.AbilityUses -> abilityActivated event || abilityTriggered event
   HistoryRead.Activations -> False
   HistoryRead.Attacks -> attackerDeclared event
   HistoryRead.Acts acts -> actedAmong acts event
@@ -742,6 +743,11 @@ sacrificed event = case event of
 tappedToPay :: GameEvent.GameEvent -> Bool
 tappedToPay event = case event of
   GameEvent.TappedToPay {} -> True
+  _ -> False
+
+abilityActivated :: GameEvent.GameEvent -> Bool
+abilityActivated event = case event of
+  GameEvent.AbilityActivated {} -> True
   _ -> False
 
 loyaltyActivated :: GameEvent.GameEvent -> Bool

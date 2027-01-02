@@ -11,6 +11,7 @@ module Parun.LedgerSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event.Caused as Event
@@ -29,6 +30,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CountersPlaced as CountersPlaced
@@ -100,8 +102,8 @@ spec s registry = Spec.describe s "Ledger" $ do
     plains <- S.printingOf s registry "Plains"
     let (land, untapped) = S.addPermanent plains S.alice (S.landsInPlay plains 0)
         before = setTapped land TapState.Tapped untapped
-        after = Event.recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped land S.alice TapCause.OtherTap)) before
-    Spec.assertEqWith s "the idle tap" (Ledger.discrepancies before after) [Discrepancy.MkIdleEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped land S.alice TapCause.OtherTap))]
+        after = Event.recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped land S.alice TapCause.OtherTap (Set.singleton CardType.Land))) before
+    Spec.assertEqWith s "the idle tap" (Ledger.discrepancies before after) [Discrepancy.MkIdleEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped land S.alice TapCause.OtherTap (Set.singleton CardType.Land)))]
   Spec.it s "CR 701.26b: an untap through its funnel, then a tap, is accounted for" $ do
     plains <- S.printingOf s registry "Plains"
     let (land, untapped) = S.addPermanent plains S.alice (S.landsInPlay plains 0)

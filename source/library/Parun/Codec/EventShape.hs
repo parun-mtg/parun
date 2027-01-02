@@ -26,6 +26,7 @@ codec keywordCodec =
       Arm.payload "MovedFrom" Zone.codec EventShape.MovedFrom (\x -> case x of EventShape.MovedFrom y -> Just y; _ -> Nothing),
       Arm.payload "CardArrivedIn" CardArrivedIn.codec EventShape.CardArrivedIn (\x -> case x of EventShape.CardArrivedIn y -> Just y; _ -> Nothing),
       Arm.payload "SpellCast" CastWindow.codec EventShape.SpellCast (\x -> case x of EventShape.SpellCast y -> Just y; _ -> Nothing),
+      Arm.nullary "Played" EventShape.Played,
       Arm.payload "AttackerDeclared" AttackWindow.codec EventShape.AttackerDeclared (\x -> case x of EventShape.AttackerDeclared y -> Just y; _ -> Nothing),
       Arm.nullary "CountersMoved" EventShape.CountersMoved,
       Arm.nullary "Sacrificed" EventShape.Sacrificed,
@@ -43,6 +44,7 @@ tagOf x = case x of
   EventShape.MovedFrom {} -> "MovedFrom"
   EventShape.CardArrivedIn {} -> "CardArrivedIn"
   EventShape.SpellCast {} -> "SpellCast"
+  EventShape.Played -> "Played"
   EventShape.AttackerDeclared {} -> "AttackerDeclared"
   EventShape.CountersMoved -> "CountersMoved"
   EventShape.Sacrificed -> "Sacrificed"

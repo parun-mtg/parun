@@ -1609,7 +1609,7 @@ effect context e = case e of
   Effect.GrantCopyCast {} -> []
   Effect.GrantLookAtExiled {} -> []
   Effect.MakePlotted {} -> []
-  Effect.PromoteToCommander {} -> []
+  Effect.ChangeCommander {} -> []
   Effect.MakeForetold {} -> []
   Effect.MakeWarped {} -> []
   Effect.ForEach f -> Object.regeneratedEach context f

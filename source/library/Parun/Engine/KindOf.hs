@@ -112,6 +112,7 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseSticker {} -> PromptKind.ChooseSticker
   Prompt.ChooseStickerOrNone {} -> PromptKind.ChooseStickerOrNone
   Prompt.ChooseNamePosition {} -> PromptKind.ChooseNamePosition
+  Prompt.ChooseHostAbility {} -> PromptKind.ChooseHostAbility
   Prompt.ChooseCompanion {} -> PromptKind.ChooseCompanion
   Prompt.ChooseFromOutsideTheGame {} -> PromptKind.ChooseFromOutsideTheGame
   Prompt.ChooseRoom {} -> PromptKind.ChooseRoom

@@ -1141,6 +1141,7 @@ designation d = Text.pack $ case d of
   Designation.Renowned -> "becomes renowned"
   Designation.Monstrous -> "becomes monstrous"
   Designation.Suspected -> "becomes suspected"
+  Designation.Soospected -> "becomes soospected"
   Designation.Solved -> "becomes solved"
   Designation.Saddled -> "becomes saddled"
   Designation.Prepared -> "becomes prepared"

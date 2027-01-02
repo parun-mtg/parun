@@ -22,3 +22,9 @@ spec s = Spec.describe s "Parun.Codec.Reach" $ do
       Reach.codec
       Reach.AnyZone
       " \"AnyZone\" "
+  Spec.it s "EvenPhasedOut" $
+    CommonSpec.assertCodec
+      s
+      Reach.codec
+      Reach.EvenPhasedOut
+      " \"EvenPhasedOut\" "

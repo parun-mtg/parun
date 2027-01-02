@@ -3,11 +3,13 @@
 module Parun.Types.CopyException where
 
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
+import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.RetainedCharacteristic as RetainedCharacteristic
@@ -39,6 +41,8 @@ data CopyException count ability
     GainKeywords (Set.Set Keyword.Keyword)
   | -- | CR 707.9b: the copy loses every instance of each of these keywords.
     LoseKeywords (Set.Set Keyword.Keyword)
+  | -- | CR 707.9a / 202.1a: the copy gains this keyword, its cost the copy's own mana cost.
+    GainKeywordAtManaCost CostKeyword.CostKeyword
   | -- | CR 707.9a: the copy gains the triggered or activated ability this effect is written inside.
     --
     -- Read off the resolving object and written whole, this exception included,
@@ -67,10 +71,16 @@ data CopyException count ability
     RemoveSupertypes (Set.Set Supertype.Supertype)
   | -- | CR 707.9b / 201.1: this name replaces every name the copied object has.
     SetName CardName.CardName
+  | -- | CR 707.9b / 201.1: the first letter of each name the copied object has is this one.
+    SetInitial Text.Text
   | -- | CR 707.9b / 306.5a: the copy's printed loyalty is this one.
     SetLoyalty Loyalty.Loyalty
   | -- | CR 707.9b / 105.3: the copy is these colours, instead of its own or in addition to them.
     SetColors ChangeMode.ChangeMode (Set.Set Color.Color)
+  | -- | CR 707.9b / 105.3: SetColors with any number of colours its controller chooses as it enters.
+    --
+    -- Parun.Engine.Event.Copy.becomeCopyAs asks and settles it into SetColors.
+    ChooseColors ChangeMode.ChangeMode
   | -- | CR 707.9b over CR 202.1: the copy has no mana cost (CR 202.3a's value 0).
     NoManaCost
   | -- | CR 707.9a: the copy gains this quoted ability.
