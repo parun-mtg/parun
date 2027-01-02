@@ -49,6 +49,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Production as Production
@@ -771,6 +772,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.LoseGame payload -> Zones.loseGame resolution payload
   Effect.WinGame payload -> Zones.winGame resolution payload
   Effect.ResetCommanderTax payload -> Zones.resetCommanderTax resolution payload
+  Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
   Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload
@@ -812,6 +814,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.BecomeProtector payload -> Objects.becomeProtector (Resolution.controller resolution) (Resolution.legal resolution) payload
   Effect.CounterAndMark payload -> Objects.counterAndMark (Resolution.controller resolution) (Resolution.legal resolution) payload
   Effect.Specialize payload -> Objects.specialize resolution payload
+  Effect.Combine payload -> Objects.combine resolution payload
   Effect.Mentor payload -> Objects.mentor resolution payload
   Effect.Exploit -> Objects.exploit (settleWith runSubgame) resolution
   Effect.GiveGift -> Objects.giveGift (Resolution.controller resolution)
@@ -823,7 +826,8 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.AttachBound payload -> Objects.attachBound resolution payload
   Effect.AttachAll payload -> Objects.attachAll resolution chosen payload
   Effect.Unattach payload -> Objects.unattach resolution chosen payload
-  Effect.ExileHaunting payload -> Objects.exileHaunting (settleWith runSubgame) (Resolution.resolving resolution) (Resolution.legal resolution) payload
+  Effect.Host payload -> Objects.hostAtSource resolution chosen payload
+  Effect.ExileHaunting payload -> Objects.exileHaunting (settleWith runSubgame) resolution payload
   Effect.Counter payload -> Counters.counter (settleWith runSubgame) resolution payload
   Effect.PutCounters payload -> Counters.putCounters resolution chosen payload
   Effect.Divide payload -> Counters.divide resolution payload
@@ -1240,7 +1244,10 @@ rollToVisit runSubgame pid = do
   rolled <- rollOne runSubgame pid 6
   Foldable.for_ rolled $ \result -> do
     visited <- State.gets (Attraction.visited pid result)
-    State.modify' (Event.recordEvent (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing}, VisitRoll.visited = visited}))
+    let settled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing}
+    -- CR 610.4: "until you roll a 3 or less while rolling to visit".
+    State.modify' (MoveDuration.markRolled settled)
+    State.modify' (Event.recordEvent (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = settled, VisitRoll.visited = visited}))
     -- "Whenever you visit an Attraction", one act of each.
     Foldable.for_ visited $ \oid ->
       State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Visit oid Nothing Nothing [] Nothing)))

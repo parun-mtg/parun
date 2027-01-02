@@ -72,6 +72,7 @@ import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
@@ -475,7 +476,7 @@ resolveCardBacked runSubgame oid rest printingId = do
                         Just victim | Event.mergeable oid victim gs1 -> do
                           side <- Game.choose (Prompt.ChooseMutateSide (Decide.deciderFor controller gs1) controller oid victim)
                           Monad.void (Resolve.noteResolved oid (Resolve.spellController obj oid gs1))
-                          merged <- Event.merge oid victim side
+                          merged <- Event.merge Projection.withMergedAbilities (Just PermanentAction.Mutate) oid victim side
                           -- A FENCE: `mergeable` above asked the same two reads off
                           -- the same board, so this never fires.
                           Monad.unless merged entersOrdinarily

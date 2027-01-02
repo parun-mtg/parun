@@ -311,6 +311,7 @@ library
     Parun.Codec.AudienceSpec
     Parun.Codec.AwaitedEvent
     Parun.Codec.AwaitedEventSpec
+    Parun.Codec.AwaitedRoll
     Parun.Codec.Backup
     Parun.Codec.BackupSpec
     Parun.Codec.Ballot
@@ -572,6 +573,8 @@ library
     Parun.Codec.CombatRestrictionSpec
     Parun.Codec.CombatStep
     Parun.Codec.CombatStepSpec
+    Parun.Codec.Combine
+    Parun.Codec.CombineSpec
     Parun.Codec.CommanderColors
     Parun.Codec.CommanderColorsSpec
     Parun.Codec.CommittedCrime
@@ -1845,6 +1848,8 @@ library
     Parun.Codec.RemovalIs
     Parun.Codec.RemovalIsSpec
     Parun.Codec.RemovalSpec
+    Parun.Codec.RemoveCommanderDamage
+    Parun.Codec.RemoveCommanderDamageSpec
     Parun.Codec.RemoveCounters
     Parun.Codec.RemoveCountersAmong
     Parun.Codec.RemoveCountersSpec
@@ -3151,6 +3156,7 @@ library
     Parun.Types.AttackWindow
     Parun.Types.Audience
     Parun.Types.AwaitedEvent
+    Parun.Types.AwaitedRoll
     Parun.Types.Backup
     Parun.Types.Ballot
     Parun.Types.BallotChoice
@@ -3310,6 +3316,7 @@ library
     Parun.Types.CombatPart
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
+    Parun.Types.Combine
     Parun.Types.CommanderColors
     Parun.Types.CommandZoneDecision
     Parun.Types.Commitment
@@ -4131,6 +4138,7 @@ library
     Parun.Types.Removal
     Parun.Types.RemovalCount
     Parun.Types.RemovalIs
+    Parun.Types.RemoveCommanderDamage
     Parun.Types.RemoveCounters
     Parun.Types.RemoveCountersAmong
     Parun.Types.RemoveFromCombat
@@ -4190,6 +4198,7 @@ library
     Parun.Types.RollShift
     Parun.Types.RollTotalsThisTurn
     Parun.Types.RollTrigger
+    Parun.Types.RollWatch
     Parun.Types.RoomHalf
     Parun.Types.RoomIndex
     Parun.Types.Rounding
@@ -4259,6 +4268,7 @@ library
     Parun.Types.Source
     Parun.Types.SourceChoices
     Parun.Types.SourceDealtDamage
+    Parun.Types.SourceLink
     Parun.Types.SourcePlayer
     Parun.Types.SourceQuality
     Parun.Types.SpecialAction

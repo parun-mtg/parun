@@ -44,6 +44,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
@@ -302,14 +303,14 @@ designate :: PlayerId.PlayerId -> CardIdentity.CardIdentity -> GameState.GameSta
 designate pid identity gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.insert identity (Player.commander p)}) pid (GameState.players gs)}
 
--- | CR 903.3: make each card representing this object a commander of the
--- object's owner, beside those the player has (Year-End Review). An attribute of
+-- | CR 903.3: make each card representing this object a commander of its
+-- owner, beside those the player has (Year-End Review). An attribute of
 -- the card, as a deck's own designation is:
 -- docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md.
 promote :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 promote oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
-  Just obj -> Foldable.foldl' (\g (_, identity) -> designate (Object.owner obj) identity g) gs (Ante.cardsOf obj)
+  Just obj -> Foldable.foldl' (\g (owner, (_, identity)) -> designate owner identity g) gs (Ante.ownedCardsOf obj)
 
 -- | CR 903.3: this player has no commander.
 demoteAll :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
@@ -318,6 +319,11 @@ demoteAll pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commander
 -- | CR 903.8: this player has cast no commander from the command zone.
 forgetCasts :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 forgetCasts pid gs = gs {GameState.players = Map.adjust (\p -> p {Player.commanderCasts = Map.empty}) pid (GameState.players gs)}
+
+-- | CR 903.10a: these commanders have dealt this player no combat damage.
+forgetDamage :: Set.Set CardIdentity.CardIdentity -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+forgetDamage identities pid gs =
+  gs {GameState.players = Map.adjust (\p -> p {Player.commanderDamage = Map.withoutKeys (Player.commanderDamage p) identities}) pid (GameState.players gs)}
 
 -- | CR 903.11 / 903.12a: Brawl is one, and otherwise a designated commander
 -- stands in for the variant, `Parun.Engine.Setup.startingLife`'s reason, one
@@ -356,6 +362,18 @@ commanderCardsOf oid gs = do
   -- merged permanent's component that is no card -- a token (CR 111.6) or CR
   -- 731.2's copy of a spell (CR 707.10) -- is never one.
   filter (\(_, identity) -> Maybe.isJust (designatorOf identity gs)) (Ante.cardsOf obj)
+
+-- | CR 903.3 / 608.2h: the commanders this object is, or was as it last existed.
+commandersWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Set.Set CardIdentity.CardIdentity
+commandersWithLastKnown oid gs =
+  Maybe.fromMaybe Set.empty (Game.liveOrLastKnown (const (Set.fromList (fmap snd (commanderCardsOf oid gs)))) LastKnown.commanders oid gs)
+
+-- | CR 408.1 / 903.3: the commanders this player owns in the command zone.
+inCommandZone :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+inCommandZone pid gs =
+  filter
+    (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid && isCommander oid gs)
+    (Set.toList (GameState.command gs))
 
 -- | CR 903.3: whose commander this card is. The player whose deck designated
 -- it, or who owned it as it was promoted, who need not have started the game

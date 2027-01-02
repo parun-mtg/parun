@@ -346,6 +346,8 @@ withoutAnnouncement before entry between closed =
         movedUntil <- mapOf (Links.movedUntil . GameState.links)
         haunting <- mapOf (Links.haunting . GameState.links)
         encoded <- mapOf (Links.encoded . GameState.links)
+        hostedAt <- mapOf (Links.hostedAt . GameState.links)
+        phasedOutWith <- mapOfSets (Links.phasedOutWith . GameState.links)
         exiledWith <- mapOf (Links.exiledWith . GameState.links)
         enteredWith <- mapOfSets (Links.enteredWith . GameState.links)
         counteredWith <- mapOfSets (Links.counteredWith . GameState.links)
@@ -585,6 +587,8 @@ withoutAnnouncement before entry between closed =
                   { Links.movedUntil = movedUntil,
                     Links.haunting = haunting,
                     Links.encoded = encoded,
+                    Links.hostedAt = hostedAt,
+                    Links.phasedOutWith = phasedOutWith,
                     Links.exiledWith = exiledWith,
                     Links.enteredWith = enteredWith,
                     Links.counteredWith = counteredWith,

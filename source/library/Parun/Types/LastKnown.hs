@@ -11,6 +11,7 @@ import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Condition as Condition
@@ -170,10 +171,10 @@ data LastKnown = MkLastKnown
     --
     -- (data/scenarios/goad's Baeloth Barrityl scenario)
     goadedBy :: !(Set.Set PlayerId.PlayerId),
-    -- | CR 903.3 / 608.2h: was it a commander.
+    -- | CR 903.3 / 608.2h: the commanders it was; several for a melded or merged permanent.
     --
     -- (data/scenarios/archenemy's My Champion Stands Supreme scenario)
-    commander :: !Bool,
+    commanders :: !(Set.Set CardIdentity.CardIdentity),
     -- | CR 103.2a: whose starting deck its card was from.
     startingDeckOf :: !(Maybe PlayerId.PlayerId),
     -- | CR 400.7d / 702.82b: what its bindings recorded of costs paid and creatures devoured.

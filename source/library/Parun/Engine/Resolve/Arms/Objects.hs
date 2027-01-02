@@ -33,6 +33,7 @@ import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Merge as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -46,10 +47,12 @@ import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Monarch as Monarch
+import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Replacement as Replacement
@@ -97,6 +100,7 @@ import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
@@ -159,6 +163,7 @@ import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.MonarchTarget as MonarchTarget
+import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
@@ -2067,6 +2072,17 @@ specialize resolution into = do
     Nothing -> Foldable.traverse_ Event.unspecialize named
     Just name -> Game.lookUpCard name >>= Foldable.traverse_ (\form -> Foldable.traverse_ (\oid -> Event.specialize oid form) named)
 
+-- Augment's "combine it with target host". Nothing enters the battlefield, as CR
+-- 731.2b has a merge, and a card that left the zone it was activated from is a
+-- new object (CR 400.7), so there is nothing to combine.
+combine :: Resolution.Resolution -> Combine.Combine -> Game.Type.Game ()
+combine resolution (Combine.MkCombine card host) = do
+  gs <- State.get
+  let named ref = Maybe.listToMaybe (Slots.objectRefObjects resolution gs ref)
+  Foldable.for_ ((,) <$> named card <*> named host) $ \(joining, onto) ->
+    Monad.unless (Set.member joining (GameState.battlefield gs)) $
+      Monad.void (Event.merge Projection.withAugment Nothing joining onto MutateSide.Over)
+
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters
 -- CR 614.16 left to place.
@@ -2220,15 +2236,31 @@ unattach resolution chosen ref = do
   movers <- Common.askingObjects Common.Present Nothing resolution chosen ref
   Event.simultaneously (Foldable.for_ movers Event.detach)
 
-exileHaunting :: Settle.Settle -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ExileHaunting.ExileHaunting -> Game.Type.Game ()
-exileHaunting settle resolving legal (ExileHaunting.MkExileHaunting card slot) =
-  case Slots.legalOne slot legal of
+-- | Host each object named at the source (Immersturm Battlefield); a later
+-- hosting overwrites an earlier one. Nothing ends it but a departure, after which
+-- the row names an object that is gone (CR 400.7): the card's 2024-11-08 ruling.
+hostAtSource :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+hostAtSource resolution chosen ref = do
+  guests <- Common.askingObjects Common.Present Nothing resolution chosen ref
+  State.modify' $ \gs ->
+    let links = GameState.links gs
+        hosted = Foldable.foldl' (\rows oid -> Map.insert oid (Resolution.source resolution) rows) (Links.hostedAt links) guests
+     in gs {GameState.links = links {Links.hostedAt = hosted}}
+
+exileHaunting :: Settle.Settle -> Resolution.Resolution -> ExileHaunting.ExileHaunting -> Game.Type.Game ()
+exileHaunting settle resolution (ExileHaunting.MkExileHaunting card slot duration) = do
+  let resolving = Resolution.resolving resolution
+  before <- State.get
+  -- CR 610.3a: a duration already over moves nothing.
+  case Slots.legalOne slot (Resolution.legal resolution) of
+    _ | Foldable.any (\lasting -> MoveDuration.hasHappened lasting resolution before) duration -> pure ()
     Just recipient -> case Recipient.objectOf recipient of
       Nothing -> pure ()
       Just haunted -> do
         -- The card is read LIVE off the resolving object, never out of
         -- `chosen`: CR 702.55a's "it" is the graveyard incarnation the death
-        -- minted (CR 400.7e), and CR 115.10a makes it no target.
+        -- minted (CR 400.7e), and CR 115.10a makes it no target. An activated
+        -- ability binds its own source only among the slots re-read.
         --
         -- EVERY card the slot holds: a merged or melded creature dies as
         -- several cards (CR 731.3c, 713.8c), each exiled haunting the one
@@ -2241,7 +2273,14 @@ exileHaunting settle resolving legal (ExileHaunting.MkExileHaunting card slot) =
         --
         -- The link names the object the ability TARGETED, so it goes on
         -- matching after that object has stopped being a creature.
-        arrived <- Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) (Maybe.fromMaybe [] cards))
-        Foldable.for_ (Foldable.concatMap Foldable.toList arrived) $ \newId ->
-          State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.haunting = Map.insert newId haunted (Links.haunting (GameState.links g))}})
+        let moving = Maybe.fromMaybe (Slots.objectRefObjects resolution before (ObjectRef.InSlot card)) cards
+        arrived <- Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) moving)
+        Foldable.for_ (zip moving arrived) $ \(oid, news) ->
+          Foldable.for_ news $ \newId -> do
+            State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.haunting = Map.insert newId haunted (Links.haunting (GameState.links g))}})
+            -- CR 610.3: what returns as the haunted creature leaves (Kaya,
+            -- Ghost Haunter).
+            Foldable.for_ duration $ \lasting ->
+              Foldable.for_ (Game.lookupObject oid before) $ \obj ->
+                State.modify' (MoveDuration.watchArrival resolution before lasting (Object.zone obj) newId)
     _ -> pure ()

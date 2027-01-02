@@ -9,9 +9,11 @@ module Parun.Engine.MoveDuration where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.DieResult as DieResult
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
@@ -20,6 +22,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.DieResult as DieResult.Type
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Game as Game.Type
@@ -32,15 +35,18 @@ import qualified Parun.Types.MoveDuration as MoveDuration.Type
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PhasedOut as PhasedOut
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
+import qualified Parun.Types.RollWatch as RollWatch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
+import qualified Parun.Types.VisitRoll as VisitRoll
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 610.3's specified event, as a question about the board.
@@ -63,9 +69,7 @@ hasLeftTheBattlefield oid gs = case Game.lookupObject oid gs of
 watchedObject :: Maybe SlotName.SlotName -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe ObjectId.ObjectId
 watchedObject watched source legal = case watched of
   Nothing -> Just source
-  Just slot -> case Map.lookup slot (Binding.oneBySlot legal) of
-    Just (Recipient.ToObject oid) -> Just oid
-    _ -> Nothing
+  Just slot -> Map.lookup slot (Binding.oneBySlot legal) >>= Recipient.objectOf
 
 -- | CR 610.3a / 610.3b: has this duration's specified event already happened,
 -- so the move it would make is declined?
@@ -98,6 +102,16 @@ hasHappened duration resolution gs = case duration of
       Foldable.any
         (\logged -> LoggedEvent.group logged >= since && isPlaneswalk (if away then Just (Resolution.source resolution) else Nothing) (LoggedEvent.event logged))
         (Turn.eventsThisTurn gs)
+  -- CR 610.4c, looked for the way a crowning is, so never the roll that visited.
+  MoveDuration.Type.UntilDieRolled watched -> case Map.lookup (Resolution.resolving resolution) (TurnRegisters.stackedIn (GameState.turn gs)) of
+    Nothing -> False
+    Just since ->
+      Foldable.any
+        ( \logged -> case LoggedEvent.event logged of
+            GameEvent.RolledToVisit rolled -> LoggedEvent.group logged >= since && DieResult.answers (Game.teams gs) (Resolution.controller resolution) watched (VisitRoll.rolled rolled)
+            _ -> False
+        )
+        (Turn.eventsThisTurn gs)
 
 -- | The watch a move with this duration arms; Nothing only where hasHappened
 -- declines the move. CR 726's watch is armed undischarged whoever holds the crown
@@ -108,6 +122,8 @@ endingOf duration resolution = case duration of
   MoveDuration.Type.UntilAnOpponentBecomesTheMonarch ->
     Just (ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = Resolution.controller resolution, MonarchWatch.due = Nothing})
   MoveDuration.Type.UntilAPlayerPlaneswalks away -> Just (ReturnEnding.Planeswalked (if away then Just (Resolution.source resolution) else Nothing) Nothing)
+  MoveDuration.Type.UntilDieRolled watched ->
+    Just (ReturnEnding.DieRolled RollWatch.MkRollWatch {RollWatch.controller = Resolution.controller resolution, RollWatch.roll = watched, RollWatch.due = Nothing})
 
 -- | CR 901.11; with an object, a planeswalk away from it (CR 901.11b).
 isPlaneswalk :: Maybe ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
@@ -121,11 +137,27 @@ isPlaneswalk left event = case event of
 -- Called ahead of the GameEvent.TurnedUpOffDeck, so a planeswalk between two
 -- settles is not missed.
 markPlaneswalked :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-markPlaneswalked away gs =
-  let group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
-      mark ending = case ending of
-        ReturnEnding.Planeswalked left Nothing | Foldable.all (\plane -> Set.member plane away) left -> ReturnEnding.Planeswalked left (Just group)
+markPlaneswalked away = markEndings $ \group ending -> case ending of
+  ReturnEnding.Planeswalked left Nothing | Foldable.all (\plane -> Set.member plane away) left -> ReturnEnding.Planeswalked left (Just group)
+  _ -> ending
+
+-- | CR 706.2: every "until you roll" watch not yet due that this roll to visit
+-- answers is marked with the event group the roll is recorded in. Called ahead
+-- of the GameEvent.RolledToVisit, as markPlaneswalked is of its event.
+markRolled :: DieResult.Type.DieResult PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+markRolled settled gs =
+  markEndings
+    ( \group ending -> case ending of
+        ReturnEnding.DieRolled watch | Maybe.isNothing (RollWatch.due watch) && DieResult.answers (Game.teams gs) (RollWatch.controller watch) (RollWatch.roll watch) settled -> ReturnEnding.DieRolled watch {RollWatch.due = Just group}
         _ -> ending
+    )
+    gs
+
+-- | `marked`, given the event group the next event is recorded in, over every
+-- CR 610.3 move's ending and CR 610.4 phase-out's.
+markEndings :: (EventGroup.EventGroup -> ReturnEnding.ReturnEnding -> ReturnEnding.ReturnEnding) -> GameState.GameState -> GameState.GameState
+markEndings marked gs =
+  let mark = marked (Bookkeeping.nextEventGroup (GameState.bookkeeping gs))
       markRow row = case row of
         PhasedOut.Until under ending phasesIn -> PhasedOut.Until under (fmap mark ending) phasesIn
         _ -> row
@@ -144,6 +176,24 @@ dueIn ending gs = case ending of
     | otherwise -> Nothing
   ReturnEnding.OpponentCrowned crowned -> fmap Just (MonarchWatch.due crowned)
   ReturnEnding.Planeswalked _ due -> fmap Just due
+  ReturnEnding.DieRolled watch -> fmap Just (RollWatch.due watch)
+
+-- | CR 610.3: register what a move with this duration made arrive as `arrived`
+-- against the event ending it and `from`, the zone it came from. `before` is the
+-- state the source's abilities are read off.
+watchArrival :: Resolution.Resolution -> GameState.GameState -> MoveDuration.Type.MoveDuration -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+watchArrival resolution before lasting from arrived gs = case endingOf lasting resolution of
+  Nothing -> gs
+  Just ending ->
+    let source = Resolution.source resolution
+        watch =
+          ReturnWatch.MkReturnWatch
+            { ReturnWatch.ending = ending,
+              ReturnWatch.zone = from,
+              ReturnWatch.link = EntryLink.MkEntryLink source (Game.readingAcquisition (Resolution.resolving resolution) source before source) (Resolution.resolving resolution),
+              ReturnWatch.putter = Resolution.controller resolution
+            }
+     in gs {GameState.links = (GameState.links gs) {Links.movedUntil = Map.insert arrived watch (Links.movedUntil (GameState.links gs))}}
 
 -- | CR 610.3: perform the second one-shot effect for every "until" whose
 -- specified event has happened. A leaves watch is read off the board; a crowning
@@ -206,7 +256,7 @@ returnDue settle = do
       pure True
 
 -- CR 610.3 / 607.5: what the second one-shot effect puts onto the battlefield is
--- linked to the move's source (Filter.EnteredWithSource). Each batch member gets
+-- linked to the move's source (SourceLink.EnteredWith). Each batch member gets
 -- its own watch's link, which names the resolution that made the move, so each
 -- delayed ability reads only its own creator's returns
 -- (SourceContext.readsEntrant). In data/scenarios/trigger, Lagrella's

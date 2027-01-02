@@ -604,6 +604,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (unearth 1)
       " {\"type\":\"Unearth\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
     Spec.assertBool s (Codec.encode Keyword.codec (unearth 1) /= Codec.encode Keyword.codec (unearth 5)) "the cost is part of the encoding"
+  Spec.it s "Augment carries its cost" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Augment (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
+      " {\"type\":\"Augment\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
   -- CR 702.128a's and CR 702.129a's payloads are a Cost, Unearth's shape.
   Spec.it s "Embalm carries its cost" $ do
     let embalm n = Keyword.Embalm (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])

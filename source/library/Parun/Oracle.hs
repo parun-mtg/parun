@@ -907,7 +907,7 @@ triggered context creature t
         worded : do
           Monad.guard (Text.null worded)
           Trigger.openingWord (Trigger.opening e) <> Trigger.effectWord effect
-      [heading <> Trigger.opening e <> gate <> Text.pack ", " <> (if named' then effect else Prose.decapitalise effect)]
+      [heading <> Trigger.opening e <> gate <> (if Text.null effect then Text.pack "," else Text.pack ", " <> (if named' then effect else Prose.decapitalise effect))]
   | otherwise = []
 
 -- | The text with the first occurrence of the needle replaced: a draw step's

@@ -3870,6 +3870,8 @@ effectIsImpossible asked resolution gs effect =
         Effect.Unattach ref ->
           let named = Slots.objectRefObjects resolution gs ref
            in not (Foldable.null named) && Foldable.all ((== Just Nothing) . fmap Object.attachedTo . flip Game.lookupObject gs) named
+        -- CR 608.2d: nothing to host. No test drives this.
+        Effect.Host ref -> Foldable.null (Slots.objectRefObjects resolution gs ref)
         -- CR 608.2d: nothing named or to choose from that the executing arm
         -- could move: each has changed zones (CR 400.7), can't be exiled
         -- (CR 101.2) or can't enter the battlefield
@@ -3962,6 +3964,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.RemoveCommanderDamage {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals {} -> False
@@ -4166,6 +4169,7 @@ effectIsImpossible asked resolution gs effect =
            in not (Foldable.null named) && Foldable.all (\target -> Foldable.null (if locked then Room.unlockedHalves target gs else Room.lockedHalves target gs)) named
         Effect.CounterAndMark {} -> False
         Effect.Specialize _ -> False
+        Effect.Combine _ -> False
         Effect.BecomeProtector {} -> False
         Effect.Mentor {} -> False
         -- CR 702.110a: no creature it could sacrifice
