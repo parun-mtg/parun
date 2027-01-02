@@ -5333,6 +5333,7 @@ filterReads f = case f of
   -- CR 613.1f.
   Filter.Type.HasKeyword _ -> Set.singleton Keywords
   Filter.Type.HasKeywordFamily _ -> Set.singleton Keywords
+  Filter.Type.HasNamedAbility _ -> Set.singleton Keywords
   Filter.Type.HasEnchant _ -> Set.singleton Keywords
   Filter.Type.HasProtectionFrom _ -> Set.singleton Keywords
   -- The source's measure is declared as the candidate's (Aspect's note);
@@ -5704,6 +5705,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasNameOriginallyPrintedIn _ -> False
   Filter.Type.HasKeyword _ -> False
   Filter.Type.HasKeywordFamily _ -> False
+  Filter.Type.HasNamedAbility _ -> False
   Filter.Type.HasEnchant _ -> False
   Filter.Type.HasProtectionFrom _ -> False
   -- The SOURCE's and a bound object's numbers arrive on the Context.

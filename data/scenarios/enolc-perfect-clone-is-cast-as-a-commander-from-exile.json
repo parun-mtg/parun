@@ -1,0 +1,103 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "command": [
+          {
+            "card": "Rograkh, Son of Rohgahh",
+            "commander": true,
+            "label": "rog"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Reckless Impulse",
+            "label": "impulse"
+          }
+        ],
+        "library": [
+          {
+            "card": "Enolc, Perfect Clone",
+            "label": "enolc"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "manaPool": "RR",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.3: Enolc exiled by Reckless Impulse may be cast from exile as a copy of its owner's commander",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$impulse"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "face": "Rograkh, Son of Rohgahh",
+          "object": "Enolc, Perfect Clone"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Rograkh, Son of Rohgahh"
+          ],
+          "object": "stack 1"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

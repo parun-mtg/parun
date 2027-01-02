@@ -1064,7 +1064,7 @@ placeAll registry zone deck owner placements board = case placements of
       Right (Just card) | Just name <- Placement.face placement, Maybe.isNothing (Engine.Card.faceNamed name card) -> pure (Left (Failure.MkUnknownFace (Placement.card placement) name))
       -- None chosen stands, where a deck list refuses it: the card as made by
       -- its name alone.
-      Right (Just card) | not (Set.null (Placement.options placement)) && not (DeckOption.admits card (Placement.options placement)) -> pure (Left (Failure.MkUnknownOptions (Placement.card placement) (Placement.options placement)))
+      Right (Just card) | not (Set.null (Placement.options placement)) && not (DeckOption.admits (Placement.commander placement) card (Placement.options placement)) -> pure (Left (Failure.MkUnknownOptions (Placement.card placement) (Placement.options placement)))
       Right (Just card) | Just name <- Placement.newName placement, not (Foldable.any DeckOptions.newName (DeckOption.offered card)) -> pure (Left (Failure.MkUnknownOptions (Placement.card placement) (Set.singleton (CardName.unwrap name))))
       Right (Just _) | Maybe.isJust (Placement.exiledWith placement) && zone /= Zone.Exile -> pure (Left (Failure.MkExiledWithOutsideExile (Placement.card placement)))
       Right (Just card) | Just identity <- Placement.printing placement, Maybe.isNothing (printedThere registry card identity) -> pure (Left (Failure.MkUnknownPrinting (Placement.card placement) identity))

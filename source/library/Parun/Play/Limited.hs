@@ -236,8 +236,16 @@ circle colors printing = case Face.circles (EngineCard.combined (Printing.card p
 optioned :: (Printing.Printing -> Rarity.Rarity) -> Printing.Printing -> Printing.Printing
 optioned rarityOf printing = Maybe.fromMaybe printing $ do
   offer <- DeckOption.Engine.offered (Printing.card printing)
-  let needed choice = filter ((== DeckChoice.fewest choice) . Natural.length) (List.subsequences (if DeckChoice.fewest choice == 0 then [] else DeckOption.Engine.optionsOf choice))
+  let needed choice = sized (DeckChoice.fewest choice) (DeckOption.Engine.optionsOf choice)
       written picked = if Foldable.null picked then printing else DeckOption.Engine.choose (Set.fromList (fmap DeckOption.name picked)) printing
       named = if DeckOptions.newName offer then DeckOption.Engine.rename (CardName.MkCardName (Text.pack "Parun's Pick")) else id
-  some <- NonEmpty.nonEmpty (fmap (written . Foldable.concat) (traverse needed (DeckOptions.choices offer)))
+  some <- NonEmpty.nonEmpty (fmap (written . Foldable.concat) (traverse needed (DeckOption.Engine.choicesFor False (Printing.card printing))))
   pure (named (strongest (fst . rated rarityOf) some))
+
+-- | Each way to take this many of some things, in order.
+sized :: Natural.Type.Natural -> [a] -> [[a]]
+sized count things
+  | count == 0 = [[]]
+  | otherwise = do
+      thing : rest <- List.tails things
+      fmap (thing :) (sized (count - 1) rest)

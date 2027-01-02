@@ -102,6 +102,7 @@ import qualified Parun.Codec.OfferNamedCopySpec
 import qualified Parun.Codec.OnePerSpec
 import qualified Parun.Codec.OnsetSpec
 import qualified Parun.Codec.OperandSpec
+import qualified Parun.Codec.OptionListSpec
 import qualified Parun.Codec.OptionalCostSpec
 import qualified Parun.Codec.OptionalDecisionSpec
 import qualified Parun.Codec.OptionalitySpec
@@ -205,6 +206,7 @@ spec s = do
   Parun.Codec.OnePerSpec.spec s
   Parun.Codec.OnsetSpec.spec s
   Parun.Codec.OperandSpec.spec s
+  Parun.Codec.OptionListSpec.spec s
   Parun.Codec.OtherCandidatesSpec.spec s
   Parun.Codec.OptionalCostSpec.spec s
   Parun.Codec.OptionalDecisionSpec.spec s

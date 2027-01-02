@@ -44,6 +44,7 @@ import qualified Parun.Codec.ChangeWordSpec
 import qualified Parun.Codec.ChaosCauseSpec
 import qualified Parun.Codec.ChapterMomentSpec
 import qualified Parun.Codec.CharacteristicColorsSpec
+import qualified Parun.Codec.CharacteristicGuessSpec
 import qualified Parun.Codec.CharacteristicPTSpec
 import qualified Parun.Codec.CheckSpec
 import qualified Parun.Codec.ChoiceDistinctSpec
@@ -122,6 +123,7 @@ import qualified Parun.Codec.ControlTriggerSpec
 import qualified Parun.Codec.ControllerGrantSpec
 import qualified Parun.Codec.ControllerRelationSpec
 import qualified Parun.Codec.ConvokingSpec
+import qualified Parun.Codec.CopiedFromSpec
 import qualified Parun.Codec.CopiesSpec
 import qualified Parun.Codec.CopyChoiceSpec
 import qualified Parun.Codec.CopyClauseSpec
@@ -204,6 +206,7 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
+  Parun.Codec.CharacteristicGuessSpec.spec s
   Parun.Codec.CombatDeclarationSpec.spec s
   Parun.Codec.CombatPartSpec.spec s
   Parun.Codec.CandidateIdSpec.spec s
@@ -303,6 +306,7 @@ spec s = do
   Parun.Codec.ControlSubjectSpec.spec s
   Parun.Codec.ControlTriggerSpec.spec s
   Parun.Codec.ConvokingSpec.spec s
+  Parun.Codec.CopiedFromSpec.spec s
   Parun.Codec.CopiesSpec.spec s
   Parun.Codec.CopyClauseSpec.spec s
   Parun.Codec.CopyExceptionSpec.spec s

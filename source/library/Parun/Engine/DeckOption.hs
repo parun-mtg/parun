@@ -18,6 +18,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.RulesText as RulesText
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
@@ -30,29 +31,34 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.OptionList as OptionList
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Toughness as Toughness
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 
 -- | What a card offers as its deck is built, if anything.
 offered :: Card.Card -> Maybe (DeckOptions.DeckOptions Card.Card)
 offered = Maybe.listToMaybe . Maybe.mapMaybe Face.deckOptions . NonEmpty.toList . Card.faces
 
--- | The options of one choice, each creature type (CR 205.3m) among them where
--- it offers those.
+-- | What a card's player chooses for it, as their commander (CR 903.3) or not.
+choicesFor :: Bool -> Card.Card -> [DeckChoice.DeckChoice Card.Card]
+choicesFor asCommander card = Foldable.concatMap DeckOptions.choices (Monad.mfilter (\offer -> asCommander || not (DeckOptions.commanderOnly offer)) (offered card))
+
+-- | The options of one choice, those of a list the rules give after its own.
 optionsOf :: DeckChoice.DeckChoice Card.Card -> [DeckOption.DeckOption Card.Card]
 optionsOf choice =
-  DeckChoice.options choice <> do
-    Monad.guard (DeckChoice.creatureTypes choice)
-    subtype <- Subtype.everyListed
-    Just word <- [Subtype.creatureTypeWord subtype]
-    -- A word of its own, as a deck list writes an option.
-    pure (plain (Text.replace (Text.singleton ' ') (Text.singleton '-') (Text.toLower word))) {DeckOption.subtypes = Set.singleton subtype}
+  DeckChoice.options choice <> case DeckChoice.every choice of
+    Nothing -> []
+    Just OptionList.CreatureTypes -> do
+      subtype <- Subtype.everyListed
+      Just word <- [Subtype.creatureTypeWord subtype]
+      -- A word of its own, as a deck list writes an option.
+      pure (plain (Text.replace (Text.singleton ' ') (Text.singleton '-') (Text.toLower word))) {DeckOption.subtypes = Set.singleton subtype}
+    Just OptionList.NamedAbilities -> fmap (\(word, key) -> (plain word) {DeckOption.fills = [Filter.HasNamedAbility key]}) RulesText.everyNamed
 
 -- | An option of this name adding nothing.
 plain :: Text.Text -> DeckOption.DeckOption card
@@ -60,7 +66,7 @@ plain name =
   DeckOption.MkDeckOption
     { DeckOption.name = name,
       DeckOption.points = 0,
-      DeckOption.genericMana = 0,
+      DeckOption.mana = ManaCost.MkManaCost [],
       DeckOption.power = 0,
       DeckOption.toughness = 0,
       DeckOption.colorIndicator = Set.empty,
@@ -86,15 +92,14 @@ named names offer = if Set.null names then [] else filter (\option -> Set.member
 chosen :: Printing.Printing -> [DeckOption.DeckOption Card.Card]
 chosen printing = foldMap (named (Printing.options printing)) (offered (Printing.card printing))
 
--- | Whether these are options a player may leave a card's deck-building with.
-admits :: Card.Card -> Set.Set Text.Text -> Bool
-admits card names = case offered card of
-  Nothing -> Set.null names
-  Just offer ->
-    let fits choice =
-          let count = Natural.length (filter (\option -> Set.member (DeckOption.name option) names) (optionsOf choice))
-           in count >= DeckChoice.fewest choice && Foldable.all (count <=) (DeckChoice.atMost choice)
-     in Natural.length (named names offer) == Natural.length names && Foldable.all fits (DeckOptions.choices offer)
+-- | Whether these are options a player may leave a card's deck-building with,
+-- as their commander or not.
+admits :: Bool -> Card.Card -> Set.Set Text.Text -> Bool
+admits asCommander card names =
+  let choices = choicesFor asCommander card
+      pickedFrom choice = Natural.length (filter (\option -> Set.member (DeckOption.name option) names) (optionsOf choice))
+      fits choice = pickedFrom choice >= DeckChoice.fewest choice && Foldable.all (pickedFrom choice <=) (DeckChoice.atMost choice)
+   in Foldable.sum (fmap pickedFrom choices) == Natural.length names && Foldable.all fits choices
 
 -- | A printing of a card nothing was chosen for yet, with these options chosen.
 choose :: Set.Set Text.Text -> Printing.Printing -> Printing.Printing
@@ -144,39 +149,49 @@ refiled written before =
 writeOn :: [DeckOption.DeckOption Card.Card] -> Face.Face Card.Card -> Face.Face Card.Card
 writeOn options face =
   let total f = Foldable.sum (fmap f options)
-      mana = total DeckOption.genericMana + div (total DeckOption.points) 2
+      mana = ManaSymbol.Generic (div (total DeckOption.points) 2) : foldMap (ManaCost.unwrap . DeckOption.mana) options
+      filters = Foldable.concatMap DeckOption.fills options
    in face
-        { Face.manaCost = if mana == 0 then Face.manaCost face else Just (addGeneric mana (Face.manaCost face)),
+        { Face.manaCost = if Foldable.all (== ManaSymbol.Generic 0) mana then Face.manaCost face else Just (addMana mana (Face.manaCost face)),
           Face.typeLine = (Face.typeLine face) {TypeLine.subtypes = TypeLine.subtypes (Face.typeLine face) <> foldMap (Set.toList . DeckOption.subtypes) options},
           Face.power = fmap (Power.MkPower . raise (total DeckOption.power) . Power.unwrap) (Face.power face),
           Face.toughness = fmap (Toughness.MkToughness . raise (total DeckOption.toughness) . Toughness.unwrap) (Face.toughness face),
           Face.colorIndicator = Face.colorIndicator face <> foldMap DeckOption.colorIndicator options,
           Face.keywords = Map.unionsWith (+) (Face.keywords face : fmap DeckOption.keywords options),
           Face.activatedAbilities = Face.activatedAbilities face <> Foldable.concatMap DeckOption.activatedAbilities options,
-          Face.playerAbilities = Face.playerAbilities face <> Foldable.concatMap DeckOption.playerAbilities options,
-          Face.triggeredAbilities = fmap (fillIn (Foldable.concatMap DeckOption.fills options)) (Face.triggeredAbilities face) <> Foldable.concatMap DeckOption.triggeredAbilities options
+          Face.playerAbilities = fmap (filled (Children.playerStaticAbilityChildren (blanks filters))) (Face.playerAbilities face <> Foldable.concatMap DeckOption.playerAbilities options),
+          Face.staticAbilities = fmap (filled (Children.staticAbilityChildren (blanks filters))) (Face.staticAbilities face),
+          Face.triggeredAbilities = fmap (filled (Children.triggeredAbilityChildren (blanks filters))) (Face.triggeredAbilities face <> Foldable.concatMap DeckOption.triggeredAbilities options)
         }
 
--- | A triggered ability with these written into each blank its condition
--- leaves, a Filter.Or of nothing, which matches nothing until then.
-fillIn :: [Filter.Filter Keyword.Keyword] -> TriggeredAbility.TriggeredAbility card ability -> TriggeredAbility.TriggeredAbility card ability
-fillIn filters ability =
-  let fill predicate = case predicate of
-        Filter.Or [] -> Filter.Or filters
-        _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . fill)) predicate)
-   in if Foldable.null filters
-        then ability
-        else ability {TriggeredAbility.condition = Identity.runIdentity (Children.triggerConditionChildren Children.triggerLeaves {Children.triggerFilter = Identity.Identity . fill} (TriggeredAbility.condition ability))}
+-- | An ability with its blanks filled.
+filled :: (ability -> Identity.Identity ability) -> ability -> ability
+filled fillIn = Identity.runIdentity . fillIn
 
--- | A mana cost with this much more generic mana, in the one symbol a printed
--- cost has for it.
-addGeneric :: Natural.Natural -> Maybe ManaCost.ManaCost -> ManaCost.ManaCost
-addGeneric more cost =
-  let symbols = foldMap ManaCost.unwrap cost
+-- | These written into each blank of an ability's children, a Filter.Or of
+-- nothing, which matches nothing until then: of a trigger condition, of what a
+-- static ability affects, and of a player ability's effect.
+blanks :: [Filter.Filter Keyword.Keyword] -> Children.AbilityChildren card ability effect Identity.Identity
+blanks filters =
+  let fill predicate = case predicate of
+        Filter.Or [] -> pure (Filter.Or filters)
+        _ -> Children.filterChildren (Children.descending fill) predicate
+   in Children.abilityLeaves
+        { Children.abilityTrigger = Children.triggerConditionChildren Children.triggerLeaves {Children.triggerFilter = fill},
+          Children.abilityAffected = Children.affectedChildren Children.MkAffectedChildren {Children.affectedObjects = pure, Children.affectedFilter = fill, Children.affectedDuration = pure, Children.affectedOrdinal = pure, Children.affectedAmount = pure},
+          Children.abilityPlayerEffect = Children.playerEffectChildren Children.playerEffectLeaves {Children.playerFilter = fill}
+        }
+
+-- | A mana cost with these symbols added, all its generic mana in the one
+-- symbol a printed cost has for it.
+addMana :: [ManaSymbol.ManaSymbol] -> Maybe ManaCost.ManaCost -> ManaCost.ManaCost
+addMana more cost =
+  let symbols = foldMap ManaCost.unwrap cost <> more
       generic symbol = case symbol of
         ManaSymbol.Generic n -> Just n
         _ -> Nothing
-   in ManaCost.MkManaCost (ManaSymbol.Generic (more + Foldable.sum (Maybe.mapMaybe generic symbols)) : filter (Maybe.isNothing . generic) symbols)
+      total = Foldable.sum (Maybe.mapMaybe generic symbols)
+   in ManaCost.MkManaCost (fmap ManaSymbol.Generic (filter (> 0) [total]) <> filter (Maybe.isNothing . generic) symbols)
 
 -- | A printed number raised by this much.
 raise :: Natural.Natural -> Quantity.Quantity -> Quantity.Quantity

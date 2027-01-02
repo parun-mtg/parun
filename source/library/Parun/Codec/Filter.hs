@@ -130,6 +130,7 @@ codec keywordCodec =
       Arm.payload "NameBeginsWithAny" Common.text Filter.NameBeginsWithAny (\x -> case x of Filter.NameBeginsWithAny y -> Just y; _ -> Nothing),
       Arm.payload "HasKeyword" keywordCodec Filter.HasKeyword (\x -> case x of Filter.HasKeyword y -> Just y; _ -> Nothing),
       Arm.payload "HasKeywordFamily" KeywordFamily.codec Filter.HasKeywordFamily (\x -> case x of Filter.HasKeywordFamily y -> Just y; _ -> Nothing),
+      Arm.payload "HasNamedAbility" Common.text Filter.HasNamedAbility (\x -> case x of Filter.HasNamedAbility y -> Just y; _ -> Nothing),
       Arm.payload "HasEnchant" CardType.codec Filter.HasEnchant (\x -> case x of Filter.HasEnchant y -> Just y; _ -> Nothing),
       Arm.payload "HasProtectionFrom" Color.codec Filter.HasProtectionFrom (\x -> case x of Filter.HasProtectionFrom y -> Just y; _ -> Nothing),
       Arm.payload "Measures" Measures.codec Filter.Measures (\x -> case x of Filter.Measures y -> Just y; _ -> Nothing),
@@ -480,6 +481,7 @@ tagOf x = case x of
   Filter.NameBeginsWithAny {} -> "NameBeginsWithAny"
   Filter.HasKeyword {} -> "HasKeyword"
   Filter.HasKeywordFamily {} -> "HasKeywordFamily"
+  Filter.HasNamedAbility {} -> "HasNamedAbility"
   Filter.HasEnchant {} -> "HasEnchant"
   Filter.HasProtectionFrom {} -> "HasProtectionFrom"
   Filter.Measures {} -> "Measures"

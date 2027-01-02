@@ -953,6 +953,7 @@ deckRuleNames asking x = case x of
   DeckRule.AnyNumberOf matching -> filterNames asking matching
   DeckRule.NoneMatching matching -> filterNames asking matching
   DeckRule.AlsoCommander also -> filterNames asking (AlsoCommander.matching also)
+  DeckRule.CopiesPartner -> mempty
 
 keywordCostRestrictionNames :: (Monoid r) => Asking r -> KeywordCostRestriction.KeywordCostRestriction -> r
 keywordCostRestrictionNames asking = Const.getConst . Children.keywordCostRestrictionChildren (ruleVisitors asking)

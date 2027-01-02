@@ -34,6 +34,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Event
 import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Choice as Event
+import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
@@ -104,6 +105,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Convoking as Convoking
+import qualified Parun.Types.CopiedFrom as CopiedFrom
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
@@ -2397,7 +2399,7 @@ castableSpellsGiven printed effects shared pid gs =
       rowGated = unpermittedRowGated printed ungated pid gs
    in fmap fst (filter (\((oid, name, facing), up) -> castableGiven (if Game.zoneOf oid gs == Just Zone.Battlefield then Nothing else shared) (Just up) pid oid name facing gs) (castProposalReads ungated (\oid -> not (unopened oid || rowGated oid)) pid gs)) <> castableAsCopies effects shared pid gs
 
--- CR 601.3 / 707.2: the casts `pid` may make of a card in hand as another card,
+-- CR 601.3 / 707.2: the casts `pid` may make of a card as another card,
 -- each named for that card, and with the values the card takes on and the name
 -- of the face it is then cast as. That is the card's own name for the other
 -- card's front face, which a stamp leaves as Game.castingFaceOf has it.
@@ -2406,7 +2408,7 @@ castableSpellsGiven printed effects shared pid gs =
 -- same one. `effects` is `pid`'s PlayerEffect.applying list on `gs`.
 castsAsCopy :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map CardName.CardName (CardName.CardName, PC.ProjectedCharacteristics)
 castsAsCopy effects pid oid gs = Map.fromList $ do
-  (original, pc) <- referenceCopies PlayedAs.SpellOfChoice effects pid oid gs
+  (original, pc) <- referenceCopies PlayedAs.SpellOfChoice effects pid oid gs <> gameCopies effects pid oid gs
   face <- castableFacesFor oid (stampedAsCopy pc oid gs)
   let own = fmap Face.name (castableFacesFor oid gs)
       front = fmap (Face.name . Card.frontFace) (Game.cardOf oid gs)
@@ -2419,7 +2421,8 @@ castsAsCopy effects pid oid gs = Map.fromList $ do
 -- the other card's. Beside the card's own casts, the choice being the player's.
 castableAsCopies :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Maybe SharedBoard -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableAsCopies effects shared pid gs = do
-  oid <- Game.zoneMembers Zone.Hand pid gs
+  Monad.guard (Foldable.any (\(_, effect) -> case effect of PlayerEffect.Type.PlayAsCopy permission -> PlayAsCopy.playedAs permission == PlayedAs.SpellOfChoice; _ -> False) effects)
+  oid <- ListUtils.nubOrd (Foldable.concatMap (\zone -> zoneCandidates zone pid gs) castZones)
   (name, (face, pc)) <- Map.toList (castsAsCopy effects pid oid gs)
   let stamped = stampedAsCopy pc oid gs
       up@(MkProposalReads here _ _) = proposalReads pid oid (asProposed oid face Facing.FaceUp stamped)
@@ -3267,12 +3270,27 @@ referenceCopies playedAs effects pid oid gs =
   let known predicate = Map.findWithDefault Map.empty predicate (Bookkeeping.referenceCards (GameState.bookkeeping gs))
    in fmap (\printingId -> Event.outsideSnapshot pid printingId gs) <$> Map.toList (Map.unions (fmap known (playAsCopyFilters playedAs effects pid oid gs)))
 
+-- CR 707.2: the cards in the game `pid`'s play-as-copy permissions admit for
+-- `oid`, each as the copiable values the copy takes, by each name it could be
+-- cast by: its front face's, whichever it shows, and that of a back face that
+-- can be cast itself (CR 712.8b). One that is face down has no name or mana
+-- cost (CR 708.2a), so nothing is cast as it.
+gameCopies :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
+gameCopies effects pid oid gs = do
+  original <- PlayerEffect.copiedInGame effects pid oid gs
+  let showing face = gs {GameState.objects = Map.adjust (\o -> o {Object.face = face}) original (GameState.objects gs)}
+      valuesOf face = Event.copiedSnapshot original (showing face)
+      front = valuesOf Nothing
+      converted = fmap Face.name (Game.cardOf original gs >>= Card.convertedFace)
+      backs = filter (\name -> Just name /= converted && Set.notMember name (PC.names front) && Maybe.isNothing (Game.stampHalfNamed name front)) (fmap Face.name (Game.castableFacesOfId original (showing Nothing)))
+  take 1 (fmap (\name -> (name, front)) (Set.toList (PC.names front))) <> fmap (\name -> (name, valuesOf (Just name))) backs
+
 -- The filter each play-as-copy permission open to `pid` admits reference cards
 -- for `oid` by, the played card's colors (CR 105.2) baked in.
 playAsCopyFilters :: PlayedAs.PlayedAs -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
 playAsCopyFilters playedAs effects pid oid gs =
   let colors = maybe Set.empty Filter.colors (Projection.fullView gs oid)
-   in fmap (\(_, permission) -> Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission)) (PlayerEffect.playAsCopyPermissions playedAs effects pid oid gs)
+   in fmap (\(_, permission) -> Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission)) (filter ((== CopiedFrom.OracleReference) . PlayAsCopy.copiedFrom . snd) (PlayerEffect.playAsCopyPermissions playedAs effects pid oid gs))
 
 -- CR 108.1: ask the interpreter, once per filter, for the reference cards a
 -- play-as-copy permission could make each card in `pid`'s hand a copy of,

@@ -74,7 +74,7 @@ withPool dataRoot label action =
         spires <- S.committedJson dataRoot "cryptic-spires.json"
         piper <- S.committedJson dataRoot "the-prismatic-piper.json"
         spdr <- S.committedJson dataRoot "sp-dr-piloted-by-peni.json"
-        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json", "animus-of-predation.json", "unknown-event-shores.json", "common-curve-filler.json", "built-bear.json", "awoken-nephilim.json", "your-favorite-missing-character.json"]
+        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json", "animus-of-predation.json", "unknown-event-shores.json", "common-curve-filler.json", "built-bear.json", "awoken-nephilim.json", "your-favorite-missing-character.json", "the-faction-dragon.json", "inspirational-antelope.json"]
         S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry >=> action . withData bySlug)
 
 -- Two Bumper Cars printings and a Goblin Piker, as data/printings.json holds
@@ -688,6 +688,24 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
           DeckList.ChoiceMissing 4 (named "Common Curve Filler") DeckList.DeckOptions,
           DeckList.BadAnnotation 5 (Text.pack "options: 3 4"),
           DeckList.BadAnnotation 6 (Text.pack "options: 10")
+        ]
+
+  Spec.it s "a faction is chosen for The Faction Dragon as a commander alone, and a keyword or ability word for every Inspirational Antelope"
+    . withPool dataRoot "named-abilities"
+    $ \registry -> do
+      let list = "Deck\n1 The Faction Dragon\n1 Inspirational Antelope {options: first-strike}\n1 Inspirational Antelope {options: landfall}\n\nCommander\n1 The Faction Dragon {options: temur}\n"
+      deck <- deckOf s "named-abilities" registry list
+      Spec.assertEqWith s "{G}{U}{R}" (fmap stats (Map.keys (Deck.commander deck))) [(Just (fmap (ManaSymbol.OfType . ManaType.Colored) [Color.Green, Color.Blue, Color.Red]), Just 4, Just 3)]
+      problems <- problemsOf s "no-named-abilities" registry "Deck\n1 The Faction Dragon {options: temur}\n1 Inspirational Antelope\n1 Inspirational Antelope {options: destroy}\n\nCommander\n1 The Faction Dragon\n"
+      let named = CardName.MkCardName . Text.pack
+      Spec.assertEqWith
+        s
+        "each line"
+        problems
+        [ DeckList.ChoiceNotMade 2 (named "The Faction Dragon") DeckList.DeckOptions,
+          DeckList.ChoiceMissing 3 (named "Inspirational Antelope") DeckList.DeckOptions,
+          DeckList.BadAnnotation 4 (Text.pack "options: destroy"),
+          DeckList.ChoiceMissing 7 (named "The Faction Dragon") DeckList.DeckOptions
         ]
 
   Spec.it s "a card renamed as its deck was built is listed by its own name, with what was chosen and the name given it"

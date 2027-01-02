@@ -8,55 +8,100 @@
             "fewest": 1,
             "options": [
               {
-                "genericMana": 1,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 1
+                  }
+                ],
                 "name": "1",
                 "power": 1,
                 "toughness": 1
               },
               {
-                "genericMana": 2,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 2
+                  }
+                ],
                 "name": "2",
                 "power": 2,
                 "toughness": 2
               },
               {
-                "genericMana": 3,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 3
+                  }
+                ],
                 "name": "3",
                 "power": 3,
                 "toughness": 3
               },
               {
-                "genericMana": 4,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 4
+                  }
+                ],
                 "name": "4",
                 "power": 4,
                 "toughness": 4
               },
               {
-                "genericMana": 5,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 5
+                  }
+                ],
                 "name": "5",
                 "power": 5,
                 "toughness": 5
               },
               {
-                "genericMana": 6,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 6
+                  }
+                ],
                 "name": "6",
                 "power": 6,
                 "toughness": 6
               },
               {
-                "genericMana": 7,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 7
+                  }
+                ],
                 "name": "7",
                 "power": 7,
                 "toughness": 7
               },
               {
-                "genericMana": 8,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 8
+                  }
+                ],
                 "name": "8",
                 "power": 8,
                 "toughness": 8
               },
               {
-                "genericMana": 9,
+                "mana": [
+                  {
+                    "type": "Generic",
+                    "value": 9
+                  }
+                ],
                 "name": "9",
                 "power": 9,
                 "toughness": 9

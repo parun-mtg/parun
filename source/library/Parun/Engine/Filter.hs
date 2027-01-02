@@ -2644,6 +2644,9 @@ matches context view predicate = case predicate of
     Foldable.any ((== Just f) . Keyword.familyOf) (Map.keys (keywords view))
   -- CR 702.5a: some enchant instance is a bare "Enchant [card type]"
   -- (enchantsBare).
+  -- CR 702.5: namedAbilities leaves enchant out, but a player may name it
+  -- (Inspirational Antelope's ruling of 2019-11-12, "any keyword ability").
+  Filter.HasNamedAbility word -> Set.member word (namedAbilities view) || (word == RulesText.enchant && not (Foldable.null (enchant view)))
   Filter.HasEnchant t -> Foldable.any (enchantsBare t) (enchant view)
   -- CR 702.16a: some protection ability's quality is the colour
   -- (protectsFromColor).
@@ -3623,6 +3626,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
+  Filter.HasNamedAbility _ -> []
   Filter.HasEnchant _ -> []
   Filter.HasProtectionFrom _ -> []
   Filter.ControllerIs _ -> []
@@ -3818,6 +3822,7 @@ statesAQuality predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
   Filter.HasKeywordFamily _ -> True
+  Filter.HasNamedAbility _ -> True
   Filter.HasEnchant _ -> True
   Filter.HasProtectionFrom _ -> True
   Filter.ControllerIs _ -> True
@@ -4035,6 +4040,7 @@ readsSourceValues predicate = case predicate of
   -- reads the context.
   Filter.HasKeyword _ -> False
   Filter.HasKeywordFamily _ -> False
+  Filter.HasNamedAbility _ -> False
   Filter.HasEnchant _ -> False
   Filter.HasProtectionFrom _ -> False
   Filter.ControllerIs _ -> False
@@ -4206,6 +4212,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False
+  Filter.HasNamedAbility {} -> False
   Filter.HasEnchant {} -> False
   Filter.HasProtectionFrom {} -> False
   Filter.ControllerIs {} -> False

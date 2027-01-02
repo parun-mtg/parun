@@ -14,4 +14,5 @@ codec cardCodec =
   Fields.object $
     DeckOptions.MkDeckOptions
       <$> Fields.defaulted "newName" False Common.boolean DeckOptions.newName
+      <*> Fields.defaulted "commanderOnly" False Common.boolean DeckOptions.commanderOnly
       <*> Fields.required "choices" (Common.list (DeckChoice.codec cardCodec)) DeckOptions.choices

@@ -487,6 +487,8 @@ library
     Parun.Codec.ChapterMomentSpec
     Parun.Codec.CharacteristicColors
     Parun.Codec.CharacteristicColorsSpec
+    Parun.Codec.CharacteristicGuess
+    Parun.Codec.CharacteristicGuessSpec
     Parun.Codec.CharacteristicPT
     Parun.Codec.CharacteristicPTSpec
     Parun.Codec.Check
@@ -653,6 +655,8 @@ library
     Parun.Codec.ControlTriggerSpec
     Parun.Codec.Convoking
     Parun.Codec.ConvokingSpec
+    Parun.Codec.CopiedFrom
+    Parun.Codec.CopiedFromSpec
     Parun.Codec.Copies
     Parun.Codec.CopiesSpec
     Parun.Codec.Copyability
@@ -1602,6 +1606,8 @@ library
     Parun.Codec.OptionalDecisionSpec
     Parun.Codec.Optionality
     Parun.Codec.OptionalitySpec
+    Parun.Codec.OptionList
+    Parun.Codec.OptionListSpec
     Parun.Codec.OrElse
     Parun.Codec.OrElseLoop
     Parun.Codec.OrElseLoopSpec
@@ -3400,6 +3406,7 @@ library
     Parun.Types.ChaosCause
     Parun.Types.ChapterMoment
     Parun.Types.CharacteristicColors
+    Parun.Types.CharacteristicGuess
     Parun.Types.CharacteristicPT
     Parun.Types.Check
     Parun.Types.CheckAnswer
@@ -3505,6 +3512,7 @@ library
     Parun.Types.ControlTrigger
     Parun.Types.ControlWindow
     Parun.Types.Convoking
+    Parun.Types.CopiedFrom
     Parun.Types.Copies
     Parun.Types.Copyability
     Parun.Types.CopyChoice
@@ -4111,6 +4119,7 @@ library
     Parun.Types.OptionalCostSource
     Parun.Types.OptionalDecision
     Parun.Types.Optionality
+    Parun.Types.OptionList
     Parun.Types.OrElse
     Parun.Types.OrElseLoop
     Parun.Types.OrTapped

@@ -2,6 +2,7 @@
 
 module Parun.Types.PlayAsCopy where
 
+import qualified Parun.Types.CopiedFrom as CopiedFrom
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PermissionLimit as PermissionLimit
@@ -11,10 +12,15 @@ import qualified Parun.Types.PlayedAs as PlayedAs
 -- The card played is bound at Parun.Engine.Binding.playedLand while
 -- `original`'s filter is read, so Filter.ProducesColorOf names it.
 data PlayAsCopy = MkPlayAsCopy
-  { -- | Which cards may be played this way, as they lie: in hand, unless the player names the copy.
+  { -- | Which cards may be played this way, as they lie: in hand for PlayedAs.LandAtRandom.
     cards :: Filter.Filter Keyword.Keyword,
-    -- | CR 108.1: which cards of the Oracle reference one is chosen among, matched as printed.
+    -- | Which cards one is chosen among, where `copiedFrom` finds them.
     original :: Filter.Filter Keyword.Keyword,
+    -- | Read for PlayedAs.SpellOfChoice alone.
+    --
+    -- Unprinted: another way of playing a card as one in the game, which
+    -- Parun.Codec.PlayAsCopy refuses.
+    copiedFrom :: CopiedFrom.CopiedFrom,
     -- | Whether the card is played as a land or cast, and who picks the card it copies.
     playedAs :: PlayedAs.PlayedAs,
     -- | CR 601.3: how often. Read for PlayedAs.SpellNamed and PlayedAs.CardNamed alone.

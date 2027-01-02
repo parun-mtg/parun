@@ -77,6 +77,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.CopiedFrom as CopiedFrom
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
@@ -420,10 +421,14 @@ printedRows gs =
       -- CR 113.6b: a card whose ability states the library, only while it is the
       -- top one (the chittering-illuminator-* scenarios). Its controller is its
       -- owner (CR 108.4a).
-      stating = Projection.statingPrintings KnownPrintings.playersStating gs Zone.Library
-      statesLibrary oid = Foldable.any (Projection.mayStateZone stating) (Game.lookupObject oid gs)
-      onLibrary = if Set.null stating then [] else filter statesLibrary (Maybe.mapMaybe (\pid -> Game.topOf Zone.Library pid gs) (Game.stillPlaying gs))
-   in Foldable.concatMap fromPermanent (onBattlefield <> inCommand <> onStack <> onLibrary)
+      onLibrary = stated Zone.Library (Maybe.mapMaybe (\pid -> Game.topOf Zone.Library pid gs) (Game.stillPlaying gs))
+      -- CR 113.6b: a card whose ability states another zone, for its owner too
+      -- (the enolc-perfect-clone-* scenarios).
+      elsewhere = Foldable.concatMap (\zone -> stated zone (Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) (Game.stillPlaying gs))) [Zone.Hand, Zone.Graveyard, Zone.Exile]
+      stated zone among =
+        let stating = Projection.statingPrintings KnownPrintings.playersStating gs zone
+         in if Set.null stating then [] else filter (\oid -> Foldable.any (Projection.mayStateZone stating) (Game.lookupObject oid gs)) among
+   in Foldable.concatMap fromPermanent (onBattlefield <> inCommand <> onStack <> onLibrary <> elsewhere)
         <> (if Projection.grantsPlayerAbilityAnywhere gs then Foldable.concatMap grantedFrom onBattlefield else [])
 
 -- CR 113.6 / 113.6p: whether an ability stating no zone functions on this
@@ -2909,18 +2914,26 @@ mayForetellDuringAnyTurn pid gs = Foldable.any ((== PlayerEffect.MayForetellDuri
 
 -- CR 305.1 / 601.3 / 707.2: the permissions to play a card as a copy, as a land
 -- (Dakkon Blackblade Avatar) or a spell (Form of the Mulldrifter) by `playedAs`,
--- under which `pid` may play `oid` from their own hand, the card matched as
--- the hand shows it from each permission's source, which is named with it.
+-- under which `pid` may play `oid`, a land from their own hand alone, the card
+-- matched as it lies from each permission's source, which is named with it.
 -- Unprinted: a stored row of one, with no object to name; none is offered.
 -- `effects` is `pid`'s `applying` list on `gs`.
 playAsCopyPermissions :: PlayedAs.PlayedAs -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, PlayAsCopy.PlayAsCopy)]
 playAsCopyPermissions playedAs effects pid oid gs
-  | Foldable.notElem oid (Game.zoneMembers Zone.Hand pid gs) = []
+  | playedAs == PlayedAs.LandAtRandom && Foldable.notElem oid (Game.zoneMembers Zone.Hand pid gs) = []
   | otherwise = do
       (source, PlayerEffect.PlayAsCopy permission) <- effects
       Monad.guard (PlayAsCopy.playedAs permission == playedAs && matchesObjectFrom source (PlayAsCopy.cards permission) oid gs)
       Just src <- [RowSource.object source]
       pure (src, permission)
+
+-- CR 109.1 / 707.2: the objects in the game playAsCopyPermissions' cast
+-- permissions let `pid` cast `oid` as a copy of, wherever they are.
+copiedInGame :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
+copiedInGame effects pid oid gs = do
+  row@(source, PlayerEffect.PlayAsCopy permission) <- effects
+  Monad.guard (PlayAsCopy.copiedFrom permission == CopiedFrom.TheGame && not (Foldable.null (playAsCopyPermissions (PlayAsCopy.playedAs permission) [row] pid oid gs)))
+  filter (\x -> matchesObjectFrom source (PlayAsCopy.original permission) x gs) (Map.keys (GameState.objects gs))
 
 -- CR 201.4 / 601.3: the permissions to play a card as another `pid` names
 -- (Richard Garfield, Ph.D.; Fourth Stage of Magic Design) with a use left, each
