@@ -20,3 +20,5 @@ spec s = Spec.describe s "Parun.Codec.CopyDomain" $ do
     CommonSpec.assertCodec s CopyDomain.codec (CopyDomain.InPile ExiledPile.CraftMaterials) " {\"type\":\"InPile\",\"value\":{\"type\":\"CraftMaterials\"}} "
   Spec.it s "InSlot (Mystic Reflection)" $
     CommonSpec.assertCodec s CopyDomain.codec (CopyDomain.InSlot (SlotName.MkSlotName (Text.pack "target"))) " {\"type\":\"InSlot\",\"value\":\"target\"} "
+  Spec.it s "FlipHalf (Curse of the Fire Penguin)" $
+    CommonSpec.assertCodec s CopyDomain.codec CopyDomain.FlipHalf " {\"type\":\"FlipHalf\"} "

@@ -119,7 +119,6 @@ section 6 says what is out of scope and why.
 | Cramped Bunker | ULST, UST | Impossible | A physical act or object |  |
 | Creature Guy | UNH | Impossible | What a player says, does, knows or is |  |
 | Crux of Mirrodin | UNK | Not yet | The sets a card was first printed in | #16705 |
-| Curse of the Fire Penguin // Curse of the Fire Penguin Creature | UNH | Not yet | An Aura that flips and gives its lower half to the creature it enchants, which then returns the card as it dies | #16682 |
 | D00-DL, Caricaturist | UNF | Impossible | A physical act or object |  |
 | Dance of Flame | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Dance of Panic | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -294,7 +293,6 @@ section 6 says what is out of scope and why.
 | Marchesa's Surprise Party | MB2 | Not yet | A secret mission, chosen before the game, revealed as its condition is met, the card then turned face down | #16691 |
 | Mark Ritual | UNK | Impossible | A physical act or object (a signature on the card) |  |
 | Maro's Gone Nuts | CMB1, CMB2 | Not yet | Every effect that doubles quadruples | #16678 |
-| Mary O'Kill | ULST, UST | Not yet | A permanent and a card in hand switched in place, status, counters and attachments kept | #16689 |
 | Massacre Totem | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Masterful Ninja | ULST, UST | Impossible | One card in two zones |  |
 | May of the Machine | UNK | Impossible | The players' surroundings or belongings (today's date) |  |

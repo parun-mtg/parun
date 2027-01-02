@@ -15,7 +15,8 @@ codec =
     tagOf
     [ Arm.payload "InZone" Zone.codec CopyDomain.InZone (\x -> case x of CopyDomain.InZone y -> Just y; _ -> Nothing),
       Arm.payload "InPile" ExiledPile.codec CopyDomain.InPile (\x -> case x of CopyDomain.InPile y -> Just y; _ -> Nothing),
-      Arm.payload "InSlot" SlotName.codec CopyDomain.InSlot (\x -> case x of CopyDomain.InSlot y -> Just y; _ -> Nothing)
+      Arm.payload "InSlot" SlotName.codec CopyDomain.InSlot (\x -> case x of CopyDomain.InSlot y -> Just y; _ -> Nothing),
+      Arm.nullary "FlipHalf" CopyDomain.FlipHalf
     ]
 
 tagOf :: CopyDomain.CopyDomain -> String
@@ -23,3 +24,4 @@ tagOf x = case x of
   CopyDomain.InZone {} -> "InZone"
   CopyDomain.InPile {} -> "InPile"
   CopyDomain.InSlot {} -> "InSlot"
+  CopyDomain.FlipHalf -> "FlipHalf"

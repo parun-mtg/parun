@@ -2597,6 +2597,7 @@ library
     Parun.Engine.Event.Specialize
     Parun.Engine.Event.Status
     Parun.Engine.Event.Step
+    Parun.Engine.Event.Switch
     Parun.Engine.Event.Trigger
     Parun.Engine.Exile
     Parun.Engine.Expiry

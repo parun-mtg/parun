@@ -1466,7 +1466,7 @@ effectChildren c effect = case effect of
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) ->
     fmap Effect.ExchangeValues (ExchangeValues.MkExchangeValues <$> exchangedValueChildren c one <*> exchangedValueChildren c other <*> onDuration c duration)
   Effect.ExchangeZones (ExchangeZones.MkExchangeZones who zones) -> fmap Effect.ExchangeZones (ExchangeZones.MkExchangeZones <$> onPlayer c who <*> exchangedZonesChildren c zones)
-  Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> fmap Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones <$> onObjectRef c one <*> onObjectRef c other)
+  Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other inPlace) -> fmap Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones <$> onObjectRef c one <*> onObjectRef c other <*> pure inPlace)
   Effect.SetOwner (SetOwner.MkSetOwner who ref) -> fmap Effect.SetOwner (SetOwner.MkSetOwner <$> onPlayer c who <*> onObjectRef c ref)
   Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership one other) -> fmap Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership <$> onObjectRef c one <*> onObjectRef c other)
   Effect.SetLifeTotal x -> fmap Effect.SetLifeTotal (playerQuantityChildren c x)
@@ -4897,6 +4897,7 @@ asCopyChildren c (AsCopy.MkAsCopy eligible count amount clauses tapped whenYouDo
   let copyDomainChildren domain = case domain of
         CopyDomain.InZone _ -> pure domain
         CopyDomain.InPile _ -> pure domain
+        CopyDomain.FlipHalf -> pure domain
         CopyDomain.InSlot name -> CopyDomain.InSlot <$> copySlot c name
    in AsCopy.MkAsCopy
         <$> copyFilter c eligible

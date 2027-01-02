@@ -104,6 +104,7 @@ becomeCopyAs batch candidate asCopy oid = do
             CopyDomain.InZone _ -> Prompt.ChooseCardFromAmong
             CopyDomain.InPile _ -> Prompt.ChooseCardFromAmong
             CopyDomain.InSlot _ -> Prompt.ChooseCardFromAmong
+            CopyDomain.FlipHalf -> Prompt.ChooseCardFromAmong
           -- CR 608.2h: a slot's object may have left since the resolution named
           -- it, and is copied as it last existed (Mystic Reflection's
           -- 2021-02-05 ruling). Every other domain's object is there by
@@ -112,6 +113,9 @@ becomeCopyAs batch candidate asCopy oid = do
             CopyDomain.InSlot _ -> copiedSnapshotWithLastKnown
             CopyDomain.InZone _ -> copiedSnapshot
             CopyDomain.InPile _ -> copiedSnapshot
+            -- CR 710.1c: with the card's color and mana cost:
+            -- docs/decisions/what-the-fire-penguin-makes-of-a-creature.md.
+            CopyDomain.FlipHalf -> \src g -> Replacement.halfNaming src (copiedAlone (Projection.copiableCharacteristicsFlipped src g))
       answer <-
         if not (AsCopy.optional asCopy)
           then -- A printed "choose" (Metamorphic Alteration) offers no

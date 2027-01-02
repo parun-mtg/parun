@@ -1727,6 +1727,7 @@ asCopyReads asCopy =
         CopyDomain.InSlot slot -> [Filter.Type.IsBound slot]
         CopyDomain.InZone _ -> []
         CopyDomain.InPile _ -> []
+        CopyDomain.FlipHalf -> []
    in (AsCopy.eligible asCopy : domain, AsCopy.count asCopy : Maybe.maybeToList (AsCopy.amount asCopy) <> foldMap clause (AsCopy.clauses asCopy))
 
 -- Every Quantity a Condition holds. A Quantity carries card text on two axes,
