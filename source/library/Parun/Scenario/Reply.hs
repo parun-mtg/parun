@@ -421,6 +421,7 @@ shapeOf prompt = case prompt of
   Prompt.Rethrow {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.RerollDice {} -> setOf natural
   Prompt.AdjustDieRoll {} -> maybeOf (pairOf natural (named [RollAdjustment.Increase, RollAdjustment.Decrease]))
+  Prompt.SwapDieRoll {} -> maybeOf (pairOf natural natural)
   Prompt.ChooseRollModifier {} -> natural
   Prompt.CallCoin {} -> viaCodec Codec.CoinFace.codec
   Prompt.ChooseCoinResult {} -> viaCodec Codec.CoinFace.codec
@@ -463,6 +464,8 @@ shapeOf prompt = case prompt of
   Prompt.ChooseReadAheadChapter {} -> natural
   Prompt.ChooseDamageSource {} -> object
   Prompt.ChooseDelayedTriggerEvent {} -> natural
+  Prompt.ChooseTurnEffect {} -> natural
+  Prompt.ChooseTriggeredAbility {} -> natural
   Prompt.ChooseCardInGraveyard {} -> object
   Prompt.ChooseCardInHand {} -> object
   Prompt.ChooseCardFromAmong {} -> object
@@ -471,6 +474,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseSticker {} -> stickerRef
   Prompt.ChooseStickerOrNone {} -> maybeOf stickerRef
   Prompt.ChooseNamePosition {} -> natural
+  Prompt.ChooseHostAbility {} -> natural
   Prompt.ChooseCompanion {} -> maybeOf (viaCodec Codec.OutsideCard.codec)
   Prompt.ChooseFromOutsideTheGame {} -> list (viaCodec Codec.OutsideCard.codec)
   Prompt.ChooseRoom {} -> wrapped RoomIndex.MkRoomIndex RoomIndex.unwrap

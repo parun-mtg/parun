@@ -36,6 +36,7 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.CounterKinds as CounterKinds
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
@@ -359,6 +360,7 @@ import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.ThrownBeside as ThrownBeside
+import qualified Parun.Types.ThrownDie as ThrownDie
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
@@ -1328,6 +1330,7 @@ askingObjects offered forKind resolution chosen ref =
         ObjectRef.EachCardInYourHand -> swept
         ObjectRef.EachCardInHiddenZone _ -> swept
         ObjectRef.EachCard _ -> swept
+        ObjectRef.EachCommander _ -> swept
         ObjectRef.EachAnywhere _ -> swept
         ObjectRef.EachCardInExiledPile _ -> swept
         ObjectRef.EachCardEncodedOnSource _ -> swept
@@ -1659,6 +1662,7 @@ objectRefRecipients resolution gs ref =
         ObjectRef.EachCardInYourHand -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCardInHiddenZone _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCard _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
+        ObjectRef.EachCommander _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachAnywhere _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCardInExiledPile _ -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
         ObjectRef.EachCardEncodedOnSource {} -> fmap Recipient.ToObject (Slots.objectRefObjects resolution gs ref)
@@ -2137,7 +2141,7 @@ referredToSources :: GameState.GameState -> [ObjectId.ObjectId]
 referredToSources gs =
   foldMap (\oid -> foldMap referentsOfObject (Game.lookupObject oid gs)) (Game.allStacks gs)
     <> foldMap (\row -> ActiveReplacement.source row : (referentsOfReplacement (ActiveReplacement.effect row) <> foldMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (ActiveReplacement.slots row))) (StoredEffects.replacements (GameState.stored gs))
-    <> foldMap (\entry -> DelayedTrigger.source entry : referentsOfBindings (DelayedTrigger.bindings entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
+    <> foldMap (\entry -> DelayedTrigger.source entry : Binding.referents (DelayedTrigger.bindings entry)) (StoredEffects.delayedTriggers (GameState.stored gs))
     -- CR 106.6a's spend triggers wait on the unspent units that carry them.
     <> foldMap (Maybe.mapMaybe (fmap SpendTrigger.source . ManaUnit.spendTrigger) . Mana.Type.unwrap) (GameState.manaPool gs)
 
@@ -2202,7 +2206,7 @@ damageRewriteRecipients rewrite = case rewrite of
 
 -- What one object on the stack refers to (CR 113.7).
 referentsOfObject :: Object.Object -> [ObjectId.ObjectId]
-referentsOfObject obj = sourceObjectOf (Object.source obj) <> referentsOfBindings (Object.bindings obj)
+referentsOfObject obj = sourceObjectOf (Object.source obj) <> Binding.referents (Object.bindings obj)
 
 -- The object a Source names (CR 113.7), with no wildcard: a future arm that
 -- names an object must answer here. The card-shaped arms ARE the object rather
@@ -2219,33 +2223,6 @@ sourceObjectOf src = case src of
   Source.OfSpellCopy _ -> []
   Source.OfCardCopy _ -> []
   Source.OfInherentTrigger _ -> []
-
--- Every object a binding environment names: every target a slot holds
--- (CR 601.2c) and every member of a group a clause defines without targeting it
--- (CR 115.10a).
---
--- FOUR SLOTS ARE DROPPED, by NAME rather than by comparing ids:
---
---  - Binding.thisAbility holds the ability's OWN id (CR 602.2a, 603.3).
---    Counting it would undo CR 609.7a's second class, which stops short of an
---    ability (Parun.ReplacementSpec).
---  - Binding.announcedTargets repeats the targets the target slots already name.
---  - Binding.collectedEvidence records whether evidence was collected, all CR
---    701.59c's linked text asks
---    (cr-609-7a-the-evidence-the-inspector-collected-is-not-a-source-it-refers-to).
---  - Binding.sacrificedBeside is what another effect's added cost sacrificed,
---    which that effect's text names and this object's does not; a foraged Food
---    (docs/decisions/whether-forage-refers-to-the-food-it-sacrificed.md); and
---    what "sacrifice this" took, which `sourceObjectOf` already names
---    (data/scenarios/cost/cr-609-7a-*-is-not-a-source-*).
---
--- The other paid-cost slots stay, whether or not the effect reads them again:
--- the cost's own words refer to the object it paid with, and the ability on the
--- stack carries that text.
-referentsOfBindings :: Map.Map SlotName.SlotName Binding.Type.Binding -> [ObjectId.ObjectId]
-referentsOfBindings bindings =
-  let named = Map.withoutKeys bindings (Set.fromList [Binding.thisAbility, Binding.collectedEvidence, Binding.announcedTargets, Binding.sacrificedBeside])
-   in foldMap Set.toList (Binding.slotObjects named)
 
 -- CR 608.2h for an entry rider's counts: the card writes a Quantity per counter
 -- kind (CR 122.6, 107.3), and the funnel takes numbers settled here, once.
@@ -3555,6 +3532,21 @@ settlingThisAbility resolving gs armed =
 conjuredName :: Card.Type.Card -> CardName.CardName
 conjuredName card = Face.name (NonEmpty.head (Card.Type.faces card))
 
+-- CR 107.2: does this clause tell its players to sacrifice no permanents at
+-- all, a number they can always manage? One naming no player asks nobody, and is
+-- not done.
+asksForNone :: Resolution.Resolution -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+asksForNone resolution gs clause =
+  let viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      none effect = case effect of
+        Effect.PlayerSacrifices edict ->
+          let victims = playersWho viewOf context gs (PlayerSacrifices.who edict) (Slots.playerRefPlayers resolution gs (PlayerSacrifices.players edict))
+              asked victim = evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) victim (PlayerSacrifices.quantity edict)
+           in not (Foldable.null victims) && Foldable.all (Foldable.any (<= 0) . asked) victims
+        _ -> False
+   in not (Foldable.null (Clause.effects clause)) && Foldable.all none (Clause.effects clause)
+
 -- CR 608.2d: can this clause's instructions not be carried out AT ALL on this
 -- board, so that it is no option to offer?
 --
@@ -4041,7 +4033,9 @@ effectIsImpossible asked resolution gs effect =
         -- other counts always are. A player the slot names counts too
         -- (CR 122.1;
         -- etched-slith-removes-the-chosen-kind-of-counter-from-an-opponent).
-        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which _) -> case count of
+        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which _ removers) -> case count of
+          -- Unprinted: several players' removal as an option of its own.
+          _ | Maybe.isJust removers -> False
           RemovalCount.Exactly quantity -> case Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) quantity of
             Just n | n > 0 -> toInteger (Foldable.sum (fmap Foldable.sum (removableAmong gs which (Slots.objectRefObjects resolution gs fromRef))) + Foldable.sum (fmap Foldable.sum (removableFromPlayers gs (Resolution.legal resolution) which fromRef))) < n
             _ -> False
@@ -4052,13 +4046,13 @@ effectIsImpossible asked resolution gs effect =
         -- nothing, as a phased-out self does (CR 702.26b), leaves no pair; a
         -- chooser's ref answers nothing here for another reason
         -- (objectRefObjects) and stays open.
-        Effect.MoveCounters (MoveCounters.MkMoveCounters fromRef kinds _ toRef) ->
+        Effect.MoveCounters (MoveCounters.MkMoveCounters fromRef kinds _ becoming toRef) ->
           let named = Slots.objectRefObjects resolution gs
               pairs = do
                 from <- named fromRef
                 to <- named toRef
                 pure (from, to)
-              crosses (from, to) = movablePair gs from to && kindsCanCross gs from to kinds
+              crosses (from, to) = movablePair gs from to && kindsCanCross gs from to becoming kinds
               emptySlot ref = case ref of
                 ObjectRef.InSlot _ -> Foldable.null (named ref)
                 _ -> False
@@ -4102,6 +4096,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Untap ref -> noneNamed (\oid -> isIn TapState.Tapped oid && not (UntapRestriction.cantBecomeUntapped oid gs)) ref
         Effect.Detain {} -> False
         Effect.Goad {} -> False
+        Effect.TriggerAbilityOf {} -> False
         Effect.ChooseSides {} -> False
         Effect.Pair {} -> False
         Effect.DoesNotUntapNext {} -> False
@@ -4246,7 +4241,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Reassemble {} -> False
         -- The 2018-01-19 rulings: the CRANK! counter moves, Contraption or none.
         Effect.Crank -> False
-        -- CR 701.31a: only the planar controller of a Planechase game planeswalks.
+        -- CR 701.31a: only the planar controller planeswalks.
         Effect.Planeswalk _ -> not (Planechase.canPlaneswalk (Resolution.controller resolution) gs)
         Effect.ChaosEnsues {} -> False
         Effect.RollPlanarDie -> False
@@ -4262,6 +4257,7 @@ effectIsImpossible asked resolution gs effect =
         -- CR 701.36b: populating with no creature token is a legal no-op.
         Effect.Populate _ -> False
         Effect.TimeTravel -> False
+        Effect.HoldTurnEffect -> False
         -- CR 701.70a states no precondition.
         Effect.Recruit -> False
         Effect.Discover {} -> False
@@ -4326,7 +4322,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.GrantCopyCast {} -> False
         Effect.GrantLookAtExiled {} -> False
         Effect.MakePlotted {} -> False
-        Effect.PromoteToCommander {} -> False
+        Effect.ChangeCommander {} -> False
         Effect.MakeForetold {} -> False
         Effect.MakeWarped {} -> False
         Effect.ForEach {} -> False
@@ -4382,17 +4378,30 @@ countersHad viewOf resolving legal gs fromSlot kind =
         Nothing -> foldMap had (Slots.legalOne fromSlot legal >>= Recipient.objectOf)
 
 -- The kinds on the first object that can cross: present and removable, and not
--- refused by the second (CR 122.5's second and third impossibilities).
-movableCounters :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
-movableCounters gs from to =
+-- refused by the second (CR 122.5's second and third impossibilities), as
+-- itself or as every kind it could become.
+movableCounters :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
+movableCounters gs from to becoming =
   Map.filterWithKey
-    (\kind _ -> not (CounterRestriction.prohibited CounterAct.Put to kind gs))
+    (\kind _ -> not (Foldable.null (landingKinds gs to becoming kind)))
     (CounterRestriction.removable gs from)
 
+-- CR 122.5: the kinds a moved counter of this kind can land on the object as:
+-- its own, or where the move changes it, each kind the object refers to, else
+-- the one named. None it can't be given (CR 101.2).
+landingKinds :: GameState.GameState -> ObjectId.ObjectId -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> CounterKind.CounterKind Keyword.Type.Keyword -> [CounterKind.CounterKind Keyword.Type.Keyword]
+landingKinds gs to becoming kind =
+  let kinds = case becoming of
+        Nothing -> [kind]
+        Just otherwise_ -> case Set.toList (CounterKinds.referredTo (Projection.project to gs)) of
+          [] -> [otherwise_]
+          referred -> referred
+   in filter (\landing -> not (CounterRestriction.prohibited CounterAct.Put to landing gs)) kinds
+
 -- Whether any kind the MovedKinds arm would move is among movableCounters.
-kindsCanCross :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> MovedKinds.MovedKinds -> Bool
-kindsCanCross gs from to kinds =
-  let onFrom = movableCounters gs from to
+kindsCanCross :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> MovedKinds.MovedKinds -> Bool
+kindsCanCross gs from to becoming kinds =
+  let onFrom = movableCounters gs from to becoming
    in case kinds of
         MovedKinds.Named wanted _ -> Map.member wanted onFrom
         MovedKinds.EveryOfKind wanted -> Map.member wanted onFrom
@@ -4640,7 +4649,7 @@ storeOn acquisition target sides results gs =
 
 -- | CR 706.1's roll, as the log records it once throwDice's results are
 -- settled.
-recordRoll :: PlayerId.PlayerId -> Natural.Type.Natural -> [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])] -> [Natural.Type.Natural] -> Game.Type.Game ()
+recordRoll :: PlayerId.PlayerId -> Natural.Type.Natural -> [ThrownDie.ThrownDie] -> [Natural.Type.Natural] -> Game.Type.Game ()
 recordRoll controller sides throwers results = do
   State.modify' (Event.recordEvent (rolledDice controller results))
   -- CR 706.2's final number, one entry per die the instruction kept, after
@@ -4651,7 +4660,7 @@ recordRoll controller sides throwers results = do
   -- resolute-veggiesaur-counts-a-rerolled-die-once). Beside it the natural
   -- result of the die's first roll, under the player who threw it
   -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
-  Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
+  Foldable.for_ (zip throwers results) $ \(ThrownDie.MkThrownDie thrower naturals _, result) -> do
     nth <- State.gets (Game.nextDie thrower)
     let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth}
     State.modify' (Event.recordEvent (GameEvent.DieResultSettled settled))
@@ -5617,7 +5626,7 @@ observeAction settle resolving = do
   let observe = do
         -- CR 611.2b: BEFORE the samples below, so the control an ended duration
         -- handed back is observed.
-        swept <- Expiry.sweepConditional resolving
+        swept <- Expiry.sweepConditional PlayerEffect.settling resolving
         State.modify' (WaitingPeriod.sample resolving)
         -- CR 702.145c/d/f/g: "any time", so a daybound permanent the next
         -- action removes has made it day; then CR 701.27i's effects

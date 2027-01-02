@@ -185,8 +185,8 @@ sundry =
       -- One of them, of your choice, which has one.
       any_ = Grammar.partial (Just . ObjectRef.EachMatching) (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Syntax.Cost.articled Noun.Permanent)
    in Grammar.embed
-        (\(n, r) -> Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = n, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = WhichCounters.OfAnyKind, RemoveCountersAmong.tally = Nothing})
-        (\e -> case e of Effect.RemoveCountersAmong r -> Just (RemoveCountersAmong.count r, RemoveCountersAmong.from r); _ -> Nothing)
+        (\(n, r) -> Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = n, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = WhichCounters.OfAnyKind, RemoveCountersAmong.tally = Nothing, RemoveCountersAmong.removers = Nothing})
+        (\e -> case e of Effect.RemoveCountersAmong r | Maybe.isNothing (RemoveCountersAmong.removers r) -> Just (RemoveCountersAmong.count r, RemoveCountersAmong.from r); _ -> Nothing)
         (Grammar.before "remove " (Grammar.both (Grammar.after many " from ") (Grammar.choice [Reference.object, any_, among, Reference.inSlot Reference.targetPermanentOrOpponent])))
 
 -- | "Among creatures you control", "among all permanents".
@@ -199,17 +199,17 @@ clearing :: Grammar Effect
 clearing =
   let limited =
         Grammar.partial
-          (\((n, k), r) -> Just (Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.UpTo n, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = k, RemoveCountersAmong.tally = Nothing}))
-          (\e -> case e of Effect.RemoveCountersAmong r | RemovalCount.UpTo n <- RemoveCountersAmong.count r, Maybe.isNothing (RemoveCountersAmong.tally r) -> Just ((n, RemoveCountersAmong.kind r), RemoveCountersAmong.from r); _ -> Nothing)
+          (\((n, k), r) -> Just (Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.UpTo n, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = k, RemoveCountersAmong.tally = Nothing, RemoveCountersAmong.removers = Nothing}))
+          (\e -> case e of Effect.RemoveCountersAmong r | RemovalCount.UpTo n <- RemoveCountersAmong.count r, Maybe.isNothing (RemoveCountersAmong.tally r), Maybe.isNothing (RemoveCountersAmong.removers r) -> Just ((n, RemoveCountersAmong.kind r), RemoveCountersAmong.from r); _ -> Nothing)
           (Grammar.before "remove up to " (Grammar.both (Grammar.after (Grammar.both (Grammar.after (Grammar.choice [Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> Just n; _ -> Nothing) Number.several, Number.x]) " ") kind) " from ") (Grammar.choice [Reference.object, among])))
       kind = Grammar.choice [Grammar.exactly "counters" WhichCounters.OfAnyKind, Grammar.embed WhichCounters.OfKind (\k -> case k of WhichCounters.OfKind c -> Just c; WhichCounters.OfAnyKind -> Nothing) (Grammar.after CounterWord.counterKind " counters")]
       held slot c = (if slot == Target.selfSlot then id else Count.against slot) (Quantity.ObjectCounters c)
       make (k, r) = case k of
         WhichCounters.OfKind c | ObjectRef.InSlot slot <- r -> Effect.RemoveCounters RemoveCounters.MkRemoveCounters {RemoveCounters.kind = c, RemoveCounters.quantity = held slot c, RemoveCounters.ref = r, RemoveCounters.tally = Nothing}
-        _ -> Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.All, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = k, RemoveCountersAmong.tally = Nothing}
+        _ -> Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.All, RemoveCountersAmong.from = r, RemoveCountersAmong.kind = k, RemoveCountersAmong.tally = Nothing, RemoveCountersAmong.removers = Nothing}
       match e = case e of
         Effect.RemoveCounters r -> Just (WhichCounters.OfKind (RemoveCounters.kind r), RemoveCounters.ref r)
-        Effect.RemoveCountersAmong r -> Just (RemoveCountersAmong.kind r, RemoveCountersAmong.from r)
+        Effect.RemoveCountersAmong r | Maybe.isNothing (RemoveCountersAmong.removers r) -> Just (RemoveCountersAmong.kind r, RemoveCountersAmong.from r)
         _ -> Nothing
       -- "Those counters", of which an "if" asked how many there are.
       named s =
@@ -247,8 +247,8 @@ moving =
         ObjectRef.EachMatching f -> ObjectRef.EachMatching (Noun.conjunction (filter (\g -> Foldable.notElem g (besides to)) (Noun.conjuncts f)))
         _ -> from
    in Grammar.embed
-        (\(k, (a, b)) -> Effect.MoveCounters MoveCounters.MkMoveCounters {MoveCounters.from = apart b a, MoveCounters.kinds = k, MoveCounters.slot = Nothing, MoveCounters.to = b})
-        (\e -> case e of Effect.MoveCounters m | Maybe.isNothing (MoveCounters.slot m) -> Just (MoveCounters.kinds m, (together (MoveCounters.to m) (MoveCounters.from m), MoveCounters.to m)); _ -> Nothing)
+        (\(k, (a, b)) -> Effect.MoveCounters MoveCounters.MkMoveCounters {MoveCounters.from = apart b a, MoveCounters.kinds = k, MoveCounters.slot = Nothing, MoveCounters.becoming = Nothing, MoveCounters.to = b})
+        (\e -> case e of Effect.MoveCounters m | Maybe.isNothing (MoveCounters.slot m), Maybe.isNothing (MoveCounters.becoming m) -> Just (MoveCounters.kinds m, (together (MoveCounters.to m) (MoveCounters.from m), MoveCounters.to m)); _ -> Nothing)
         (Grammar.before "move " (Grammar.both (Grammar.after kinds " from ") (Grammar.both (Grammar.after holders " onto ") (Grammar.choice [Reference.bearer, Scope.rarely (Reference.every "" Oracle.Filter.Plural)]))))
 
 -- | "Put its counters on target creature you control", "put ~'s counters on that

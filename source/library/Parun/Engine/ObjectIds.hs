@@ -102,6 +102,7 @@ response f answer = case answer of
   Response.ChoseRethrow _ -> pure answer
   Response.ChoseRerolledDice _ -> pure answer
   Response.ChoseRollAdjustment _ -> pure answer
+  Response.ChoseRollSwap _ -> pure answer
   Response.ChoseRollModifier _ -> pure answer
   Response.ChoseDefender _ -> pure answer
   Response.ChoseManaSource x -> fmap Response.ChoseManaSource (traverse f x)
@@ -130,6 +131,8 @@ response f answer = case answer of
   Response.ChoseReadAheadChapter _ -> pure answer
   Response.ChoseDamageSource x -> fmap Response.ChoseDamageSource (f x)
   Response.ChoseDelayedTriggerEvent _ -> pure answer
+  Response.ChoseTurnEffect _ -> pure answer
+  Response.ChoseTriggeredAbility _ -> pure answer
   Response.ChoseDieResult _ -> pure answer
   Response.ChoseStoredRerolls _ -> pure answer
   Response.ChoseMovedCounter _ -> pure answer
@@ -154,6 +157,7 @@ response f answer = case answer of
   Response.ChoseSticker _ -> pure answer
   Response.ChoseStickerOrNone _ -> pure answer
   Response.ChoseNamePosition _ -> pure answer
+  Response.ChoseHostAbility _ -> pure answer
   Response.ChoseCompanion x -> fmap Response.ChoseCompanion (traverse (outsideCard f) x)
   Response.SelectedStickerSheetAtRandom _ -> pure answer
   Response.ChoseFromOutsideTheGame x -> fmap Response.ChoseFromOutsideTheGame (traverse (outsideCard f) x)

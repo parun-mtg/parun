@@ -52,7 +52,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseOfferedCastSpell _ _ offers -> Foldable.elem chosen offers
   Prompt.RollDie sides -> 1 <= chosen && chosen <= sides
   Prompt.RandomNumber low high -> low <= chosen && chosen <= high
-  Prompt.ChooseMixedCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
+  Prompt.ChooseMixedCounterRemoval _ _ _ _ _ bearers _ -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.ChoosePlayerCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.ChooseWordSwap _ _ _ _ families newWord -> TextWord.swappable families newWord chosen
   Prompt.RandomFirstPlayer players -> Foldable.elem chosen players
@@ -87,6 +87,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseSticker _ _ _ offered -> Foldable.elem chosen offered
   Prompt.ChooseStickerOrNone _ _ _ offered -> Foldable.all (\y -> Foldable.elem y offered) chosen
   Prompt.ChooseNamePosition _ _ _ positions -> Foldable.elem chosen positions
+  Prompt.ChooseHostAbility _ _ _ places -> Foldable.elem chosen places
   Prompt.ChooseTurnMarker _ _ markers -> Foldable.elem chosen markers
   Prompt.ProposeShortcut _ _ passes -> case chosen of
     Nothing -> True
@@ -174,6 +175,8 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseReplacement _ _ entries -> indexInto entries chosen
   Prompt.ChooseEntryOption _ _ _ options -> indexInto options chosen
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (NonEmpty.toList events) chosen
+  Prompt.ChooseTurnEffect _ _ _ effects -> indexInto (NonEmpty.toList effects) chosen
+  Prompt.ChooseTriggeredAbility _ _ _ entries -> indexInto (NonEmpty.toList entries) chosen
   Prompt.ChooseRollModifier _ _ modifiers -> indexInto (NonEmpty.toList modifiers) chosen
   -- A permutation of the indices of what is ordered (Parun.Engine.Game.permute).
   Prompt.OrderTriggers _ _ entries -> permutationOf entries chosen
@@ -242,6 +245,8 @@ withinOffer prompt chosen = case prompt of
   Prompt.NameToken _ _ _ letters _ -> Maybe.isJust (MadeUpName.accepted letters chosen)
   -- CR 706.2b: one of the dice shown, moved a way the modifier offers.
   Prompt.AdjustDieRoll _ _ results _ ways _ -> Foldable.all (\(index, way) -> indexInto (Foldable.toList results) index && Foldable.elem way ways) chosen
+  -- CR 706.2: one of the dice shown, and one of the numbers.
+  Prompt.SwapDieRoll _ _ _ results numbers -> Foldable.all (\(index, which) -> indexInto (Foldable.toList results) index && indexInto (Foldable.toList numbers) which) chosen
   -- A distribution rather than a pick from a list, judged whole by the engine.
   Prompt.AllocateDamage {} -> True
   Prompt.ArrangeGraveyardCards {} -> True

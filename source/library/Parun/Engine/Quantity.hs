@@ -520,6 +520,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             let isBoon entry = case DelayedTrigger.kind entry of
                   DelayedKind.Boon _ -> True
                   DelayedKind.Ordinary -> False
+                  DelayedKind.Forced -> False
                 held entry = isBoon entry && Foldable.elem (DelayedTrigger.controller entry) pids
              in Just (toInteger (Foldable.length (Seq.filter held (StoredEffects.delayedTriggers (GameState.stored gs)))))
         -- CR 732.1: the neither-state (Nothing) answers 0.
@@ -1062,7 +1063,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- log is cleared at every turn handoff, and LIVE for CR 611.3a. An
         -- ABSENT player answers 0 rather than Nothing.
         Quantity.Recorded record ref -> case playersOf ref of
-          Just [pid] -> Just (maybe 0 (recordOf record) (Map.lookup pid (GameState.players gs)))
+          Just [pid] -> Just (maybe 0 (recordOf record pid gs) (Map.lookup pid (GameState.players gs)))
           _ -> Nothing
         -- CR 309.7 asked of ONE dungeon.
         Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon ref name) -> case playersOf ref of
@@ -1127,6 +1128,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- (Projection.withCastBoard frames it). An object never cast, a spell
         -- copy included, answers 0 (Draconic Roar's ruling of 2015-02-25).
         Quantity.AsCast inner -> Filter.asCast context inner
+        -- CR 400.7 / 608.2h: the card before the move out of that zone, by its
+        -- last known information. A permanent's spell is seen through (CR
+        -- 400.7d): a plotted card is one on the way from exile.
+        Quantity.AsLastIn zone inner ->
+          let wasIn view = case Filter.beforeMoveView view of
+                Just before
+                  | Filter.zone before == Just zone -> Just before
+                  | Filter.zone before == Just Zone.Stack -> wasIn before
+                _ -> Nothing
+              reading before = evaluateAgainst viewOf context gs announcedOn (Filter.identity before) (Just before) inner
+           in mView >>= maybe (Just 0) reading . wasIn
         -- CR 601.2a / 400.3: was the object this evaluation is aimed at cast,
         -- by a player `caster` names, out of a copy of the zone `from` names,
         -- if it names one?
@@ -1516,15 +1528,16 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.LostTheGame -> ref
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 
--- | The game-long tally a Quantity.Recorded names, off one player. Commander
+-- | The fact a Quantity.Recorded names, off one player. Commander
 -- casts sum every commander's (Commander's Insignia's ruling for a partner
 -- pair); a cast in progress is not among them, Cast recording it only after CR
 -- 601.2f has priced it. The tax is {2} for each cast of the commander cast the
 -- most (CR 903.8), whatever was paid instead
 -- (docs/decisions/what-commander-tax-a-commander-paid-for-another-way-has.md).
-recordOf :: PlayerRecord.PlayerRecord -> Player.Player -> Integer
-recordOf record p = toInteger $ case record of
+recordOf :: PlayerRecord.PlayerRecord -> PlayerId.PlayerId -> GameState.GameState -> Player.Player -> Integer
+recordOf record pid gs p = toInteger $ case record of
   PlayerRecord.DungeonsCompleted -> Player.completedDungeons p
+  PlayerRecord.Commanders -> Natural.length (Commander.commanderIdentitiesOf pid gs)
   PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
   PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Player.commanderCasts p)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
@@ -1706,6 +1719,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.AgainstLastCardExiledWith _ -> False
   -- A compound: the fence above.
   Quantity.AsCast _ -> False
+  Quantity.AsLastIn _ _ -> False
 
 -- CR 202.3. A land normally has no mana cost (CR 202.1b), so its mana value is 0
 -- (CR 202.3a); Glade of the Pump Spells' ruling gives it 3 for the one it has.
@@ -1820,6 +1834,7 @@ tallied viewOf context tally pid gs =
         TurnTally.DiceRolled Nothing -> toInteger (Game.doneThisTurn Game.dieRoller gs pid)
         TurnTally.DiceRolled (Just (comparison, number)) -> toInteger (Game.doneThisTurn (Game.rollerOf (\n -> Filter.compares comparison (toInteger n) (toInteger number))) gs pid)
         TurnTally.AttractionsVisited -> toInteger (Set.size (Game.visitedThisTurn gs pid))
+        TurnTally.PermanentsTapped excluding -> toInteger (Game.doneThisTurn (Game.tapperOf excluding) gs pid)
         -- CR 702.15e: simultaneous lifelink gains are events of their own.
         TurnTally.LifeGains -> toInteger (Game.doneThisTurn (fmap fst . Game.lifeChangeOf LifeDirection.Gained) gs pid)
         TurnTally.CountersLost kind -> toInteger (Foldable.sum (Maybe.mapMaybe (countersLostBy kind pid . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))

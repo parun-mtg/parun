@@ -5,6 +5,7 @@
 -- always makes one deck.
 module Parun.Play.Limited where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -19,6 +20,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Engine.Conspiracy as Conspiracy
+import qualified Parun.Engine.DeckOption as DeckOption.Engine
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.RuleFamily as RuleFamily
@@ -32,6 +34,8 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DeckOption as DeckOption
+import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Format as Format
@@ -100,7 +104,7 @@ rarityIn registry printing = Maybe.fromMaybe Rarity.MkSpecial (Printing.identity
 -- is its sideboard.
 build :: (Printing.Printing -> Rarity.Rarity) -> Map.Map Color.Color Printing.Printing -> Map.Map Printing.Printing Natural.Type.Natural -> Deck.Deck
 build rarityOf plenty pooled =
-  let (conspiring, held) = Map.partitionWithKey (\printing _ -> conspires (Printing.card printing)) pooled
+  let (conspiring, held) = Map.partitionWithKey (\printing _ -> conspires (Printing.card printing)) (Map.mapKeysWith (+) (optioned rarityOf) pooled)
       ordered = ranked rarityOf (Map.filterWithKey (\printing _ -> not (isConspiracy (Printing.card printing))) held)
       castable colors = filter (Foldable.any (const True) . CardColors.castableFaces colors . Printing.card . snd) ordered
       best n cards = (Foldable.sum (fmap fst (take n cards)), Foldable.length cards)
@@ -219,7 +223,18 @@ split count wanted =
 tally :: [Printing.Printing] -> Map.Map Printing.Printing Natural.Type.Natural
 tally = Map.fromListWith (+) . fmap (\printing -> (printing, 1))
 
--- | A printing with a deck's two colours circled if its card says to circle two
--- (CR 207.5).
+-- | A printing with as many of a deck's two colours circled as its card says to
+-- circle (CR 207.5).
 circle :: Set.Set Color.Color -> Printing.Printing -> Printing.Printing
-circle colors printing = if Face.circlesTwo (EngineCard.combined (Printing.card printing)) then printing {Printing.circled = colors} else printing
+circle colors printing = case Face.circles (EngineCard.combined (Printing.card printing)) of
+  0 -> printing
+  count -> printing {Printing.circled = Set.take (Natural.toIntSaturating count) colors}
+
+-- | A printing with the option chosen that rates it best, the first of equals,
+-- if its card needs one; a card that needs none is left as printed.
+optioned :: (Printing.Printing -> Rarity.Rarity) -> Printing.Printing -> Printing.Printing
+optioned rarityOf printing = Maybe.fromMaybe printing $ do
+  offer <- DeckOption.Engine.offered (Printing.card printing)
+  Monad.guard (DeckOptions.exactlyOne offer)
+  written <- NonEmpty.nonEmpty (fmap (\option -> DeckOption.Engine.choose (Set.singleton (DeckOption.name option)) printing) (DeckOptions.options offer))
+  pure (strongest (fst . rated rarityOf) written)

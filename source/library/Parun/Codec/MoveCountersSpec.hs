@@ -31,6 +31,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
           { MoveCounters.from = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")),
             MoveCounters.kinds = MovedKinds.Chosen (Quantity.Literal 1),
             MoveCounters.slot = Nothing,
+            MoveCounters.becoming = Nothing,
             MoveCounters.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))
           }
       )
@@ -44,6 +45,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
           { MoveCounters.from = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")),
             MoveCounters.kinds = MovedKinds.Named CounterKind.PlusOnePlusOne (Quantity.Literal 1),
             MoveCounters.slot = Nothing,
+            MoveCounters.becoming = Nothing,
             MoveCounters.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
           }
       )
@@ -59,6 +61,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
           { MoveCounters.from = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "from")),
             MoveCounters.kinds = MovedKinds.Every,
             MoveCounters.slot = Nothing,
+            MoveCounters.becoming = Nothing,
             MoveCounters.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "to"))
           }
       )
@@ -84,6 +87,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
                     )
                 ),
             MoveCounters.slot = Just (SlotName.MkSlotName (Text.pack "moved")),
+            MoveCounters.becoming = Nothing,
             MoveCounters.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "creature"))
           }
       )
@@ -102,6 +106,7 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
           { MoveCounters.from = ObjectRef.EachMatching (Filter.HasCardType CardType.Creature),
             MoveCounters.kinds = MovedKinds.EveryOfKind CounterKind.PlusOnePlusOne,
             MoveCounters.slot = Nothing,
+            MoveCounters.becoming = Nothing,
             MoveCounters.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))
           }
       )
@@ -118,7 +123,22 @@ spec s = Spec.describe s "Parun.Codec.MoveCounters" $ do
           { MoveCounters.from = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")),
             MoveCounters.kinds = MovedKinds.AnyNumberOfKind CounterKind.PlusOnePlusOne,
             MoveCounters.slot = Nothing,
+            MoveCounters.becoming = Nothing,
             MoveCounters.to = ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not Filter.IsSource])
           }
       )
       " {\"from\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":{\"type\":\"AnyNumberOfKind\",\"value\":{\"type\":\"PlusOnePlusOne\"}},\"to\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Creature\"},{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}]}}} "
+  -- CR 122.5: Giant Fan's moved counter, which changes kind as it lands.
+  Spec.it s "MkMoveCounters, a counter that becomes another kind" $
+    CommonSpec.assertCodec
+      s
+      MoveCounters.codec
+      ( MoveCounters.MkMoveCounters
+          { MoveCounters.from = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "from")),
+            MoveCounters.kinds = MovedKinds.Chosen (Quantity.Literal 1),
+            MoveCounters.slot = Nothing,
+            MoveCounters.becoming = Just CounterKind.PlusOnePlusOne,
+            MoveCounters.to = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "to"))
+          }
+      )
+      " {\"from\":{\"type\":\"InSlot\",\"value\":\"from\"},\"becoming\":{\"type\":\"PlusOnePlusOne\"},\"to\":{\"type\":\"InSlot\",\"value\":\"to\"}} "

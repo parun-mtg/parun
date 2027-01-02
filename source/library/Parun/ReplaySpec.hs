@@ -126,6 +126,7 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
@@ -1371,6 +1372,12 @@ combatReplaySpec s =
           Spec.assertEqWith s "shifting the second die down round trips" (Replay.decode p (Replay.encode p (Just (1, RollAdjustment.Decrease)))) (Just (Just (1, RollAdjustment.Decrease)))
           Spec.assertEqWith s "so does declining" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
           Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) Nothing
+        -- CR 706.2: which die a number went on, and which number, is a decision.
+        Spec.it s "SwapDieRoll round-trips through the transcript" $ do
+          let p = Prompt.SwapDieRoll decider S.alice (ObjectId.MkObjectId 7) (5 :| [2]) ((Just Measure.BasePower, 3) :| [(Just Measure.BaseToughness, 4)])
+          Spec.assertEqWith s "the second number on the first die round trips" (Replay.decode p (Replay.encode p (Just (0, 1)))) (Just (Just (0, 1)))
+          Spec.assertEqWith s "so does declining" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
+          Spec.assertEqWith s "a short transcript declines" (Replay.defaultAnswer p) Nothing
         -- CR 706.2b: which dice one payment rerolled is a decision.
         Spec.it s "RerollDice round-trips through the transcript" $ do
           let p = Prompt.RerollDice decider S.alice (ThrowResult.DieCameUp 3 :| [ThrowResult.DieCameUp 2]) Nothing
@@ -1489,6 +1496,11 @@ combatReplaySpec s =
           let p = Prompt.ChooseNamePosition decider S.bob (ObjectId.MkObjectId 7) (0 :| [1, 2])
           Spec.assertEqWith s "choosing the last round trips" (Replay.decode p (Replay.encode p 2)) (Just 2)
           Spec.assertEqWith s "a short transcript puts it first" (Replay.defaultAnswer p) 0
+        -- Augment: which host ability goes is a decision.
+        Spec.it s "ChooseHostAbility round-trips through the transcript" $ do
+          let p = Prompt.ChooseHostAbility decider S.bob (ObjectId.MkObjectId 7) (1 :| [2])
+          Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 2)) (Just 2)
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer p) 1
         -- CR 103.2b: whether a player revealed a companion before the game began,
         -- and which, is a decision, so it has to survive a transcript like any
         -- other.
@@ -1715,6 +1727,13 @@ combatReplaySpec s =
                   (GameEvent.LifeGained (LifeChange.MkLifeChange S.alice 4 True Nothing Nothing) :| [GameEvent.LifeGained (LifeChange.MkLifeChange S.bob 4 True Nothing Nothing)])
           Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 1)) (Just 1)
           Spec.assertEqWith s "choosing the first round trips" (Replay.decode p (Replay.encode p 0)) (Just 0)
+        Spec.it s "ChooseTurnEffect and ChooseTriggeredAbility round-trip, each apart from the other" $ do
+          let effects = Prompt.ChooseTurnEffect decider S.alice oid (StatedEffect.of_ oid :| [StatedEffect.of_ (ObjectId.MkObjectId 8)])
+              abilities = Prompt.ChooseTriggeredAbility decider S.alice oid (fmap (TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid)) (Monarch.crownSteal Crown.Monarch :| [Monarch.endStepReward Crown.Monarch]))
+          Spec.assertEqWith s "the second effect" (Replay.decode effects (Replay.encode effects 1)) (Just 1)
+          Spec.assertEqWith s "the second ability" (Replay.decode abilities (Replay.encode abilities 1)) (Just 1)
+          Spec.assertEqWith s "an effect is no ability" (Replay.decode abilities (Replay.encode effects 1)) Nothing
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer effects, Replay.defaultAnswer abilities) (0, 0)
         Spec.it s "a chosen simultaneous occurrence does not decode as a read-ahead chapter" $ do
           -- Discriminating: fails if ChooseDelayedTriggerEvent reuses another
           -- Natural-shaped response rather than getting its own. The two index
@@ -1929,7 +1948,7 @@ combatReplaySpec s =
               b = ObjectId.MkObjectId 13
               vigilance = CounterKind.Keyword Keyword.Vigilance
               offered = Map.fromList [(a, Map.fromList [(CounterKind.PlusOnePlusOne, 2 :: Natural.Natural), (vigilance, 1)]), (b, Map.singleton CounterKind.PlusOnePlusOne 1)]
-              p = Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 3 offered
+              p = Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 3 offered Seq.empty
               division = Map.fromList [(a, Map.singleton vigilance 1), (b, Map.singleton CounterKind.PlusOnePlusOne (1 :: Natural.Natural))]
           Spec.assertEqWith s "a division by kind round trips" (Replay.decode p (Replay.encode p division)) (Just division)
           -- Discriminating: fails if the mixed prompt shares a one-kind response.

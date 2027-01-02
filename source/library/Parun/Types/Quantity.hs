@@ -62,6 +62,7 @@ import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.VotesReceived as VotesReceived
+import qualified Parun.Types.Zone as Zone
 
 -- | A number that may not be a literal number.
 --
@@ -268,7 +269,7 @@ data Quantity
     PhasesBegunThisTurn PhaseSelector.PhaseSelector
   | -- | CR 100.6a \/ 730.1a: how many subgames have begun this match, one in progress included.
     SubgamesThisMatch
-  | -- | CR 309.7 / 903.8 / 701.54c: that player's game-long tally the record names.
+  | -- | CR 309.7 / 903.3 / 903.8 / 701.54c: the number of that player's the record names.
     Recorded PlayerRecord.PlayerRecord PlayerRef.PlayerRef
   | -- | CR 903.4 / 702.124c: how many of those colours are in their commanders' combined identity.
     CommanderColors CommanderColors.CommanderColors
@@ -302,4 +303,8 @@ data Quantity
     ControllerGranted ControllerGrant.ControllerGrant
   | -- | CR 601.2i: the inner quantity as the spell became cast (CR 400.7d); 0 if it never was.
     AsCast Quantity
+  | -- | CR 400.7 / 608.2h: the inner quantity of the card it was in that zone, before it moved; else 0.
+    --
+    -- Seen through the spell a permanent was (CR 400.7d), no further back.
+    AsLastIn Zone.Zone Quantity
   deriving (Eq, Ord, Show)

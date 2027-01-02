@@ -669,8 +669,10 @@ orderNote kind offer = case Text.unpack kind of
 -- (Parun.Scenario.PromptOffer.indexing): a cast as actionName names it, an
 -- entering shape as PromptOffer.shapeName does, an event as the log tells it, an
 -- object stating something as sourcedName names it, a roll modifier as
--- modifierName does, a die adjustment by its way, die and amount, an unwitnessed
--- event (null) as unseen, and anything else as an option is named.
+-- modifierName does, a die adjustment by its way, die and amount, a number put
+-- in place of a die's result by both, an unwitnessed event (null) as unseen, a
+-- stored effect by its source and what it applies to, and anything else as an
+-- option is named.
 entryName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 entryName naming view entry
   | Maybe.isJust (Protocol.field "action" entry) = actionName (Just naming) view entry
@@ -678,12 +680,20 @@ entryName naming view entry
   | Just way <- Protocol.field "adjustment" entry >>= textOf,
     Just result <- Protocol.field "result" entry =
       way <> Text.pack " the die showing " <> landedName result <> foldMap (\amount -> Text.pack (" by " <> show amount)) (Protocol.field "amount" entry >>= Protocol.naturalOf)
+  | Just number <- Protocol.field "number" entry,
+    Just result <- Protocol.field "result" entry =
+      case Protocol.field "of" entry >>= decoded Codec.Measure.codec of
+        Just measure -> Text.pack "Exchange the die showing " <> landedName result <> Text.pack " with " <> Text.concat (take 1 (Oracle.Target.measure measure)) <> Text.pack " " <> landedName number
+        Nothing -> Text.pack "Use the stored " <> landedName number <> Text.pack " for the die showing " <> landedName result
   | Just measure <- Protocol.field "measure" entry >>= decoded Codec.Measure.codec =
       Text.concat (take 1 (Oracle.Target.measure measure)) <> foldMap (\amount -> Text.pack (" (" <> show amount <> ")")) (Protocol.field "amount" entry >>= Protocol.naturalOf)
   | Just shape <- decoded (Codec.EntryOption.codec (Codec.GrantedAbility.codec Codec.Card.codec)) entry =
       PromptOffer.shapeName shape
   | Just event <- decoded Codec.GameEvent.codec entry =
       Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event naming Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
+  | Just reached <- Protocol.field "appliesTo" entry >>= Protocol.arrayOf =
+      let source = Maybe.fromMaybe (foldMap (objectName view) (Protocol.field "source" entry)) (Protocol.field "name" entry >>= textOf)
+       in source <> (if Foldable.null reached then Text.empty else Text.pack ", on " <> Text.intercalate (Text.pack " and ") (fmap (\x -> if Maybe.isJust (objectOf x) then listedName naming view x else playerName naming x) reached))
   | Maybe.isJust (Protocol.field "source" entry) = sourcedName Text.empty view entry
   | entry == R.Null = Text.pack "Something you did not see"
   | otherwise = optionName naming view entry

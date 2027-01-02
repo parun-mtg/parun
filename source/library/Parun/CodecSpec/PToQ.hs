@@ -53,6 +53,7 @@ import qualified Parun.Codec.PlaneswalkSpec
 import qualified Parun.Codec.PlaneswalkedFromSpec
 import qualified Parun.Codec.PlayAllowanceSpec
 import qualified Parun.Codec.PlayAsCopySpec
+import qualified Parun.Codec.PlayPermissionOriginSpec
 import qualified Parun.Codec.PlaySubgameSpec
 import qualified Parun.Codec.PlayedAsSpec
 import qualified Parun.Codec.PlayedSpec
@@ -106,7 +107,6 @@ import qualified Parun.Codec.ProhibitSpec
 import qualified Parun.Codec.ProhibitedCostSpec
 import qualified Parun.Codec.ProhibitionSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec
-import qualified Parun.Codec.PromoteToCommanderSpec
 import qualified Parun.Codec.ProtectionSpec
 import qualified Parun.Codec.PrototypeSpec
 import qualified Parun.Codec.PutCounterOfEachKindSpec
@@ -126,6 +126,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.PersonaSpec.spec s
   Parun.Codec.PilotSpec.spec s
+  Parun.Codec.PlayPermissionOriginSpec.spec s
   Parun.Codec.PlayedSpec.spec s
   Parun.Codec.PlayoutSpec.spec s
   Parun.Codec.PutIntoZoneTriggerSpec.spec s
@@ -224,7 +225,6 @@ spec s = do
   Parun.Codec.ProhibitionSpec.spec s
   Parun.Codec.ProhibitSpec.spec s
   Parun.Codec.ProjectedCharacteristicsSpec.spec s
-  Parun.Codec.PromoteToCommanderSpec.spec s
   Parun.Codec.ProtectionSpec.spec s
   Parun.Codec.PrototypeSpec.spec s
   Parun.Codec.PutCountersFromSpec.spec s

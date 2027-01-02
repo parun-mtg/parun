@@ -225,7 +225,7 @@ lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.Vie
 lone pcs grants parents targeted gs oid =
   let -- An identity's serial is bookkeeping, on the object and on each card a
       -- merged or melded one is made of, save for the one rule that reads it:
-      -- CR 903.3's designation names one card (Commander.commanderCardsOf), so
+      -- CR 903.3's designation names one card or token (Commander.commandersOn), so
       -- a commander is never alike with another copy of its printing, and two
       -- commanders are never alike either. The starting owner is compared,
       -- since Ante.ownershipChanges tells two cards apart by it.
@@ -235,7 +235,7 @@ lone pcs grants parents targeted gs oid =
       unserialComponent component = case component of
         MergeComponent.OfCard card -> MergeComponent.OfCard (unserialCard card)
         MergeComponent.OfMeld meld -> MergeComponent.OfMeld (unserialMeld meld)
-        MergeComponent.OfToken _ -> component
+        MergeComponent.OfToken pid identity -> MergeComponent.OfToken pid (fmap unserial identity)
       unserialSource source = case source of
         Source.OfMerge components -> Source.OfMerge (fmap (\shown -> shown {ShownComponent.component = unserialComponent (ShownComponent.component shown)}) components)
         Source.OfMeld meld -> Source.OfMeld (unserialMeld meld)
@@ -248,7 +248,7 @@ lone pcs grants parents targeted gs oid =
         Source.OfCardCopy _ -> source
         Source.OfInherentTrigger _ -> source
       withoutSerials obj = obj {Object.identity = fmap unserial (Object.identity obj), Object.source = unserialSource (Object.source obj)}
-      -- What Filter.BeforeMove's nest reads: the record of what it was before
+      -- What Filter.BeforeMove's nest and Quantity.AsLastIn read: the record of what it was before
       -- this turn's move, and any slot naming an earlier id, which no search
       -- for the two ids would find. Every earlier id the whole game's log
       -- knows, since a FromAnywhere ref follows a slot bound on an earlier turn
@@ -262,7 +262,7 @@ lone pcs grants parents targeted gs oid =
         { loneId = oid,
           loneProjected = Map.lookup oid pcs,
           loneObject = fmap withoutSerials (Map.lookup oid (GameState.objects gs)),
-          loneCommander = fmap snd (Commander.commanderCardsOf oid gs),
+          loneCommander = Commander.commandersOn oid gs,
           loneView = Projection.viewOfObjectGiven pcs grants oid gs,
           loneBlockPartners = Count.blockPartnersThisTurn oid gs,
           -- What Quantity.DamageDealtThisTurn reads, which no View field carries.
@@ -609,6 +609,7 @@ unread oid =
       Mentions.aimed = const mempty,
       Mentions.status = mempty,
       Mentions.ownStatus = mempty,
+      Mentions.counter = const mempty,
       Mentions.melded = id
     }
 
@@ -960,7 +961,7 @@ pileNames stamp = case stamp of
 -- data/cards/ is itself a mana source, the one kind of candidate asked.
 triggeredNames :: ObjectId.ObjectId -> AbilityTriggered.AbilityTriggered -> Bool
 triggeredNames oid entry = case entry of
-  AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers _printed _acquisition _audience ->
+  AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers _printed _acquisition _audience _firedIn ->
     Foldable.any (Binding.isAcquiredFrom oid) (TriggeredAbility.name ability) || stackObject == Just oid || Foldable.or (Map.mapWithKey (\move causer -> causerNames move && Set.member oid causer) causers) || case source of
       TriggerSource.OfObject object -> object == oid
       TriggerSource.Sourceless -> False

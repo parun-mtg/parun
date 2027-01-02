@@ -102,6 +102,7 @@ import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
@@ -207,6 +208,12 @@ data Prompt r where
   -- unclamped, CR 706.2 clamping nothing before the last modifier; no amount
   -- moves the planar die's face (CR 901.9d).
   AdjustDieRoll :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Either PlanarDieFace.PlanarDieFace Integer) -> Natural.Natural -> NonEmpty.NonEmpty RollAdjustment.RollAdjustment -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
+  -- | CR 706.2: on which die, by index, a number is put in place of the result, and which, by index.
+  --
+  -- Nothing declines. The object is the one stating the swap; each number is
+  -- its base power or toughness, which takes the result in exchange
+  -- (CR 701.12g), or a result stored on it (CR 706.8a).
+  SwapDieRoll :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Integer -> NonEmpty.NonEmpty (Maybe Measure.Measure, Integer) -> Prompt (Maybe (Natural.Natural, Natural.Natural))
   -- | CR 706.2b: which competing modifier the roller applies next, an index into the candidates.
   --
   -- Each is the object stating it and the die it reaches, by its place in the
@@ -318,6 +325,10 @@ data Prompt r where
   --
   -- Indexed in log order, since the events may compare equal.
   ChooseDelayedTriggerEvent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty GameEvent.GameEvent -> Prompt Natural.Natural
+  -- | CR 608.2d: which "until end of turn" or "this turn" effect is kept, by index.
+  ChooseTurnEffect :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty StatedEffect.StatedEffect -> Prompt Natural.Natural
+  -- | CR 608.2d: which of a permanent's triggered abilities an effect has trigger, by index.
+  ChooseTriggeredAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty TriggerEntry.TriggerEntry -> Prompt Natural.Natural
   -- | CR 608.2d: which graveyard card is taken, the PlayerId being the chooser, not the owner.
   --
   -- ONE of these per card an exact count names, in APNAP order (CR 101.4). The
@@ -338,6 +349,8 @@ data Prompt r where
   ChooseStickerOrNone :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty StickerRef.StickerRef -> Prompt (Maybe StickerRef.StickerRef)
   -- | CR 123.6b: after how many words of this object's name a name sticker's word goes.
   ChooseNamePosition :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Natural.Natural -> Prompt Natural.Natural
+  -- | Augment: which of a combined host's "When this creature enters" abilities, first to last from 1, goes.
+  ChooseHostAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Natural.Natural -> Prompt Natural.Natural
   -- | CR 103.2b \/ 702.139a: which card, if any, a player reveals as their companion.
   --
   -- An OutsideCard because in a subgame a main-game object is outside the game
@@ -690,8 +703,9 @@ data Prompt r where
   -- | CR 122.1 / 601.2h / 608.2d: how many counters of EACH kind come off each permanent.
   --
   -- The Map is what each candidate carries, and the CounterSpread how the
-  -- Natural binds the answer.
-  ChooseMixedCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
+  -- Natural binds the answer. The Seq is what the players before this one chose
+  -- to remove where several do at once (CR 101.4b).
+  ChooseMixedCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) -> Seq.Seq (PlayerId.PlayerId, Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)) -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
   -- | CR 122.1 / 608.2d: ChooseMixedCounterRemoval for the counters players carry.
   ChoosePlayerCounterRemoval :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CounterSpread.CounterSpread -> Natural.Natural -> Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural) -> Prompt (Map.Map PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural))
   -- | CR 701.3a: where an attached permanent is moved to, its current host left out (CR 701.3b).

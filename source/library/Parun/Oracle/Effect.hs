@@ -1547,6 +1547,7 @@ effect context e = case e of
   Effect.Untap r -> Object.untapped context r
   Effect.Detain {} -> []
   Effect.Goad {} -> []
+  Effect.TriggerAbilityOf {} -> []
   Effect.ChooseSides {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
@@ -1599,6 +1600,7 @@ effect context e = case e of
   Effect.Populate {} -> []
   Effect.Learn {} -> []
   Effect.TimeTravel {} -> []
+  Effect.HoldTurnEffect {} -> []
   Effect.Recruit {} -> []
   Effect.Discover d -> Object.discovered context d
   Effect.Cloak {} -> []
@@ -1614,7 +1616,7 @@ effect context e = case e of
   Effect.GrantCopyCast {} -> []
   Effect.GrantLookAtExiled {} -> []
   Effect.MakePlotted {} -> []
-  Effect.PromoteToCommander {} -> []
+  Effect.ChangeCommander {} -> []
   Effect.MakeForetold {} -> []
   Effect.MakeWarped {} -> []
   Effect.ForEach f -> Object.regeneratedEach context f

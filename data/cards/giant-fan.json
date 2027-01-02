@@ -1,0 +1,90 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ChoosePermanents",
+                        "value": {
+                          "permanents": {
+                            "filter": {
+                              "type": "HasCountersOfAnyKind"
+                            }
+                          },
+                          "slot": "from"
+                        }
+                      },
+                      {
+                        "type": "ChoosePermanents",
+                        "value": {
+                          "permanents": {
+                            "filter": {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsBound",
+                                "value": "from"
+                              }
+                            }
+                          },
+                          "slot": "to"
+                        }
+                      },
+                      {
+                        "type": "MoveCounters",
+                        "value": {
+                          "becoming": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "from": {
+                            "type": "InSlot",
+                            "value": "from"
+                          },
+                          "to": {
+                            "type": "InSlot",
+                            "value": "to"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        }
+      ],
+      "name": "Giant Fan",
+      "oracleText": "{2}, {T}: Move a counter from one permanent onto another. If the second permanent refers to any kind of counter, the moved counter becomes one of those counters. Otherwise, it becomes a +1/+1 counter.",
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    }
+  ]
+}

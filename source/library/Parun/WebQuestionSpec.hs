@@ -446,6 +446,12 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf effect (asked (Just (AbilityName.MkAbilityName (Text.pack "when you do"))))) "its paragraph's"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "When you do") (asked Nothing))) "none for a paragraph with none"
 
+  Spec.it s "augment's choice of a host ability numbers each one's text" $ do
+    merMan <- S.printingOf s registry "Mer Man"
+    let (source, gs) = S.addPermanent merMan S.alice (Setup.emptyGame S.bothPlayers)
+        shown = Html.content (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseHostAbility (Decider.MkDecider S.alice) S.alice source (1 :| [2]))) Question.Web.blank)
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Choose which ability of Mer Man to replace. 1. When Mer Man enters, you may draw a card.") shown) "its text by its number"
+
   Spec.it s "CR 118.1 the parts of one instruction are named and ordered together, its mark never" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (source, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
@@ -1490,6 +1496,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (named (Prompt.RerollDice alice S.alice (chaos :| []) Nothing) "The die showing {CHAOS}") "CR 901.3a a reroll of several names the planar die's face"
     Spec.assertBool s (named (Prompt.RerollDice alice S.alice (ThrowResult.DieCameUp 5 :| [ThrowResult.DieCameUp 2]) Nothing) "The die showing 5") "CR 706.2b a reroll of several names each die by its result"
     Spec.assertBool s (named (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 RollShift.eitherWay Nothing) "Decrease the die showing {CHAOS} by 1") "CR 901.3a an adjustment names the planar die's face"
+    let swapped = Prompt.SwapDieRoll alice S.alice w1 (3 :| []) ((Just Measure.BaseToughness, 5) :| [(Nothing, 6)])
+    Spec.assertBool s (named swapped "Exchange the die showing 3 with base toughness 5") "CR 701.12g an exchange names its die and the characteristic"
+    Spec.assertBool s (named swapped "Use the stored 6 for the die showing 3") "CR 706.8a a stored result names its die"
     let reflip = shown (Prompt.Rethrow alice S.alice (fmap ((,) Nothing) (ThrowResult.CoinCameUp CoinFace.Tails :| [ThrowResult.CoinCameUp CoinFace.Heads])) 1 Nothing)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Reflip coin 2 of 2, showing heads? The coins: tails, heads.") (Html.content reflip)) "a reflip names its coin and every coin of its unit"
     Spec.assertBool s (button "Reflip" reflip && button "Keep it" reflip) "a reflip is a yes or no"

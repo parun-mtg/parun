@@ -317,6 +317,12 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       CostComponent.RevealSecretChoice
       " {\"type\":\"RevealSecretChoice\"} "
+  Spec.it s "UnstoreResult" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.UnstoreResult 6)
+      " {\"type\":\"UnstoreResult\",\"value\":6} "
   Spec.it s "Forage" $
     CommonSpec.assertCodec
       s

@@ -21,11 +21,17 @@ spec s = Spec.describe s "Parun.Codec.ChooseCounterKind" $ do
     CommonSpec.assertCodec
       s
       ChooseCounterKind.codec
-      (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (CounterKind.PlusOnePlusOne :| [CounterKind.Shield]) (PlayerRef.Relative PlayerRelation.You))
+      (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (Just (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])) (PlayerRef.Relative PlayerRelation.You))
       " {\"slot\":\"kind\",\"among\":[{\"type\":\"PlusOnePlusOne\"},{\"type\":\"Shield\"}]} "
   Spec.it s "a slot's player's" $
     CommonSpec.assertCodec
       s
       ChooseCounterKind.codec
-      (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (CounterKind.Keyword Keyword.Flying :| []) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "third"))))
+      (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (Just (CounterKind.Keyword Keyword.Flying :| [])) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "third"))))
       " {\"slot\":\"kind\",\"among\":[{\"type\":\"Keyword\",\"value\":{\"type\":\"Flying\"}}],\"chooser\":{\"type\":\"InSlot\",\"value\":\"third\"}} "
+  Spec.it s "any kind a printed card refers to" $
+    CommonSpec.assertCodec
+      s
+      ChooseCounterKind.codec
+      (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) Nothing (PlayerRef.Relative PlayerRelation.You))
+      " {\"slot\":\"kind\"} "

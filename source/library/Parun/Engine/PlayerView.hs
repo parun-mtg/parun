@@ -34,7 +34,6 @@ import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Replacement as Replacement
-import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
@@ -68,7 +67,7 @@ import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.EndedGame as EndedGame
-import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
@@ -101,7 +100,6 @@ import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PhasedOut as PhasedOut
-import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -525,7 +523,7 @@ objectView viewpoint gs oid = do
         ObjectView.unlockedHalves = Object.unlockedHalves object,
         ObjectView.designations = Object.designations object,
         ObjectView.designationValues = Object.designationValues object,
-        ObjectView.onAdventure = Foldable.any ((== PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin) (Object.playPermissions object),
+        ObjectView.onAdventure = Set.member ExileMark.OnAdventure (Projection.View.exileMarksOf object),
         ObjectView.ventureRoom = Object.ventureRoom object,
         ObjectView.chosen =
           ObjectChoices.MkObjectChoices
@@ -624,7 +622,7 @@ delayedOn gs oid =
         _ -> Nothing
    in do
         row <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))
-        Monad.guard (not (Trigger.isReflexive row) && Foldable.elem oid (Common.referentsOfBindings (DelayedTrigger.bindings row)))
+        Monad.guard (not (Trigger.firesAtOnce row) && Foldable.elem oid (Binding.referents (DelayedTrigger.bindings row)))
         pure (DelayedTrigger.source row, DelayedTrigger.createdAt row, stepOf row)
 
 -- | CR 613.11, 614.1: each stored row naming `oid`, by its source, expiry and

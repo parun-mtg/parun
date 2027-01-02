@@ -19,6 +19,8 @@ data Designation
     Monstrous
   | -- | CR 701.60b: suspected, which a spell or ability can take away again.
     Suspected
+  | -- | The Miniaturizer's soospected: first strike and "can't block", and not suspected.
+    Soospected
   | -- | CR 720.3b: solved, which CR 720.3c's "Solved --" ability is gated on.
     Solved
   | -- | CR 702.171b: saddled, the only mark here that also ends at end of turn.

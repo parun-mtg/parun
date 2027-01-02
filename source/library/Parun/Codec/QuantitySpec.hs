@@ -976,6 +976,18 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied (TurnTally.LandsPlayed (Set.singleton Zone.Hand)) (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"LandsPlayedThisTurn\",\"value\":{\"excluding\":[\"Hand\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+  -- CR 701.26a: any permanent, and Burning Cinder Fury's nonland ones.
+  Spec.it s "PermanentsTappedThisTurn" $ do
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.PermanentsTapped Set.empty) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"PermanentsTappedThisTurn\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tallied (TurnTally.PermanentsTapped (Set.singleton CardType.Land)) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"PermanentsTappedThisTurn\",\"value\":{\"excluding\":[\"Land\"],\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 107.14 / 122.1, Izzet Generatorium's.
   Spec.it s "CountersLostThisTurn" $
     CommonSpec.assertCodec
@@ -1148,6 +1160,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       (Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 903.8's tax, likewise (Tax Bolt).
+  Spec.it s "Commanders" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Recorded PlayerRecord.Commanders (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"Commanders\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  -- CR 701.54c's tally, a PlayerRef and nothing else (Frodo, Sauron's Bane).
   Spec.it s "CommanderTax" $
     CommonSpec.assertCodec
       s
@@ -1244,6 +1263,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.AsCast (Quantity.Literal 3))
       " {\"type\":\"AsCast\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
+  -- CR 400.7: the zone, and the quantity read of the card there.
+  Spec.it s "AsLastIn wraps a quantity beside a zone" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.AsLastIn Zone.Exile Quantity.ObjectCountersOfAnyKind)
+      " {\"type\":\"AsLastIn\",\"value\":{\"zone\":\"Exile\",\"quantity\":{\"type\":\"ObjectCountersOfAnyKind\"}}} "
   -- A slot and a payload on the wire. Nested once, since a recursive decoder is
   -- where a payload gets lost -- and the inner arm is one whose OWN answer the
   -- slot moves, which is the whole point of the constructor.

@@ -35,6 +35,7 @@ import qualified Parun.Codec.BindPlayers as BindPlayers
 import qualified Parun.Codec.Blight as Blight
 import qualified Parun.Codec.Bolster as Bolster
 import qualified Parun.Codec.CastOffer as CastOffer
+import qualified Parun.Codec.ChangeCommander as ChangeCommander
 import qualified Parun.Codec.ChangeTargets as ChangeTargets
 import qualified Parun.Codec.ChangeText as ChangeText
 import qualified Parun.Codec.ChooseCardName as ChooseCardName
@@ -125,7 +126,6 @@ import qualified Parun.Codec.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Codec.PreventAllDamage as PreventAllDamage
 import qualified Parun.Codec.PreventNextDamage as PreventNextDamage
 import qualified Parun.Codec.Prohibit as Prohibit
-import qualified Parun.Codec.PromoteToCommander as PromoteToCommander
 import qualified Parun.Codec.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Codec.PutCounters as PutCounters
 import qualified Parun.Codec.PutCountersFrom as PutCountersFrom
@@ -222,6 +222,7 @@ codec cardCodec abilityCodec =
           Arm.nullary "Forage" Effect.Forage,
           Arm.optionalPayload "Populate" SlotName.codec Effect.Populate (\x -> case x of Effect.Populate y -> Just y; _ -> Nothing),
           Arm.nullary "TimeTravel" Effect.TimeTravel,
+          Arm.nullary "HoldTurnEffect" Effect.HoldTurnEffect,
           Arm.nullary "Recruit" Effect.Recruit,
           Arm.payload "Discover" Discover.codec Effect.Discover (\x -> case x of Effect.Discover y -> Just y; _ -> Nothing),
           Arm.nullary "Learn" Effect.Learn,
@@ -317,6 +318,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
           Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
+          Arm.payload "TriggerAbilityOf" ObjectRef.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
           Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
@@ -388,7 +390,7 @@ codec cardCodec abilityCodec =
           Arm.payload "GrantCopyCast" GrantCopyCast.codec Effect.GrantCopyCast (\x -> case x of Effect.GrantCopyCast y -> Just y; _ -> Nothing),
           Arm.payload "GrantLookAtExiled" GrantLookAtExiled.codec Effect.GrantLookAtExiled (\x -> case x of Effect.GrantLookAtExiled y -> Just y; _ -> Nothing),
           Arm.payload "MakePlotted" ObjectRef.codec Effect.MakePlotted (\x -> case x of Effect.MakePlotted y -> Just y; _ -> Nothing),
-          Arm.payload "PromoteToCommander" PromoteToCommander.codec Effect.PromoteToCommander (\x -> case x of Effect.PromoteToCommander y -> Just y; _ -> Nothing),
+          Arm.payload "ChangeCommander" ChangeCommander.codec Effect.ChangeCommander (\x -> case x of Effect.ChangeCommander y -> Just y; _ -> Nothing),
           Arm.payload "MakeForetold" MakeForetold.codec Effect.MakeForetold (\x -> case x of Effect.MakeForetold y -> Just y; _ -> Nothing),
           Arm.payload "MakeWarped" ObjectRef.codec Effect.MakeWarped (\x -> case x of Effect.MakeWarped y -> Just y; _ -> Nothing),
           Arm.payload "ForEach" forEachCodec Effect.ForEach (\x -> case x of Effect.ForEach y -> Just y; _ -> Nothing),
@@ -438,6 +440,7 @@ tagOf x = case x of
   Effect.Forage {} -> "Forage"
   Effect.Populate {} -> "Populate"
   Effect.TimeTravel {} -> "TimeTravel"
+  Effect.HoldTurnEffect {} -> "HoldTurnEffect"
   Effect.Recruit {} -> "Recruit"
   Effect.Discover {} -> "Discover"
   Effect.Learn {} -> "Learn"
@@ -532,6 +535,7 @@ tagOf x = case x of
   Effect.Airbend {} -> "Airbend"
   Effect.Assimilate {} -> "Assimilate"
   Effect.Goad {} -> "Goad"
+  Effect.TriggerAbilityOf {} -> "TriggerAbilityOf"
   Effect.ChooseSides {} -> "ChooseSides"
   Effect.Pair {} -> "Pair"
   Effect.DoesNotUntapNext {} -> "DoesNotUntapNext"
@@ -604,7 +608,7 @@ tagOf x = case x of
   Effect.GrantCopyCast {} -> "GrantCopyCast"
   Effect.GrantLookAtExiled {} -> "GrantLookAtExiled"
   Effect.MakePlotted {} -> "MakePlotted"
-  Effect.PromoteToCommander {} -> "PromoteToCommander"
+  Effect.ChangeCommander {} -> "ChangeCommander"
   Effect.MakeForetold {} -> "MakeForetold"
   Effect.MakeWarped {} -> "MakeWarped"
   Effect.ForEach {} -> "ForEach"
