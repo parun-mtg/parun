@@ -19,6 +19,7 @@ import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Card as Card.Type
@@ -65,11 +66,11 @@ halvesWhere keep oid gs = Maybe.fromMaybe [] $ do
             (filter (keep . fst) (NonEmpty.toList (Card.withOpenness (Object.unlockedHalves obj) card)))
         )
 
--- CR 709.5e: the PRINTED mana cost, since CR 709.5's subtraction has taken it
--- away from the permanent. A face with no mana cost yields an unpayable one (CR
+-- CR 709.5e: the PRINTED mana cost, or the one set on the Room, since CR
+-- 709.5's subtraction has taken it away from the permanent. A face with no mana cost yields an unpayable one (CR
 -- 118.6); no printed Room half is such a face.
-unlockCostOf :: Face.Face Card.Type.Card -> Cost.Type.Cost Keyword.Keyword
-unlockCostOf face = Cost.Type.MkCost (Face.manaCost face) []
+unlockCostOf :: ObjectId.ObjectId -> GameState.GameState -> Face.Face Card.Type.Card -> Cost.Type.Cost Keyword.Keyword
+unlockCostOf oid gs face = Cost.Type.MkCost (Face.manaCost (Projection.statedCost (Projection.project oid gs) face)) []
 
 -- CR 709.5e / 116.2m. Payable when SOME order and hybrid half of its reductions
 -- (CR 118.7) pays: nobody has been asked yet.
@@ -92,7 +93,7 @@ canUnlock pid oid half gs =
 unlockCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Keyword)
 unlockCost pid oid face gs =
   let adjustments = PlayerEffect.specialActionCostAdjustments CostedSpecialAction.Unlock pid oid gs
-   in (adjustments, Cost.plusComponents adjustments (unlockCostOf face))
+   in (adjustments, Cost.plusComponents adjustments (unlockCostOf oid gs face))
 
 -- ONE ENTRY PER DOOR, never one per permanent: which half to unlock is the
 -- player's choice (CR 709.5e).

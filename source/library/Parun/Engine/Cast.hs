@@ -1463,7 +1463,7 @@ candidateAllowed pid oid proposed candidate =
         Nothing -> False
       -- CR 118.9 / 101.2: does it pay some other cost than the mana cost, where
       -- an effect says the caster can't?
-      barred = PlayerEffect.prohibitsAlternativeCosts pid board && maybe True (\face -> Maybe.isNothing (manaCostPaid face candidate)) (Game.faceOf oid board)
+      barred = PlayerEffect.prohibitsAlternativeCosts pid board && maybe True (\face -> Maybe.isNothing (manaCostPaid (Cost.asSpellProjected pid oid board) face candidate)) (Game.faceOf oid board)
    in not barred && not fixedBelowFloor && not (PlayerEffect.prohibitsCasting pid oid choice board)
 
 -- CR 107.3: the X a candidate's announcement leaves, on the board it produces
@@ -1821,9 +1821,9 @@ widerSpending one other = case (one, other) of
 -- any type on the mana cost of `oid` (North Star), where a cast for
 -- `candidate` pays that cost (manaCostPaid).
 manaCostSpending :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe (Face.Face card) -> CandidateCost.CandidateCost -> GameState.GameState -> ManaSpending.ManaSpending -> ManaSpending.ManaSpending
-manaCostSpending pid oid face candidate gs spending = case face >>= \f -> manaCostPaid f candidate of
-  Just owed | not (Foldable.null (PlayerEffect.manaCostGrants pid oid gs)) -> withManaCost owed spending
-  _ -> spending
+manaCostSpending pid oid face candidate gs spending
+  | Foldable.null (PlayerEffect.manaCostGrants pid oid gs) = spending
+  | otherwise = maybe spending (\owed -> withManaCost owed spending) (face >>= \f -> manaCostPaid (Cost.asSpellProjected pid oid gs) f candidate)
 
 -- CR 609.4b: `spending` with the symbols `owed` accounts for payable by mana of
 -- any type.
@@ -1831,13 +1831,12 @@ withManaCost :: ManaCost.ManaCost -> ManaSpending.ManaSpending -> ManaSpending.M
 withManaCost owed = widerSpending (ManaSpending.AnyTypeOn owed Nothing)
 
 -- CR 601.2f / 118.9: the mana cost a cast for `candidate` pays; Nothing where it
--- pays an alternative cost instead. The printed cost, or CR 702.160a's
--- prototyped one, with the mana it is a prefix of: any additional mana
--- Cost.plus appended.
-manaCostPaid :: Face.Face card -> CandidateCost.CandidateCost -> Maybe ManaCost.ManaCost
-manaCostPaid printedFace candidate = do
+-- pays an alternative cost instead. Cost.candidateFace's, with the mana
+-- it is a prefix of: any additional mana Cost.plus appended.
+manaCostPaid :: PC.ProjectedCharacteristics -> Face.Face card -> CandidateCost.CandidateCost -> Maybe ManaCost.ManaCost
+manaCostPaid spell printedFace candidate = do
   Monad.guard (not (CandidateCost.alternative candidate) && Maybe.isNothing (CandidateCost.granted candidate) && Maybe.isNothing (CandidateCost.printedAlternative candidate))
-  let face = maybe id Cost.prototypedFace (CandidateCost.prototyped candidate) printedFace
+  let face = Cost.candidateFace spell candidate printedFace
   ManaCost.MkManaCost owed <- case CandidateCost.keyword candidate of
     Nothing -> Face.manaCost face
     Just Keyword.Type.Retrace -> Face.manaCost face
@@ -2178,7 +2177,7 @@ castableUnderHeld shared given pid oid name facing gs =
       wayPayable own candidate (way, (extra, less, wayGives, alternative)) = case (alternative, proposedFace oid name proposed) of
         (Nothing, _) -> payableUnder own candidate way extra less wayGives (CandidateCost.cost candidate)
         (Just _, Nothing) -> False
-        (Just _, Just face) -> case underAlternative (candidateAllowed pid oid proposed) face alternative candidate of
+        (Just _, Just face) -> case underAlternative (Cost.asSpellProjected pid oid proposed) (candidateAllowed pid oid proposed) face alternative candidate of
           Nothing -> False
           Just cost -> payableUnder own candidate way extra less wayGives cost
       -- CR 601.2 / 601.3: payable at an X the way admits (admittedXs) and the
@@ -3478,13 +3477,13 @@ wayCosts ways = case Maybe.fromMaybe [] ways of
 -- `allowed` refuses the spell that cost makes (CR 601.2e): its X fixed at 0 by
 -- CR 107.3b is below Mind Grind's floor or leaves Mind Spring even under Void
 -- Winnower (Zaffai and the Tempests' scenarios).
-underAlternative :: (CandidateCost.CandidateCost -> Bool) -> Face.Face card -> Maybe PermissionCost.PermissionCost -> CandidateCost.CandidateCost -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
-underAlternative allowed face alternative candidate =
+underAlternative :: PC.ProjectedCharacteristics -> (CandidateCost.CandidateCost -> Bool) -> Face.Face card -> Maybe PermissionCost.PermissionCost -> CandidateCost.CandidateCost -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
+underAlternative spell allowed face alternative candidate =
   let cost = CandidateCost.cost candidate
    in case alternative of
         Nothing -> Just cost
         Just paid -> do
-          laid <- Cost.overPrinted paid face candidate
+          laid <- Cost.overPrinted spell paid face candidate
           Monad.guard (allowed candidate {CandidateCost.cost = laid, CandidateCost.alternative = True})
           pure laid
 
@@ -3985,7 +3984,8 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
   answeredChooser <- Players.chooseOne pid sid Nothing =<< State.gets (modeChoosers pid printedFace)
   moved <- State.get
   let modeChooser = Maybe.fromMaybe pid answeredChooser
-      face = textChangedSpell sid moved (Projection.faceAsCast (Cost.asSpellProjected pid sid moved) (chosenBy modeChooser printedFace))
+      projectedSpell = Cost.asSpellProjected pid sid moved
+      face = textChangedSpell sid moved (Projection.faceAsCast projectedSpell (chosenBy modeChooser printedFace))
       stampChooser = case Face.modeChooser printedFace of
         PlayerRelation.You -> id
         _ -> Binding.setModeChooser modeChooser
@@ -4002,7 +4002,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               ways = fmap (\(way, _) -> (way, (underHeldWay castAs way, PlayerEffect.permissionAlternative way))) (wayCosts (permissions castAs))
               terms = fmap snd ways
           term@(own, alternative) <- ListUtils.nubOrd (fmap (\(own, _) -> (own, Nothing)) terms <> terms)
-          Just cost <- [underAlternative allowed face alternative candidate]
+          Just cost <- [underAlternative projectedSpell allowed face alternative candidate]
           let under (_, offered@(owned, _)) = offered == term || (owned == own && Maybe.isNothing alternative)
           pure ((castAs, own), (fmap fst (filter under ways), candidate {CandidateCost.cost = cost}))
       -- CR 601.2f: the board an announcement is priced on, with the held
@@ -4058,7 +4058,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
         not (aimReadsX sid (announcingBoard candidate) face)
           || Foldable.any (payableAimingUnder mode candidate) (wayCosts (permissions (CandidateCost.castAs candidate)))
       -- payableUnder ahead of the modes, under some optional cost's declaration.
-      payableAimingUnder mode candidate (way, (extra, less, wayGives, alternative)) = case underAlternative allowed face alternative candidate of
+      payableAimingUnder mode candidate (way, (extra, less, wayGives, alternative)) = case underAlternative projectedSpell allowed face alternative candidate of
         Nothing -> False
         Just cost ->
           let own = underHeldWay (CandidateCost.castAs candidate) way
@@ -4131,7 +4131,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- way for `modes`, with `paid` declared, on the boards `pricing` gives?
       payableAs pricing paid laden modes candidate (way, (extra, less, wayGives, alternative)) =
         let own = underHeldWay (CandidateCost.castAs candidate) way
-         in case underAlternative allowed face alternative candidate of
+         in case underAlternative projectedSpell allowed face alternative candidate of
               Nothing -> False
               Just cost ->
                 allowsPaid (optionalUnder (CandidateCost.castAs candidate, own)) paid && settledAs paid laden modes candidate cost && payableAmong (xsAiming (Set.fromList (Foldable.toList modes)) [way] candidate paid) (pricing (CandidateCost.castAs candidate, own)) (Just modes) (windowAt candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending (spendingUnder own) wayGives)) (candidateNarrowing sid gs (PlayerEffect.permissionSpendOnly way) candidate) pid sid (withPermissionCosts extra (laden cost))
@@ -4391,7 +4391,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- (settledAs), that admit the spell it makes (wayAdmits), and
               -- under which the announced cost is payable (payableUnder):
               -- a-kicked-burst-lightning-elite-spellbinder-exiled-is-cast-under-yawgmoths-testament-unasked
-              let usable costed@(way, _) = payableUnder unfolded costed && maybe False (\cost -> admits Nothing unfolded {CandidateCost.cost = cost} way) (underAlternative allowed face (PlayerEffect.permissionAlternative way) unfolded)
+              let usable costed@(way, _) = payableUnder unfolded costed && maybe False (\cost -> admits Nothing unfolded {CandidateCost.cost = cost} way) (underAlternative projectedSpell allowed face (PlayerEffect.permissionAlternative way) unfolded)
                   costedWays = if Foldable.all Foldable.null ways then [] else wayCosts ways
                   asSpell way@(src, grant) = if src == oid then (sid, grant) else way
               permissionUsed <- choosePlayPermission pid sid (fmap (fmap asSpell . fst) (filter usable costedWays))
@@ -4411,7 +4411,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   -- CR 118.9: the permission's alternative cost, laid over the
                   -- candidate before its additional costs; `usable` leaves no
                   -- way it refuses, so the fallback is never taken.
-                  chosenCost = maybe (CandidateCost.cost chosenCandidate) folded (underAlternative allowed face (PlayerEffect.permissionAlternative permissionUsed) unfolded)
+                  chosenCost = maybe (CandidateCost.cost chosenCandidate) folded (underAlternative projectedSpell allowed face (PlayerEffect.permissionAlternative permissionUsed) unfolded)
                   -- CR 118.8 / 601.2f.
                   unannouncedCost = withPermissionCosts (PlayerEffect.permissionCosts permissionUsed) chosenCost
                   chosenReductions = candidateReductions <> PlayerEffect.permissionReductions permissionUsed
@@ -4424,7 +4424,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- asked where a row would widen the mana cost the cast pays: the
               -- caster's choice, since a row kept serves a later spell. Of two
               -- such rows the first is used, the two being alike.
-              manaCostUsed <- case manaCostPaid face unfolded {CandidateCost.cost = chosenCost} of
+              manaCostUsed <- case manaCostPaid projectedSpell face unfolded {CandidateCost.cost = chosenCost} of
                 Nothing -> pure Nothing
                 Just owed -> do
                   rows <- State.gets (PlayerEffect.manaCostGrants pid sid)
@@ -4571,15 +4571,20 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- to invent an offer.
               let announcedAtX = maybe chargedCost (\x -> Cost.substituteX x chargedCost) mAmount
                   -- CR 107.3b: the X bound on the spell from here on, which is
-                  -- 0 where the face's mana cost has an {X} and the chosen cost
-                  -- left none to announce, so its flash window, its targets'
-                  -- bound and a Filter measuring against X at resolution
+                  -- 0 where the face prints a mana cost with an {X} and the cost
+                  -- paid, chosen or set (Projection.statedCost), left none to
+                  -- announce, so its flash window, its targets' bound and a
+                  -- Filter measuring against X at resolution
                   -- (Operand.AmountInSlot) all read a number
                   -- (silver-scrutiny-is-cast-free-*,
                   -- stir-the-grave-cast-free-*, mind-into-matter-cast-free-*).
                   -- aimedSets' read below is a regression fence.
+                  --
+                  -- Not implemented: the caster's own choice of X where an
+                  -- effect set the mana cost to one without it (CR 107.3f):
+                  -- X is 0 (#17016).
                   boundX = case mAmount of
-                    Nothing | Cost.hasVariable (Cost.Type.MkCost (Face.manaCost face) []) -> Just 0
+                    Nothing | Cost.hasVariable (Cost.Type.MkCost (Face.manaCost printedFace) []) -> Just 0
                     _ -> mAmount
                   announcedX = Binding.fromChoices Map.empty boundX Seq.empty
                   -- CR 601.2e / 202.3e: the spell's mana value with X

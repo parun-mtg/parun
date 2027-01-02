@@ -89,6 +89,7 @@ sampleSnapshot =
       PC.actsBeforeGame = False,
       PC.grantedCostReductions = [],
       PC.costIncreases = [],
+      PC.setManaCost = Nothing,
       PC.grantedAlternativeCosts = [],
       PC.grantedSpendManaAsThough = [],
       PC.halves = Nothing,

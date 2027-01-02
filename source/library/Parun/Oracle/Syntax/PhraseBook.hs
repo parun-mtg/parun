@@ -26,6 +26,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -1287,7 +1288,7 @@ entries =
           CausedBy.sourceKeyword = Nothing,
           CausedBy.sourceKind = Just StackObjectKind.Spell,
           CausedBy.sourceFilter = Nothing,
-          CausedBy.condition = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.GainCardAdvantage, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
+          CausedBy.condition = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.GainCardAdvantage, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime ActedCards.Any)
         },
     entry "a land's ability causes you to add one or more mana of the chosen color" (Happens (TriggerCondition.AbilityAddsMana AbilityAddsMana.MkAbilityAddsMana {AbilityAddsMana.player = PlayerRelation.You, AbilityAddsMana.source = Filter.HasCardType CardType.Land, AbilityAddsMana.mana = ManaSpecification.ChosenColor})),
     entry "choose a card name that hasn't been chosen from among Disenchant, Braingeyser, Terror, Shivan Dragon, Regrowth, and Black Lotus. create a copy of the card with the chosen name. you may cast the copy" $
@@ -2773,7 +2774,7 @@ yours :: Filter.Filter Keyword.Keyword
 yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
 
 acts :: PlayerAction.PlayerAction -> TriggerCondition.TriggerCondition
-acts action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime False)
+acts action = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = PlayerRelation.You, PlayerActed.causedBy = ()}) TriggerFrequency.EveryTime ActedCards.Any)
 
 you :: PlayerRef.PlayerRef
 you = PlayerRef.Relative PlayerRelation.You

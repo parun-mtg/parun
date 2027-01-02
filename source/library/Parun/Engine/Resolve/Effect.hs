@@ -461,7 +461,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               appliedOn proposed (pricedOn proposed)
                 <> do
                   (prototype, board) <- Cost.prototypedBoards here oid proposed
-                  fmap (Cost.asPrototyped prototype) (appliedOn board (Cost.prototypedFace prototype (pricedOn board)))
+                  fmap (Cost.asPrototyped prototype) (appliedOn board (Projection.statedCost here (Cost.prototypedFace prototype (pricedOn board))))
             -- CR 708.4: a cast proposed face down is priced by the face-down
             -- state's face, which carries no additional costs (CR 708.2a).
             --

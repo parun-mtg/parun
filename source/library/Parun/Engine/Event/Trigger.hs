@@ -52,6 +52,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Announced as Announced
@@ -164,6 +165,7 @@ import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
@@ -818,8 +820,10 @@ looksBack :: TriggerCondition.TriggerCondition -> Bool
 looksBack condition = case condition of
   -- A dungeon card leaves the command zone only with the game (CR 309.2c).
   TriggerCondition.RoomEntered _ -> False
-  -- The event is a player ACTING, whatever cards the act moved.
-  TriggerCondition.PlayerActs _ -> False
+  -- The event is a player ACTING, whatever cards the act moved, but for a card
+  -- watching for itself: its act is the event that takes it out of the graveyard
+  -- (CR 603.10a).
+  TriggerCondition.PlayerActs t -> PlayerActsTrigger.cards t == ActedCards.Itself
   TriggerCondition.PlayerPlaysLand _ -> False
   TriggerCondition.PlayerManifestsDread _ -> False
   TriggerCondition.PlayerFacesDilemma _ -> False
@@ -2352,7 +2356,10 @@ zonesTriggeredFrom cond =
         -- 113.6m puts it there, read off its effect by `zonesFunctionedIn`.
         -- (data/scenarios/dungeon's "completing a dungeon triggers Dungeon
         -- Crawler out of the graveyard")
-        TriggerCondition.PlayerActs _ -> battlefield
+        --
+        -- CR 113.6k: a card collected as evidence is in the graveyard (CR 701.59a);
+        -- eventTriggersGiven's `leftSame` serves it.
+        TriggerCondition.PlayerActs t -> if PlayerActsTrigger.cards t == ActedCards.Itself then Set.singleton Zone.Graveyard else battlefield
         TriggerCondition.PlayerPlaysLand _ -> battlefield
         TriggerCondition.PlayerManifestsDread _ -> battlefield
         TriggerCondition.PlayerFacesDilemma _ -> battlefield

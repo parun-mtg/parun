@@ -49,6 +49,7 @@ import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttachDirection as AttachDirection
@@ -2129,7 +2130,7 @@ everyTriggerCondition =
       action <- [minBound .. maxBound]
       relation <- [minBound .. maxBound]
       frequency <- [minBound .. maxBound]
-      pure (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed action relation ()) frequency False))
+      pure (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed action relation ()) frequency ActedCards.Any))
     -- EVERY permanent action under both subjects, for the same reason.
     <> do
       action <- [minBound .. maxBound]

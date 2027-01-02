@@ -2155,8 +2155,13 @@ reachableXs criterion variables base
 --
 -- Over all the MANA COST FACES (CR 202.3b), since CR 202.3c reads a melded
 -- permanent's cost off two cards.
+--
+-- None where an effect has set that cost, no set cost having an {X}
+-- (Modification.SetManaCost); an object printing none is never projected.
 variablesIn :: ObjectId.ObjectId -> GameState.GameState -> Integer
-variablesIn oid gs = Foldable.sum (fmap (maybe 0 Quantity.variablesOf . Face.manaCost) (Game.manaCostFacesOf oid gs))
+variablesIn oid gs =
+  let printed = Foldable.sum (fmap (maybe 0 Quantity.variablesOf . Face.manaCost) (Game.manaCostFacesOf oid gs))
+   in if printed > 0 && Maybe.isJust (PC.setManaCost (Projection.project oid gs)) then 0 else printed
 
 -- CR 601.2e: the legality check choiceCouldEscape's lenience defers to: a
 -- quality-bearing prohibition asked again at `manaValue`, X now announced.
