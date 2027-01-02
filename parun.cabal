@@ -148,6 +148,8 @@ library
     Parun.Codec.AbilityWatchSpec
     Parun.Codec.Acquisition
     Parun.Codec.AcquisitionSpec
+    Parun.Codec.ActedCards
+    Parun.Codec.ActedCardsSpec
     Parun.Codec.ActedOn
     Parun.Codec.ActedOnSpec
     Parun.Codec.ActingPermanent
@@ -3135,6 +3137,7 @@ library
     Parun.Types.AbPool
     Parun.Types.AbVerdict
     Parun.Types.Acquisition
+    Parun.Types.ActedCards
     Parun.Types.ActedOn
     Parun.Types.ActingPermanent
     Parun.Types.Action

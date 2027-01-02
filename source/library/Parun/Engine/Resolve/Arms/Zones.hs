@@ -735,7 +735,7 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
       ability = Game.lookupObject (Resolution.resolving resolution) gs
       spent = maybe (Mana.Type.MkMana []) Object.manaSpent ability
       onX = Maybe.fromMaybe spent (ability >>= Object.manaSpentOnX)
-      affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Card.combined) (Game.cardOf oid board)
+      affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Projection.statedCost (Projection.project oid board) . Card.combined) (Game.cardOf oid board)
       -- CR 108.2: the offer is of a CARD, so a named copy of a spell
       -- (CR 112.1a) or of a card (CR 707.10a) is not offered
       -- (data/scenarios/guile/cr-707-10a-*). An id no longer live passes, for

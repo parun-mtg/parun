@@ -4660,6 +4660,8 @@ modificationFilters amounts modification = case modification of
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
   Modification.IncreaseCost _ -> []
+  Modification.SetManaCost _ -> []
+  Modification.SetManaValue _ -> []
   Modification.LoyaltyIsToughness -> []
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []

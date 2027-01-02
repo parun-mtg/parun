@@ -262,7 +262,6 @@ section 6 says what is out of scope and why.
 | Intangible Vibes | MB2 | Impossible | Nontoken creatures that are tokens, and cease to exist as one does |  |
 | Interplanar Brushwagg | CMB1, CMB2 | Impossible | A permanent nobody controls |  |
 | Intervention of Keranos | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Irrefutable Evidence | UNK | Not yet | A mana value of 10 in a graveyard, which no `Modification` sets, and a trigger on the card itself being exiled to collect evidence | #16714 |
 | It That Gets Left Hanging | UST | Impossible | People outside the game |  |
 | Item Crate | UNK | Not yet | Tokens with no card type | #16714 |
 | Jermane, Pride of the Circus | UNF | Impossible | Its art |  |
@@ -576,7 +575,6 @@ section 6 says what is out of scope and why.
 | The Zonian Brawler | UNK | Not yet | A commander that changes the starting life total and the minimum deck size, and a trigger on lethal damage from a fight or a bite | #16731 |
 | Third Stage of Magic Design | UNK | Impossible | Whether letters spell a word, which the players settle |  |
 | Thopter Pie Network | HHO | Impossible | What a player says, does, knows or is |  |
-| Thought Partition | YEOE | Not yet | An effect that sets a card's mana cost | #16748 |
 | Throat Wolf | CMB1, CMB2 | Not yet | Firstest strike, a third combat damage step, and an opponent's combat phase in your turn | #16678 |
 | Through the Wormhole | OUNK | Impossible | What a player says, does, knows or is |  |
 | Ticking Mime Bomb | UNF | Impossible | People outside the game |  |

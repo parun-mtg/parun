@@ -2273,7 +2273,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger end direction other) -> (\renamed qualified -> TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger renamed direction qualified)) <$> attachmentEndChildren c end <*> triggerFilter c other
   TriggerCondition.Reflexive -> pure condition
   TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action permanent revealed () payer linked) batching) -> (\p r -> TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action p r () payer linked) batching)) <$> actingChildren c permanent <*> traverse (triggerFilter c) revealed
-  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _ ()) frequency others) -> fmap (\often -> TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted often others)) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
+  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _ ()) frequency cards) -> fmap (\often -> TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted often cards)) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
   TriggerCondition.PlacesSticker (PlacesSticker.MkPlacesSticker placer kinds stickered) -> fmap (TriggerCondition.PlacesSticker . PlacesSticker.MkPlacesSticker placer kinds) (triggerFilter c stickered)
 
 attackTriggerChildren :: (Applicative f) => TriggerChildren f -> AttackTrigger.AttackTrigger -> f AttackTrigger.AttackTrigger
@@ -4589,6 +4589,8 @@ modificationChildren c modification = case modification of
   Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
   Modification.IncreaseCost _ -> pure modification
+  Modification.SetManaCost _ -> pure modification
+  Modification.SetManaValue _ -> pure modification
   Modification.LoyaltyIsToughness -> pure modification
   Modification.ExchangeCounterBonuses -> pure modification
   Modification.NotesExiled -> pure modification

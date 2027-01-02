@@ -4754,10 +4754,11 @@ lifeChangedAmong direction events admits =
 -- PlayerAction.RollDice is a CountedAct only for a numbered die (CR 901.9d), so
 -- it is not here (Parun.Engine.Event.Binding.eventBindingSlotsSometimes).
 countedActions :: Set.Set PlayerAction.PlayerAction
-countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom, PlayerAction.Seek]
+countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.CollectEvidence, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom, PlayerAction.Seek]
 
--- | Those whose event names the cards too (CountedAct.cards), which a trigger
--- watching one binds under Binding.became.
+-- | Those whose event names the cards as they arrived (CountedAct.cards), which a
+-- trigger watching one binds under Binding.became. CollectEvidence's are named as
+-- they left, so they are not here.
 cardedActions :: Set.Set PlayerAction.PlayerAction
 cardedActions = Set.fromList [PlayerAction.Conjure, PlayerAction.Seek]
 

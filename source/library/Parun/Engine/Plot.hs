@@ -19,6 +19,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Cost as Cost.Type
@@ -58,8 +59,9 @@ plotCostsOf snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid = case 
   Nothing -> []
   Just card ->
     let face = Card.combined card
-        own = Keyword.plotCosts (Map.keysSet (PC.keywords (Projection.projectEachGiven (Snapshot.offBoard snapshot) oid gs)))
-        granted = Cost.Type.MkCost (Face.manaCost face) []
+        projected = Projection.projectEachGiven (Snapshot.offBoard snapshot) oid gs
+        own = Keyword.plotCosts (Map.keysSet (PC.keywords projected))
+        granted = Cost.Type.MkCost (Face.manaCost (Projection.statedCost projected face)) []
         inHand = Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs)
         fromPile =
           Foldable.any (\(zone, _) -> PlayerEffect.mayPlotFrom pid zone oid gs) (filter (\(zone, owner) -> Foldable.elem oid (Cast.pileCandidates zone owner gs)) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid) pid gs))
