@@ -38,6 +38,8 @@ data UnlistedSubtype
   | -- The spell types.
     Chorus -- Ribald Shanty
   | Gunk -- Fludge, Gunk Guardian's card
+  | -- The conspiracy types (CR 315.4 knows none).
+    SecretMission -- Marchesa's Surprise Party
   | -- The creature types.
     Alicorn -- Princess Twilight Sparkle
   | Armored -- Bolshack Dragon
@@ -67,6 +69,7 @@ data UnlistedSubtype
   | Gorilla -- Gorilla Tactics' token
   | Half -- Smelt // Herd // Saw's token
   | Hawk -- The Cobra King
+  | HumanQuestionMark -- The Good Time Sleuth
   | Judge -- The Wise Sable
   | Killbot -- Curious Killbot
   | Koala -- Drop Bear
@@ -132,6 +135,7 @@ word subtype = case subtype of
   You -> Text.pack "You"
   Chorus -> Text.pack "Chorus"
   Gunk -> Text.pack "Gunk"
+  SecretMission -> Text.pack "Secret Mission"
   Alicorn -> Text.pack "Alicorn"
   Armored -> Text.pack "Armored"
   Artist -> Text.pack "Artist"
@@ -160,6 +164,7 @@ word subtype = case subtype of
   Gorilla -> Text.pack "Gorilla"
   Half -> Text.pack "Half"
   Hawk -> Text.pack "Hawk"
+  HumanQuestionMark -> Text.pack "Human?"
   Judge -> Text.pack "Judge"
   Killbot -> Text.pack "Killbot"
   Koala -> Text.pack "Koala"
@@ -224,6 +229,7 @@ cardTypes subtype = case subtype of
   You -> Set.singleton CardType.Planeswalker
   Chorus -> Set.fromList [CardType.Instant, CardType.Sorcery]
   Gunk -> Set.fromList [CardType.Instant, CardType.Sorcery]
+  SecretMission -> Set.singleton CardType.Conspiracy
   Alicorn -> Set.fromList [CardType.Creature, CardType.Kindred]
   Armored -> Set.fromList [CardType.Creature, CardType.Kindred]
   Artist -> Set.fromList [CardType.Creature, CardType.Kindred]
@@ -252,6 +258,7 @@ cardTypes subtype = case subtype of
   Gorilla -> Set.fromList [CardType.Creature, CardType.Kindred]
   Half -> Set.fromList [CardType.Creature, CardType.Kindred]
   Hawk -> Set.fromList [CardType.Creature, CardType.Kindred]
+  HumanQuestionMark -> Set.fromList [CardType.Creature, CardType.Kindred]
   Judge -> Set.fromList [CardType.Creature, CardType.Kindred]
   Killbot -> Set.fromList [CardType.Creature, CardType.Kindred]
   Koala -> Set.fromList [CardType.Creature, CardType.Kindred]

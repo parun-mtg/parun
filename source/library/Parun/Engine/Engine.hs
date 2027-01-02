@@ -70,6 +70,7 @@ import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.Motivate as Motivate
 import qualified Parun.Engine.MoveDuration as MoveDuration
+import qualified Parun.Engine.Performance as Performance
 import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerDesignation as PlayerDesignation
@@ -1909,10 +1910,11 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
                             Foldable.for_ paid (Resolve.runLaterPayment runner)
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 307.5: Talon Gates' special action, its
-                        -- effects run without the stack.
-                        Action.Type.PerformAsASorcery oid -> do
-                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSorcerySpeedAction runner p oid
+                        -- CR 116.2c: its effects run without the stack.
+                        Action.Type.Perform oid -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ do
+                            paid <- Performance.pay performManaAbility p oid
+                            Foldable.for_ paid (Resolve.runPerformance runner p oid)
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- Lazier Goblin's ruling: a special action.
                         Action.Type.Motivate oid -> do

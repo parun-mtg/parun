@@ -67,7 +67,7 @@ action f chosen = case chosen of
   Action.PutCompanionIntoHand card -> Action.PutCompanionIntoHand <$> outsideCard f card
   Action.EndEffect paid ended -> Action.EndEffect <$> f paid <*> f ended
   Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
-  Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
+  Action.Perform oid -> Action.Perform <$> f oid
   Action.CastAsAnother oid src -> Action.CastAsAnother <$> f oid <*> f src
   Action.Motivate oid -> Action.Motivate <$> f oid
   Action.SuperHaste oid -> Action.SuperHaste <$> f oid

@@ -349,6 +349,8 @@ library
     Parun.Codec.BecomesTapStateSpec
     Parun.Codec.BecomesTargetedTrigger
     Parun.Codec.BecomesTargetedTriggerSpec
+    Parun.Codec.Becoming
+    Parun.Codec.BecomingSpec
     Parun.Codec.BeginningStep
     Parun.Codec.BeginningStepSpec
     Parun.Codec.Behold
@@ -1655,6 +1657,8 @@ library
     Parun.Codec.PayToEnterBySpec
     Parun.Codec.PayToEnterSpec
     Parun.Codec.PerCreature
+    Parun.Codec.Performance
+    Parun.Codec.PerformanceSpec
     Parun.Codec.PerformerR
     Parun.Codec.PermanentActed
     Parun.Codec.PermanentAction
@@ -2064,6 +2068,8 @@ library
     Parun.Codec.SeatView
     Parun.Codec.SeatViewSpec
     Parun.Codec.SecretChoice
+    Parun.Codec.SecretNames
+    Parun.Codec.SecretNamesSpec
     Parun.Codec.SetArt
     Parun.Codec.SetBasePowerToughness
     Parun.Codec.SetBasePowerToughnessSpec
@@ -2663,6 +2669,7 @@ library
     Parun.Engine.ObjectIds
     Parun.Engine.ObjectRestriction
     Parun.Engine.Offered
+    Parun.Engine.Performance
     Parun.Engine.Phasing
     Parun.Engine.Picked
     Parun.Engine.Plane
@@ -3306,6 +3313,7 @@ library
     Parun.Types.BecomesBlocked
     Parun.Types.BecomesTapState
     Parun.Types.BecomesTargetedTrigger
+    Parun.Types.Becoming
     Parun.Types.BeginningStep
     Parun.Types.Behold
     Parun.Types.Bid
@@ -4147,6 +4155,7 @@ library
     Parun.Types.PendingSkipEffect
     Parun.Types.PendingTrigger
     Parun.Types.PerCreature
+    Parun.Types.Performance
     Parun.Types.PerformerR
     Parun.Types.PermanentActed
     Parun.Types.PermanentAction
@@ -4402,6 +4411,7 @@ library
     Parun.Types.SeatSide
     Parun.Types.SeatView
     Parun.Types.SecretChoice
+    Parun.Types.SecretNames
     Parun.Types.Selection
     Parun.Types.SelfInclusion
     Parun.Types.SequentialTest

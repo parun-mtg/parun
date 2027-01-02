@@ -166,6 +166,7 @@ import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
+import qualified Parun.Types.Performance as Performance
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 import qualified Parun.Types.PermissionPool as PermissionPool
@@ -1736,7 +1737,10 @@ specialActionNames :: (Monoid r) => Asking r -> (card -> r) -> SpecialAction.Spe
 specialActionNames asking onCard x = case x of
   SpecialAction.DiscardThisAnyTime -> mempty
   SpecialAction.IgnoreThisUntilEndOfTurn _abilityName cost -> costNames asking cost
-  SpecialAction.PerformAsASorcery effects -> foldMap (effectNames asking onCard (grantedAbilityNames asking onCard)) effects
+  SpecialAction.Perform (Performance.MkPerformance restrictions cost effects) ->
+    foldMap (activationRestrictionNames asking) restrictions
+      <> costNames asking cost
+      <> foldMap (effectNames asking onCard (grantedAbilityNames asking onCard)) effects
 
 turnScopeNames :: (Monoid r) => Asking r -> TurnScope.TurnScope -> r
 turnScopeNames asking x = case x of

@@ -34,6 +34,7 @@ import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Library as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.ObjectIds as ObjectIds
@@ -55,17 +56,21 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action
+import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Limits as Limits
@@ -84,12 +89,14 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SearchMethod as SearchMethod
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -192,6 +199,46 @@ spec s registry =
           asked <- maybe (Spec.assertFailure s "the opponent guesses") pure (State.execState (Engine.runGameAsked guessing holding (S.cast S.bob spell >> Stack.resolveTop)) Nothing)
           numbers <- fmap Set.unions (traverse (chosenFor viewer asked) (filter (\x -> printingsOf asked [x] == [beast]) (Map.keys (GameState.objects asked))))
           Spec.assertEqWith s "Six-y Beast's number as its opponent guesses, any from zero to six" numbers (Set.fromList (fmap (Just . AnnouncedChoice.MkNumber) [0 .. 6]))
+
+        Spec.it s "a sampled world makes an opponent's secret pick of a face-down creature to become a Demon anew" $ do
+          printings <- traverse (S.printingOf s registry) ["Plains", "Swamp", "Grizzly Bears", "The Good Time Sleuth"]
+          case printings of
+            [plains, swamp, bears, sleuth] -> do
+              let (_, bearish) = S.addPermanent bears S.bob (S.landsFor swamp S.bob 1 (S.landsFor plains S.bob 4 (Setup.emptyGame S.bothPlayers)))
+                  (spell, holding) = S.addHandCard sleuth S.bob bearish
+                  gs = S.runPure S.identityAnswer holding (S.cast S.bob spell >> Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop)
+                  down = Set.filter (maybe False (Facing.isFaceDown . Object.facing) . flip Engine.Game.lookupObject gs) (GameState.battlefield gs)
+                  marked = foldMap (foldMap (Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList) . ActiveReplacement.slots) . StoredEffects.replacements . GameState.stored
+                  marksFor pid = do
+                    worlds <- sampledFor s Sample.known Sample.blank pid gs
+                    Foldable.for_ worlds $ \world ->
+                      Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat pid) world) (PlayerView.viewFor (Viewpoint.Seat pid) gs)
+                    pure (foldMap marked worlds)
+              Spec.assertEqWith s "the Sleuth and the Bears" (Set.size down) 2
+              told <- marksFor viewer
+              Spec.assertEqWith s "either, to an opponent" told down
+              own <- marksFor S.bob
+              Spec.assertEqWith s "the one chosen, to its chooser" own (marked gs)
+              Spec.assertEqWith s "which is one" (Set.size own) 1
+            _ -> Spec.assertFailure s "four printings"
+
+        Spec.it s "a sampled world writes an opponent's secret names anew, among those on offer and not yet revealed" $ do
+          let named = CardName.MkCardName . Text.pack
+              syx = named "Syx, Robot Overlord"
+              (source, staged) = Engine.Game.freshObjectId (Setup.emptyGame S.bothPlayers)
+              offered = fmap named ["Grizzly Bears", "Hill Giant", "Scryb Sprites", "Savannah Lions"]
+              wrote name = Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice S.bob source (AnnouncedChoice.MkName name)) (Set.singleton S.bob) (Set.fromList (fmap AnnouncedChoice.MkName offered))))
+              listing = Map.adjust (\p -> p {Player.gameNotes = Map.singleton syx (Seq.singleton (DraftNote.Name (named "Grizzly Bears"))), Player.secretNotes = Map.singleton syx (Seq.singleton (DraftNote.Name (named "Hill Giant")))}) S.bob
+              written = Foldable.foldl' (flip wrote) staged {GameState.players = listing (GameState.players staged)} (take 2 offered)
+              secretFor pid = do
+                worlds <- sampledFor s Sample.known Sample.blank pid written
+                Foldable.for_ worlds $ \world ->
+                  Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat pid) world) (PlayerView.viewFor (Viewpoint.Seat pid) written)
+                pure (Set.fromList (fmap (foldMap (foldMap Foldable.toList . Player.secretNotes) . Map.lookup S.bob . GameState.players) worlds))
+          told <- secretFor viewer
+          Spec.assertEqWith s "any of the three, to an opponent" told (Set.fromList (fmap (pure . DraftNote.Name) (drop 1 offered)))
+          own <- secretFor S.bob
+          Spec.assertEqWith s "the one written, to its writer" own (Set.singleton [DraftNote.Name (named "Hill Giant")])
 
         Spec.it s "CR 315.7 / 702.106a a sampled world deals an opponent's face-down conspiracy, and the names its agenda chose, anew" $ do
           let printing = S.printingOf s registry

@@ -6,6 +6,6 @@ module Parun.Types.NotePeriod where
 data NotePeriod
   = -- | CR 905.2b: during the draft (Player.draftNotes).
     Draft
-  | -- | During this game (Player.gameNotes).
+  | -- | During this game (Player.gameNotes and Player.secretNotes).
     Game
   deriving (Bounded, Enum, Eq, Ord, Show)

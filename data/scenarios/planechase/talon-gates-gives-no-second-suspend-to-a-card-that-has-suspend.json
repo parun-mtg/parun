@@ -78,7 +78,7 @@
     {
       "do": {
         "Take": {
-          "action": "PerformAsASorcery $gates"
+          "action": "Perform $gates"
         }
       },
       "player": "alice",

@@ -251,10 +251,10 @@ setupSpec s registry = Spec.describe s "Setup" $ do
   Spec.it s "CR 730.1b a subgame begins without what was noted in the game" $ do
     let notes = Map.singleton (CardName.MkCardName (Text.pack "The Keeper of Dark Pacts")) (Seq.singleton (DraftNote.Number 2))
         empty = Setup.emptyGame S.bothPlayers
-        played = empty {GameState.players = Map.adjust (\p -> p {Player.gameNotes = notes}) S.alice (GameState.players empty)}
-        notesOf gs = fmap Player.gameNotes (Map.lookup S.alice (GameState.players gs))
-    Spec.assertEqWith s "the game has them" (notesOf played) (Just notes)
-    Spec.assertEqWith s "the subgame none" (notesOf (Setup.subgameStateFrom S.alice played)) (Just Map.empty)
+        played = empty {GameState.players = Map.adjust (\p -> p {Player.gameNotes = notes, Player.secretNotes = notes}) S.alice (GameState.players empty)}
+        notesOf gs = fmap (\p -> (Player.gameNotes p, Player.secretNotes p)) (Map.lookup S.alice (GameState.players gs))
+    Spec.assertEqWith s "the game has them, the secret ones too" (notesOf played) (Just (notes, notes))
+    Spec.assertEqWith s "the subgame none" (notesOf (Setup.subgameStateFrom S.alice played)) (Just (Map.empty, Map.empty))
 
   -- CR 701.24a: its owner saw which card was offered, and the shuffle's fresh id
   -- is what keeps them from following it through the library.

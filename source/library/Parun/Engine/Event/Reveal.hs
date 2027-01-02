@@ -24,10 +24,14 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
+import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.ChoseSecretly as ChoseSecretly
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.DrawReveal as DrawReveal
 import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.Face as Face
@@ -36,15 +40,19 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandSight as HandSight
+import qualified Parun.Types.History as History
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PastTurn as PastTurn
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -55,6 +63,7 @@ import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Snapshots as Snapshots
@@ -323,10 +332,30 @@ componentReveals asOf oid =
 -- | CR 708.9 / 702.143f / 702.106e, each rule's last sentence: at the end of
 -- each game, every owner's leavingReveals at once, as one event group.
 -- (Parun.FaceDownSpec's "CR 708.9 the end of the game reveals" case)
+--
+-- So is each name still secret on a player's list ("Reveal them after the
+-- game", Syx, Robot Overlord).
 endOfGameReveals :: GameState.GameState -> GameState.GameState
-endOfGameReveals gs = case Foldable.concatMap (leavingReveals gs) (Map.keys (GameState.objects gs)) of
+endOfGameReveals gs = case Foldable.concatMap (leavingReveals gs) (Map.keys (GameState.objects gs)) <> secretNames gs of
   [] -> gs
   revealed -> Record.simultaneouslyPure (\g -> Foldable.foldl' (flip Record.recordEvent) g revealed) gs
+
+-- | Each name on a player's secret list (Player.secretNotes), as the choice that
+-- wrote it there.
+secretNames :: GameState.GameState -> [GameEvent.GameEvent]
+secretNames gs =
+  let whole = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> Turn.runningLog gs
+   in do
+        (pid, player) <- Map.toList (GameState.players gs)
+        DraftNote.Name name <- Foldable.concatMap Foldable.toList (Map.elems (Player.secretNotes player))
+        let chosen entry = case LoggedEvent.event entry of
+              GameEvent.ChoseSecretly chose
+                | secret <- ChoseSecretly.choice chose,
+                  SecretChoice.player secret == pid && SecretChoice.choice secret == AnnouncedChoice.MkName name ->
+                    Just secret
+              _ -> Nothing
+        secret <- Maybe.maybeToList (Foldable.asum (fmap chosen whole))
+        pure (GameEvent.ChoiceRevealed secret)
 
 -- CR 121.8: the spell became cast (CR 601.2i) or the ability activated (CR
 -- 602.2b), so the cards drawn meanwhile turn face up and a reveal they were

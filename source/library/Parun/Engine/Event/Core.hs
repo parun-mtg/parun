@@ -86,6 +86,7 @@ import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.AttachRewrite as AttachRewrite
 import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameTapped as BecameTapped
+import qualified Parun.Types.Becoming as Becoming
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.CardSelection as CardSelection
@@ -102,6 +103,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.CoinReading as CoinReading
+import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost
@@ -153,6 +155,7 @@ import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
+import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
@@ -227,6 +230,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sight as Sight
@@ -3101,6 +3105,12 @@ apply settle batch applied batchPrevented candidate event =
       TurnUpRewrite.ChoiceOf options -> do
         Choice.chooseEntryOptionAs candidate options oid
         pure (Just event)
+      -- The Good Time Sleuth: stored continuous effects (CR 611.2a), under one
+      -- timestamp, before its turned-face-up event is recorded.
+      TurnUpRewrite.Becomes becoming -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        State.modify' (becomeForGood (ReplacementCandidate.source candidate) becoming oid)
+        pure (Just event)
     -- Unreachable: `applies` admits TurnUpR only against WouldTurnFaceUp.
     (ReplacementEffect.TurnUpR {}, _) -> pure (Just event)
     -- CR 607.2d, through the entry arms' processes. The copy (CR 707.2c) lands
@@ -3160,6 +3170,26 @@ apply settle batch applied batchPrevented candidate event =
       pure (Just event)
     -- Unreachable: `applies` admits SetInMotionR only against WouldSetInMotion.
     (ReplacementEffect.SetInMotionR {}, _) -> pure (Just event)
+
+-- CR 611.2a: the object becomes this for the rest of the game.
+becomeForGood :: ObjectId.ObjectId -> Becoming.Becoming -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+becomeForGood source (Becoming.MkBecoming (SetPowerToughness.MkSetPowerToughness power toughness) colors creatureType) oid gs =
+  let (ts, gs1) = Game.freshTimestamp gs
+      effectFor modification =
+        ContinuousEffect.MkContinuousEffect
+          { ContinuousEffect.source = source,
+            ContinuousEffect.timestamp = ts,
+            ContinuousEffect.expiry = Expiry.Type.Never,
+            ContinuousEffect.modification = modification,
+            ContinuousEffect.textBoxes = Nothing,
+            ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
+          }
+      changes =
+        [ Modification.CreatureSubtype ChangeMode.Replace creatureType,
+          Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace colors,
+          Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Type.Literal power)) (Just (Quantity.Type.Literal toughness)))
+        ]
+   in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = fmap effectFor changes <> StoredEffects.continuousEffects (GameState.stored gs1)}}
 
 -- CR 614.1c / 614.12: run the entry loop for an object that has just been
 -- materialized on the battlefield, from `origin` (Game.entryOriginOf), the zone

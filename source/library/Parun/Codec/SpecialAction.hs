@@ -6,9 +6,9 @@ import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AbilityName as AbilityName
 import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.Performance as Performance
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
-import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.AbilityName as AbilityName.Type
 import qualified Parun.Types.Cost as Cost.Type
@@ -21,7 +21,7 @@ codec effect =
     tagOf
     [ Arm.nullary "DiscardThisAnyTime" SpecialAction.DiscardThisAnyTime,
       Arm.payload "IgnoreThisUntilEndOfTurn" ignoreCodec (uncurry SpecialAction.IgnoreThisUntilEndOfTurn) (\x -> case x of SpecialAction.IgnoreThisUntilEndOfTurn n y -> Just (n, y); _ -> Nothing),
-      Arm.payload "PerformAsASorcery" (Common.seq effect) SpecialAction.PerformAsASorcery (\x -> case x of SpecialAction.PerformAsASorcery y -> Just y; _ -> Nothing)
+      Arm.payload "Perform" (Performance.codec effect) SpecialAction.Perform (\x -> case x of SpecialAction.Perform y -> Just y; _ -> Nothing)
     ]
 
 -- CR 116.2d's two payloads, keyed rather than positional: which ability the
@@ -37,4 +37,4 @@ tagOf :: SpecialAction.SpecialAction effect -> String
 tagOf x = case x of
   SpecialAction.DiscardThisAnyTime {} -> "DiscardThisAnyTime"
   SpecialAction.IgnoreThisUntilEndOfTurn {} -> "IgnoreThisUntilEndOfTurn"
-  SpecialAction.PerformAsASorcery {} -> "PerformAsASorcery"
+  SpecialAction.Perform {} -> "Perform"

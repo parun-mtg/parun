@@ -28,6 +28,7 @@ import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
@@ -120,6 +121,8 @@ import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.ExcessDestination as ExcessDestination
 import qualified Parun.Types.ExchangeBlocks as ExchangeBlocks
+import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
@@ -139,6 +142,7 @@ import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -181,6 +185,7 @@ import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
@@ -201,6 +206,7 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SecretChoice as SecretChoice
+import qualified Parun.Types.SecretNames as SecretNames
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.SlotName as SlotName
@@ -1396,11 +1402,11 @@ markTracker resolution (MarkTracker.MkMarkTracker place value) = do
     Monad.when (acquisition == Game.acquisitionOf source gs) $
       State.modify' (Event.recordEvent (GameEvent.TrackerChanged change))
 
--- One more note on the controller's list (Player.gameNotes), or two colours in
--- its place. Whatever writes the list does not take it along as it leaves
--- (Champion of the Hareish's 2024-11-08 ruling). An undetermined number, a
--- creature with no type left to list, and an object without exactly two colours
--- write nothing (CR 101.3).
+-- One more note on the controller's list (Player.gameNotes), two colours in its
+-- place, or names in secret (Player.secretNotes), shown later. Whatever writes
+-- the list does not take it along as it leaves (Champion of the Hareish's
+-- 2024-11-08 ruling). An undetermined number, a creature with no type left to
+-- list, and an object without exactly two colours write nothing (CR 101.3).
 noteInGame :: Resolution.Resolution -> CardName.CardName -> KeptNote.KeptNote -> Game.Type.Game ()
 noteInGame resolution card note = do
   gs <- State.get
@@ -1434,8 +1440,52 @@ noteInGame resolution card note = do
           Event.announce pid source [AnnouncedChoice.MkColors picked]
           pure picked
       pure (const (Seq.fromList (fmap DraftNote.Color (Set.toList colors))) <$ Monad.guard (Set.size colors == 2))
+    KeptNote.SecretNames (SecretNames.MkSecretNames count restriction) -> do
+      noteSecretly resolution card (namesInDeck pid restriction context gs) count
+      pure Nothing
+    KeptNote.RevealedNameOf slot -> do
+      let named = foldMap Filter.names (Maybe.mapMaybe viewOf (Slots.objectRefObjects resolution gs (ObjectRef.InSlot slot)))
+          isNamed kept = case kept of
+            DraftNote.Name name -> Set.member name named
+            _ -> False
+          (shown, hidden) = Seq.partition isNamed (foldMap (Map.findWithDefault Seq.empty card . Player.secretNotes) (Map.lookup pid (GameState.players gs)))
+      Monad.unless (Seq.null shown) $ do
+        State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.secretNotes = Map.insert card hidden (Player.secretNotes p)}) pid (GameState.players g)})
+        Foldable.for_ shown $ \kept -> case kept of
+          DraftNote.Name name -> State.modify' (Event.recordEvent (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice pid source (AnnouncedChoice.MkName name))))
+          _ -> pure ()
+      pure (flip (<>) shown <$ Monad.guard (not (Seq.null shown)))
   Foldable.for_ rewrite $ \f ->
     State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.gameNotes = Map.insert card (f (Map.findWithDefault Seq.empty card (Player.gameNotes p))) (Player.gameNotes p)}) pid (GameState.players g)})
+
+-- The names of the cards in a player's starting deck, the commander among them
+-- (CR 903.5a), whose printed front face the Filter matches.
+namesInDeck :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Context -> GameState.GameState -> Set.Set CardName.CardName
+namesInDeck pid restriction context gs = Set.fromList $ do
+  printing <- Maybe.mapMaybe (\x -> Game.printingOf x gs) (foldMap (Map.keys . Player.startingDeck) (Map.lookup pid (GameState.players gs)))
+  Monad.guard (Filter.matches context (Projection.viewOfPrinting printing) restriction)
+  pure (Face.name (Game.resolveFaceFor Nothing (Printing.card printing)))
+
+-- CR 608.2d: the controller writes that many of these names on a list in
+-- secret (Player.secretNotes), each different, every one where there are no
+-- more (docs/decisions/who-picks-the-creature-guessed-to-be-an-invader.md). An
+-- answer not on offer is the first that is.
+noteSecretly :: Resolution.Resolution -> CardName.CardName -> Set.Set CardName.CardName -> Natural.Type.Natural -> Game.Type.Game ()
+noteSecretly resolution card offered count = do
+  let pid = Resolution.controller resolution
+      source = Resolution.source resolution
+      pick taken _ = case Set.toAscList (Set.difference offered taken) of
+        [] -> pure taken
+        left@(first : _)
+          | Set.size offered <= Natural.toIntSaturating count -> pure offered
+          | otherwise -> do
+              answer <- Common.chooseNameAmong pid source Seq.empty left
+              pure (Set.insert (Maybe.fromMaybe first answer) taken)
+  written <- Foldable.foldlM pick Set.empty [1 .. count]
+  State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.secretNotes = Map.insertWith (flip (<>)) card (Seq.fromList (fmap DraftNote.Name (Set.toAscList written))) (Player.secretNotes p)}) pid (GameState.players g)})
+  gs <- State.get
+  Foldable.for_ written $ \name ->
+    State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice pid source (AnnouncedChoice.MkName name)) (Decide.privyTo pid gs) (Set.map AnnouncedChoice.MkName offered))))
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new
 -- starting player. CR 728.4: this resolves several frames deep, and
@@ -2273,12 +2323,18 @@ turnFaceDown resolution (TurnFaceDown.MkTurnFaceDown ref listed) = do
       -- CR 708.2: only a permanent takes a listing.
       turnable target = Set.member target (GameState.battlefield gs0) && not (alreadyDown target || Game.isDoubleFacedPermanent target gs0)
       faceUp = filter turnable named
+      -- "Turn this card face down": a conspiracy, which CR 315.5b leaves no
+      -- characteristics whatever the effect lists. Being no permanent (CR
+      -- 315.3), it logs no event.
+      conspiracies = filter (\target -> Conspiracy.isConspiracy target gs0 && not (alreadyDown target)) named
+      faceDownAs characteristics = Game.turnFacing (Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.TurnedFaceDown, FaceDownState.listed = characteristics, FaceDownState.turnsUpBefore = Set.empty})
   State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.exiledFaceDown = True}))) (GameState.objects g) (filter exiledUp named)})
+  Foldable.traverse_ (State.modify' . faceDownAs FaceDownCharacteristics.noneValue) conspiracies
   ordered <- Restamp.order faceUp
   State.modify'
     ( \gs ->
         Foldable.foldl'
-          (flip (Game.turnFacing (Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.TurnedFaceDown, FaceDownState.listed = listed, FaceDownState.turnsUpBefore = Set.empty})))
+          (flip (faceDownAs listed))
           gs
           ordered
     )
