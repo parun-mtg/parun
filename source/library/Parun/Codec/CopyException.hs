@@ -8,6 +8,7 @@ import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ChangeMode as ChangeMode
 import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.CopyPowerToughness as CopyPowerToughness
+import qualified Parun.Codec.CostKeyword as CostKeyword
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.Loyalty as Loyalty
 import qualified Parun.Codec.RetainedCharacteristic as RetainedCharacteristic
@@ -45,6 +46,9 @@ codec countCodec abilityCodec =
           Arm.payload "LoseKeywords" (Common.set Keyword.codec) CopyException.LoseKeywords $ \x -> case x of
             CopyException.LoseKeywords y -> Just y
             _ -> Nothing,
+          Arm.payload "GainKeywordAtManaCost" CostKeyword.codec CopyException.GainKeywordAtManaCost $ \x -> case x of
+            CopyException.GainKeywordAtManaCost y -> Just y
+            _ -> Nothing,
           Arm.nullary "GainThisAbility" CopyException.GainThisAbility,
           Arm.nullary "LoseThisAbility" CopyException.LoseThisAbility,
           Arm.payload "CardTypes" cardTypes (uncurry CopyException.CardTypes) $ \x -> case x of
@@ -65,11 +69,17 @@ codec countCodec abilityCodec =
           Arm.payload "SetName" CardName.codec CopyException.SetName $ \x -> case x of
             CopyException.SetName y -> Just y
             _ -> Nothing,
+          Arm.payload "SetInitial" Common.text CopyException.SetInitial $ \x -> case x of
+            CopyException.SetInitial y -> Just y
+            _ -> Nothing,
           Arm.payload "SetLoyalty" Loyalty.codec CopyException.SetLoyalty $ \x -> case x of
             CopyException.SetLoyalty y -> Just y
             _ -> Nothing,
           Arm.payload "SetColors" colors (uncurry CopyException.SetColors) $ \x -> case x of
             CopyException.SetColors mode y -> Just (mode, y)
+            _ -> Nothing,
+          Arm.payload "ChooseColors" ChangeMode.codec CopyException.ChooseColors $ \x -> case x of
+            CopyException.ChooseColors y -> Just y
             _ -> Nothing,
           Arm.nullary "NoManaCost" CopyException.NoManaCost,
           Arm.payload "DontCopy" RetainedCharacteristic.codec CopyException.DontCopy $ \x -> case x of
@@ -85,6 +95,7 @@ tagOf x = case x of
   CopyException.SetPowerToughness {} -> "SetPowerToughness"
   CopyException.GainKeywords {} -> "GainKeywords"
   CopyException.LoseKeywords {} -> "LoseKeywords"
+  CopyException.GainKeywordAtManaCost {} -> "GainKeywordAtManaCost"
   CopyException.GainThisAbility {} -> "GainThisAbility"
   CopyException.LoseThisAbility {} -> "LoseThisAbility"
   CopyException.CardTypes {} -> "CardTypes"
@@ -93,8 +104,10 @@ tagOf x = case x of
   CopyException.SetSubtypes {} -> "SetSubtypes"
   CopyException.RemoveSupertypes {} -> "RemoveSupertypes"
   CopyException.SetName {} -> "SetName"
+  CopyException.SetInitial {} -> "SetInitial"
   CopyException.SetLoyalty {} -> "SetLoyalty"
   CopyException.SetColors {} -> "SetColors"
+  CopyException.ChooseColors {} -> "ChooseColors"
   CopyException.NoManaCost {} -> "NoManaCost"
   CopyException.DontCopy {} -> "DontCopy"
   CopyException.GainAbility {} -> "GainAbility"

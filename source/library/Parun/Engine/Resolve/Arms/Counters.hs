@@ -80,6 +80,7 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TimeTravel as TimeTravel
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Engine.TurnEffect as TurnEffect
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AddPhases as AddPhases
@@ -1403,6 +1404,20 @@ populate settle resolving controller mSlot = Populate.populate settle controller
 timeTravel :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 timeTravel resolving controller = TimeTravel.timeTravel controller resolving
 
+-- CR 611.2b: nothing where the source is no longer tapped on the battlefield,
+-- or where no such effect exists (Grand Marshal Macie's rulings of 2022-10-07).
+holdTurnEffect :: Resolution.Resolution -> Game.Type.Game ()
+holdTurnEffect resolution = do
+  gs <- State.get
+  let holder = Resolution.source resolution
+      you = Resolution.controller resolution
+  Monad.when (Expiry.remainsTapped gs holder) . Foldable.for_ (NonEmpty.nonEmpty (TurnEffect.offered gs)) $ \offered -> do
+    answer <- case offered of
+      _ :| [] -> pure 0
+      _ -> Game.choose (Prompt.ChooseTurnEffect (Decide.deciderFor you gs) you holder (fmap TurnEffect.shown offered))
+    let chosen = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (List.genericDrop answer (NonEmpty.toList offered)))
+    State.modify' (TurnEffect.hold holder chosen)
+
 -- CR 701.70a.
 recruit :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()
 recruit = Recruit.recruit
@@ -1804,7 +1819,7 @@ flipArm resolution ref =
     Foldable.foldr Game.flipPermanent gs (Slots.objectRefObjects resolution gs ref)
 
 meld :: Settle.Settle -> Resolution.Resolution -> Meld.Meld Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-meld settle resolution (Meld.MkMeld ref resultCard riders) = do
+meld settle resolution (Meld.MkMeld ref result riders) = do
   gs <- State.get
   -- An ordinary read of the ref (CR 608.2c), not a question: the cards were
   -- bound an instruction earlier (CR 400.7j).
@@ -1818,7 +1833,11 @@ meld settle resolution (Meld.MkMeld ref resultCard riders) = do
   -- after the entry loop: Parun.Engine.Combat decides CR 506.3's no-op cases,
   -- and CR 508.3a's attack triggers see nothing.
   let mAttack = Common.entryAttack (Resolution.legal resolution) (Resolution.resolving resolution) riders gs
-  melded <- Event.meld settle (Resolution.controller resolution) (Slots.objectRefObjects resolution gs ref) resultCard (EntryRiders.tapped riders)
+  --
+  -- With no combined back face the cards are not melded but put there combined
+  -- (Event.combine), which refuses no pair.
+  let entering = maybe Event.combine (\card s who cards -> Event.meld s who cards card) result
+  melded <- entering settle (Resolution.controller resolution) (Slots.objectRefObjects resolution gs ref) (EntryRiders.tapped riders)
   Foldable.for_ melded (\newId -> Foldable.for_ mAttack (\x -> Combat.putOntoBattlefieldAttacking x newId))
 
 phaseOut :: Resolution.Resolution -> PhaseOut.PhaseOut -> Game.Type.Game ()

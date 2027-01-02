@@ -1,0 +1,227 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Forest",
+            "label": "f1"
+          },
+          {
+            "card": "Forest",
+            "label": "g1"
+          },
+          {
+            "card": "Forest",
+            "label": "g2"
+          },
+          {
+            "card": "Forest",
+            "label": "g3"
+          }
+        ],
+        "command": [
+          {
+            "card": "The Tale of Jimothy",
+            "commander": true,
+            "label": "tale"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Gemrazer",
+            "label": "gem"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alicelib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "boblib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 731.2 / 903.3b Gemrazer mutated over Jimothy is still the commander he is, so its combat damage is his",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$f1",
+            null
+          ],
+          "object": "$tale"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseMutateSide",
+          "with": "Over"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$g1",
+            "$g2",
+            "$g3"
+          ],
+          "object": "$gem"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSurveil",
+          "with": [
+            [
+              "$alicelib2"
+            ],
+            []
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Attack": [
+          "Gemrazer"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 15,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "Jimothy",
+              5
+            ]
+          ],
+          "of": "CommanderDamage",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 3
+    }
+  ]
+}

@@ -87,6 +87,7 @@ zonesFunctionedAgainst itself delayed effect =
           ObjectRef.EachCardInYourHand -> Set.empty
           ObjectRef.EachCardInHiddenZone _ -> Set.empty
           ObjectRef.EachCard _ -> Set.empty
+          ObjectRef.EachCommander _ -> Set.empty
           ObjectRef.EachAnywhere _ -> Set.empty
           ObjectRef.EachCardInExiledPile _ -> Set.empty
           ObjectRef.EachCardEncodedOnSource {} -> Set.empty
@@ -158,6 +159,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Forage -> Set.empty
         Effect.Populate _ -> Set.empty
         Effect.TimeTravel -> Set.empty
+        Effect.HoldTurnEffect -> Set.empty
         Effect.Recruit -> Set.empty
         Effect.Discover _ -> Set.empty
         Effect.Learn -> Set.empty
@@ -260,11 +262,12 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Host _ -> Set.empty
         Effect.Detain _ -> Set.empty
         Effect.Goad _ -> Set.empty
+        Effect.TriggerAbilityOf _ -> Set.empty
         Effect.ChooseSides _ -> Set.empty
         Effect.Pair _ -> Set.empty
         Effect.GrantLookAtExiled _ -> Set.empty
         Effect.MakePlotted _ -> Set.empty
-        Effect.PromoteToCommander _ -> Set.empty
+        Effect.ChangeCommander _ -> Set.empty
         Effect.MakeForetold _ -> Set.empty
         Effect.MakeWarped _ -> Set.empty
         Effect.DoesNotUntapNext _ -> Set.empty

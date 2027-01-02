@@ -624,8 +624,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         cubwardenIdentity = Game.lookupObject mergedId g2 >>= Object.identity
         pikerIdentity = Just (CardIdentity.MkCardIdentity 99 S.bob)
         merged = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting cubwardenIdentity Nothing Nothing) :| [MergeComponent.OfCard (ComponentCard.MkComponentCard pikerPrinting pikerIdentity Nothing Nothing)]))) g2
-        tokenTopped = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfToken pikerPrinting :| [MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing Nothing)]))) g2
-        overToken = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing Nothing) :| [MergeComponent.OfToken pikerPrinting]))) g2
+        tokenTopped = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfToken pikerPrinting Nothing :| [MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing Nothing)]))) g2
+        overToken = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing Nothing) :| [MergeComponent.OfToken pikerPrinting Nothing]))) g2
         creature = Filter.HasCardType CardType.Creature
         wishing parent = snd (Engine.runGamePure exercising (Setup.subgameStateFrom S.alice parent) (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand creature True Set.empty Nothing Nothing False) mergedId S.alice))
     let reported = do

@@ -53,9 +53,9 @@ data Builder = MkBuilder
     -- its name on each (its printing and annotations other than a choice)
     -- and how many that line names; absent for a card on one bare line.
     suffixes :: Map.Map (DeckList.Section, CardName.CardName) [(Text.Text, Natural.Natural)],
-    -- | The choice a card in a section makes as its deck is built, and the
-    -- colours chosen (CR 207.5, 903.4b).
-    chosen :: Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set Color.Color),
+    -- | The choice a card in a section makes as its deck is built, and what
+    -- is chosen (CR 207.5, 903.4b).
+    chosen :: Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set DeckList.Value),
     -- | Every line of a list opened in a section the builder does not edit,
     -- kept as written.
     rest :: [Text.Text],
@@ -125,7 +125,7 @@ data Builder = MkBuilder
   deriving (Eq, Show)
 
 -- | What a save keeps of a deck: its zones, choices, format and pool.
-type Snapshot = ([Map.Map CardName.CardName Natural.Natural], Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set Color.Color), Text.Text, Maybe (Map.Map CardName.CardName Natural.Natural))
+type Snapshot = ([Map.Map CardName.CardName Natural.Natural], Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set DeckList.Value), Text.Text, Maybe (Map.Map CardName.CardName Natural.Natural))
 
 -- | The deck as a save keeps it.
 snapshot :: Builder -> Snapshot
@@ -178,8 +178,8 @@ data Event
   | MkRemove DeckList.Section CardName.CardName
   | -- | Sends the search's cards to this zone.
     MkTarget DeckList.Section
-  | -- | Toggles a colour of the choice a card in a zone makes.
-    MkChoose DeckList.Section CardName.CardName Color.Color
+  | -- | Toggles a value of the choice a card in a zone makes.
+    MkChoose DeckList.Section CardName.CardName DeckList.Value
   | MkRead CardName.CardName
   | MkCloseCard
   | MkFormat
@@ -314,16 +314,16 @@ update what typed builder =
           | otherwise -> withZone section (Map.insertWith (+) card 1 (zoneOf section builder)) builder {saveProblems = [], recent = take recentShown ((section, card) : List.delete (section, card) (recent builder))}
         MkRemove section card -> withZone section (Map.update (\n -> if n <= 1 then Nothing else Just (n - 1)) card (zoneOf section builder)) builder
         MkTarget section -> builder {target = section}
-        MkChoose section card colour -> case choiceOf builder section card of
-          Just choice ->
+        MkChoose section card value -> case choiceOf builder section card of
+          Just (choice, offer) ->
             let before = chosenFor section card builder
                 toggled
-                  | Set.member colour before = Set.delete colour before
+                  | Set.member value before = Set.delete value before
                   -- CR 903.4b: one colour, which another replaces.
-                  | DeckList.colorCount choice == 1 = Set.singleton colour
+                  | DeckList.atMost offer == 1 = Set.singleton value
                   -- CR 207.5: two colours, and no more.
-                  | Set.size before >= DeckList.colorCount choice = before
-                  | otherwise = Set.insert colour before
+                  | Set.size before >= DeckList.atMost offer = before
+                  | otherwise = Set.insert value before
              in builder {chosen = if Set.null toggled then Map.delete (section, card) (chosen builder) else Map.insert (section, card) (choice, toggled) (chosen builder)}
           Nothing -> builder
         MkRead card -> builder {reading = Just card}
@@ -398,8 +398,7 @@ listText builder =
           (card, n) <- List.sortOn (CardName.unwrap . fst) cards
           (suffix, k) <- fitted n (Map.findWithDefault [(Text.empty, n)] (section, card) (suffixes builder))
           Monad.guard (k > 0)
-          pure (Text.pack (show k) <> Text.singleton ' ' <> CardName.unwrap card <> suffix <> foldMap annotation (Map.lookup (section, card) (chosen builder)))
-      annotation (choice, colours) = Text.pack " {" <> DeckList.keyword choice <> Text.pack ": " <> Text.unwords (fmap DeckList.colorLetter (Set.toList colours)) <> Text.singleton '}'
+          pure (Text.pack (show k) <> Text.singleton ' ' <> CardName.unwrap card <> suffix <> foldMap ((Text.singleton ' ' <>) . uncurry DeckList.annotationOf) (Map.lookup (section, card) (chosen builder)))
       sideboard = linesIn DeckList.Side (if pooledSide builder then unused builder else Map.toList (zoneOf DeckList.Side builder))
       commanders = linesIn DeckList.Commander (Map.toList (zoneOf DeckList.Commander builder))
       block section lines' = if Foldable.null lines' then [] else Text.empty : DeckList.heading section : lines'
@@ -508,15 +507,29 @@ view builder =
           ([Element.attr "type" (Text.pack "button"), Element.on "click" (MkAdd section card)] <> (Monad.guard (atCap section card) *> [Element.attr "disabled" Text.empty]))
           [Element.el "span" ["sr-only"] [] [Element.text (Text.pack "Add " <> named card)]]
       removing section card = Element.el "button" ["remove"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkRemove section card)] [Element.el "span" ["sr-only"] [] [Element.text (Text.pack "Remove " <> named card)]]
-      -- The colours a card in a zone chooses as its deck is built, to toggle.
+      -- What a card in a zone chooses among as its deck is built, to toggle.
       choosing section card = case choiceOf builder section card of
         Nothing -> []
-        Just choice ->
+        Just (choice, offer) ->
           let picked = chosenFor section card builder
-              prompt = if DeckList.colorCount choice == 1 then "Choose a colour" else "Circle two colours"
+              prompt = case choice of
+                DeckList.CircledColors -> if DeckList.atMost offer == 1 then "Circle a colour" else "Circle two colours"
+                DeckList.CommanderColor -> "Choose a colour"
+                DeckList.DeckOptions -> if DeckList.atMost offer == 1 then "Choose one" else "Choose any (points)"
+              value' (value, points) =
+                let on = Set.member value picked
+                    event' = MkChoose section card value
+                 in case value of
+                      DeckList.Color c -> DeckBrowser.colourToggle on event' c
+                      DeckList.Option name ->
+                        Element.el
+                          "button"
+                          ("option" : CardSearch.toggled on)
+                          [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" event']
+                          [Element.text (name <> (if points == 0 then Text.empty else Text.pack (" (" <> show points <> ")")))]
            in [ Element.el "div" ["choice"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack prompt <> Text.pack " for " <> named card)] $
                   Element.el "span" ["choice-prompt"] [] [Element.string prompt]
-                    : fmap (\c -> DeckBrowser.colourToggle (Set.member c picked) (MkChoose section card c) c) Color.five
+                    : fmap value' (DeckList.offering offer)
               ]
       deckLine section card n cost' =
         Element.el
@@ -761,7 +774,7 @@ view builder =
 -- | The builder on a deck list: the saved deck it is, if one, the name to
 -- offer for saving, and its text. The main deck, sideboard, commander and
 -- planar deck become counts, each card's printing and annotations its
--- suffix and its choice its colours; every other section's lines are the
+-- suffix and its choice what it chose; every other section's lines are the
 -- rest, as written. A Limited list's sideboard is its pool's unused cards
 -- (CR 100.4b). Blank lines and lines of no copies drop; a line no card can
 -- be read from is noted.
@@ -883,7 +896,7 @@ withIndex indexed builder =
       merged = Map.filter (\parts -> Foldable.length parts > 1 || not (Foldable.all (Text.null . fst) parts)) (renamePair lined (flip (<>)))
       renamedChoices = renamePair (chosen builder) const
       -- A choice the index says the card does not make is dropped.
-      makes (section, card) (choice, _) = Map.notMember card (byName known) || choiceOf known section card == Just choice
+      makes (section, card) (choice, _) = Map.notMember card (byName known) || fmap fst (choiceOf known section card) == Just choice
       (keptChoices, dropped) = Map.partitionWithKey makes renamedChoices
    in known
         { deck = rename (deck builder),
@@ -901,13 +914,17 @@ canonical :: Builder -> CardName.CardName -> CardName.CardName
 canonical builder card = Map.findWithDefault card (foldName card) (aliases builder)
 
 -- | The choice a card makes as its deck is built, in a zone, if any.
-choiceOf :: Builder -> DeckList.Section -> CardName.CardName -> Maybe DeckList.Choice
+choiceOf :: Builder -> DeckList.Section -> CardName.CardName -> Maybe (DeckList.Choice, DeckList.Offer)
 choiceOf builder section card =
   Maybe.listToMaybe
-    (fmap snd (filter (\(within, _) -> within == section) (foldMap (Set.toList . CardIndex.choices) (Map.lookup (canonical builder card) (byName builder)))))
+    ( do
+        ((within, choice), offer) <- foldMap (Map.toList . CardIndex.choices) (Map.lookup (canonical builder card) (byName builder))
+        Monad.guard (within == section)
+        pure (choice, offer)
+    )
 
--- | The colours a card in a zone has chosen.
-chosenFor :: DeckList.Section -> CardName.CardName -> Builder -> Set.Set Color.Color
+-- | What a card in a zone has chosen.
+chosenFor :: DeckList.Section -> CardName.CardName -> Builder -> Set.Set DeckList.Value
 chosenFor section card builder = maybe Set.empty snd (Map.lookup (section, card) (chosen builder))
 
 -- | The search as the scope narrows it.

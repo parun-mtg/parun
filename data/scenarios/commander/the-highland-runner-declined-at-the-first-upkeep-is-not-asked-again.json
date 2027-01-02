@@ -1,0 +1,173 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "boblib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib7"
+          }
+        ],
+        "life": 40,
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "p1"
+          },
+          {
+            "card": "Plains",
+            "label": "p2"
+          },
+          {
+            "card": "Plains",
+            "label": "p3"
+          },
+          {
+            "card": "Plains",
+            "label": "p4"
+          },
+          {
+            "card": "Plains",
+            "label": "p5"
+          },
+          {
+            "card": "Plains",
+            "label": "p6"
+          }
+        ],
+        "command": [
+          {
+            "card": "The Highland Runner",
+            "commander": true,
+            "label": "run"
+          },
+          {
+            "card": "The Bus Runner",
+            "commander": true,
+            "label": "bus"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alicelib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib7"
+          }
+        ],
+        "life": 40,
+        "name": "alice"
+      }
+    ],
+    "step": "Untap"
+  },
+  "description": "The Highland Runner's may, declined at the first upkeep, leaves the life totals and both commanders alone, and the next upkeep asks nothing",
+  "timeline": [
+    {
+      "do": {
+        "ChooseOptional": "Declines"
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 40,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 40,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "The Highland Runner",
+          "count": 1,
+          "player": "alice",
+          "zone": "Command"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "The Bus Runner",
+          "count": 1,
+          "player": "alice",
+          "zone": "Command"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

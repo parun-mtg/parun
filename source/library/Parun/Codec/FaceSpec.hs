@@ -186,7 +186,8 @@ baseFace =
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
-      Face.circlesTwo = False,
+      Face.circles = 0,
+      Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
@@ -261,7 +262,8 @@ minimalFace =
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
-      Face.circlesTwo = False,
+      Face.circles = 0,
+      Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
@@ -343,7 +345,7 @@ populatedFace =
     { Face.keywords = Map.singleton Keyword.Deathtouch 1,
       Face.staticAbilities = [StaticAbility.MkStaticAbility Affected.Attached Nothing Set.empty Nothing Nothing False (NonEmpty.singleton (Modification.LoseAllAbilities Nothing))],
       Face.activatedAbilities = [ActivatedAbility.MkActivatedAbility (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) [] [] Nothing minimalModal [] (Activator.Related PlayerRelation.You) Nothing (Just (AbilityName.MkAbilityName (Text.pack "activated"))) Nothing Copyability.Copyable Nothing],
-      Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)))) Set.empty Nothing],
+      Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.IsSource (EntryRewrite.AsCopy (AsCopy.MkAsCopy (Filter.HasCardType CardType.Creature) (Quantity.Literal 1) Nothing [] False Seq.empty (CopyDomain.InZone Zone.Battlefield) Nothing CopyRecipient.ThisObject True)))) Set.empty Nothing],
       Face.triggeredAbilities = [minimalTriggeredAbility],
       Face.castingPermissions = [CastingPermission.CastFromLibraryWhileSearching],
       Face.loyalty = Just (Loyalty.Literal 3),
@@ -789,9 +791,9 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
     Spec.assertEq s (Face.anteOnly <$> decodeFace v) (Right True)
   -- CR 207.5: Cryptic Spires' "circle two of the colors below", carried as a
   -- flag.
-  Spec.it s "a card instructing two colours circled decodes its flag" $ do
-    v <- CommonSpec.assertJson s " {\"name\":\"Cryptic Spires\",\"typeLine\":{\"types\":[\"Land\"]},\"circlesTwo\":true} "
-    Spec.assertEq s (Face.circlesTwo <$> decodeFace v) (Right True)
+  Spec.it s "a card instructing two colours circled decodes their number" $ do
+    v <- CommonSpec.assertJson s " {\"name\":\"Cryptic Spires\",\"typeLine\":{\"types\":[\"Land\"]},\"circles\":2} "
+    Spec.assertEq s (Face.circles <$> decodeFace v) (Right 2)
   -- CR 113.6b: Pardic Firecat's "count it as a card named Flame Burst", carried
   -- as the name.
   Spec.it s "a card counting as a named Burst in a graveyard decodes the name" $ do

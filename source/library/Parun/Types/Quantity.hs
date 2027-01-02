@@ -269,7 +269,7 @@ data Quantity
     PhasesBegunThisTurn PhaseSelector.PhaseSelector
   | -- | CR 100.6a \/ 730.1a: how many subgames have begun this match, one in progress included.
     SubgamesThisMatch
-  | -- | CR 309.7 / 903.8 / 701.54c: that player's game-long tally the record names.
+  | -- | CR 309.7 / 903.3 / 903.8 / 701.54c: the number of that player's the record names.
     Recorded PlayerRecord.PlayerRecord PlayerRef.PlayerRef
   | -- | CR 903.4 / 702.124c: how many of those colours are in their commanders' combined identity.
     CommanderColors CommanderColors.CommanderColors

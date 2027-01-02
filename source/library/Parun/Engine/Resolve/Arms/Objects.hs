@@ -22,6 +22,7 @@ import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
@@ -216,6 +217,9 @@ import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TokenCopy as TokenCopy
+import qualified Parun.Types.TriggerEntry as TriggerEntry
+import qualified Parun.Types.TriggerSource as TriggerSource
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undesignate as Undesignate
@@ -225,7 +229,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
 create :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Create.Create Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator linked investigate die lenders individually _ madeUp) = do
+create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator linked investigate die lenders individually _ madeUp commanding) = do
   gs <- State.get
   -- CR 111.3: every triggered ability of each object `lenders` names is written
   -- into the token's text off the pre-effect board (CR 608.2h), so the
@@ -300,7 +304,7 @@ create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator
       -- queen-allenal-adds-one-soldier-to-bestial-menace-s-three-kinds). The
       -- tap state (CR 110.5b) and counters (CR 122.6) go through the funnel, so
       -- a counter replacement reaches them.
-      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks (Resolution.resolving resolution) gs)
+      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks (Resolution.resolving resolution) gs) (commanding && Commander.isCommanderOf creating (Resolution.source resolution) gs)
     -- CR 701.16a: each Clue is one investigate by its creator, in APNAP order.
     -- No scenario sees the count past the first: MTGJSON's cards reading
     -- "whenever you investigate" or "investigated" (2026-12-04) are Erdwal
@@ -621,7 +625,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
             case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
               Nothing -> pure []
               -- CR 508.4 / 509.4.
-              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks (Resolution.resolving resolution) gs))
+              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks (Resolution.resolving resolution) gs) False)
     _ -> pure []
   -- CR 607.2c: the source's later abilities mean this token.
   Monad.when linked (State.modify' (\g -> Foldable.foldr (Common.linkEntrant (Resolution.resolving resolution) (Resolution.source resolution)) g minted))
@@ -1162,7 +1166,7 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
       -- (Common.referredToSources) while it waits and once it has triggered.
       -- What names no object stays, read or not.
       let declared = Projection.delayedReadBy (Resolution.resolving resolution) (Resolution.source resolution) gs
-          mentioned slot binding = Foldable.null (Common.referentsOfBindings (Map.singleton slot binding)) || Referent.slotReferredTo declared arm ability slot
+          mentioned slot binding = Foldable.null (Binding.referents (Map.singleton slot binding)) || Referent.slotReferredTo declared arm ability slot
           bound = maybe Map.empty Object.bindings (Game.lookupObject (Resolution.resolving resolution) gs)
           handedDown recipients binding = binding {Binding.Type.targets = if Set.null recipients then Nothing else Just recipients}
           captured =
@@ -1181,6 +1185,24 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
               settling = Common.settlingThisAbility (Resolution.resolving resolution) gs
            in Foldable.for_ holders $ \holder ->
                 State.put (Event.armDelayed kind (settling ability) (fmap settling declared) (Resolution.source resolution) (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Just (Resolution.resolving resolution)) holder captured (Event.armOnset (Common.oneSeat resolution gs) (Resolution.source resolution) (Resolution.controller resolution) gs onset) (duration >>= \d -> Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) d gs) gs)
+
+-- CR 603.2: the ability is chosen as the effect resolves, off the projection:
+-- the printed, granted and keyword abilities, a mana ability included, which
+-- with no event uses the stack (CR 605.5a). Two identical ones are one option.
+triggerAbilityOf :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+triggerAbilityOf resolution ref = do
+  bearers <- State.gets (\gs -> Slots.objectRefObjects resolution gs ref)
+  Foldable.for_ bearers $ \bearer -> do
+    gs <- State.get
+    let you = Resolution.controller resolution
+        entryFor ability = TriggerEntry.MkTriggerEntry (TriggerSource.OfObject bearer) ability {TriggeredAbility.name = Binding.asWritten (TriggeredAbility.name ability)}
+        abilities = ListUtils.nubOrdOn entryFor (Trigger.abilitiesOf (Projection.project bearer gs))
+    Foldable.for_ (NonEmpty.nonEmpty abilities) $ \offered -> do
+      answer <- case offered of
+        _ NonEmpty.:| [] -> pure 0
+        _ -> Game.choose (Prompt.ChooseTriggeredAbility (Decide.deciderFor you gs) you (Resolution.source resolution) (fmap entryFor offered))
+      let chosen = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (List.genericDrop answer abilities))
+      State.modify' (Event.force you bearer chosen)
 
 replace :: Resolution.Resolution -> Replace.Replace Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 replace resolution (Replace.MkReplace duration uses origin condition printed) =
@@ -2062,8 +2084,14 @@ combine resolution (Combine.MkCombine card host) = do
   gs <- State.get
   let named ref = Maybe.listToMaybe (Slots.objectRefObjects resolution gs ref)
   Foldable.for_ ((,) <$> named card <*> named host) $ \(joining, onto) ->
-    Monad.unless (Set.member joining (GameState.battlefield gs)) $
-      Monad.void (Event.merge Projection.withAugment Nothing joining onto MutateSide.Over)
+    Monad.unless (Set.member joining (GameState.battlefield gs)) $ do
+      -- Two hosts combined into one creature have an ability each, and the
+      -- player augmenting it says which the card covers (Grusilda, Monster
+      -- Masher's rulings, 2018-01-19).
+      let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
+      place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
+      let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
+      Monad.void (Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over)
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters

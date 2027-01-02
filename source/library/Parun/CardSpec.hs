@@ -6,6 +6,7 @@
 module Parun.CardSpec where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -20,6 +21,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as TextEncoding
 import qualified GHC.Stack as Stack
+import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Card as Card.Codec
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.Face as Face.Codec
@@ -161,6 +163,7 @@ import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CausingEntry as CausingEntry
+import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -199,6 +202,7 @@ import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CommanderChange as CommanderChange
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Compares as Compares
@@ -275,6 +279,8 @@ import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
+import qualified Parun.Types.DeckOption as DeckOption
+import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Defense as Defense
@@ -548,7 +554,6 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.ProjectedCharacteristics as PC
-import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.PutCounters as PutCounters
@@ -725,7 +730,8 @@ vanillaFace name typeLine =
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
-      Face.circlesTwo = False,
+      Face.circles = 0,
+      Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
@@ -1012,7 +1018,7 @@ objectRefPositions =
         ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
         ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
         ("convert", Effect.Convert (plantedRef "cv"), [plantedRef "cv"]),
-        ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") () EntryRiders.defaultValue), [plantedRef "me"]),
+        ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") (Just ()) EntryRiders.defaultValue), [plantedRef "me"]),
         ("phase-out", Effect.PhaseOut (PhaseOut.MkPhaseOut (plantedRef "po") Nothing Nothing Nothing Nothing), [plantedRef "po"]),
         ("turn-face-down", Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown (plantedRef "tf") FaceDownCharacteristics.defaultValue), [plantedRef "tf"]),
         ("turn-face-up", Effect.TurnFaceUp (plantedRef "tu"), [plantedRef "tu"]),
@@ -1040,7 +1046,7 @@ objectRefPositions =
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaCost (plantedRef "cl")))), [plantedRef "cl"]),
-        ("promote-to-commander", Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (plantedRef "pc") False), [plantedRef "pc"]),
+        ("change-commander", Effect.ChangeCommander (ChangeCommander.MkChangeCommander (plantedRef "pc") CommanderChange.Joins), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (plantedRef "cd") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cd"]),
@@ -1100,7 +1106,7 @@ playerRefPositions =
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.EachMatching (Filter.Type.And [])) (plantedPlayer "cd")), [plantedPlayer "cd"]),
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
-        ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False [] False), [plantedPlayer "cr"]),
+        ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False [] False False), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing), [plantedPlayer "ccp"]),
         ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") (Just (plantedPlayer "co")) []), [plantedPlayer "cj", plantedPlayer "co"]),
         ("create-emblem", Effect.CreateEmblem (CreateEmblem.MkCreateEmblem () (plantedPlayer "ce")), [plantedPlayer "ce"]),
@@ -4171,6 +4177,7 @@ objectRefFilters ref = case ref of
     HiddenZone.Library -> unframed (Foldable.toList f)
   -- Static Discharge's "cards you own named Static Discharge".
   ObjectRef.EachCard f -> unframed [f]
+  ObjectRef.EachCommander _ -> refFilters ref
   -- The Convincing General's "your creatures and creature cards everywhere".
   ObjectRef.EachAnywhere f -> unframed [f]
   -- Hoarding Dragon's "the exiled card" usually holds none: CR 607.2a's set is
@@ -4511,6 +4518,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Unearth -> []
     CostKeyword.Embalm -> []
     CostKeyword.Encore _ -> []
+    CostKeyword.Equip -> []
     CostKeyword.Disguise -> []
     CostKeyword.Blitz -> []
     CostKeyword.Evoke _ -> []
@@ -4677,6 +4685,7 @@ triggerConditionFilters triggerCondition =
           WatchedAbility.SagaFinalChapter _ -> []
           WatchedAbility.CausedByOwnAttack -> []
           WatchedAbility.CausedByEntry entry -> unframed [CausingEntry.entrant entry]
+          WatchedAbility.OfBearer _ -> []
         -- A card-zone trigger's Matching card is card text like any other: Planar
         -- Void's "another card", Dutiful Knowledge Seeker's "cards".
         TriggerCondition.LeavesZone t -> actingFilters (LeavesZoneTrigger.card t)
@@ -5097,14 +5106,18 @@ copyExceptionFilters statedFilters exception = case exception of
     frame AffectedSetFramed (Foldable.concatMap quantityFilters [CharacteristicPT.power defined, CharacteristicPT.toughness defined])
   CopyException.GainKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
   CopyException.LoseKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
+  -- No beam me up is priced here (Modification.GainKeywordAtManaCost's Filter).
+  CopyException.GainKeywordAtManaCost keyword -> modificationFilters Unframed (Modification.GainKeywordAtManaCost keyword)
   CopyException.CardTypes {} -> []
   CopyException.AddSubtypes _ -> []
   CopyException.SetSubtypes _ -> []
   CopyException.AddSupertypes _ -> []
   CopyException.RemoveSupertypes _ -> []
   CopyException.SetName _ -> []
+  CopyException.SetInitial _ -> []
   CopyException.SetLoyalty _ -> []
   CopyException.SetColors {} -> []
+  CopyException.ChooseColors _ -> []
   CopyException.NoManaCost -> []
   -- CR 707.9c's clause names a characteristic and no keyword either.
   CopyException.DontCopy _ -> []
@@ -6040,6 +6053,7 @@ effectFilters effect = case effect of
   Effect.Forage -> []
   Effect.Populate _ -> []
   Effect.TimeTravel -> []
+  Effect.HoldTurnEffect -> []
   Effect.Recruit -> []
   Effect.Discover (Discover.MkDiscover _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Learn -> []
@@ -6282,11 +6296,12 @@ effectFilters effect = case effect of
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.TriggerAbilityOf ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.PromoteToCommander x -> frame SourceHostFramed (objectRefFilters (PromoteToCommander.objects x))
+  Effect.ChangeCommander x -> frame SourceHostFramed (objectRefFilters (ChangeCommander.objects x))
   Effect.MakeForetold x -> frame SourceHostFramed (objectRefFilters (MakeForetold.cards x))
   Effect.MakeWarped ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.DoesNotUntapNext payload -> frame SourceHostFramed (objectRefFilters (DoesNotUntapNext.ref payload))
@@ -6294,7 +6309,7 @@ effectFilters effect = case effect of
   Effect.Transform ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Convert ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Flip ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> overFaces cardFilters card
+  Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> foldMap (overFaces cardFilters) card
   Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn phasingIn) -> frame SourceHostFramed (objectRefFilters ref) <> unframed (Maybe.maybeToList phasingIn)
   Effect.AddPhases _ -> []
   Effect.AddStep _ -> []
@@ -7130,7 +7145,7 @@ mintingSpell mint face =
 
 -- CR 111.1: "create a token", the token being `face`.
 createToken :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (oneFaced face) EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False)
+createToken face = Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) (oneFaced face) EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False False)
 
 -- "Conjure a card named ... into your hand", the card being `face`.
 conjureCard :: Face.Face Card.Type.Card -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
@@ -7783,7 +7798,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         distinct = modalActivated [lintMode [tap creature] [creature], lintMode [tap victim] [victim]]
         collides = anyFaceOrMinted cardSlotNamesCollide
         sharing = (vanillaFace "Sharer" instantLine) {Face.activatedAbilities = [shared]}
-        melding result = Effect.Meld (Meld.MkMeld (plantedRef "me") (oneFaced result) EntryRiders.defaultValue)
+        melding result = Effect.Meld (Meld.MkMeld (plantedRef "me") (Just (oneFaced result)) EntryRiders.defaultValue)
         quoting ability = oneFaced ((vanillaFace "Granter" instantLine) {Face.spell = lintModal [Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility ability) (plantedRef "mt") Nothing)] []})
         sharedTrigger = (oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) (tap creature)) {TriggeredAbility.modal = ActivatedAbility.modal shared}
         -- Dream's Grip's own two modes, renamed to one shared slot: the exact
@@ -8774,20 +8789,41 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 flagged = Foldable.any Face.anteOnly faces
              in if prints == flagged then Nothing else Just (path <> ": prints the ante reminder " <> show prints <> " but anteOnly is " <> show flagged)
     Spec.assertEqWith s "every ante card is flagged, and only those" (Maybe.mapMaybe offends corpus) []
-  -- CR 207.5: a card circles two colours exactly when it prints the
-  -- instruction; Parun.Legality reads the flag and never the text.
-  Spec.it s "CR 207.5 a card circles two colours exactly when it prints the instruction" $ do
+  -- CR 207.5: a card circles colours exactly when it prints the instruction;
+  -- Parun.Legality reads the number and never the text.
+  Spec.it s "CR 207.5 a card circles one colour or two exactly when it prints the instruction" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    -- Your Mana Rock's own words are the second.
-    let instructions = fmap Text.pack ["circle two of the colors", "write two different colors on"]
+    -- Your Mana Rock's own words are the second, Unknown Event Shores' the third.
+    let instructions :: [(Text.Text, Natural.Natural)]
+        instructions = fmap (Bifunctor.first Text.pack) [("circle two of the colors", 2), ("write two different colors on", 2), ("choose white, blue, black, red, or green (Circle it", 1)]
+        offends (path, result) = case result of
+          Left reason -> Just (path <> ": " <> Text.unpack reason)
+          Right card ->
+            let faces = Foldable.toList (Card.Type.faces card)
+                prints = Foldable.sum (fmap snd (filter (\(line, _) -> Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces) instructions))
+                circled = Foldable.sum (fmap Face.circles faces)
+             in if prints == circled then Nothing else Just (path <> ": says to circle " <> show prints <> " but circles is " <> show circled)
+    Spec.assertEqWith s "every card printing the instruction says how many, and only those" (Maybe.mapMaybe offends corpus) []
+  -- Parun.Engine.DeckOption reads the options and never the text, and
+  -- Parun.DeckList writes each by its name, a word among others in braces.
+  Spec.it s "a card offers options to its deck's builder exactly when it prints them, each named by a word of its own" $ do
+    Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
+    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from"]
+        word name = not (Text.null name) && name == Text.toLower name && not (Text.any (\c -> Char.isSpace c || Foldable.elem c "{}") name)
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
           Right card ->
             let faces = Foldable.toList (Card.Type.faces card)
                 prints = Foldable.any (\line -> Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces) instructions
-                flagged = Foldable.any Face.circlesTwo faces
-             in if prints == flagged then Nothing else Just (path <> ": prints the instruction " <> show prints <> " but circlesTwo is " <> show flagged)
-    Spec.assertEqWith s "every card printing the instruction is flagged, and only those" (Maybe.mapMaybe offends corpus) []
+                offers = Maybe.mapMaybe Face.deckOptions faces
+                names = Foldable.concatMap (fmap DeckOption.name . DeckOptions.options) offers
+             in if prints /= not (Foldable.null names)
+                  then Just (path <> ": prints options " <> show prints <> " but offers " <> show names)
+                  else
+                    if Foldable.length offers <= 1 && Foldable.all word names && Set.size (Set.fromList names) == Foldable.length names
+                      then Nothing
+                      else Just (path <> ": options a deck list can't tell apart: " <> show names)
+    Spec.assertEqWith s "every card printing options offers them, and only those" (Maybe.mapMaybe offends corpus) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
   -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
   -- the Compleat); Parun.Legality reads the field and never the text.
@@ -9241,7 +9277,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             asCopy <- do
               ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy a)) <- rows
               pure a
-            fmap readsOff (Maybe.maybeToList (AsCopy.amount asCopy))
+            fmap readsOff (AsCopy.count asCopy : Maybe.maybeToList (AsCopy.amount asCopy))
         offends f =
           let spellDeclaresX = Foldable.any declaresVariable (spellCostsOf f)
            in ((readsX f || (spellDeclaresX && (spellReadsSpent f || sunburstReadsSpent f))) /= (spellDeclaresX || turnUpDeclaresX f))
@@ -9518,7 +9554,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.activatedAbilities =
                 [ oneEffectActivated
                     (costOf [])
-                    (Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) tokenLiar EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False))
+                    (Effect.Create (Create.MkCreate (Quantity.Type.Literal 1) tokenLiar EntryRiders.defaultValue Nothing (PlayerRef.Relative PlayerRelation.You) False False Nothing Nothing False [] False False))
                 ]
             }
     Spec.assertEqWith s "no printing writes the key" (fmap (S.nameOf . Printing.card) offenders) []
@@ -9563,7 +9599,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace doomedTraveler))
       ) of
       [token] -> do
@@ -9583,7 +9619,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace inkshield))
       ) of
       [token] -> do
@@ -9599,7 +9635,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     case Foldable.concatMap
       (NonEmpty.toList . Card.Type.faces)
       ( Maybe.mapMaybe
-          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
+          (\effect -> case effect of Effect.Create (Create.MkCreate _ token _ _ _ _ _ _ _ _ _ _ _) -> Just token; _ -> Nothing)
           (cardResolutionEffects (S.combinedFace tomb))
       ) of
       [token] -> do
@@ -9869,13 +9905,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         onEveryFace f card = card {Card.Type.faces = fmap f (Card.Type.faces card)}
         -- The graft on the minted TOKEN, on every face of it.
         armToken effect = case effect of
-          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _ _ _ _) -> Effect.Create (Create.MkCreate quantity (onEveryFace arm token) riders slot creator False False Nothing Nothing False [] False)
+          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _ _ _ _ _) -> Effect.Create (Create.MkCreate quantity (onEveryFace arm token) riders slot creator False False Nothing Nothing False [] False False)
           other -> other
         -- The same, on the BACK face of a two-faced token whose front is clean.
         armBackFace effect = case effect of
-          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _ _ _ _) ->
+          Effect.Create (Create.MkCreate quantity token riders slot creator _ _ _ _ _ _ _ _) ->
             let front = NonEmpty.head (Card.Type.faces token)
-             in Effect.Create (Create.MkCreate quantity (token {Card.Type.faces = front :| [arm front]}) riders slot creator False False Nothing Nothing False [] False)
+             in Effect.Create (Create.MkCreate quantity (token {Card.Type.faces = front :| [arm front]}) riders slot creator False False Nothing Nothing False [] False False)
           other -> other
         -- The same, on a minted EMBLEM in place of the token.
         armEmblem effect = case effect of

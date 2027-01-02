@@ -156,6 +156,8 @@ encode p answer = case p of
   Prompt.ChooseReadAheadChapter {} -> Response.ChoseReadAheadChapter answer
   Prompt.ChooseDamageSource {} -> Response.ChoseDamageSource answer
   Prompt.ChooseDelayedTriggerEvent {} -> Response.ChoseDelayedTriggerEvent answer
+  Prompt.ChooseTurnEffect {} -> Response.ChoseTurnEffect answer
+  Prompt.ChooseTriggeredAbility {} -> Response.ChoseTriggeredAbility answer
   Prompt.ChooseCounterKind _ _ for _ -> case for of
     CounterKindFor.MovedBetween _ _ -> Response.ChoseMovedCounter answer
     CounterKindFor.EnteringWith _ -> Response.ChoseEntryCounter answer
@@ -177,6 +179,7 @@ encode p answer = case p of
   Prompt.ChooseSticker {} -> Response.ChoseSticker answer
   Prompt.ChooseStickerOrNone {} -> Response.ChoseStickerOrNone answer
   Prompt.ChooseNamePosition {} -> Response.ChoseNamePosition answer
+  Prompt.ChooseHostAbility {} -> Response.ChoseHostAbility answer
   Prompt.ChooseCompanion {} -> Response.ChoseCompanion answer
   Prompt.ChooseFromOutsideTheGame {} -> Response.ChoseFromOutsideTheGame answer
   Prompt.ChooseRoom {} -> Response.ChoseRoom answer
@@ -486,6 +489,12 @@ decode p response = case p of
   Prompt.ChooseDelayedTriggerEvent {} -> case response of
     Response.ChoseDelayedTriggerEvent n -> Just n
     _ -> Nothing
+  Prompt.ChooseTurnEffect {} -> case response of
+    Response.ChoseTurnEffect n -> Just n
+    _ -> Nothing
+  Prompt.ChooseTriggeredAbility {} -> case response of
+    Response.ChoseTriggeredAbility n -> Just n
+    _ -> Nothing
   Prompt.ChooseCounterKind _ _ for _ -> case (for, response) of
     (CounterKindFor.MovedBetween _ _, Response.ChoseMovedCounter kind) -> Just kind
     (CounterKindFor.EnteringWith _, Response.ChoseEntryCounter kind) -> Just kind
@@ -544,6 +553,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.ChooseNamePosition {} -> case response of
     Response.ChoseNamePosition n -> Just n
+    _ -> Nothing
+  Prompt.ChooseHostAbility {} -> case response of
+    Response.ChoseHostAbility n -> Just n
     _ -> Nothing
   Prompt.ChooseCompanion {} -> case response of
     Response.ChoseCompanion printingId -> Just printingId
@@ -1031,6 +1043,9 @@ defaultAnswer p = case p of
   -- CR 603.7b: the earliest, so an answerer that falls through to this cannot
   -- show that the choice was asked.
   Prompt.ChooseDelayedTriggerEvent {} -> 0
+  -- CR 608.2d.
+  Prompt.ChooseTurnEffect {} -> 0
+  Prompt.ChooseTriggeredAbility {} -> 0
   -- CR 122.5 / 614.1c.
   Prompt.ChooseCounterKind _ _ _ candidates -> NonEmpty.head candidates
   -- CR 122.5: "any number" includes none.
@@ -1073,6 +1088,7 @@ defaultAnswer p = case p of
   Prompt.ChooseStickerOrNone {} -> Nothing
   -- CR 123.6b: the start of the name.
   Prompt.ChooseNamePosition _ _ _ positions -> NonEmpty.head positions
+  Prompt.ChooseHostAbility _ _ _ places -> NonEmpty.head places
   -- CR 103.2b: revealing is optional.
   Prompt.ChooseCompanion {} -> Nothing
   -- CR 400.11c: the fewest it lets them bring; where that asks for more copies

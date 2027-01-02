@@ -73,6 +73,8 @@ subjectOf prompt = case prompt of
   Prompt.ChooseReadAheadChapter _ pid _ _ -> Just pid
   Prompt.ChooseDamageSource _ pid _ _ -> Just pid
   Prompt.ChooseDelayedTriggerEvent _ pid _ _ -> Just pid
+  Prompt.ChooseTurnEffect _ pid _ _ -> Just pid
+  Prompt.ChooseTriggeredAbility _ pid _ _ -> Just pid
   Prompt.ChooseCardInGraveyard _ pid _ _ _ -> Just pid
   Prompt.ChooseCardInHand _ pid _ _ -> Just pid
   Prompt.ChooseCardFromAmong _ pid _ _ -> Just pid
@@ -80,6 +82,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseSticker _ pid _ _ -> Just pid
   Prompt.ChooseStickerOrNone _ pid _ _ -> Just pid
   Prompt.ChooseNamePosition _ pid _ _ -> Just pid
+  Prompt.ChooseHostAbility _ pid _ _ -> Just pid
   Prompt.ChooseCompanion _ pid _ -> Just pid
   Prompt.ChooseFromOutsideTheGame _ pid _ _ _ -> Just pid
   Prompt.ChooseRoom _ pid _ _ -> Just pid
@@ -283,6 +286,8 @@ deciderOf prompt = case prompt of
   Prompt.ChooseReadAheadChapter decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDamageSource decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDelayedTriggerEvent decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseTurnEffect decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseTriggeredAbility decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardInGraveyard decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardInHand decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCardFromAmong decider _ _ _ -> Just (Decider.unwrap decider)
@@ -291,6 +296,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseSticker decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseStickerOrNone decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseNamePosition decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseHostAbility decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCompanion decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseFromOutsideTheGame decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseRoom decider _ _ _ -> Just (Decider.unwrap decider)

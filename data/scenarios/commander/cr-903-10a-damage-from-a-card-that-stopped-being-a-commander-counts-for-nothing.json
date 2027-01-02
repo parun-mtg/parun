@@ -1,0 +1,271 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Isamaru, Hound of Konda",
+            "commander": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 19
+              }
+            ],
+            "label": "isa",
+            "ready": true
+          }
+        ],
+        "command": [
+          {
+            "card": "Akiri, Line-Slinger",
+            "commander": true,
+            "label": "akiri"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "boblib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib7"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Swamp",
+            "label": "s2"
+          },
+          {
+            "card": "Swamp",
+            "label": "s3"
+          },
+          {
+            "card": "Swamp",
+            "label": "s4"
+          },
+          {
+            "card": "Swamp",
+            "label": "s5"
+          },
+          {
+            "card": "Swamp",
+            "label": "s6"
+          },
+          {
+            "card": "Swamp",
+            "label": "s7"
+          },
+          {
+            "card": "Mountain",
+            "label": "m1"
+          },
+          {
+            "card": "Mountain",
+            "label": "m2"
+          },
+          {
+            "card": "Platinum Angel",
+            "label": "angel",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "The Zassacre Zirl",
+            "label": "zirl"
+          },
+          {
+            "card": "Shatter",
+            "label": "shatter"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alicelib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib7"
+          }
+        ],
+        "life": 60,
+        "name": "alice"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 903.10a alice, kept in the game by Platinum Angel at 21 combat damage from Isamaru, stays in once The Zassacre Zirl has ended Isamaru's designation and the Angel is gone",
+  "final": [
+    {
+      "Life": {
+        "life": 39,
+        "player": "alice"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$isa"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "Isamaru, Hound of Konda",
+              21
+            ]
+          ],
+          "of": "CommanderDamage",
+          "player": "alice"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$s2",
+            "$s3",
+            "$s4",
+            "$s5",
+            "$s6",
+            "$s7",
+            null
+          ],
+          "object": "$zirl"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$m1",
+            "$m2"
+          ],
+          "object": "$shatter"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Platinum Angel",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": null,
+          "of": "Result"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 2
+    }
+  ]
+}

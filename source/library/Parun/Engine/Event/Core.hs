@@ -363,9 +363,10 @@ tap cause tapper oid = do
       | Object.tapped obj == TapState.Untapped && Status.tapPermitted cause oid before -> do
           Monad.when (Status.turnsUpBefore TurnUpEvent.BecomesTapped oid before) (turnFaceUpByStatus oid)
           gs <- State.get
-          State.put
-            . Record.recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped oid tapper cause))
-            $ gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
+          let after = gs {GameState.objects = Map.adjust (\o -> o {Object.tapped = TapState.Tapped}) oid (GameState.objects gs)}
+          -- The types stay a thunk, so a tap nothing looks back at pays for no
+          -- projection.
+          State.put (Record.recordEvent (GameEvent.BecameTapped (BecameTapped.MkBecameTapped oid tapper cause (Projection.cardTypesOf oid after))) after)
     _ -> pure ()
 
 -- CR 614: settle a proposed zone change. Nothing means it does not happen.
@@ -2851,11 +2852,11 @@ apply settle batch applied batchPrevented candidate event =
                 | matched lot = lot {TokenLot.count = Replacement.scale gs candidate factor (TokenLot.count lot), TokenLot.byEffect = True}
                 | otherwise = lot
               scaled = maybe lots (\factor -> fmap (scaleLot factor) lots) scaling
-              lotOf card n = TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = Nothing, TokenLot.count = n, TokenLot.byEffect = True, TokenLot.die = Nothing}
+              lotOf card n = TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = Nothing, TokenLot.count = n, TokenLot.byEffect = True, TokenLot.die = Nothing, TokenLot.commander = False}
               -- A substitute is a different token (CR 614.6): the replaced
               -- token, and the die it would have been, never exist.
               swapFor card copy lot
-                | matched lot = lot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.byEffect = True, TokenLot.die = Nothing}
+                | matched lot = lot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.byEffect = True, TokenLot.die = Nothing, TokenLot.commander = False}
                 | otherwise = lot
               appended = case plus of
                 Nothing -> scaled

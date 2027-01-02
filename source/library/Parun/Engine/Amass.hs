@@ -117,7 +117,8 @@ armyToken subtype color =
               Face.additionalHand = Nothing,
               Face.startingHandSize = Nothing,
               Face.anteOnly = False,
-              Face.circlesTwo = False,
+              Face.circles = 0,
+              Face.deckOptions = Nothing,
               Face.deckLimit = Nothing,
               Face.deckRules = Set.empty,
               Face.pregameExile = Nothing,
@@ -277,7 +278,7 @@ amassOnce settle pid source resolving kind n = do
     Monad.void
       -- Entered before the choice below, which may pick it.
       . Event.enteringNow
-      $ Event.createTokens settle pid (NonEmpty.singleton (tokenOf kind, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty
+      $ Event.createTokens settle pid (NonEmpty.singleton (tokenOf kind, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty False
     -- CR 603.8: the 0/0 stands before its counters.
     State.modify' Trigger.fileBoards
   gs1 <- State.get

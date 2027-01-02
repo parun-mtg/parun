@@ -36,6 +36,7 @@ import qualified Parun.Codec.CasualtySpec
 import qualified Parun.Codec.CausedActSpec
 import qualified Parun.Codec.CausingEntrySpec
 import qualified Parun.Codec.CeilingSpanSpec
+import qualified Parun.Codec.ChangeCommanderSpec
 import qualified Parun.Codec.ChangeCountSpec
 import qualified Parun.Codec.ChangeModeSpec
 import qualified Parun.Codec.ChangeTextSpec
@@ -90,6 +91,7 @@ import qualified Parun.Codec.CombatPartSpec
 import qualified Parun.Codec.CombatRestrictionSpec
 import qualified Parun.Codec.CombatStepSpec
 import qualified Parun.Codec.CombineSpec
+import qualified Parun.Codec.CommanderChangeSpec
 import qualified Parun.Codec.CommanderColorsSpec
 import qualified Parun.Codec.CommanderLifeSpec
 import qualified Parun.Codec.CommittedCrimeSpec
@@ -363,6 +365,8 @@ spec s = do
   Parun.Codec.CoinFlipTriggerSpec.spec s
   Parun.Codec.CrewingSpec.spec s
   Parun.Codec.CyclingSpec.spec s
+  Parun.Codec.ChangeCommanderSpec.spec s
+  Parun.Codec.CommanderChangeSpec.spec s
   Parun.Codec.CommanderColorsSpec.spec s
   Parun.Codec.CommanderLifeSpec.spec s
   Parun.Codec.ComputedLifeSpec.spec s

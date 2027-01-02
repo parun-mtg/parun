@@ -8,4 +8,6 @@ data Reach
     PublicZone
   | -- | CR 400.7j with the printed "from anywhere": every logged move, into any zone.
     AnyZone
+  | -- | CR 400.7j / 702.26b: AnyZone, one that is phased out included.
+    EvenPhasedOut
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -182,6 +182,10 @@ data Response
     ChoseDamageSource ObjectId.ObjectId
   | -- | CR 603.7b: which simultaneous occurrence was chosen, as a position in those offered.
     ChoseDelayedTriggerEvent Natural.Natural
+  | -- | CR 608.2d: which stored effect was chosen, as a position in those offered.
+    ChoseTurnEffect Natural.Natural
+  | -- | CR 608.2d: which triggered ability was chosen, as a position in those offered.
+    ChoseTriggeredAbility Natural.Natural
   | -- | CR 706.4: which result the roller chose, as a position in the offered results.
     ChoseDieResult Natural.Natural
   | -- | CR 706.8b: how many of each stored result a player chose to reroll.
@@ -230,6 +234,8 @@ data Response
     ChoseStickerOrNone (Maybe StickerRef.StickerRef)
   | -- | CR 123.6b: the position a controller chose.
     ChoseNamePosition Natural.Natural
+  | -- | Answers @ChooseHostAbility@.
+    ChoseHostAbility Natural.Natural
   | -- | CR 103.2b \/ 702.139a: the companion a player revealed, or Nothing for revealing none.
     ChoseCompanion (Maybe OutsideCard.OutsideCard)
   | -- | CR 103.2d: the sheet position randomness drew.

@@ -4988,7 +4988,7 @@ movable sources pid gs =
       -- A token on top of a merged permanent leaves the cards under it (CR 731.3).
       represented candidate = case foldMap (Foldable.toList . Game.componentsOf . Object.source) (Game.lookupObject candidate gs) of
         [] -> not (Game.isToken candidate gs)
-        components -> Foldable.any (\component -> case component of MergeComponent.OfToken _ -> False; _ -> True) components
+        components -> Foldable.any (\component -> case component of MergeComponent.OfToken _ _ -> False; _ -> True) components
       joins candidate = represented candidate && Foldable.elem (Game.zoneOf candidate gs) [Just Zone.Battlefield, Just Zone.Hand] && fmap Object.owner (Game.lookupObject candidate gs) == Just pid
       -- Whether this route's resolution sacrifices its source, each clause's
       -- "if" asked with the cost's counters off it (Peat Bog's last one).
@@ -8261,7 +8261,7 @@ lifeOrderObservable slots pid parts gs =
       paid = afterLoss (Event.recordEvent (Event.lifeLost LifeLossCause.ByPayment pid owed gs) gs)
       heard gone =
         let bare = gs {GameState.battlefield = Set.difference (GameState.battlefield gs) gone}
-            without = returning gone (Maybe.fromMaybe bare (Expiry.sweptConditional Nothing bare))
+            without = returning gone (Maybe.fromMaybe bare (Expiry.sweptConditional PlayerEffect.settling Nothing bare))
          in ( Trigger.triggersOn (Event.lifeLost LifeLossCause.ByPayment pid owed without) (afterLoss without),
               fmap ReplacementCandidate.identity (Replacement.applicable (Projection.replacementsAffecting without) Nothing without (ProposedEvent.WouldLoseLife LifeLossCause.ByPayment pid owed))
             )
@@ -9599,7 +9599,7 @@ applyManaTriggers perform events = do
   gs <- State.get
   let recorded = Foldable.toList (Seq.drop (Seq.length (TurnRegisters.events (GameState.turn gs)) - Foldable.length events) (TurnRegisters.events (GameState.turn gs)))
       isMana p = ManaAbility.isTriggeredManaAbility (fmap (LoggedEvent.event . NonEmpty.head) (PendingTrigger.firedBy p)) (PendingTrigger.ability p)
-      watches = ManaAbility.mayBeTriggeredManaAbility . DelayedTrigger.ability
+      watches entry = ManaAbility.mayBeTriggeredManaAbility (DelayedTrigger.ability entry) && not (Trigger.isForced entry)
       store = StoredEffects.delayedTriggers (GameState.stored gs)
   -- CR 605.1b holds of a delayed ability too, so CR 603.7's store is scanned
   -- here, only its entries that could be mana abilities, and a one-shot entry
@@ -10564,7 +10564,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
             Event.gainLifeTotal player settled
           PlayerCostAction.DrawCards n -> Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other Set.empty player n
           PlayerCostAction.CreateToken token ->
-            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty))
+            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty False))
         pure bindsNothing
   -- CR 106.3 / 106.4: one mana of the type into the payer's pool. CR 605.5a:
   -- paid while a triggered ability resolves, which is no mana ability, so the

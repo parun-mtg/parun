@@ -2729,7 +2729,7 @@ with = EntryRewrite.WithCounters . WithCounters.MkWithCounters . Map.fromList
 
 -- | A copy of a permanent, not that it must be one.
 copying :: Filter.Filter Keyword.Keyword -> [CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Card)] -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
-copying f cs = AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.amount = Nothing, AsCopy.clauses = cs, AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
+copying f cs = AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.count = Quantity.Literal 1, AsCopy.amount = Nothing, AsCopy.clauses = cs, AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
 
 -- | What a copy is besides.
 excepting :: [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Card)] -> CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Card)
@@ -2773,7 +2773,7 @@ recorded shape fs = Quantity.Count Count.MkCount {Count.scope = Scope.Type.InHis
 
 -- | One such token, created by you.
 created :: Card.Card -> Create.Create Card.Card (GrantedAbility.GrantedAbility Card.Card)
-created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.card = card, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = you, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = [], Create.named = False}
+created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.card = card, Create.riders = EntryRiders.defaultValue, Create.slot = Nothing, Create.creator = you, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = [], Create.named = False, Create.alsoCommander = False}
 
 -- | One token that is a copy of that (CR 707.2), created by whom.
 copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)

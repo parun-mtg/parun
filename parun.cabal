@@ -459,6 +459,8 @@ library
     Parun.Codec.CausingEntrySpec
     Parun.Codec.CeilingSpan
     Parun.Codec.CeilingSpanSpec
+    Parun.Codec.ChangeCommander
+    Parun.Codec.ChangeCommanderSpec
     Parun.Codec.ChangeCount
     Parun.Codec.ChangeCountSpec
     Parun.Codec.ChangeMode
@@ -575,6 +577,8 @@ library
     Parun.Codec.CombatStepSpec
     Parun.Codec.Combine
     Parun.Codec.CombineSpec
+    Parun.Codec.CommanderChange
+    Parun.Codec.CommanderChangeSpec
     Parun.Codec.CommanderColors
     Parun.Codec.CommanderColorsSpec
     Parun.Codec.CommanderLife
@@ -829,6 +833,9 @@ library
     Parun.Codec.DealtDamageToSpec
     Parun.Codec.DeckLimit
     Parun.Codec.DeckLimitSpec
+    Parun.Codec.DeckOption
+    Parun.Codec.DeckOptions
+    Parun.Codec.DeckOptionsSpec
     Parun.Codec.DeckRule
     Parun.Codec.DeckRuleSpec
     Parun.Codec.DeclarationTrigger
@@ -1167,6 +1174,7 @@ library
     Parun.Codec.HandedChoiceSpec
     Parun.Codec.Happening
     Parun.Codec.HappeningSpec
+    Parun.Codec.Held
     Parun.Codec.HeldShare
     Parun.Codec.HeldShareSpec
     Parun.Codec.HexproofExemption
@@ -1804,8 +1812,6 @@ library
     Parun.Codec.ProhibitSpec
     Parun.Codec.ProjectedCharacteristics
     Parun.Codec.ProjectedCharacteristicsSpec
-    Parun.Codec.PromoteToCommander
-    Parun.Codec.PromoteToCommanderSpec
     Parun.Codec.Protection
     Parun.Codec.ProtectionSpec
     Parun.Codec.Prototype
@@ -2470,6 +2476,7 @@ library
     Parun.Engine.Damage
     Parun.Engine.Daytime
     Parun.Engine.Decide
+    Parun.Engine.DeckOption
     Parun.Engine.Defender
     Parun.Engine.Departure
     Parun.Engine.Deploy
@@ -2566,6 +2573,7 @@ library
     Parun.Engine.Monarch
     Parun.Engine.MoveDuration
     Parun.Engine.Mulligan
+    Parun.Engine.NamesApart
     Parun.Engine.NameWords
     Parun.Engine.NoteList
     Parun.Engine.ObjectIds
@@ -2643,6 +2651,7 @@ library
     Parun.Engine.Throwing
     Parun.Engine.TimeTravel
     Parun.Engine.Turn
+    Parun.Engine.TurnEffect
     Parun.Engine.UntapRestriction
     Parun.Engine.Vanguard
     Parun.Engine.Visibility
@@ -3272,6 +3281,7 @@ library
     Parun.Types.CausedBy
     Parun.Types.CausingEntry
     Parun.Types.CeilingSpan
+    Parun.Types.ChangeCommander
     Parun.Types.ChangeCount
     Parun.Types.ChangeMode
     Parun.Types.ChangeTargets
@@ -3340,6 +3350,7 @@ library
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
     Parun.Types.Combine
+    Parun.Types.CommanderChange
     Parun.Types.CommanderColors
     Parun.Types.CommanderLife
     Parun.Types.CommandZoneDecision
@@ -3493,6 +3504,8 @@ library
     Parun.Types.Decider
     Parun.Types.Deck
     Parun.Types.DeckLimit
+    Parun.Types.DeckOption
+    Parun.Types.DeckOptions
     Parun.Types.DeckRule
     Parun.Types.DeclarationTrigger
     Parun.Types.DeclaredRole
@@ -3705,6 +3718,7 @@ library
     Parun.Types.HandSight
     Parun.Types.HandWindowCap
     Parun.Types.Happening
+    Parun.Types.Held
     Parun.Types.HeldBoard
     Parun.Types.HeldShare
     Parun.Types.HexproofExemption
@@ -4132,7 +4146,6 @@ library
     Parun.Types.ProhibitedCost
     Parun.Types.Prohibition
     Parun.Types.ProjectedCharacteristics
-    Parun.Types.PromoteToCommander
     Parun.Types.Prompt
     Parun.Types.PromptKind
     Parun.Types.ProposedEvent
@@ -4327,6 +4340,7 @@ library
     Parun.Types.StartingLifeChange
     Parun.Types.StartingLifeTotal
     Parun.Types.StateBasedAction
+    Parun.Types.StatedEffect
     Parun.Types.StatedFlip
     Parun.Types.StateDigest
     Parun.Types.StateTrigger

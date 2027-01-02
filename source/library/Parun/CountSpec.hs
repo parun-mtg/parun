@@ -699,7 +699,7 @@ leftBattlefieldSpec s registry =
         Spec.it s "CR 603.6c a nonland token entering is no permanent leaving, so Insatiable Skittermaw gets no counter" $ do
           (skittermawId, _, _, ready) <- board "Insatiable Skittermaw"
           hillGiant <- S.printingOf s registry "Hill Giant"
-          let minted = S.runPure S.identityAnswer ready (Event.createTokens Settle.none S.bob (NonEmpty.singleton (Printing.card hillGiant, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty)
+          let minted = S.runPure S.identityAnswer ready (Event.createTokens Settle.none S.bob (NonEmpty.singleton (Printing.card hillGiant, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty False)
           Spec.assertEqWith s "CR 603.6c a Hill Giant token entered and nothing left, so no counter" (S.counterOf CounterKind.PlusOnePlusOne skittermawId (endStepOf minted)) 0
           Spec.assertEqWith s "setup: the token is on the battlefield beside bob's Hill Giant" (Foldable.length (Game.zoneMembers Zone.Battlefield S.bob minted)) 3
         Spec.it s "CR 603.6c Minthara counts a permanent alice controlled leaving, not the same one while bob controlled it" $ do

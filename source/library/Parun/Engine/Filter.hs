@@ -648,6 +648,10 @@ data View = MkView
     -- copying a double-faced permanent is one-faced (CR 701.27d). False for a
     -- candidate with no card behind it.
     doubleFaced :: Bool,
+    -- Is this candidate one permanent that several cards, or a card and a
+    -- token, represent (Parun.Engine.Game.sourceIsCombined)? Off Object.source,
+    -- never the projection: a copy of one is one object alone.
+    combined :: Bool,
     -- The printing the candidate's own card is, off Object.source
     -- (Parun.Engine.Game.shownPrintingOf), never the projection: no
     -- characteristic (CR 109.3) and not copiable (CR 707.2). Nothing for a
@@ -1018,6 +1022,7 @@ nobodyView =
       exileMarks = Set.empty,
       transformed = False,
       doubleFaced = False,
+      combined = False,
       printing = Nothing,
       -- CR 122.1: a player's counters are Player.counters, read by
       -- Quantity.PlayerCounters. This field is the OBJECT half.
@@ -3162,6 +3167,7 @@ matches context view predicate = case predicate of
   -- CR 701.27h, both exclusions inside the field.
   Filter.Transformed -> transformed view
   Filter.IsDoubleFaced -> doubleFaced view
+  Filter.IsCombined -> combined view
   Filter.Printed fact -> Foldable.any (printedAs fact) (printing view)
   -- CR 602.1 with CR 605.1a's classification, applied by the builder that holds
   -- the abilities. A live read: a land Humility has stripped stops matching at
@@ -3594,6 +3600,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasExileMark _ -> []
   Filter.Transformed -> []
   Filter.IsDoubleFaced -> []
+  Filter.IsCombined -> []
   Filter.Printed _ -> []
   Filter.IsRingBearer -> []
   Filter.IsPaired -> []
@@ -3773,6 +3780,7 @@ statesAQuality predicate = case predicate of
   Filter.HasExileMark _ -> True
   Filter.Transformed -> True
   Filter.IsDoubleFaced -> True
+  Filter.IsCombined -> True
   Filter.Printed _ -> True
   Filter.IsRingBearer -> True
   Filter.IsPaired -> True
@@ -3970,6 +3978,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasExileMark _ -> False
   Filter.Transformed -> False
   Filter.IsDoubleFaced -> False
+  Filter.IsCombined -> False
   Filter.Printed _ -> False
   Filter.IsRingBearer -> False
   Filter.IsPaired -> False
@@ -4134,6 +4143,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasExileMark {} -> False
   Filter.Transformed {} -> False
   Filter.IsDoubleFaced {} -> False
+  Filter.IsCombined {} -> False
   Filter.Printed {} -> False
   Filter.IsRingBearer {} -> False
   Filter.IsPaired {} -> False

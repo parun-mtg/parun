@@ -95,7 +95,7 @@
                         }
                       },
                       {
-                        "type": "PromoteToCommander",
+                        "type": "ChangeCommander",
                         "value": {
                           "objects": {
                             "type": "InSlot",

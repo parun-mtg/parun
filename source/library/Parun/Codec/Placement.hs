@@ -45,6 +45,7 @@ fields =
     <*> Fields.defaulted "lights" Set.empty (Common.set Common.natural) Placement.lights
     <*> Fields.defaulted "printing" Nothing (Common.maybe PrintingIdentity.codec) Placement.printing
     <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) Placement.circled
+    <*> Fields.defaulted "options" Set.empty (Common.set Common.text) Placement.options
     <*> Fields.defaulted "exiledWith" Nothing (Common.maybe CardName.codec) Placement.exiledWith
     <*> Fields.defaulted "designations" Set.empty (Common.set Designation.codec) Placement.designations
     <*> Fields.defaulted "stickers" [] (Common.list PlacedSticker.codec) Placement.stickers

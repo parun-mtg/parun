@@ -2,6 +2,7 @@
 
 module Parun.Types.Violation where
 
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
@@ -27,6 +28,8 @@ data Violation
     AnteCard CardName.CardName
   | -- | CR 207.5: the wrong number of colours circled; the count circled, then instructed.
     MiscircledCard CardName.CardName Natural.Natural Natural.Natural
+  | -- | A card left with options its text does not let its player choose (Parun.Types.DeckOptions).
+    MischosenCard CardName.CardName (Set.Set Text.Text)
   | -- | CR 315.1: a conspiracy card in a constructed deck or sideboard.
     ConspiracyCard CardName.CardName
   | -- | CR 315.3: a conspiracy card in the deck itself.

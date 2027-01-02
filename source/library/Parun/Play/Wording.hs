@@ -101,6 +101,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.Held as Held
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.Instructed as Instructed
@@ -1139,6 +1140,7 @@ designation d = Text.pack $ case d of
   Designation.Renowned -> "becomes renowned"
   Designation.Monstrous -> "becomes monstrous"
   Designation.Suspected -> "becomes suspected"
+  Designation.Soospected -> "becomes soospected"
   Designation.Solved -> "becomes solved"
   Designation.Saddled -> "becomes saddled"
   Designation.Prepared -> "becomes prepared"
@@ -1341,6 +1343,9 @@ lasting naming view oid expiry =
         Expiry.WhenUsed _ limit -> say ["until it is used" <> if limit == WhileLimit.UntilEndOfTurn then " or the turn ends" else ""]
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ _ WhileLimit.UntilEndOfTurn) -> say ["until end of turn or its event happens"]
         Expiry.OnEvent _ -> say ["until its event happens"]
+        Expiry.Held held ->
+          let holders = say ["for as long as", Text.unpack (Text.intercalate (Text.pack " or ") (fmap (named view) (Set.toList (Held.by held)))), "stays tapped"]
+           in if Held.due held then holders else lasting naming view oid (Held.expiry held) <> Text.pack ", and " <> holders
 
 count :: Natural.Natural -> String -> Text.Text
 count n noun = Text.pack (show n <> " " <> noun <> if n == 1 then "" else "s")

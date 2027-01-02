@@ -1072,6 +1072,8 @@ eventShapeNames asking x = case x of
   EventShape.MovedFrom _zone -> history asking HistoryRead.Moves
   EventShape.CardArrivedIn cardArrivedIn -> turnHistory asking (CardArrivedIn.turn cardArrivedIn) HistoryRead.Moves
   EventShape.SpellCast _castWindow -> history asking HistoryRead.Casts
+  -- A land is read off the event of its arrival.
+  EventShape.Played -> history asking HistoryRead.Casts <> history asking HistoryRead.LandPlays <> history asking HistoryRead.Moves
   EventShape.AttackerDeclared _attackWindow -> history asking HistoryRead.Attacks
   EventShape.CountersMoved -> history asking HistoryRead.CounterMoves
   EventShape.Sacrificed -> history asking HistoryRead.Sacrifices
@@ -1537,6 +1539,7 @@ quantityNames asking x =
             | Set.null excluding -> mempty
             | otherwise -> history asking HistoryRead.LandPlays
           TurnTally.CountersLost _ -> history asking HistoryRead.CounterMoves
+          TurnTally.PermanentsTapped _ -> history asking HistoryRead.Taps
           TurnTally.LifeGains -> history asking HistoryRead.LifeGains
         Quantity.LifeChanged tally -> turnHistory asking (LifeTally.turn tally) (case LifeTally.direction tally of LifeDirection.Gained -> HistoryRead.LifeGains; LifeDirection.Lost -> HistoryRead.LifeLosses)
         Quantity.PlayersDealtDamage tally -> turnHistory asking (DamageTally.turn tally) HistoryRead.Damage

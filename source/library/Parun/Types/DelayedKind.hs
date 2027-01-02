@@ -10,4 +10,6 @@ data DelayedKind
     Ordinary
   | -- | A boon, by how many times it has yet to trigger (Tenacious Pup's ruling, of a one-time one).
     Boon Natural.Natural
+  | -- | CR 603.2: an object's own ability an effect said triggers: it fires once, with no event.
+    Forced
   deriving (Eq, Ord, Show)
