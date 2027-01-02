@@ -10222,13 +10222,6 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.WaterbendInstead _ -> do
     State.modify' (Event.recordAct PlayerAction.Waterbend pid)
     pure bindsNothing
-  -- NOTHING TO PAY: a licence `announceSubstitutions` has already cashed into a
-  -- TapPermanents component. No rule gives it an event.
-  CostComponent.InsteadOfMana _ -> pure bindsNothing
-  CostComponent.VariableAtLeast _ -> pure bindsNothing
-  CostComponent.VariableIs _ -> pure bindsNothing
-  CostComponent.OneInstruction _ -> pure bindsNothing
-  CostComponent.PayManaCostOf _ -> pure bindsNothing
   -- CR 406.2's move, or CR 400.3's to the bottom of its OWNER's library. No
   -- prompt: the cost names this card, and one card leaves CR 401.4 nothing to
   -- arrange. Off the battlefield, CR 118.3 is asked again by `payComponent`
@@ -10295,9 +10288,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) moves
         case destination of
           CostDestination.Exile -> exiledFor paidFor pid oid component chosen (Foldable.fold arrived)
-          CostDestination.LibraryBottom -> pure bindsNothing
-          CostDestination.LibraryTop -> pure bindsNothing
-          CostDestination.Hand -> pure bindsNothing
+          _ -> pure bindsNothing
       _ -> pure Payment.Unpaid
   -- CR 702.167a's [materials]: the arm above over the battlefield and the
   -- graveyard at once, with its elision and reject-not-repair posture.
@@ -10379,7 +10370,6 @@ payPayable perform moment paidFor slots pid oid component = case component of
         arrived <- Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\c -> (c, Zone.Exile)) candidates)
         linkPaidExiles pid paidFor oid component (foldMap Foldable.toList arrived)
         pure bindsNothing
-
   -- CR 406.4: the payer picks a card they may look at, or a face-down pile, out
   -- of which a card is drawn at random (Prompt.RandomObject). Elided only at
   -- one option. The draw is over the whole pile, so the drawn card is judged by
@@ -10396,6 +10386,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
         arrived <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) card Zone.Graveyard
         State.gets (\after -> bindFindable Binding.graveyardedCard after arrived)
       _ -> pure Payment.Unpaid
+  -- NOTHING TO PAY: a licence `announceSubstitutions` has already cashed into a
+  -- TapPermanents component. No rule gives it an event.
+  CostComponent.InsteadOfMana _ -> pure bindsNothing
+  _ -> pure bindsNothing
 
 -- CR 107.14: pay this much {E}, or another kind of player counter. Every caller
 -- has already measured against Game.playerCountersOf, and the floor keeps this
