@@ -2657,6 +2657,7 @@ library
     Parun.Engine.TextWord
     Parun.Engine.Throwing
     Parun.Engine.TimeTravel
+    Parun.Engine.TokenMaking
     Parun.Engine.Turn
     Parun.Engine.TurnEffect
     Parun.Engine.UntapRestriction
@@ -3060,6 +3061,7 @@ library
     Parun.Test.FlagSpec
     Parun.Test.Runner
     Parun.Test.RunnerSpec
+    Parun.TokenMakingSpec
     Parun.TransformSpec
     Parun.TriggerSpec
     Parun.Trustworthy.Directory
@@ -3857,6 +3859,7 @@ library
     Parun.Types.ManaCostSource
     Parun.Types.ManaCount
     Parun.Types.ManaFilter
+    Parun.Types.ManaFrame
     Parun.Types.ManaInstead
     Parun.Types.ManaNarrowing
     Parun.Types.ManaOption

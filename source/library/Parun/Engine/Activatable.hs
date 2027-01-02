@@ -9,6 +9,7 @@ import qualified Data.Functor.Const as Const
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
@@ -36,6 +37,7 @@ import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SplitSecond as SplitSecond
 import qualified Parun.Engine.Target as Target
+import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Integer as Integer
@@ -363,6 +365,14 @@ unspentLoyalty pid srcId grants gs =
             (before, rest) = List.break pays left
          in before <> drop 1 rest
    in Foldable.foldl' spend (narrow <> wide) further
+
+-- CR 602.2b: the mana an activation announced for these modes may be paid with,
+-- and whether it could create a token (CR 111.1).
+spendableFor :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Seq.Seq ModeIndex.ModeIndex -> ManaNarrowing.ManaNarrowing
+spendableFor srcId ability gs modes =
+  (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs)
+    { ManaNarrowing.makesTokens = TokenMaking.abilityMakesTokens (PC.delayedAbilities (Projection.project srcId gs)) (Just modes) ability
+    }
 
 -- CR 602.2b's routing of an activation cost through CR 601.2b, at one X. The
 -- gate (announceableGiven) and `affordableX` both ask it, so the two cannot
@@ -732,22 +742,22 @@ announceableGiven pools sources pid srcId ability =
       selectable fillableUnder = Modal.selectionPossible (Set.difference fillableUnder remembered) (Modal.Type.selection modal)
       mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
       floorX = leastX pid srcId ability gs
-      payableAt aimableUnder x = payableCostAtGiven aimableUnder sources (Target.board pools) x (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs) pid srcId
+      payableAt fillableUnder aimableUnder x = payableCostAtGiven aimableUnder sources (Target.board pools) x (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) (spendableFor srcId ability gs (Seq.fromList (Set.toAscList (Set.difference fillableUnder remembered)))) pid srcId
       -- CR 602.2b / 601.2c: where a target reads the X (Sidisi, Regent of the
       -- Mire's "mana value X plus 1"; boundReadsX), the unseeded targets above
       -- admit every recipient some X could reach, and the cost some other X may
       -- pay, so the activation is legal only at an X where both hold: each is
       -- asked at that X. The activate scenario "Sidisi is not offered where no
       -- X pays the sacrifice and names a target" proves it.
-      legalAt seed aimable cost x
+      legalAt seed fillable aimable cost x
         | boundReadsX modal =
             let (fillableUnder, aimableUnder) = announcement (Map.insert Binding.variableX (Binding.toAmount x) seed)
-             in selectable fillableUnder && payableAt aimableUnder x cost
-        | otherwise = payableAt aimable x cost
+             in selectable fillableUnder && payableAt fillableUnder aimableUnder x cost
+        | otherwise = payableAt fillable aimable x cost
       legalUnder chosen =
         let seed = foldMap unattachSeed chosen
             (fillable, aimable) = announcement seed
-         in selectable fillable && Foldable.any (\cost -> Foldable.any (legalAt seed aimable cost) (xsFor cost)) (costsUnattaching chosen rows pid srcId ability gs)
+         in selectable fillable && Foldable.any (\cost -> Foldable.any (legalAt seed fillable aimable cost) (xsFor cost)) (costsUnattaching chosen rows pid srcId ability gs)
       xsFor cost = boundXs mCeiling floorX modal gs (gateXs mCeiling floorX pid srcId gs cost)
       rows = Snapshot.playerRowsOf (Target.board pools) pid
    in filter legalUnder (maybe [Nothing] (fmap Just) (Cost.unattachChoices (Target.board pools) pid srcId ability))

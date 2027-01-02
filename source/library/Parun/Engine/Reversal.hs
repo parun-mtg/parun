@@ -383,6 +383,7 @@ withoutAnnouncement before entry between closed =
         substituting <- mapOf (Scratch.substituting . GameState.scratch)
         spentReplacements <- one (Scratch.spentReplacements . GameState.scratch)
         bracketsAroundReplacement <- one (Scratch.bracketsAroundReplacement . GameState.scratch)
+        manaFrame <- one (Scratch.manaFrame . GameState.scratch)
         activating <- one (Scratch.activating . GameState.scratch)
         removing <- one (Scratch.removing . GameState.scratch)
         casting <- one (Scratch.casting . GameState.scratch)
@@ -492,7 +493,8 @@ withoutAnnouncement before entry between closed =
                     Scratch.replacementAcquisitions = replacementAcquisitions,
                     Scratch.substituting = substituting,
                     Scratch.spentReplacements = spentReplacements,
-                    Scratch.bracketsAroundReplacement = bracketsAroundReplacement
+                    Scratch.bracketsAroundReplacement = bracketsAroundReplacement,
+                    Scratch.manaFrame = manaFrame
                   },
               GameState.bookkeeping =
                 Bookkeeping.MkBookkeeping
