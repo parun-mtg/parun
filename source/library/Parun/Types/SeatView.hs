@@ -57,6 +57,8 @@ data SeatView = MkSeatView
     completedDungeons :: Natural.Natural,
     -- | CR 905.2b: Player.draftNotes, which every seat may look at.
     draftNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
+    -- | Player.gameNotes, likewise public.
+    gameNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
     -- | CR 903.10a: combat damage from each commander, by whose it is (CR 903.3) and its name.
     commanderDamage :: Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Natural)
   }

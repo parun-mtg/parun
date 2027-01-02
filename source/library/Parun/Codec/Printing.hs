@@ -5,6 +5,7 @@ module Parun.Codec.Printing where
 import qualified Data.Set as Set
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Color as Color
+import qualified Parun.Codec.PrintingFacts as PrintingFacts
 import qualified Parun.Codec.PrintingIdentity as PrintingIdentity
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -15,8 +16,8 @@ import qualified Parun.Types.Printing as Printing
 -- Parun.CardsSpec's honesty round trip over the corpus reads.
 --
 -- The card's own keys plus CR 718.1's `lights`, CR 207.5's `circled` and CR
--- 903.4b's `chosenColor`, and `identity`, which a card file never writes: Parun.Registry reads
--- files as cards, and each belongs to a printing.
+-- 903.4b's `chosenColor`, `identity` and `facts`, which a card file never
+-- writes: Parun.Registry reads files as cards, and each belongs to a printing.
 codec :: Codec.Codec Printing.Printing
 codec =
   Fields.object $
@@ -26,3 +27,4 @@ codec =
       <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) Printing.circled
       <*> Fields.defaulted "chosenColor" Nothing (Common.maybe Color.codec) Printing.chosenColor
       <*> Fields.defaulted "identity" Nothing (Common.maybe PrintingIdentity.codec) Printing.identity
+      <*> Fields.defaulted "facts" Nothing (Common.maybe PrintingFacts.codec) Printing.facts

@@ -4,7 +4,6 @@ module Parun.Types.ManaSymbol where
 
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
 import qualified Parun.Types.ManaType as ManaType
@@ -18,8 +17,8 @@ data ManaSymbol
     Hybrid Hybrid.Hybrid
   | -- | CR 107.4e: {2/B}, one mana of this type or two of any. {C/W}, always one mana, is a Hybrid.
     MonocoloredHybrid ManaType.ManaType
-  | -- | CR 107.4f: one mana of this colour or 2 life, announced before paying (CR 118.13a-c).
-    Phyrexian Color.Color
+  | -- | CR 107.4f: one mana of this type or 2 life, announced before paying (CR 118.13a-c).
+    Phyrexian ManaType.ManaType
   | -- | CR 107.4f: {G/U/P}, one mana of either colour or 2 life.
     --
     -- Two prompts, each filtered by payability, reach exactly the three

@@ -680,12 +680,15 @@ enters context board atEvent gs bearer you t event =
         ActingPermanent.Self -> entrant == bearer
         ActingPermanent.Matching f -> maybe False (\view -> Filter.matches context view f) (Event.Binding.postEventView board atEvent gs entrant)
       admitted moved =
-        not (Set.member (ZoneChange.from (Moved.change moved)) (EntersTrigger.excluding t))
+        -- Record.recordMintedArrival's pseudo-move, which a resolving copy of a
+        -- permanent spell does not make (CR 111.13).
+        (ZoneChange.from (Moved.change moved) == Zone.Battlefield || not (EntersTrigger.created t))
+          && not (Set.member (ZoneChange.from (Moved.change moved)) (EntersTrigger.excluding t))
           && (Moved.enteredTransformed moved || not (EntersTrigger.transformed t))
    in case event of
         GameEvent.Moved moved
           | Just zc <- Game.enteredBattlefieldChange event ->
-              admitted moved && watched (ZoneChange.object zc) && entryTriggers gs you bearer zc
+              admitted moved && watched (ZoneChange.object zc) && (EntersTrigger.created t || entryTriggers gs you bearer zc)
         _ -> False
 
 -- CR 603.6c: the permanent the trigger watches left the battlefield for a
@@ -844,7 +847,7 @@ putIntoZone delayed context board atEvent before groupEvents gs bearer you admit
       admits revealed duringResolution zc =
         reaches duringResolution zc
           && admitsTurn t
-          && entryTriggers gs you bearer zc
+          && (watchesCreation (TriggerCondition.PutIntoZone t) || entryTriggers gs you bearer zc)
           && dyingTriggers zc
           && witnessed revealed zc
       -- Hushbringer's ruling on "from anywhere": no look-back, so the silencer
@@ -908,12 +911,28 @@ dealtToRelated board atEvent gs related orTheirPlaneswalkers target
        in maybe False theirPlaneswalker (Event.Binding.postEventView board atEvent gs oid)
   | otherwise = False
 
+-- CR 701.7a / 603.6a: is the event this condition watches a token being
+-- created, which is not a permanent entering
+-- (docs/decisions/creating-a-token-is-not-its-entering.md)? The second arm is a
+-- record of Record.recordMintedArrival's pseudo-move (Akim, the Soaring Wind).
+--
+-- Unprinted: one ability watching both a creation and an entry would need the
+-- disjunct the event answers; Parun.CardSpec's "no card watches a creation and
+-- an entry in one ability" keeps it out of card data.
+watchesCreation :: TriggerCondition.TriggerCondition -> Bool
+watchesCreation condition = case condition of
+  TriggerCondition.Enters t -> EntersTrigger.created t
+  TriggerCondition.PutIntoZone t -> PutIntoZoneTrigger.to t == Zone.Battlefield && PutIntoZoneTrigger.from t == Set.singleton Zone.Battlefield
+  TriggerCondition.AnyOf conditions -> Foldable.any watchesCreation conditions
+  _ -> False
+
 -- CR 603.6a / 613.11: may this zone change trigger `you`'s abilities of
 -- `bearer`, or is it an entry an effect silences? Every arm such a move can
 -- satisfy must ask, the departure-side LeavesZone included
 -- (docs/decisions/a-silenced-entry-silences-its-departure.md), but not an event
 -- riding the entry
--- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md).
+-- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md) nor one
+-- watching a creation (`watchesCreation`).
 --
 -- Asked of the game filed immediately after the entry, so a silencer that
 -- entered beside the entrant, or is the entrant, counts. That and PutIntoZone's

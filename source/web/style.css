@@ -3545,15 +3545,18 @@ summary.turn-label::-webkit-details-marker {
 }
 
 /* Commander damage: quieter than the life it qualifies, the most one
-   commander has dealt, opening to each commander's total. */
-details.commander-damage {
+   commander has dealt, opening to each commander's total. A list of notes is
+   drawn alike. */
+details.commander-damage,
+details.notes {
   padding: 0;
   background: transparent;
   color: var(--muted);
   font-weight: 500;
 }
 
-details.commander-damage > summary {
+details.commander-damage > summary,
+details.notes > summary {
   list-style: none;
   cursor: pointer;
   display: inline-flex;
@@ -3564,7 +3567,8 @@ details.commander-damage > summary {
   border-radius: 999px;
 }
 
-details.commander-damage > summary::-webkit-details-marker {
+details.commander-damage > summary::-webkit-details-marker,
+details.notes > summary::-webkit-details-marker {
   display: none;
 }
 

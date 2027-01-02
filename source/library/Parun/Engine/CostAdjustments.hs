@@ -16,7 +16,6 @@ import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
-import qualified Parun.Types.ManaType as ManaType
 
 -- CR 118.7: one object's mana cost with an amount taken off it. An empty amount
 -- takes nothing off. The result stays a cost rather than becoming a CR 601.2f
@@ -57,7 +56,7 @@ costGenericOf symbol = case symbol of
   -- nonhybrid equivalent names it, and a symbol still spelled {2/R} is one
   -- CR 601.2b has NOT named -- Flame Javelin's own ruling.
   ManaSymbol.MonocoloredHybrid _ -> 0
-  -- CR 107.4f makes this a COLOURED symbol whose other half is life.
+  -- CR 107.4f: one typed mana, whose other half is life.
   ManaSymbol.Phyrexian _ -> 0
   ManaSymbol.HybridPhyrexian _ -> 0
   -- CR 107.4h, which is why it is not spelled Generic 1. The one arm where
@@ -185,7 +184,7 @@ applyAdjustments adjustments cost =
         ManaSymbol.MonocoloredHybrid _ -> Nothing
         -- CR 118.7f. The one arm where the two sides part company: unlike CR
         -- 118.7e's hybrid this asks the player nothing.
-        ManaSymbol.Phyrexian color -> Just (ManaType.Colored color)
+        ManaSymbol.Phyrexian manaType -> Just manaType
         -- The hybrid arms' reason: its two colours are halves the payer chooses
         -- between (Production.hybridHalvesOf), so one still spelled {G/U/P} is unasked.
         ManaSymbol.HybridPhyrexian _ -> Nothing
