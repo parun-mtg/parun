@@ -39,6 +39,12 @@ spec s = Spec.describe s "Parun.Codec.SeatView" $ do
       SeatView.codec
       testSeat {SeatView.draftNotes = Map.singleton (CardName.MkCardName (Text.pack "Garbage Fire")) (Seq.fromList [DraftNote.Number 2, DraftNote.Name (CardName.MkCardName (Text.pack "Shock"))])}
       (CommonSpec.withMembers testSeatJson "\"draftNotes\":[{\"key\":\"Garbage Fire\",\"value\":[{\"type\":\"Number\",\"value\":2},{\"type\":\"Name\",\"value\":\"Shock\"}]}]")
+  Spec.it s "game notes" $
+    CommonSpec.assertCodec
+      s
+      SeatView.codec
+      testSeat {SeatView.gameNotes = Map.singleton (CardName.MkCardName (Text.pack "The Keeper of Dark Pacts")) (Seq.singleton (DraftNote.Number 2))}
+      (CommonSpec.withMembers testSeatJson "\"gameNotes\":[{\"key\":\"The Keeper of Dark Pacts\",\"value\":[{\"type\":\"Number\",\"value\":2}]}]")
   -- CR 701.54c / 702.179b / 702.131c / 309.7.
   Spec.it s "the Ring, speed, the city's blessing and completed dungeons" $
     CommonSpec.assertCodec
@@ -123,6 +129,7 @@ testSeat =
       SeatView.designations = Set.empty,
       SeatView.completedDungeons = 0,
       SeatView.draftNotes = Map.empty,
+      SeatView.gameNotes = Map.empty,
       SeatView.commanderDamage = Map.empty
     }
 

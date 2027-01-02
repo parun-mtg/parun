@@ -73,6 +73,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Ring as Ring
+import qualified Parun.Engine.Side as Side
 import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
@@ -1702,6 +1703,15 @@ goad resolution ref =
     -- (CR 109.5), sampled here for detain's reason. The same player goading
     -- again keeps one entry (CR 701.15d).
     Foldable.foldr (Goad.goad (Resolution.controller resolution)) gs (Slots.objectRefObjects resolution gs ref)
+
+-- Each object's own controller chooses, in the order the ref names them: the
+-- card's loop over the players is what sets whose turn it is to choose.
+chooseSides :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+chooseSides resolution ref = do
+  creatures <- State.gets (\gs -> Slots.objectRefObjects resolution gs ref)
+  Foldable.for_ creatures $ \creature -> do
+    gs <- State.get
+    Foldable.for_ (Projection.controllerOf creature gs) $ \controller -> Side.choose (Resolution.source resolution) controller creature
 
 pair :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 pair resolution chosen ref = do

@@ -50,7 +50,9 @@
                           "destination": "RevealThenHand",
                           "filter": {
                             "type": "Noted",
-                            "value": "Smuggler Captain"
+                            "value": {
+                              "card": "Smuggler Captain"
+                            }
                           },
                           "owner": {
                             "type": "Relative",

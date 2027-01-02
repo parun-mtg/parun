@@ -3006,6 +3006,40 @@ isCardObject oid gs = maybe False (sourceIsCard . Object.source) (lookupObject o
 isDoubleFacedCard :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isDoubleFacedCard oid gs = maybe False Card.isDoubleFaced (cardOf oid gs)
 
+-- The printing an object's own card is, for Filter.Printed: shownPrinting of
+-- what represents it, in whatever zone.
+shownPrintingOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Printing.Printing
+shownPrintingOf oid gs = do
+  obj <- lookupObject oid gs
+  shownPrinting (Facing.isFaceDown (Object.facing obj)) (Object.source obj) gs
+
+-- The printing behind a Source, live or in CR 608.2h's record, given whether the
+-- object is face down, which has none to show. Not printingOfObject, which
+-- answers a copy by the printing it copies: a copy of a card is no card (CR
+-- 707.10), and a printing is not copiable (CR 707.2).
+--
+-- A merged permanent answers by its topmost component (CR 731.2a) and a melded
+-- one by its first card
+-- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md).
+shownPrinting :: Bool -> Source.Source -> GameState.GameState -> Maybe Printing.Printing
+shownPrinting isFaceDown source gs =
+  let meldCard = ComponentCard.printing . NonEmpty.head . MeldSource.components
+      ownPrinting = case source of
+        Source.OfCard pid -> Just pid
+        Source.OfMeld meld -> Just (meldCard meld)
+        Source.OfMerge components -> case ShownComponent.component (NonEmpty.head components) of
+          MergeComponent.OfCard card -> Just (ComponentCard.printing card)
+          MergeComponent.OfMeld meld -> Just (meldCard meld)
+          MergeComponent.OfToken _ -> Nothing
+        Source.OfToken _ -> Nothing
+        Source.OfAbility _ -> Nothing
+        Source.OfTrigger _ -> Nothing
+        Source.OfEmblem _ -> Nothing
+        Source.OfSpellCopy _ -> Nothing
+        Source.OfCardCopy _ -> Nothing
+        Source.OfInherentTrigger _ -> Nothing
+   in if isFaceDown then Nothing else ownPrinting >>= flip printingOf gs
+
 -- CR 108.2: the cards among a player's zone's members: a token awaiting CR
 -- 704.5d sits in the zone without being one
 -- (data/scenarios/deadly-brew-offers-no-token-a-thief-sacrificed.json).

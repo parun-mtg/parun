@@ -87,6 +87,7 @@ import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
@@ -495,6 +496,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseX {} -> countOr XDecision.Announces (\x -> case x of XDecision.Announces n -> Just n; XDecision.Withdraws -> Nothing) XDecision.Withdraws
   Prompt.ChooseEntwine {} -> named [EntwineDecision.Declines, EntwineDecision.Entwines, EntwineDecision.Withdraws]
   Prompt.ChooseMutateSide {} -> named [MutateSide.Over, MutateSide.Under]
+  Prompt.ChooseSide {} -> named [SeatSide.Leftward, SeatSide.Rightward]
   Prompt.ChooseForage {} -> named [ForageMode.ExileCards, ForageMode.SacrificeFood]
   Prompt.ChooseParity {} -> named [Parity.Odd, Parity.Even]
   Prompt.ChooseWord {} -> text

@@ -169,6 +169,7 @@ import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.RollWatch as RollWatch
 import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.Seat as Seat
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
@@ -371,6 +372,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
         empty = Setup.emptyGame S.bothPlayers
         gs = empty {GameState.players = Map.adjust (\p -> p {Player.draftNotes = noted}) S.alice (GameState.players empty)}
     Spec.assertEqWith s "bob sees alice's notes" (fmap SeatView.draftNotes (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just noted)
+    let playing = empty {GameState.players = Map.adjust (\p -> p {Player.gameNotes = noted}) S.alice (GameState.players empty)}
+    Spec.assertEqWith s "and those of this game" (fmap SeatView.gameNotes (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) playing))) (Just noted)
     Spec.assertEqWith s "and bob's own, none" (fmap SeatView.draftNotes (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just Map.empty)
   Spec.it s "a seat's own library is hidden from it too" $ do
     gs <- started s registry
@@ -919,6 +922,17 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertEqWith s "the Giant links back" (linksOf S.bob gs g) [ObjectLink.PairedWith w]
     Spec.assertEqWith s "each sheet words the pairing once" (fmap pairings [w, g]) [[Text.pack "Paired with Hill Giant"], [Text.pack "Paired with Wolfir Silverheart"]]
     Spec.assertEqWith s "CR 702.95e once the Giant leaves, the Silverheart links to nothing" (linksOf S.bob (destroying g gs) w) []
+  -- Problematic Volcano: a creature links to the permanent it is beside, until
+  -- that leaves (CR 400.7).
+  Spec.it s "a creature put to one side of a permanent links to it while it stays" $ do
+    volcano <- S.printingOf s registry "Problematic Volcano"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (v, g1) = S.addPermanent volcano S.alice (Setup.emptyGame S.bothPlayers)
+        (g, g2) = S.addPermanent giant S.bob g1
+        putTo side = g2 {GameState.objects = Map.adjust (\o -> o {Object.sides = Map.singleton v side}) g (GameState.objects g2)}
+    linkedBoth s (putTo SeatSide.Leftward) g (ObjectLink.SideOf SeatSide.Leftward v) "To the left of Problematic Volcano" "To its left: Hill Giant"
+    linkedBoth s (putTo SeatSide.Rightward) g (ObjectLink.SideOf SeatSide.Rightward v) "To the right of Problematic Volcano" "To its right: Hill Giant"
+    Spec.assertEqWith s "once the Volcano leaves, the Giant links to nothing" (linksOf S.bob (destroying v (putTo SeatSide.Leftward)) g) []
   -- CR 723.3c: the prepared copy links to its permanent while that stays
   -- prepared.
   Spec.it s "CR 723.3c a prepared copy links to its permanent while the permanent is prepared" $ do
