@@ -34,10 +34,12 @@
                 "value": [
                   {
                     "count": {
-                      "type": "DraftNotes",
+                      "type": "NoteTally",
                       "value": {
-                        "card": "Cogwork Grinder",
                         "fold": "Total",
+                        "list": {
+                          "card": "Cogwork Grinder"
+                        },
                         "player": {
                           "type": "Relative",
                           "value": "You"

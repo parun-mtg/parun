@@ -32,7 +32,6 @@ import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Devotion as Devotion
-import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword
@@ -45,6 +44,7 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.NameStickerTest as NameStickerTest
 import qualified Parun.Types.NoteReading as NoteReading
+import qualified Parun.Types.NoteTally as NoteTally
 import qualified Parun.Types.ObjectDamage as ObjectDamage
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
@@ -275,8 +275,8 @@ data Quantity
     CommanderColors CommanderColors.CommanderColors
   | -- | CR 309.7: 1 if that player has completed a dungeon with this name, else 0.
     CompletedDungeon CompletedDungeon.CompletedDungeon
-  | -- | CR 905.2b: the numbers that player noted drafting cards of that name, folded; none is 0.
-    DraftNotes DraftNoteTally.DraftNoteTally
+  | -- | CR 905.2b: the numbers on that list of that player's notes, folded; none is 0.
+    NoteTally NoteTally.NoteTally
   | -- | CR 400.7 / 608.2i: 1 if the object entered the battlefield this turn, else 0.
     EnteredThisTurn
   | -- | CR 901.11b / 608.2i: 1 if that player planeswalked to the object this turn, else 0.

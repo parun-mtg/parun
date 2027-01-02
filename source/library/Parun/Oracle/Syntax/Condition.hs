@@ -1111,7 +1111,7 @@ paid =
       evidence = Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatCollectedEvidence"))
       spentOf wording kind = Quantity.ManaSpent (ManaSpent.OfType kind CostPortion.TotalCost wording)
       -- CR 207.2c's adamant, and "if {R} was spent to cast it".
-      colored = Grammar.spelled ((Text.pack "colorless", ManaType.Colorless) : fmap (\c -> (Oracle.Filter.color c, ManaType.Colored c)) [minBound .. maxBound])
+      colored = Grammar.spelled ((Text.pack "colorless", ManaType.Colorless) : fmap (\c -> (Oracle.Filter.color c, ManaType.Colored c)) Color.five)
       symbol = Grammar.spelled ((Text.pack "{C}", ManaType.Colorless) : fmap (Bifunctor.bimap Text.pack ManaType.Colored) [("{W}", Color.White), ("{U}", Color.Blue), ("{B}", Color.Black), ("{R}", Color.Red), ("{G}", Color.Green)])
       -- "{W}{W}" is two of it. Three are said to be "at least three white mana".
       symbols :: Grammar (ManaType.ManaType, Integer)
@@ -1129,7 +1129,7 @@ paid =
           (Grammar.both (Grammar.after symbols " was spent to cast ") source)
       -- Of whichever color.
       alike =
-        let ofOne k = Condition.Any (fmap (Comparing.least k . spentOf ColorWording.Unwritten . ManaType.Colored) [minBound .. maxBound])
+        let ofOne k = Condition.Any (fmap (Comparing.least k . spentOf ColorWording.Unwritten . ManaType.Colored) Color.five)
          in Grammar.embed
               (\(k, ()) -> ofOne k)
               (\c -> case c of Condition.Any (Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) : _) -> Just (k, ()); _ -> Nothing)

@@ -28,6 +28,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaCount as ManaCount
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.NameWords as NameWords
+import qualified Parun.Engine.NoteList as NoteList
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
@@ -73,7 +74,6 @@ import qualified Parun.Types.DevotionColors as DevotionColors
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DraftNote as DraftNote
-import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -110,6 +110,7 @@ import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameStickerTest as NameStickerTest
 import qualified Parun.Types.NoteFold as NoteFold
 import qualified Parun.Types.NoteReading as NoteReading
+import qualified Parun.Types.NoteTally as NoteTally
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectDamage as ObjectDamage
@@ -1072,10 +1073,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 905.2b. A copy entering under another player reads its
         -- controller's notes, which are none if they drafted none (Lurking
         -- Automaton's and Cogwork Grinder's rulings of 2014-05-29).
-        Quantity.DraftNotes (DraftNoteTally.MkDraftNoteTally ref name fold) -> case playersOf ref of
+        Quantity.NoteTally (NoteTally.MkNoteTally ref list fold) -> case playersOf ref of
           Just [pid] ->
             let noted = do
-                  DraftNote.Number n <- Foldable.toList (maybe Seq.empty (Map.findWithDefault Seq.empty name . Player.draftNotes) (Map.lookup pid (GameState.players gs)))
+                  DraftNote.Number n <- Foldable.toList (NoteList.notesOn (GameState.players gs) pid list)
                   pure n
                 folded = case fold of
                   NoteFold.Total -> Foldable.sum noted
@@ -1684,7 +1685,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.Recorded _ _ -> False
   Quantity.CommanderColors _ -> False
   Quantity.CompletedDungeon {} -> False
-  Quantity.DraftNotes {} -> False
+  Quantity.NoteTally {} -> False
   Quantity.EnteredThisTurn -> False
   Quantity.PlaneswalkedTo _ -> False
   Quantity.EnteredFrom _ -> False

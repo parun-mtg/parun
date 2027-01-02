@@ -152,6 +152,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
 import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPick as ShortcutPick
@@ -558,6 +559,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseWord _ _ source offered -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList offered)
   -- CR 702.140c: the creature it merges with.
   Prompt.ChooseMutateSide _ _ source onto -> choosing namer prompt "options" (Just source) [("onto", object namer onto)] [MutateSide.Over, MutateSide.Under]
+  Prompt.ChooseSide _ _ source onto -> choosing namer prompt "options" (Just source) [("onto", object namer onto)] [SeatSide.Leftward, SeatSide.Rightward]
   Prompt.ChooseBuyback _ _ source cost -> choosing namer prompt "options" (Just source) [("cost", payment namer cost)] [BuybackDecision.BuysBack, BuybackDecision.Declines]
   Prompt.ChooseEntwine _ _ source cost -> choosing namer prompt "options" (Just source) [("cost", payment namer cost)] [EntwineDecision.Entwines, EntwineDecision.Declines]
   Prompt.ReturnCommander _ _ source earlier -> choosing namer prompt "options" (Just source) [("earlier", checkAnswers namer earlier)] [CommandZoneDecision.Returns, CommandZoneDecision.Leaves]

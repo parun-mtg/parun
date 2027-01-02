@@ -4083,6 +4083,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Untap ref -> noneNamed (\oid -> isIn TapState.Tapped oid && not (UntapRestriction.cantBecomeUntapped oid gs)) ref
         Effect.Detain {} -> False
         Effect.Goad {} -> False
+        Effect.ChooseSides {} -> False
         Effect.Pair {} -> False
         Effect.DoesNotUntapNext {} -> False
         Effect.ReturnDuringNextUntap {} -> False

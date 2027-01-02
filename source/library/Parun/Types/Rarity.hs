@@ -3,7 +3,7 @@
 module Parun.Types.Rarity where
 
 -- | How rare a printing is in its set (CR 206.2), as MTGJSON records it. No
--- rule reads it.
+-- characteristic (CR 109.3).
 data Rarity
   = -- | A basic land too.
     MkCommon

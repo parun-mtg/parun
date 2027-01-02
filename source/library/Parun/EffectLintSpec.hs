@@ -615,7 +615,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.Recorded {} -> False
   Quantity.Type.CommanderColors {} -> False
   Quantity.Type.CompletedDungeon {} -> False
-  Quantity.Type.DraftNotes {} -> False
+  Quantity.Type.NoteTally {} -> False
   Quantity.Type.EnteredThisTurn -> False
   Quantity.Type.PlaneswalkedTo _ -> False
   Quantity.Type.EnteredFrom {} -> False
@@ -2043,6 +2043,7 @@ effectObjectRefs effect =
         Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
         Effect.Goad ref -> read_ [ref]
+        Effect.ChooseSides ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
         Effect.Pair ref -> [([OnePermanent], ref)]
         Effect.GrantLookAtExiled grant -> read_ [GrantLookAtExiled.cards grant]
@@ -6122,7 +6123,7 @@ ownHistoryOffends card =
         Quantity.Type.RollTotalsThisTurn _ -> True
         _ -> False
       swaps everything = zip everything (drop 1 everything <> take 1 everything)
-      changes = swaps (fmap TextWord.ColorWord [minBound .. maxBound]) <> swaps (fmap TextWord.SubtypeWord Subtype.Type.every)
+      changes = swaps (fmap TextWord.ColorWord Color.five) <> swaps (fmap TextWord.SubtypeWord Subtype.Type.every)
       changeable ability = Foldable.any (\swap -> Rewrite.rewriteActivatedAbility [swap] ability /= ability) changes
       alone ability = CardSpec.survey ((CardSpec.vanillaFace "Alone" CardSpec.instantLine) {Face.activatedAbilities = [ability]})
    in readsHistory card && Foldable.any (\ability -> readsHistory (alone ability) && changeable ability) (Face.activatedAbilities (CardSpec.surveyedFace card))

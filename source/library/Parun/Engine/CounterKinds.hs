@@ -44,7 +44,7 @@ variants =
    in Keyword.Type.TrampleOverPlaneswalkers
         : fmap
           (Keyword.Type.Hexproof . Just)
-          ( fmap Filter.HasColor [minBound .. maxBound :: Color.Color]
+          ( fmap Filter.HasColor Color.five
               <> [colors Comparison.Exactly 1, colors Comparison.AtLeast 2]
               <> fmap Filter.HasCardType [CardType.Artifact, CardType.Creature, CardType.Enchantment, CardType.Instant, CardType.Planeswalker]
               <> [Filter.IsAbility]
