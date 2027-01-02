@@ -135,6 +135,18 @@
       "turn": 2
     },
     {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
       "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",

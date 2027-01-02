@@ -136,6 +136,18 @@
     },
     {
       "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
         "ManaValue": {
           "object": "stack 1",
           "value": 5
