@@ -1111,7 +1111,7 @@ paid =
       evidence = Quantity.WasBound (SlotName.MkSlotName (Text.pack "thatCollectedEvidence"))
       spentOf wording kind = Quantity.ManaSpent (ManaSpent.OfType kind CostPortion.TotalCost wording)
       -- CR 207.2c's adamant, and "if {R} was spent to cast it".
-      colored = Grammar.spelled ((Text.pack "colorless", ManaType.Colorless) : fmap (\c -> (Oracle.Filter.color c, ManaType.Colored c)) [minBound .. maxBound])
+      colored = Grammar.spelled ((Text.pack "colorless", ManaType.Colorless) : fmap (\c -> (Oracle.Filter.color c, ManaType.Colored c)) Color.five)
       symbol = Grammar.spelled ((Text.pack "{C}", ManaType.Colorless) : fmap (Bifunctor.bimap Text.pack ManaType.Colored) [("{W}", Color.White), ("{U}", Color.Blue), ("{B}", Color.Black), ("{R}", Color.Red), ("{G}", Color.Green)])
       -- "{W}{W}" is two of it. Three are said to be "at least three white mana".
       symbols :: Grammar (ManaType.ManaType, Integer)
@@ -1129,7 +1129,7 @@ paid =
           (Grammar.both (Grammar.after symbols " was spent to cast ") source)
       -- Of whichever color.
       alike =
-        let ofOne k = Condition.Any (fmap (Comparing.least k . spentOf ColorWording.Unwritten . ManaType.Colored) [minBound .. maxBound])
+        let ofOne k = Condition.Any (fmap (Comparing.least k . spentOf ColorWording.Unwritten . ManaType.Colored) Color.five)
          in Grammar.embed
               (\(k, ()) -> ofOne k)
               (\c -> case c of Condition.Any (Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) : _) -> Just (k, ()); _ -> Nothing)
@@ -1166,7 +1166,7 @@ paid =
                 ]
             asked_ s = Grammar.choice (foldMap (pure . asking) (Syntax.Scope.substitute s))
          in Grammar.mentioning " cost was" Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (asked_ s) s t, Grammar.render = \s c -> Grammar.render (asked_ s) s c}
-      kicked = times (KeywordDesignator.Printed KeywordFamily.Kicker)
+      kicked = times (KeywordDesignator.Printed (Just KeywordFamily.Kicker))
       uncastFromHand = Comparing.compares (Quantity.WasCastFrom (youCast (Just Zone.Hand))) Comparison.Exactly 0
       inHand = Filter.WasCastFrom (Just Zone.Hand)
       ownPile = Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)
@@ -1186,7 +1186,7 @@ paid =
           (\c -> case c of Condition.All [Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfFamily k)) _ _), _] -> Just k; _ -> Nothing)
           (Grammar.before "its " (Grammar.closed other " cost was paid this turn"))
       other = Grammar.spelled (Foldable.concatMap (\k -> fmap (\w -> (Text.toLower w, k)) (Oracle.Keyword.family k)) [KeywordFamily.Emerge, KeywordFamily.Freerunning, KeywordFamily.Madness, KeywordFamily.Mayhem, KeywordFamily.Prowl, KeywordFamily.Sneak, KeywordFamily.Spectacle, KeywordFamily.Surge])
-      gifted = times (KeywordDesignator.Printed KeywordFamily.Gift)
+      gifted = times (KeywordDesignator.Printed (Just KeywordFamily.Gift))
    in Grammar.choice
         [ free,
           was " was kicked" (Comparing.least 1 kicked),
@@ -1398,7 +1398,7 @@ fixed q = case q of
 ofSpell :: Condition.Condition -> Bool
 ofSpell c = case c of
   Condition.Compares (Compares.MkCompares q _ _) -> case q of
-    Quantity.TimesPaid designator -> designator /= KeywordDesignator.Printed KeywordFamily.Gift
+    Quantity.TimesPaid designator -> designator /= KeywordDesignator.Printed (Just KeywordFamily.Gift)
     Quantity.ManaSpent _ -> True
     Quantity.WasBound _ -> True
     Quantity.Count n | Scope.InZone z <- Count.Type.scope n -> InZone.zone z == Zone.Stack

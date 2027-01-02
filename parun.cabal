@@ -577,6 +577,8 @@ library
     Parun.Codec.CombineSpec
     Parun.Codec.CommanderColors
     Parun.Codec.CommanderColorsSpec
+    Parun.Codec.CommanderLife
+    Parun.Codec.CommanderLifeSpec
     Parun.Codec.CommittedCrime
     Parun.Codec.CommittedCrimeSpec
     Parun.Codec.CompanionCondition
@@ -909,6 +911,8 @@ library
     Parun.Codec.DrawCountRSpec
     Parun.Codec.DrawnUnder
     Parun.Codec.DrawnUnderSpec
+    Parun.Codec.DrawPlace
+    Parun.Codec.DrawPlaceSpec
     Parun.Codec.DrawR
     Parun.Codec.DrawReveal
     Parun.Codec.DrawRevealSpec
@@ -2075,6 +2079,8 @@ library
     Parun.Codec.SpentOnSpec
     Parun.Codec.Splice
     Parun.Codec.SpliceSpec
+    Parun.Codec.SquareRoot
+    Parun.Codec.SquareRootSpec
     Parun.Codec.StackedAbility
     Parun.Codec.StackedAbilitySpec
     Parun.Codec.StackObjectKind
@@ -2083,6 +2089,8 @@ library
     Parun.Codec.StackPlacementSpec
     Parun.Codec.StartingHandSize
     Parun.Codec.StartingHandSizeSpec
+    Parun.Codec.StartingLifeChange
+    Parun.Codec.StartingLifeChangeSpec
     Parun.Codec.StartingLifeTotal
     Parun.Codec.StateBasedAction
     Parun.Codec.StateBasedActionSpec
@@ -2416,6 +2424,7 @@ library
     Parun.Engine.Activate
     Parun.Engine.ActivationProhibition
     Parun.Engine.ActivationRestriction
+    Parun.Engine.AddedPhases
     Parun.Engine.Airbend
     Parun.Engine.AlternatingTeams
     Parun.Engine.Amass
@@ -2453,6 +2462,7 @@ library
     Parun.Engine.CostAdjustments
     Parun.Engine.CostAmount
     Parun.Engine.Count
+    Parun.Engine.CounterKinds
     Parun.Engine.CounterLimit
     Parun.Engine.CounterRestriction
     Parun.Engine.Damage
@@ -3234,6 +3244,7 @@ library
     Parun.Types.CardName
     Parun.Types.CardSelection
     Parun.Types.CardsFromHand
+    Parun.Types.CardSide
     Parun.Types.CardTally
     Parun.Types.CardType
     Parun.Types.CardTypeOffer
@@ -3328,6 +3339,7 @@ library
     Parun.Types.CombatStep
     Parun.Types.Combine
     Parun.Types.CommanderColors
+    Parun.Types.CommanderLife
     Parun.Types.CommandZoneDecision
     Parun.Types.Commitment
     Parun.Types.CommittedCrime
@@ -3532,6 +3544,7 @@ library
     Parun.Types.DrawCountRewrite
     Parun.Types.DrawKind
     Parun.Types.DrawnUnder
+    Parun.Types.DrawPlace
     Parun.Types.DrawR
     Parun.Types.DrawReveal
     Parun.Types.DrawRewrite
@@ -4300,6 +4313,7 @@ library
     Parun.Types.SpendTrigger
     Parun.Types.SpentOn
     Parun.Types.Splice
+    Parun.Types.SquareRoot
     Parun.Types.StackedAbility
     Parun.Types.StackObjectKind
     Parun.Types.StackPlacement
@@ -4307,6 +4321,7 @@ library
     Parun.Types.Staged
     Parun.Types.Start
     Parun.Types.StartingHandSize
+    Parun.Types.StartingLifeChange
     Parun.Types.StartingLifeTotal
     Parun.Types.StateBasedAction
     Parun.Types.StatedFlip

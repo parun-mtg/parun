@@ -322,7 +322,7 @@ spec s registry = Spec.describe s "Bot" $ do
 
   -- CR 612.2: Sleight of Mind swaps any color word for any other.
   Spec.it s "swaps any two different words of the family" $ do
-    let colors = fmap TextWord.ColorWord [minBound .. maxBound]
+    let colors = fmap TextWord.ColorWord Color.five
     Spec.assertEqWith
       s
       "swaps"
@@ -392,9 +392,9 @@ spec s registry = Spec.describe s "Bot" $ do
         totalling p =
           Set.fromList
             (fmap snd (filter (\(total, _) -> p total) every))
-    Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers)) (totalling (== 2))
-    Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers)) (totalling (>= 2))
-    Spec.assertEqWith s "from one" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromOne 2 bearers)) (Set.singleton (Map.singleton one (Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)])))
+    Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers Seq.empty)) (totalling (== 2))
+    Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers Seq.empty)) (totalling (>= 2))
+    Spec.assertEqWith s "from one" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromOne 2 bearers Seq.empty)) (Set.singleton (Map.singleton one (Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)])))
 
   -- CR 608.2d: three among two candidates, each named at least one.
   Spec.it s "distributes an amount every way that names each candidate at least once" $ do
@@ -630,6 +630,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "graveyard cards" (drawn (Prompt.ChooseCardInGraveyard decider S.alice oid objects Seq.empty)) (every objects)
     Spec.assertEqWith s "combat damage measures" (drawn (Prompt.ChooseCombatDamageMeasure decider S.alice oid ((Measure.Toughness, 5) :| [(Measure.ManaValue, 3)]))) (Set.fromList [Measure.Toughness, Measure.ManaValue])
     Spec.assertEqWith s "card types" (drawn (Prompt.ChooseCardType decider S.alice oid (CardType.Artifact :| [CardType.Land]))) (Set.fromList [CardType.Artifact, CardType.Land])
+    Spec.assertEqWith s "keywords" (drawn (Prompt.ChooseKeyword decider S.alice oid (Keyword.Flying :| [Keyword.Reach]))) (Set.fromList [Keyword.Flying, Keyword.Reach])
     Spec.assertEqWith s "coin results" (drawn (Prompt.ChooseCoinResult decider S.alice (CoinFace.Heads :| [CoinFace.Tails]) [(Nothing, [CoinFace.Heads, CoinFace.Tails])] 0)) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
     Spec.assertEqWith s "conjured cards" (drawn (Prompt.ChooseConjuredCard decider S.alice names)) (every names)
     Spec.assertEqWith s "counter kinds" (drawn (Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)) kinds)) (every kinds)

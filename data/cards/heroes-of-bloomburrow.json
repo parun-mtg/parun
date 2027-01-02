@@ -1,0 +1,914 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Heroes of Bloomburrow",
+      "oracleText": "When Heroes of Bloomburrow enter, if they're not a token, create two tokens that are copies of them, except the tokens are 1/1 and aren't legendary.\nWhen Heroes of Bloomburrow enter, choose a keyword on an animal creature on the battlefield.\nHeroes of Bloomburrow and other animals you control have the chosen ability.",
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "Or",
+              "value": [
+                {
+                  "type": "IsSource"
+                },
+                {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Antelope"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Ape"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Armadillo"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Badger"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Bat"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Bear"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Beaver"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Bird"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Bison"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Boar"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Camel"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Capybara"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Caribou"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Cat"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Chicken"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Coyote"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Crab"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Crocodile"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Dog"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Echidna"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Elephant"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Elk"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Ferret"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Fish"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Fox"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Frog"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Giraffe"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Goat"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Hamster"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Hedgehog"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Hippo"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Horse"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Hyena"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Insect"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Jackal"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Jellyfish"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Kangaroo"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Leech"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Lemur"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Lizard"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Llama"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Lobster"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Mole"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Mongoose"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Monkey"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Mouse"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Nautilus"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Octopus"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Otter"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Ox"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Oyster"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Pangolin"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Pigeon"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Platypus"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Pony"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Porcupine"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Possum"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Rabbit"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Raccoon"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Rat"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Rhino"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Sable"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Salamander"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Scorpion"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Seal"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Shark"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Sheep"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Shrimp"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Skunk"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Sloth"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Slug"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Snail"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Snake"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Spider"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Sponge"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Squid"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Squirrel"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Starfish"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Turtle"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Walrus"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Weasel"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Whale"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Wolf"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Wolverine"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Wombat"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Worm"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainChosenKeyword"
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {
+              "permanent": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "IsSource"
+                    },
+                    {
+                      "type": "Not",
+                      "value": {
+                        "type": "IsToken"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "CreateCopy",
+                        "value": {
+                          "exceptions": [
+                            {
+                              "type": "SetPowerToughness",
+                              "value": {
+                                "type": "Numbers",
+                                "value": {
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "RemoveSupertypes",
+                              "value": [
+                                "Legendary"
+                              ]
+                            }
+                          ],
+                          "original": {
+                            "type": "OfObject",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "self"
+                            }
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ChooseQuality",
+                        "value": {
+                          "linked": true,
+                          "quality": {
+                            "type": "Keyword",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Battlefield"
+                                },
+                                {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Antelope"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Ape"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Armadillo"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Badger"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Bat"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Bear"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Beaver"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Bird"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Bison"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Boar"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Camel"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Capybara"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Caribou"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Cat"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Chicken"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Coyote"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Crab"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Crocodile"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Dog"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Echidna"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Elephant"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Elk"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Ferret"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Fish"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Fox"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Frog"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Giraffe"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Goat"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Hamster"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Hedgehog"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Hippo"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Horse"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Hyena"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Insect"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Jackal"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Jellyfish"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Kangaroo"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Leech"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Lemur"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Lizard"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Llama"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Lobster"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Mole"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Mongoose"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Monkey"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Mouse"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Nautilus"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Octopus"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Otter"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Ox"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Oyster"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Pangolin"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Pigeon"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Platypus"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Pony"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Porcupine"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Possum"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Rabbit"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Raccoon"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Rat"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Rhino"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Sable"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Salamander"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Scorpion"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Seal"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Shark"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Sheep"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Shrimp"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Skunk"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Sloth"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Slug"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Snail"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Snake"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Spider"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Sponge"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Squid"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Squirrel"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Starfish"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Turtle"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Walrus"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Weasel"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Whale"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Wolf"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Wolverine"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Wombat"
+                                    },
+                                    {
+                                      "type": "HasSubtype",
+                                      "value": "Worm"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Mouse",
+          "Otter",
+          "Squirrel"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

@@ -102,9 +102,15 @@ data Keyword
     TrampleOverPlaneswalkers
   | -- | Tantrum (Toddler's Rage): trample's CR 702.19b division, for a blocking creature.
     Tantrum
+  | -- | Nimble (Brigid, Who's Seen Some Stuff): can't be blocked by creatures with power 3 or greater.
+    Nimble
+  | -- | Thoughtweft (Brigid, Who's Seen Some Stuff): has each keyword ability printed on its controller's other creatures with thoughtweft.
+    Thoughtweft
   | Vigilance -- 702.20
   | -- | 702.21a: ward [cost]; CR 702.21b's X rides the payload's second field.
     Ward (Ward.Ward Keyword)
+  | -- | Aggressive (Bear with Set's Mechanic): a second combat phase for such creatures alone (CR 500.8).
+    Aggressive
   | Banding -- 702.22
   | -- | 702.22b: "bands with other [quality]" (CR 702.22c).
     BandsWithOther (Filter.Filter Keyword)
@@ -166,6 +172,8 @@ data Keyword
     -- The minted "Reveal this card" component keeps the card in hand until it
     -- is paid (CR 118.3). It reveals nothing itself, CR 602.2a having done so.
     Ninjutsu (Ninjutsu.Ninjutsu Keyword)
+  | -- | Ustujnin [cost] (Reverse Ninja): ninjutsu's mirror, a blocker swapped for a blocking creature.
+    Ustujnin (Cost.Cost Keyword)
   | -- | 702.50a: two SPELL abilities, performed by Parun.Engine.Resolve.applyEpic. (Parun.CastSpec)
     Epic
   | -- | 702.192a: a free copy each precombat main phase (Parun.Engine.Resolve.applyParadigm).
@@ -518,3 +526,7 @@ data Keyword
 -- CR 604.3a's copy-effect clause: Projection.View.applyCopyException writes CR
 -- 707.9a's gained keyword into the copiable snapshot, which the printed route
 -- reads (Omni-Changeling).
+
+-- | CR 122.1b: the keywords a keyword counter can be of, their variants aside.
+counters :: [Keyword]
+counters = [Flying, FirstStrike, DoubleStrike, Deathtouch, Decayed, Exalted, Haste, Hexproof Nothing, Indestructible, Lifelink, Menace, Reach, Shadow, Trample, Vigilance]

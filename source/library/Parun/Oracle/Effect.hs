@@ -716,9 +716,9 @@ perColor context c =
         s : others <- Maybe.maybeToList (traverse slotNamed (NonEmpty.toList refs))
         slots <- Maybe.maybeToList (traverse (\x -> Map.lookup x (Target.slots context)) (s : others))
         first <- take 1 slots
-        bases <- Maybe.maybeToList (traverse colorless (zip [minBound ..] slots))
+        bases <- Maybe.maybeToList (traverse colorless (zip Color.five slots))
         base <- take 1 bases
-        Monad.guard (Foldable.length slots == Foldable.length [minBound .. maxBound :: Color.Color] && Foldable.all (== base) bases)
+        Monad.guard (Foldable.length slots == Foldable.length Color.five && Foldable.all (== base) bases)
         Monad.guard (Foldable.all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
         let context' = context {Target.slots = Map.insert s first {TargetSlot.filter = Just base} (Target.slots context)}
         predicates <- instructions context' [Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot s}]
@@ -744,7 +744,7 @@ condition context c =
       stated = fmap (\words' -> (words', False)) (Trigger.condition context c)
    in case c of
         Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal 1)) -> case measured of
-          Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker) | spell -> [(Text.pack "this spell was kicked", True)]
+          Quantity.TimesPaid (KeywordDesignator.Printed (Just KeywordFamily.Kicker)) | spell -> [(Text.pack "this spell was kicked", True)]
           Quantity.CastUsing (KeywordDesignator.OfFamily f) | spell -> do
             name <- Keyword.Oracle.family f
             [(Text.pack "this spell's " <> name <> Text.pack " cost was paid", False)]

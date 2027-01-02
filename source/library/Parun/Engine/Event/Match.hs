@@ -324,6 +324,9 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
           -- (data/scenarios's
           -- the-chief-warg-triggers-though-the-big-attacker-dies-before-the-trigger-is-put).
           && maybe True (Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) context atEvent bearer) (DeclarationTrigger.while t)
+  -- CR 702.22c: the members the count admits, off the declaration's board sample.
+  (AttackTrigger.Banded count, GameEvent.BandDeclared members) ->
+    reachesFloor count (fmap (declaredPower gs) (filter (Event.Binding.admitsAttacker board atEvent gs bearer you (AttackCount.filter count)) (Set.toList members)))
   -- CR 508.3f / 509.1h: the event answers, never Combat.blockers, which is the
   -- board at scan time (data/scenarios's
   -- cloak-of-confusion-fires-though-the-block-toll-knocks-it-off-its-host).
@@ -1107,6 +1110,7 @@ anyTriggerReads event = case event of
   GameEvent.AttackerDeclared {} -> True
   GameEvent.BecameAttacked {} -> True
   GameEvent.AttackersDeclared {} -> True
+  GameEvent.BandDeclared {} -> True
   GameEvent.BecameBlocking {} -> True
   GameEvent.AttackerBlocked {} -> True
   GameEvent.AttackerUnblocked {} -> True

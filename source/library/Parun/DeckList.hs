@@ -415,7 +415,7 @@ noteIn registry number note =
    in if Text.null value
         then pure bad
         else case Text.unpack (Text.toLower (Text.strip kind)) of
-          "color" -> pure (found (lookup (Text.toUpper value) (fmap (\color -> (colorLetter color, DraftNote.Color color)) [minBound .. maxBound])))
+          "color" -> pure (found (lookup (Text.toUpper value) (fmap (\color -> (colorLetter color, DraftNote.Color color)) Color.five)))
           "name" -> fmap (fmap (fmap (DraftNote.Name . CardName.MkCardName . written))) (resolve registry number (CardName.MkCardName value))
           "type" ->
             pure

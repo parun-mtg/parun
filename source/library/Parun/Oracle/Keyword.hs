@@ -26,6 +26,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
@@ -93,7 +94,7 @@ abilities self keywords =
   let instances = Foldable.concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList keywords)
       (protections, unprotected) = List.partition isProtection instances
       -- CR 105.2.
-      hues = fmap (Keyword.Hexproof . Just . Filter.Type.HasColor) [minBound .. maxBound]
+      hues = fmap (Keyword.Hexproof . Just . Filter.Type.HasColor) Color.five
       (hexproofs, others) = if Foldable.all (\k -> Foldable.elem k unprotected) hues then (hues, unprotected List.\\ hues) else ([], unprotected)
       -- Two kicker abilities on one line (CR 702.33b), in either order.
       isKicker k = case k of
@@ -200,6 +201,8 @@ printed self keyword = case keyword of
   Keyword.Landwalk f -> landwalk self f
   Keyword.Lifelink -> [Text.pack "Lifelink"]
   Keyword.Tantrum -> [Text.pack "Tantrum"]
+  Keyword.Nimble -> [Text.pack "Nimble"]
+  Keyword.Thoughtweft -> [Text.pack "Thoughtweft"]
   Keyword.LivingMetal -> [Text.pack "Living metal"]
   Keyword.MoreThanMeetsTheEye c -> Cost.keyworded self (keywordWord self) (Text.pack "More Than Meets the Eye") c
   Keyword.Protection p -> case Protection.spares p of
@@ -213,6 +216,7 @@ printed self keyword = case keyword of
   Keyword.Ward w -> case (Ward.perEach w, Ward.cost w) of
     (Nothing, costs) -> choosing self (Text.pack "Ward") costs
     (Just _, _) -> []
+  Keyword.Aggressive -> [Text.pack "Aggressive"]
   Keyword.Banding -> [Text.pack "Banding"]
   Keyword.BandsWithOther f -> fmap (Text.pack "Bands with other " <>) (Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Plural (Filter.MkNoun (Text.pack "creature") (Just (Text.pack "creatures"))))
   Keyword.Rampage n -> [numbered "Rampage" n]
@@ -468,6 +472,7 @@ printed self keyword = case keyword of
   Keyword.Mobilize c -> counted "Mobilize" c
   Keyword.Firebending c -> counted "Firebending" c
   Keyword.Transmute c -> Cost.keyworded self (keywordWord self) (Text.pack "Transmute") c
+  Keyword.Ustujnin c -> Cost.keyworded self (keywordWord self) (Text.pack "Ustujnin") c
   Keyword.Transfigure c -> Cost.keyworded self (keywordWord self) (Text.pack "Transfigure") c
   -- CR 602.5b, CR 113.6b: what is printed after it, a sentence of its own.
   Keyword.Specialize s -> do
@@ -598,7 +603,7 @@ amongYours = Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.An
 
 -- | Protection from each color (CR 702.16h).
 fromEachColor :: [Keyword.Keyword]
-fromEachColor = fmap (\c -> Keyword.Protection (Protection.MkProtection (Filter.Type.Unwritten (Filter.Type.HasColor c)) Nothing)) [minBound .. maxBound]
+fromEachColor = fmap (\c -> Keyword.Protection (Protection.MkProtection (Filter.Type.Unwritten (Filter.Type.HasColor c)) Nothing)) Color.five
 
 -- | What a craft ability exiles (CR 702.167a): "artifact", "two creatures", "one
 -- or more". One of each of several, or cards sharing something, is not spelled
@@ -656,12 +661,15 @@ standalone =
     Keyword.Intimidate,
     Keyword.Lifelink,
     Keyword.Tantrum,
+    Keyword.Nimble,
+    Keyword.Thoughtweft,
     Keyword.LivingMetal,
     Keyword.Reach,
     Keyword.Shroud,
     Keyword.Trample,
     Keyword.TrampleOverPlaneswalkers,
     Keyword.Vigilance,
+    Keyword.Aggressive,
     Keyword.Banding,
     Keyword.Flanking,
     Keyword.Phasing,
@@ -868,6 +876,7 @@ costedKeywords =
     Keyword.Sneak,
     Keyword.Transmute,
     Keyword.Transfigure,
+    Keyword.Ustujnin,
     Keyword.Warp,
     Keyword.Disturb,
     Keyword.Harmonize,

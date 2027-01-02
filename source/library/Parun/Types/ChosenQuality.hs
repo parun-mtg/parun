@@ -44,4 +44,6 @@ data ChosenQuality keyword
     ExiledCard ExiledPile.ExiledPile (Filter.Filter keyword)
   | -- | CR 201.4a: the name of a card the Filter matches, replacing the last (ObjectChoices.names).
     CardName (Filter.Filter keyword)
+  | -- | CR 607.2d: a keyword ability an object the Filter matches has, its payload with it (ObjectChoices.keyword).
+    Keyword (Filter.Filter keyword)
   deriving (Eq, Ord, Show)

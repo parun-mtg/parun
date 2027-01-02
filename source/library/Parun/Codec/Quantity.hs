@@ -59,6 +59,7 @@ import qualified Parun.Codec.Quotient as Quotient
 import qualified Parun.Codec.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.SpellTally as SpellTally
+import qualified Parun.Codec.SquareRoot as SquareRoot
 import qualified Parun.Codec.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Codec.Times as Times
 import qualified Parun.Codec.TimesHappened as TimesHappened
@@ -129,6 +130,8 @@ codec =
       Arm.payload "Times" (Times.codec codec) (Quantity.Arithmetic . Arithmetic.Times) (\x -> case x of Quantity.Arithmetic (Arithmetic.Times y) -> Just y; _ -> Nothing),
       -- CR 107.1: the base, then the exponent it is raised to.
       Arm.payload "Exponentiation" (Exponentiation.codec codec) (Quantity.Arithmetic . Arithmetic.Exponentiation) (\x -> case x of Quantity.Arithmetic (Arithmetic.Exponentiation y) -> Just y; _ -> Nothing),
+      -- CR 107.1a: a square root, rounded.
+      Arm.payload "SquareRoot" (SquareRoot.codec codec) (Quantity.Arithmetic . Arithmetic.SquareRoot) (\x -> case x of Quantity.Arithmetic (Arithmetic.SquareRoot y) -> Just y; _ -> Nothing),
       -- CR 107.1b's negative game value: one whole Quantity on the wire, since a
       -- minus sign carries nothing of its own.
       Arm.payload "Negate" codec (Quantity.Arithmetic . Arithmetic.Negate) (\x -> case x of Quantity.Arithmetic (Arithmetic.Negate y) -> Just y; _ -> Nothing),
@@ -318,6 +321,7 @@ codec =
       -- "you", so a card writing this arm states the zone alone unless its
       -- clause is agentless.
       Arm.payload "AsCast" codec Quantity.AsCast (\x -> case x of Quantity.AsCast y -> Just y; _ -> Nothing),
+      Arm.payload "AsLastIn" asLastInCodec (uncurry Quantity.AsLastIn) (\x -> case x of Quantity.AsLastIn zone inner -> Just (zone, inner); _ -> Nothing),
       Arm.payload "WasCastFrom" CastFrom.codec Quantity.WasCastFrom (\x -> case x of Quantity.WasCastFrom y -> Just y; _ -> Nothing),
       -- CR 509.1g's declaration read against the object the quantity is aimed at,
       -- so only the number of blockers skipped is on the wire.
@@ -421,6 +425,14 @@ actionsDoneCodec =
       <$> Fields.required "actions" (Common.set PlayerAction.codec) fst
       <*> Fields.required "player" PlayerRef.codec snd
 
+-- AsLastIn's payload: the zone, and what is read of the card there.
+asLastInCodec :: Codec.Codec (ZoneType.Zone, Quantity.Quantity)
+asLastInCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "zone" Zone.codec fst
+      <*> Fields.required "quantity" codec snd
+
 -- NamedOutsideTheGame's payload: the name, and whose cards.
 namedOutsideCodec :: Codec.Codec (CardNameType.CardName, PlayerRefType.PlayerRef)
 namedOutsideCodec =
@@ -454,6 +466,7 @@ tagOf x = case x of
     Arithmetic.Quotient {} -> "Quotient"
     Arithmetic.Times {} -> "Times"
     Arithmetic.Exponentiation {} -> "Exponentiation"
+    Arithmetic.SquareRoot {} -> "SquareRoot"
     Arithmetic.Negate {} -> "Negate"
     Arithmetic.NonNegative {} -> "NonNegative"
   Quantity.AtMost {} -> "AtMost"
@@ -557,6 +570,7 @@ tagOf x = case x of
   Quantity.StationMeasure {} -> "StationMeasure"
   Quantity.ControllerGranted {} -> "ControllerGranted"
   Quantity.AsCast {} -> "AsCast"
+  Quantity.AsLastIn {} -> "AsLastIn"
 
 -- | CR 509.1g's bare "was blocking" is the bare tag; CR 506.5's "alone" carries
 -- its value.

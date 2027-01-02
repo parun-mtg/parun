@@ -241,6 +241,7 @@ import qualified Parun.Types.LifeGainR as LifeGainR
 import qualified Parun.Types.LifeLoss as LifeLoss
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
+import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
@@ -532,6 +533,7 @@ riderSlots riders =
         Nothing -> Map.empty
       blocked = case EntryRiders.blocking riders of
         Just (EntryBlock.Specified slot) -> oneSlot slot
+        Just (EntryBlock.SameAs slot) -> oneSlot slot
         Just EntryBlock.Chosen -> Map.empty
         Nothing -> Map.empty
       hosted = case EntryRiders.attachedTo riders of
@@ -613,6 +615,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.EachCardInYourHand -> Map.empty
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
   ObjectRef.EachCard filter_ -> filterSlotsOf filter_
+  ObjectRef.EachAnywhere filter_ -> filterSlotsOf filter_
   ObjectRef.EachCardInExiledPile pile -> maybeFilterSlots (EachCardInExiledPile.filter pile)
   ObjectRef.EachCardEncodedOnSource filter_ -> maybeFilterSlots filter_
   ObjectRef.EachSpell filter_ -> filterSlotsOf filter_
@@ -677,6 +680,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.EachCardInYourHand -> []
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
+  ObjectRef.EachAnywhere _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
   ObjectRef.EachSpell _ -> []
@@ -715,6 +719,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.EachCardInYourHand -> []
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
+  ObjectRef.EachAnywhere _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
   ObjectRef.EachSpell _ -> []
@@ -867,7 +872,7 @@ effectPlayerRefs effect = case effect of
   Effect.PutCounters x -> Maybe.maybeToList (PutCounters.putter x)
   Effect.Divide divide -> [Divide.chooser divide]
   Effect.RemoveCounters {} -> []
-  Effect.RemoveCountersAmong {} -> []
+  Effect.RemoveCountersAmong x -> Maybe.maybeToList (RemoveCountersAmong.removers x)
   Effect.MoveCounters {} -> []
   Effect.PutCountersFrom x -> Maybe.maybeToList (PutCountersFrom.putter x)
   Effect.PutCounterOfEachKind {} -> []
@@ -1335,13 +1340,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     CounterKindsFrom.KindsBound slot -> oneSlot slot
     CounterKindsFrom.KeywordsOn _ _ -> Map.empty
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> quantitySlots quantity
-  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
+  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
   -- CR 122.5's pair is joined at the head. The bound slot is a DEFINITION.
   --
   -- Both sides report SlotArity.Many, but a slot the count names as an object
   -- still comes out One, through joinTwo's `min`, so "up to two target
   -- creatures" cannot fill it.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> foldMap quantitySlots (MovedKinds.quantityOf kinds)
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> foldMap quantitySlots (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters gain -> joinSlots (fmap (quantitySlots . PlayerCountersPart.quantity) (Foldable.toList (PlayerCounters.parts gain)))
   Effect.RemovePlayerCounters removal -> quantitySlots (RemovePlayerCounters.quantity removal)
   -- The SlotName is a DEFINITION.
@@ -1588,7 +1593,7 @@ replacementRowReads re = case re of
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   ReplacementEffect.DrawCountR {} -> ([], [])
-  ReplacementEffect.InstructionR row -> case InstructionR.rewrite row of
+  ReplacementEffect.InstructionR row -> maybe id addFilter (InstructionR.spellFilter row) $ case InstructionR.rewrite row of
     InstructionRewrite.PutCountersInstead instead -> ([CountersInstead.filter instead], [])
     _ -> ([], [])
   ReplacementEffect.DieRollR {} -> ([], [])
@@ -1837,6 +1842,7 @@ replacementRowEffects re = case re of
     UntapRewrite.RunEffects effects -> Foldable.toList effects
     UntapRewrite.RemoveStunCounter -> []
     UntapRewrite.RemoveCounterToUntap _ -> []
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> Foldable.toList (effects <> ifCant)
   ReplacementEffect.LifeLossR _ -> []
   ReplacementEffect.LifeGainR _ -> []
   ReplacementEffect.CounterLossR _ -> []
@@ -2170,10 +2176,10 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.PutCountersFrom {} -> True
   Effect.PutCounterOfEachKind {} -> True
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
-  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (RemovalCount.quantityOf count)
+  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (RemovalCount.quantityOf count)
   -- CR 122.5's GIVER may carry a count too, through its ObjectRef, which is
   -- effectObjectRefs' half.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters gain -> Foldable.all (Quantity.slotsAreExhaustive . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
   Effect.RemovePlayerCounters removal -> Quantity.slotsAreExhaustive (RemovePlayerCounters.quantity removal)
   Effect.PayAny payload -> Foldable.all Quantity.slotsAreExhaustive (PayAny.upTo payload)
@@ -2473,8 +2479,8 @@ hasRead wanted =
         Effect.PutCountersFrom {} -> False
         Effect.PutCounterOfEachKind {} -> False
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.hasRead wanted quantity
-        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> Foldable.any (Quantity.hasRead wanted) (RemovalCount.quantityOf count)
-        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
+        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) (RemovalCount.quantityOf count)
+        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
         Effect.GainPlayerCounters gain -> Foldable.any (Quantity.hasRead wanted . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
         Effect.RemovePlayerCounters removal -> Quantity.hasRead wanted (RemovePlayerCounters.quantity removal)
         Effect.PayAny payload -> Foldable.any (Quantity.hasRead wanted) (PayAny.upTo payload)
@@ -2784,7 +2790,7 @@ boundSlots effect = case effect of
   Effect.RemoveCounters removeCounters -> foldMap Set.singleton (RemoveCounters.tally removeCounters)
   Effect.RemoveCountersAmong removeCounters -> foldMap Set.singleton (RemoveCountersAmong.tally removeCounters)
   -- How many counters CR 122.5 ACTUALLY moved.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ _ mSlot _) -> foldMap Set.singleton mSlot
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ _ mSlot _ _) -> foldMap Set.singleton mSlot
   Effect.GainPlayerCounters {} -> Set.empty
   Effect.RemovePlayerCounters removal -> foldMap Set.singleton (RemovePlayerCounters.tally removal)
   -- CR 107.14 / 119.4: how much the payer paid.
@@ -2939,6 +2945,16 @@ departedMatching resolution gs filter_ =
   let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
       held = Count.departedHoldings (effectViewOf resolution gs) context gs Zone.Battlefield
    in Map.keys (Map.filter (\view -> Filter.matches context view filter_) (Map.unions (Maybe.mapMaybe held (Set.toList (Filter.namedHolders context filter_)))))
+
+-- Every zone at once, in ascending id, less a phased-out permanent (CR
+-- 702.26b), which stays in the objects map
+-- (data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json).
+matchingAnywhere :: Resolution.Resolution -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+matchingAnywhere resolution gs filter_ =
+  let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
+      viewOf = Projection.viewsOf gs
+      admitted oid _ = Map.notMember oid (GameState.phasedOut gs) && Filter.matches context (viewOf oid) filter_
+   in Map.keys (Map.filterWithKey admitted (GameState.objects gs))
 
 -- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into
 -- CR 608.2f's APNAP order. Shared by ObjectRef.EachMatching and
@@ -3127,17 +3143,10 @@ objectRefObjects resolution gs ref = case ref of
           let cards = Game.cardsIn inZone pid gs
            in maybe cards (\filter_ -> Filter.amongCandidates context (Projection.viewsOf gs) filter_ cards) mFilter
      in Foldable.concatMap held (Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs)
-  -- Every zone at once, in ascending id. CR 108.2 keeps a token and a copy out
-  -- of "card" (Game.isCardObject;
+  -- CR 108.2 keeps a token and a copy out of "card" (Game.isCardObject;
   -- data/scenarios/static-discharge-intensifies.json).
-  --
-  -- Less a phased-out permanent (CR 702.26b), which stays in the objects map
-  -- (data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json).
-  ObjectRef.EachCard filter_ ->
-    let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
-        viewOf = Projection.viewsOf gs
-        admitted oid _ = Map.notMember oid (GameState.phasedOut gs) && Game.isCardObject oid gs && Filter.matches context (viewOf oid) filter_
-     in Map.keys (Map.filterWithKey admitted (GameState.objects gs))
+  ObjectRef.EachCard filter_ -> filter (\oid -> Game.isCardObject oid gs) (matchingAnywhere resolution gs filter_)
+  ObjectRef.EachAnywhere filter_ -> matchingAnywhere resolution gs filter_
   -- CR 607.2a's linked set: the cards Game.linkedPile files against this
   -- effect's source, which a stated Filter then narrows. `source` and not
   -- `resolving`, since CR 607.2a links two abilities of one object and for a
@@ -4158,6 +4167,7 @@ namesWithoutChoice ref = case ref of
   ObjectRef.EachCardInYourHand -> True
   ObjectRef.EachCardInHiddenZone _ -> True
   ObjectRef.EachCard _ -> True
+  ObjectRef.EachAnywhere _ -> True
   ObjectRef.EachCardInExiledPile _ -> True
   ObjectRef.EachCardEncodedOnSource _ -> True
   ObjectRef.EachSpell _ -> True

@@ -248,7 +248,8 @@ offeredCopy o
     Maybe.isNothing (CastOffer.faceDown (OfferCast.offer o)),
     not (CastOffer.payableFromSpent (OfferCast.offer o)),
     CastOffer.reduction (OfferCast.offer o) == 0,
-    Maybe.isNothing (CastOffer.additionalMana (OfferCast.offer o)) =
+    Maybe.isNothing (CastOffer.additionalMana (OfferCast.offer o)),
+    Maybe.isNothing (CastOffer.x (OfferCast.offer o)) =
       [Predicate.MkPredicate Nothing (Text.pack "copy the exiled card. If you do, you may cast the copy without paying its mana cost") [] [] Nothing False]
   | otherwise = []
 
@@ -396,7 +397,7 @@ requiredBlock context r = case r of
 -- here.
 removedCountersAmong :: Target.Context -> RemoveCountersAmong.RemoveCountersAmong -> [Predicate.Predicate]
 removedCountersAmong context r = case r of
-  RemoveCountersAmong.MkRemoveCountersAmong RemovalCount.All ref WhichCounters.OfAnyKind Nothing -> do
+  RemoveCountersAmong.MkRemoveCountersAmong RemovalCount.All ref WhichCounters.OfAnyKind Nothing Nothing -> do
     from <- Target.object context Target.All ref
     [Predicate.MkPredicate Nothing (Text.pack "remove all counters from " <> Target.wording from) [] (Target.mentions from) Nothing False]
   _ -> []
@@ -404,8 +405,8 @@ removedCountersAmong context r = case r of
 -- | CR 122.5: "Move a +1/+1 counter from target creature onto this creature"
 -- (Arcbound Fiend), counters of one kind named. Only that is spelled out here.
 movedCounters :: Target.Context -> MoveCounters.MoveCounters -> [Predicate.Predicate]
-movedCounters context m = case (MoveCounters.kinds m, MoveCounters.slot m) of
-  (MovedKinds.Named kind quantity, Nothing) -> do
+movedCounters context m = case (MoveCounters.kinds m, MoveCounters.slot m, MoveCounters.becoming m) of
+  (MovedKinds.Named kind quantity, Nothing, Nothing) -> do
     counter <- counters (Target.keyword context) kind quantity
     from <- Target.object context Target.Each (MoveCounters.from m)
     to <- Target.object context Target.Each (MoveCounters.to m)

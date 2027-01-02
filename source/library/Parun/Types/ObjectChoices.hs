@@ -11,6 +11,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -45,7 +46,9 @@ data ObjectChoices = MkObjectChoices
     -- | CR 101.4 / 607.2f: the 1-based position of the word each player last chose.
     numberBy :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId Natural.Natural)),
     -- | CR 607.2d: the objects last chosen by a ChoosePermanents.linked choice.
-    objects :: !(Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId))
+    objects :: !(Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId)),
+    -- | CR 607.2d: the keyword last chosen, payload and all.
+    keyword :: !(Map.Map Acquisition.Acquisition Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)
 
@@ -61,5 +64,6 @@ empty =
       players = Map.empty,
       number = Map.empty,
       numberBy = Map.empty,
-      objects = Map.empty
+      objects = Map.empty,
+      keyword = Map.empty
     }

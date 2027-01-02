@@ -453,6 +453,8 @@ manaType t = Text.pack $ case t of
   ManaType.Colored Color.Black -> "B"
   ManaType.Colored Color.Red -> "R"
   ManaType.Colored Color.Green -> "G"
+  ManaType.Colored Color.Gold -> "Gold"
+  ManaType.Colored Color.Pink -> "Pink"
   ManaType.Colorless -> "C"
 
 -- | How much of each type a pool holds (CR 106.4), in WUBRG order and then
@@ -802,6 +804,7 @@ event naming reader view logged =
         AnnouncedChoice.MkColorless -> Text.pack "colorless"
         AnnouncedChoice.MkSubtype subtype -> Subtype.subtypeWord subtype
         AnnouncedChoice.MkCardType cardType -> Oracle.Filter.cardType Oracle.Filter.Singular cardType
+        AnnouncedChoice.MkKeyword keyword -> foldMap Text.toLower (Maybe.listToMaybe (Oracle.Keyword.printed (Text.pack "this creature") keyword))
         AnnouncedChoice.MkCounterKind kind -> counterName kind <> Text.pack " counters"
         AnnouncedChoice.MkNumber n -> Text.pack (show n)
         AnnouncedChoice.MkParity parity -> lower parity
@@ -886,6 +889,7 @@ event naming reader view logged =
         GameEvent.CardArrived {} -> Nothing
         GameEvent.KeptDrawUnrevealed {} -> Nothing
         GameEvent.AttackersDeclared {} -> Nothing
+        GameEvent.BandDeclared {} -> Nothing
         GameEvent.BecameAttacked {} -> Nothing
         GameEvent.AttackerBlocked {} -> Nothing
         GameEvent.AttackerUnblocked {} -> Nothing

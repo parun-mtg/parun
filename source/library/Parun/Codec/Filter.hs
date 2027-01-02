@@ -78,6 +78,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria.Type
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackWindow as AttackWindow.Type
 import qualified Parun.Types.BlockRole as BlockRole.Type
+import qualified Parun.Types.CardSide as CardSide
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading.Type
 import qualified Parun.Types.Comparison as Comparison
@@ -250,7 +251,8 @@ codec keywordCodec =
       Arm.nullary "IsFaceDown" Filter.IsFaceDown,
       -- Recursive for AttachedTo's reason, the payload describing the CARD
       -- representing the candidate rather than the candidate.
-      Arm.payload "RepresentedByCard" (codec keywordCodec) Filter.RepresentedByCard (\x -> case x of Filter.RepresentedByCard y -> Just y; _ -> Nothing),
+      Arm.payload "RepresentedByCard" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Shown) (\x -> case x of Filter.RepresentedByCard CardSide.Shown y -> Just y; _ -> Nothing),
+      Arm.payload "HasBackFace" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Back) (\x -> case x of Filter.RepresentedByCard CardSide.Back y -> Just y; _ -> Nothing),
       Arm.nullary "IsExiledFaceDown" Filter.IsExiledFaceDown,
       Arm.payload "HasExileMark" ExileMark.codec Filter.HasExileMark (\x -> case x of Filter.HasExileMark y -> Just y; _ -> Nothing),
       Arm.nullary "Transformed" Filter.Transformed,
@@ -571,7 +573,8 @@ tagOf x = case x of
   Filter.FromSource {} -> "FromSource"
   Filter.IsTapped {} -> "IsTapped"
   Filter.IsFaceDown {} -> "IsFaceDown"
-  Filter.RepresentedByCard {} -> "RepresentedByCard"
+  Filter.RepresentedByCard CardSide.Shown _ -> "RepresentedByCard"
+  Filter.RepresentedByCard CardSide.Back _ -> "HasBackFace"
   Filter.IsExiledFaceDown {} -> "IsExiledFaceDown"
   Filter.HasExileMark {} -> "HasExileMark"
   Filter.Transformed {} -> "Transformed"

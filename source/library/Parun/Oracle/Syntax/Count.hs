@@ -598,7 +598,7 @@ itself = Grammar.admitting (const (== Target.selfSlot)) (Grammar.choice [Grammar
 -- | "Time it was kicked" (CR 702.33c), of a source with multikicker.
 kicked :: String -> Grammar Quantity.Quantity
 kicked noun =
-  let offered s = foldMap (\k -> case k of Keyword.Multikicker _ -> [KeywordDesignator.OfKeyword k]; _ -> []) (Set.toList (Scope.offers s)) <> (Monad.guard (Foldable.length (filter isKicker (Set.toList (Scope.offers s))) > 1) *> [KeywordDesignator.Printed KeywordFamily.Kicker])
+  let offered s = foldMap (\k -> case k of Keyword.Multikicker _ -> [KeywordDesignator.OfKeyword k]; _ -> []) (Set.toList (Scope.offers s)) <> (Monad.guard (Foldable.length (filter isKicker (Set.toList (Scope.offers s))) > 1) *> [KeywordDesignator.Printed (Just KeywordFamily.Kicker)])
       -- "Kicker {G} and/or {W}" (CR 702.33b).
       isKicker k = case k of
         Keyword.Kicker _ -> True
@@ -838,7 +838,7 @@ term =
         Grammar.embed
           (Quantity.Devotion . Devotion.MkDevotion Reference.you . DevotionColors.Listed . Set.fromList)
           (\q -> case q of Quantity.Devotion (Devotion.MkDevotion _ (DevotionColors.Listed cs)) -> Just (Set.toAscList cs); _ -> Nothing)
-          (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])))
+          (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) Color.five)))
       -- Of one card, or of several together.
       ofMaterials = Grammar.partial (\(m, ()) -> case m of Quantity.Measure x -> Just (ofPile ExiledPile.CraftMaterials x); _ -> Nothing) (\q -> case q of Quantity.AgainstExiledPile p | Quantity.Measure x <- AgainstExiledPile.quantity p, ofPile ExiledPile.CraftMaterials x == q -> Just (Quantity.Measure x, ()); _ -> Nothing)
    in flip Grammar.rather PhraseBook.amounts . Grammar.choice $

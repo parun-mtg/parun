@@ -56,12 +56,14 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSide as CardSide
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.Condition as Condition.Type
@@ -266,9 +268,9 @@ viewOfCardLapsed lapsed face =
           Filter.abilitySource = Nothing,
           Filter.tapped = False,
           Filter.faceDown = False,
-          -- Nothing rather than this very view, which would only recur
+          -- Empty rather than this very view, which would only recur
           -- (Filter.representedCard).
-          Filter.representedCard = Nothing,
+          Filter.representedCard = Map.empty,
           Filter.exiledFaceDown = False,
           Filter.exileMarks = Set.empty,
           Filter.transformed = False,
@@ -338,6 +340,7 @@ printedHasAbility activated face trait = case trait of
   Just (AbilityTrait.IsNamed name) -> printedHasNamedAbility name face
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (Face.triggeredAbilities face)
   Just AbilityTrait.IsNotKeyword -> printedHasNonkeywordAbility face
+  Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (Face.activatedAbilities face)
 
 -- CR 113.1a: does one of a printed face's own abilities carry this name? A
 -- regression fence, as printedHasAbility is. Count.keepNamedAbilities is the
@@ -749,11 +752,17 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- move, so the cast gate prices the cast the stack incarnation is paid
       -- for (the Goblin Maskmaker and Tin Street Gossip scenarios).
       Filter.faceDown = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs),
-      -- CR 708.12: the card representing this object, read off
+      -- CR 708.12: the card representing this object, its shown side read off
       -- Game.faceUpFaceOf so that CR 708.2a's substitution in Game.faceOf does
-      -- not reach it. Nothing where no card is behind the object -- a token
+      -- not reach it. Empty where no card is behind the object -- a token
       -- (CR 108.2b), an ability on the stack.
-      Filter.representedCard = fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}) (Monad.guard (Game.isCardObject oid gs) *> Game.faceUpFaceOf oid gs),
+      Filter.representedCard =
+        if Game.isCardObject oid gs
+          then
+            Map.mapMaybe
+              (fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}))
+              (Map.fromList [(CardSide.Shown, Game.faceUpFaceOf oid gs), (CardSide.Back, Game.cardOf oid gs >>= Card.backFace)])
+          else Map.empty,
       -- CR 406.3's rider. NO zone conjunct: only the move into exile sets
       -- Object.exiledFaceDown, and CR 400.7 mints a fresh incarnation on the
       -- way out.
@@ -1657,7 +1666,14 @@ staticAbilitiesOf carrier gs =
       withMinted held printed = case filter mints (Map.keys held) of
         [] -> printed
         keywords -> printed <> Keyword.mintedStaticAbilitiesOf (Set.fromList keywords)
-   in case carriedOrFaceOf carrier gs of
+      -- CR 607.2d: the keyword its linked ability chose, read in here so that
+      -- it is gathered as any other keyword grant is.
+      reading abilities = case Game.currentChoice Chosen.Keyword carrier gs of
+        Nothing -> abilities
+        Just keyword ->
+          let chosen m = if m == Modification.GainChosenKeyword then Modification.GainKeyword keyword else m
+           in fmap (\sa -> sa {StaticAbility.modifications = fmap chosen (StaticAbility.modifications sa)}) abilities
+   in reading $ case carriedOrFaceOf carrier gs of
         Right snapshot -> withMinted (PC.keywords snapshot) (PC.staticAbilities snapshot)
         -- The printed read reaches a copied Room too, and has to: Game.faceOf
         -- answers with the copied card's halves subtracted by THIS object's
@@ -1700,7 +1716,8 @@ mintsPaidStatics isPaid keyword oid gs = case Game.lookupObject oid gs of
 -- nothing (mintsPaidStatics; riveteers-provocateur-*).
 --
 -- A quoted static ability another static ability grants is gathered by
--- Parun.Engine.Projection.withStaticGrants.
+-- Parun.Engine.Projection.withStaticGrants, and so is a keyword's that asks for
+-- no payment (Keyword.mintsUnpaidStatic).
 grantedStaticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card))]
 grantedStaticAbilitiesOf oid gs =
   let grant eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
@@ -2351,7 +2368,7 @@ definedSubtypesOf face =
       foldMap definedSubtypes (Face.staticAbilities face)
     ]
 
--- CR 202.1b: a land has no mana cost at all.
+-- CR 202.1b: a land normally has no mana cost at all.
 manaCostColors :: Maybe ManaCost.ManaCost -> Set.Set Color.Color
 manaCostColors mc = case mc of
   Nothing -> Set.empty

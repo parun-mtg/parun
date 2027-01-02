@@ -102,6 +102,7 @@ import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellTally as SpellTally
+import qualified Parun.Types.SquareRoot as SquareRoot
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
@@ -324,6 +325,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Arithmetic (Arithmetic.Exponentiation (Exponentiation.MkExponentiation (Quantity.Literal 2) (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))))
       " {\"type\":\"Exponentiation\",\"value\":{\"base\":{\"type\":\"Literal\",\"value\":2},\"exponent\":{\"type\":\"InSlot\",\"value\":\"X\"}}} "
+  -- Xerex Squire's hypotenuse on the wire, tagged by Quantity.
+  Spec.it s "SquareRoot" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Arithmetic (Arithmetic.SquareRoot (SquareRoot.MkSquareRoot Rounding.Up (Quantity.Literal 2))))
+      " {\"type\":\"SquareRoot\",\"value\":{\"rounding\":\"Up\",\"quantity\":{\"type\":\"Literal\",\"value\":2}}} "
   -- Rush of Blood's floored X on the wire.
   Spec.it s "NonNegative, over a measure" $
     CommonSpec.assertCodec
@@ -1236,6 +1244,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.AsCast (Quantity.Literal 3))
       " {\"type\":\"AsCast\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
+  -- CR 400.7: the zone, and the quantity read of the card there.
+  Spec.it s "AsLastIn wraps a quantity beside a zone" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.AsLastIn Zone.Exile Quantity.ObjectCountersOfAnyKind)
+      " {\"type\":\"AsLastIn\",\"value\":{\"zone\":\"Exile\",\"quantity\":{\"type\":\"ObjectCountersOfAnyKind\"}}} "
   -- A slot and a payload on the wire. Nested once, since a recursive decoder is
   -- where a payload gets lost -- and the inner arm is one whose OWN answer the
   -- slot moves, which is the whole point of the constructor.

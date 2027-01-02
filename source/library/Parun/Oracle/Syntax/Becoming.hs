@@ -345,7 +345,7 @@ article g =
 
 -- | One color or more, or none (CR 105.2).
 hued :: Grammar [Color.Color]
-hued = Grammar.choice [Grammar.exactly "colorless" [], Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound]))]
+hued = Grammar.choice [Grammar.exactly "colorless" [], Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) Color.five))]
 
 -- | Subtypes, then card types, only the last word in the plural.
 nouns :: Oracle.Filter.Number -> Grammar ([Subtype.Subtype], [CardType.CardType])
@@ -546,7 +546,7 @@ losable m = case m of
 coloring :: Oracle.Filter.Number -> Grammar Modification
 coloring number =
   let every :: [Color.Color]
-      every = [minBound .. maxBound]
+      every = Color.five
       which = Grammar.choice [hued, Grammar.exactly "all colors" every]
       mode = inAdditionTo number "colors"
    in Grammar.partial

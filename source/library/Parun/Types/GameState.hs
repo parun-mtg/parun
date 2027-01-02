@@ -102,6 +102,8 @@ data GameState = MkGameState
     drewFromEmpty :: Set.Set PlayerId.PlayerId,
     -- | CR 305.2a: how many lands each player has played this turn, cleared at their untap step.
     landsPlayed :: Map.Map PlayerId.PlayerId Natural.Natural,
+    -- | CR 305.2a: how many land plays each player gave up this turn (CostComponent.GiveUpLandPlay).
+    landPlaysGivenUp :: Map.Map PlayerId.PlayerId Natural.Natural,
     -- | CR 401.6: each library's top card as the last settle found it revealed to every player.
     revealedTops :: Map.Map PlayerId.PlayerId ObjectId.ObjectId,
     -- | CR 801.2c: the players who left the game this turn, whose seats still count toward range.

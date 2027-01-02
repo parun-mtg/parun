@@ -463,6 +463,7 @@ communeWithLavaSpec s registry =
                       (ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (PlayerRef.Relative PlayerRelation.You) q Nothing LibraryPosition.Top (Filter.And [])))
                       (MovedKinds.EveryOfKind CounterKind.PlusOnePlusOne)
                       Nothing
+                      Nothing
                       (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "recipient")))
                   )
           Spec.assertEqWith

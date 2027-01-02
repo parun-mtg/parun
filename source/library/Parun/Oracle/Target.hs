@@ -364,6 +364,7 @@ measure m = case m of
   Measure.Power -> [Text.pack "power"]
   Measure.Toughness -> [Text.pack "toughness"]
   Measure.TotalPowerAndToughness -> []
+  Measure.TotalToughnessAndManaValue -> []
   Measure.BasePower -> [Text.pack "base power"]
   Measure.BaseToughness -> [Text.pack "base toughness"]
   Measure.PrintedPower -> [Text.pack "printed power"]

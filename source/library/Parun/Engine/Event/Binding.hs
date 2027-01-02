@@ -983,6 +983,7 @@ attackSlots trigger = case trigger of
   AttackTrigger.Declaration t -> case DeclarationTrigger.attackers t of
     Nothing -> Set.singleton Binding.attackingPlayer
     Just _ -> Set.fromList [Binding.attackingPlayer, Binding.attackingCreatures, Binding.attackedPlayers]
+  AttackTrigger.Banded _ -> Set.singleton Binding.attackingCreatures
   AttackTrigger.Unblocked t -> case UnblockedTrigger.batching t of
     Batching.EachOccurrence -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
     Batching.OneOrMore -> Set.singleton Binding.attackingPlayer
@@ -1265,6 +1266,8 @@ attackBindings board atEvent gs bearer you trigger event = case (trigger, event)
     Just count ->
       let admitted = admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (declaringFor gs bearer you t attacker)
        in Binding.setAttackingPlayer attacker . Binding.setAttackingCreatures admitted $ Binding.setAttackedPlayers (playersAttackedBy gs admitted) Map.empty
+  -- The whole band, whoever controls its members.
+  (AttackTrigger.Banded _, GameEvent.BandDeclared members) -> Binding.setAttackingCreatures (Seq.fromList (Set.toList members)) Map.empty
   (AttackTrigger.Unblocked t, GameEvent.AttackerUnblocked u) -> case UnblockedTrigger.batching t of
     Batching.EachOccurrence -> Binding.setTriggerPlayer (AttackerUnblocked.defender u) (Binding.setAttackingCreature (AttackerUnblocked.attacker u) Map.empty)
     -- The controller off the sample the matcher read the Filter through,
@@ -1317,6 +1320,7 @@ attackCausers board atEvent gs bearer you condition event = case condition of
     (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload) -> Set.fromList (Foldable.toList (attackedBy board atEvent gs bearer you t payload))
     (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) ->
       Set.fromList (Foldable.toList (admittedAttackers board atEvent gs bearer you (maybe (Filter.Type.And []) AttackCount.filter (DeclarationTrigger.attackers t)) (declaringFor gs bearer you t attacker)))
+    (AttackTrigger.Banded count, GameEvent.BandDeclared members) -> Set.filter (admitsAttacker board atEvent gs bearer you (AttackCount.filter count)) members
     _ -> Set.empty
   _ -> Set.empty
 
