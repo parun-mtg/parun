@@ -3,6 +3,7 @@
 module Parun.Codec.ModificationSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -602,10 +603,11 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.SetPrinted PrintedQuality.Set (Just (Text.pack "LEA")))
       " {\"type\":\"SetPrinted\",\"value\":{\"quality\":\"Set\",\"value\":\"LEA\"}} "
-    Spec.assertBool
-      s
-      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"SetPrinted\",\"value\":{\"quality\":\"Watermark\"}} ") >>= Codec.decode codec))
-      "a watermark is refused"
+    Foldable.for_ ["Watermark", "Border", "Rarity"] $ \quality ->
+      Spec.assertBool
+        s
+        (Either.isLeft (Common.parse (Text.pack (" {\"type\":\"SetPrinted\",\"value\":{\"quality\":\"" <> quality <> "\"}} ")) >>= Codec.decode codec))
+        (quality <> " is refused")
   Spec.it s "LoyaltyIs" $
     CommonSpec.assertCodec
       s

@@ -995,7 +995,9 @@
                         "value": {
                           "quality": {
                             "type": "Printed",
-                            "value": "Set"
+                            "value": {
+                              "quality": "Set"
+                            }
                           }
                         }
                       },
@@ -1044,7 +1046,9 @@
                         "value": {
                           "quality": {
                             "type": "Printed",
-                            "value": "Artist"
+                            "value": {
+                              "quality": "Artist"
+                            }
                           }
                         }
                       },

@@ -22,7 +22,9 @@
                 "value": {
                   "quality": {
                     "type": "Printed",
-                    "value": "Watermark"
+                    "value": {
+                      "quality": "Watermark"
+                    }
                   }
                 }
               }

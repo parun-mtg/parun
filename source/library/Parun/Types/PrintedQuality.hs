@@ -11,4 +11,8 @@ data PrintedQuality
     Set
   | -- | An artist (PrintingFacts.artists).
     Artist
+  | -- | A border, as PrintingBorder.word names it.
+    Border
+  | -- | CR 206.2: a rarity, as Rarity.word names it.
+    Rarity
   deriving (Bounded, Enum, Eq, Ord, Show)

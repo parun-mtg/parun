@@ -230,7 +230,7 @@ data Modification ability
     NotesExiled
   | -- | Its artist or expansion symbol becomes this, in no layer (CR 109.3); card data writes Nothing, for the one chosen for the source (ObjectChoices.printed).
     --
-    -- Unprinted: a watermark, which Parun.Codec.Modification refuses, and any
+    -- Unprinted: a watermark, border or rarity, which Parun.Codec.Modification refuses, and any
     -- writer but a resolution naming its objects, which
     -- Parun.AbilitySlotLintSpec's "CR 109.3 no card sets an artist or an
     -- expansion symbol but on named objects as it resolves" keeps out of card

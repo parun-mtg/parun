@@ -439,7 +439,7 @@ lineOf registry (number, within, raw) =
             Nothing -> pure (Right (number, Left (Unreadable number trimmed)))
             Just (count, name, at, notes) ->
               let printed card = printingOf registry number name at card >>= annotate number within name notes
-               in fmap (fmap ((,) number . (>>= fmap (Entry count name) . printed))) (resolve registry number name)
+               in fmap (fmap ((,) number . (>>= fmap (Entry count name) . printed))) (resolveAt registry number name at)
 
 -- What a line of the Draft Notes section means (CR 905.2b): a number and the
 -- card it was noted for, "3 Lurking Automaton", whose count a bare name would
@@ -793,6 +793,22 @@ resolve registry number name =
                 Nothing
                   | Foldable.any Maybe.isNothing found -> Left (NoSuchCard number name)
                   | otherwise -> Left (HalvesDisagree number name)
+
+-- | 'resolve' for a line naming a printing, which decides among the cards of one
+-- name: "Ineffable Blessing (UST) 113c" is the variant printed there
+-- (Card.variant). A line naming a variant by its key has said which.
+resolveAt :: (Monad m) => Registry.Registry m -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> m (Either InvalidCorpus.InvalidCorpus (Either Problem Card.Card))
+resolveAt registry number name at = do
+  found <- resolve registry number name
+  let printedThere = at >>= Registry.printingAt registry . uncurry PrintingIdentity.MkPrintingIdentity
+      bare card = Registry.slugFor (CardName.MkCardName (EngineCard.cardKey card {Card.variant = Nothing}))
+  case (found, printedThere) of
+    (Right (Right card), Just entry)
+      | PrintingEntry.card entry /= EngineCard.cardKey card ->
+          flip fmap (Registry.fetchCard registry (CardName.MkCardName (PrintingEntry.card entry))) . fmap $ \held -> case held of
+            Just other | bare other == Registry.slugFor name -> Right other
+            _ -> Right card
+    _ -> pure found
 
 -- The names a written name joins, which for every name but a split card's is
 -- the one name itself.

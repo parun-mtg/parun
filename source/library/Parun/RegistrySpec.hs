@@ -345,13 +345,31 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         problems <- problemsOf s label (Registry.named registry "Joven and Chandler")
         Spec.assertBool s (Foldable.any (\problem -> List.isInfixOf (root <> "/joven-and-chandler-unknown-event.json") problem && List.isInfixOf (root <> "/joven-and-chandler-" <> suffix <> ".json") problem) problems) (label <> ": names both: " <> show problems)
 
+  Spec.it s "CR 201.2a of the variants an un-set letters, the first answers to their name, and each to its key" $ do
+    let files = ["ineffable-blessing-c.json", "ineffable-blessing-a.json", "ineffable-blessing-b.json"]
+    contents <- traverse (S.committedJson dataRoot) files
+    S.withCorpusDir "lettered" (zip files contents) $ \root -> do
+      read' <- Registry.readRoot root
+      let loaded = fmap (fmap Registry.parseCard) read'
+          whole, web :: Registry.Registry IO
+          whole = Registry.registryOver root loaded
+          web = Registry.withCharacteristics root loaded loaded (fmap (fmap Registry.parseCharacteristics) read') whole
+      Foldable.for_ [("files", whole), ("web client", web)] $ \(label, registry) ->
+        Foldable.for_ [("Ineffable Blessing", "a"), ("ineffable-blessing", "a"), ("Ineffable Blessing (a)", "a"), ("Ineffable Blessing (c)", "c"), ("ineffable-blessing-b", "b")] $ \(name, letter) -> do
+          answer <- Registry.named registry name
+          Spec.assertEqWith s (label <> ": " <> name) (fmap (fmap (Text.unpack . Card.cardKey)) answer) (Right (Just ("Ineffable Blessing (" <> letter <> ")")))
+
   -- The pick is fetched back by name (Game.lookUpCard).
-  Spec.it s "CR 108.1 a reference pick offers a variant only where its name fetches it" $ do
-    let files = ["joven-and-chandler.json", "joven-and-chandler-unknown-event.json", "lava-axe.json", "lava-axe-unknown-event.json"]
+  Spec.it s "CR 108.1 a reference pick offers every variant, by its key where its name fetches another, and a name choice each name once" $ do
+    let files = ["ineffable-blessing-a.json", "ineffable-blessing-b.json", "joven-and-chandler.json", "joven-and-chandler-unknown-event.json", "lava-axe.json", "lava-axe-unknown-event.json"]
     contents <- traverse (S.committedJson dataRoot) files
     withCorpus "variant-picks" (zip files contents) $ \_ registry -> do
       names <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceCards (Filter.And []) Nothing Nothing Nothing}
-      Spec.assertEq s (List.sort (fmap (Text.unpack . CardName.unwrap) names)) ["Joven and Chandler", "Lava Axe", "Lava, Axe"]
+      Spec.assertEq s (List.sort (fmap (Text.unpack . CardName.unwrap) names)) ["Ineffable Blessing", "Ineffable Blessing (b)", "Joven and Chandler", "Joven and Chandler (Unknown Event)", "Lava Axe", "Lava, Axe"]
+      fetched <- traverse (Registry.fetchCard registry) names
+      Spec.assertEqWith s "each fetches a card of its own" (Set.size (Set.fromList (Maybe.mapMaybe (either (const Nothing) (fmap Card.cardKey)) fetched))) 6
+      offered <- Interpreter.cardNames registry (Setup.emptyGame S.bothPlayers) S.alice (Filter.And [])
+      Spec.assertEqWith s "a choice of a name" (fmap (fmap (Text.unpack . CardName.unwrap)) offered) (Right ["Ineffable Blessing", "Joven and Chandler", "Lava Axe", "Lava, Axe"])
 
   -- Registry.ambiguities refuses a name two cards own and a card repeating its
   -- own face name; "a lookup reaching two cards that claim its name" is the
@@ -538,6 +556,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
     chosen <- offered PrintedQuality.Set
     Spec.assertEqWith s "sets" chosen (known [("Ravnica: City of Guilds", "RAV"), ("Unhinged", "UNH")])
     artists <- offered PrintedQuality.Artist
+    rarities <- offered PrintedQuality.Rarity
+    Spec.assertEqWith s "rarities" (Map.keys rarities) (fmap Text.pack ["common", "mythic rare", "rare", "special", "uncommon"])
     Spec.assertEqWith s "artists, each of a credit's its own" artists (known [("Gabor Szikszai", "Gabor Szikszai"), ("Zoltan Boros", "Zoltan Boros")])
 
   -- A name two sets had would offer but one of them.

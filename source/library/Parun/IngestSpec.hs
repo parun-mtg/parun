@@ -207,6 +207,19 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Ingest" $ do
         Spec.assertEq s (fmap (Face.oracleText . NonEmpty.head . Card.faces) (stamped ["B", "B"] (unstamped card))) (Right (Just (Text.pack "B")))
       _ -> Spec.assertFailure s "Red Herring: no card"
 
+  -- Ineffable Blessing's six cards are one name to MTGJSON.
+  Spec.it s "stamp matches a variant by its text among those of its name" $ do
+    blessing <- Registry.named registry "Ineffable Blessing (d)"
+    case blessing of
+      Right (Just card) -> do
+        let own = foldMap Text.unpack (Face.oracleText (NonEmpty.head (Card.faces card)))
+            entry text = Common.render (Codec.encode (Common.textMap id Right Common.text) (Map.fromList (fmap (Bifunctor.bimap Text.pack Text.pack) [("card", "Ineffable Blessing"), ("name", "Ineffable Blessing"), ("text", text)])))
+            stamped entries = Common.parse (Text.pack "[" <> Text.intercalate (Text.pack ",") (fmap entry entries) <> Text.pack "]") >>= Ingest.texts >>= \known -> Ingest.stamp known card
+        Spec.assertEqWith s "its own among them" (stamped ["A", own]) (Right card)
+        Spec.assertEqWith s "none its own" (stamped ["A", "B"]) (Left (Text.pack "texts: none is the text of Ineffable Blessing (d)"))
+        Spec.assertEqWith s "one alone, another card's" (stamped ["A"]) (Right card)
+      _ -> Spec.assertFailure s "Ineffable Blessing (d): no card"
+
   -- `parun ingest` rewrites a pool file its stamp changes, so a hand-written
   -- text must be MTGJSON's verbatim: Blue Mage's Cane's prints Job select
   -- without the reminder its siblings carry (#8814). The record is MTGJSON's,

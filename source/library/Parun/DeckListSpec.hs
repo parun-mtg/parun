@@ -255,14 +255,29 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
         )
       again <- deckOf s "variants-again" registry (Text.unpack (DeckList.render registry Nothing deck))
       Spec.assertEqWith s "and its render parses back" again deck
-      problems <- problemsOf s "another's printing" registry "1 Fast // Furious (UNK) 20250218\n1 Fast // Furious (Unknown Event) (MH2) 123\n"
+      printed <- deckOf s "variants-printed" registry "1 Fast // Furious (UNK) 20250218\n"
+      Spec.assertEqWith s "the card printed there" (keys printed) (Map.fromList [("Fast // Furious (Unknown Event)", (1, Just (Text.pack "UNK")))])
+      problems <- problemsOf s "another's printing" registry "1 Lava Axe (UNK) 20250218\n1 Fast // Furious (Unknown Event) (MH2) 123\n"
       Spec.assertEqWith
         s
-        "a printing of the other card of the name"
+        "a printing of another card, or of the other card of a name the line has told apart"
         problems
-        [ DeckList.PrintingDisagrees 1 (CardName.MkCardName (Text.pack "Fast // Furious")) (Text.pack "UNK") (Text.pack "20250218"),
+        [ DeckList.PrintingDisagrees 1 (CardName.MkCardName (Text.pack "Lava Axe")) (Text.pack "UNK") (Text.pack "20250218"),
           DeckList.PrintingDisagrees 2 (CardName.MkCardName (Text.pack "Fast // Furious (Unknown Event)")) (Text.pack "MH2") (Text.pack "123")
         ]
+
+  Spec.it s "a printing's letter picks its variant, and a bare name is the first" $ do
+    let files = ["ineffable-blessing-a.json", "ineffable-blessing-b.json", "ineffable-blessing-c.json"]
+        entry letter = (Text.pack ("113" <> letter), PrintingEntry.plain (Text.pack ("Ineffable Blessing (" <> letter <> ")")) Rarity.MkRare)
+        table = PrintingTable.empty {PrintingTable.printings = Map.singleton (Text.pack "UST") (Map.fromList (fmap entry ["a", "b", "c"]))}
+        keys deck = Map.fromList (fmap (\(printing, count) -> (Text.unpack (EngineCard.cardKey (Printing.card printing)), count)) (Map.toList (Deck.cards deck)))
+    contents <- traverse (S.committedJson dataRoot) files
+    S.withCorpusDir "lettered" (zip files contents) $ \root -> do
+      registry <- fmap (Registry.withPrintings table) (Registry.fileRegistry root)
+      deck <- deckOf s "lettered" registry "1 Ineffable Blessing (UST) 113c\n2 Ineffable Blessing\n3 Ineffable Blessing (b)\n"
+      Spec.assertEqWith s "each line's card" (keys deck) (Map.fromList [("Ineffable Blessing (a)", 2), ("Ineffable Blessing (b)", 3), ("Ineffable Blessing (c)", 1)])
+      again <- deckOf s "lettered-again" registry (Text.unpack (DeckList.render registry Nothing deck))
+      Spec.assertEqWith s "and its render parses back" again deck
 
   -- CR 100.4: a sideboard is a group of cards beside the deck rather than part
   -- of it, which is why Parun.Types.Deck keeps the two apart. Distinct cards on

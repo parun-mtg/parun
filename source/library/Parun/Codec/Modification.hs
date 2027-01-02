@@ -2,6 +2,7 @@
 
 module Parun.Codec.Modification where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AbilityKind as AbilityKind
@@ -123,8 +124,8 @@ codec abilityCodec =
             <$> Fields.required "quality" PrintedQuality.codec fst
             <*> Fields.defaulted "value" Nothing (Common.maybe Common.text) snd
       changeable (quality, value)
-        | quality == PrintedQuality.Type.Watermark = Left (Text.pack "SetPrinted: no effect changes a watermark")
-        | otherwise = Right (quality, value)
+        | Foldable.elem quality [PrintedQuality.Type.Artist, PrintedQuality.Type.Set] = Right (quality, value)
+        | otherwise = Left (Text.pack "SetPrinted: no effect changes but an artist or a set")
    in Arm.tagged
         tagOf
         [ Arm.payload "GainAbility" abilityCodec Modification.GainAbility (\x -> case x of Modification.GainAbility y -> Just y; _ -> Nothing),
