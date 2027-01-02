@@ -21,6 +21,8 @@ codec =
       <*> Fields.defaulted "border" PrintingBorder.MkBlack PrintingBorder.Codec.codec PrintingFacts.border
       <*> Fields.defaulted "watermark" Nothing (Common.maybe Common.text) PrintingFacts.watermark
       <*> Fields.defaulted "marks" Set.empty (Common.set PrintingMark.codec) PrintingFacts.marks
+      <*> Fields.defaulted "originally" Set.empty (Common.set Common.text) PrintingFacts.originally
+      <*> Fields.defaulted "releases" 0 Common.natural PrintingFacts.releases
       <*> Fields.defaulted "year" Nothing (Common.maybe Common.natural) PrintingFacts.year
       <*> Fields.defaulted "artists" [] (Common.list (Common.set Common.text)) PrintingFacts.artists
       <*> Fields.defaulted "illustrations" [] (Common.list Common.natural) PrintingFacts.illustrations

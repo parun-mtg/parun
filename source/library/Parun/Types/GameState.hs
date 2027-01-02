@@ -9,6 +9,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.ExtraTurn as ExtraTurn
@@ -67,6 +68,8 @@ data GameState = MkGameState
     broughtIn :: Seq.Seq ObjectId.ObjectId,
     -- | CR 800.4a / 407.3: cards that left with a departed owner who did not begin with them.
     departedCards :: Map.Map ObjectId.ObjectId Object.Object,
+    -- | Cards owned by another player for the rest of this game only, by who owns them after it (Parun.Engine.Ante.lend).
+    loanedCards :: Map.Map CardIdentity.CardIdentity PlayerId.PlayerId,
     -- | CR 106.4. Absent from the map means an empty pool.
     manaPool :: Map.Map PlayerId.PlayerId Mana.Mana,
     -- | What one resolution, entry, announcement or check holds; strict for `snapshots`' reason.

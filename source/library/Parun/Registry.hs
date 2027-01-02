@@ -31,7 +31,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Numeric.Natural as Natural
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.PrintingArt as PrintingArt.Codec
 import qualified Parun.Codec.PrintingIdentity as PrintingIdentity.Codec
@@ -43,10 +43,11 @@ import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
-import qualified Parun.Extra.Natural as Natural.Extra
+import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Registry.Bundle as Bundle
 import qualified Parun.Slug as Slug
 import qualified Parun.StickerSheets as StickerSheets
@@ -90,6 +91,9 @@ data Registry m = MkRegistry
     -- than per list: seconds over the shipped decks in the browser (#12373).
     -- Set with `printings` by 'withPrintings' or 'bundledRegistry'.
     firstPrinted :: Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry),
+    -- | The sets a card has an English printing in (PrintingTable.printedIn), by
+    -- its PrintingEntry.card, built and set as `firstPrinted` is.
+    printedIn :: Text.Text -> Set.Set Text.Text,
     -- | CR 123.2: the sticker sheets parun ships, by the slug of their name,
     -- which a deck list's Stickers section reads (#6667). Not cards, so not
     -- answered by `fetchCard`; data for `printings`' reason.
@@ -98,7 +102,7 @@ data Registry m = MkRegistry
 
 -- The same registry answering in another monad, each lookup carried over.
 hoist :: (forall a. m a -> n a) -> Registry m -> Registry n
-hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards = lift (cards registry), characteristics = lift (characteristics registry), printings = printings registry, firstPrinted = firstPrinted registry, stickerSheets = stickerSheets registry}
+hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards = lift (cards registry), characteristics = lift (characteristics registry), printings = printings registry, firstPrinted = firstPrinted registry, printedIn = printedIn registry, stickerSheets = stickerSheets registry}
 
 -- A card by name ("Goblin Piker") or by slug ("goblin-piker") -- a file-backed
 -- registry slugifies, and slugify is idempotent, so both are the same lookup.
@@ -129,7 +133,8 @@ defaultRegistry dataRoot loaded = do
 -- | 'defaultRegistry' from the bundles the web client ships
 -- (script/bundle-data.js) in place of printings.json: each set's printings are
 -- decoded when one of them is first asked for, and each card's first printing
--- was found as the bundle was made. The table holds no date.
+-- and the other sets it is in were found as the bundle was made. The table
+-- holds no date.
 bundledRegistry :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> IO (Registry m)
 bundledRegistry dataRoot loaded = do
   sets <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/printings.bundle")
@@ -152,7 +157,9 @@ bundledRegistry dataRoot loaded = do
         Right identity <- Map.lookup key found
         entry <- entryAt known identity
         pure (identity, entry)
-  withShippedSheets dataRoot (registryOver (rootIn dataRoot) loaded) {printings = known, firstPrinted = first}
+      others = Bundle.orEmpty (Bundle.table (Fields.object (Fields.defaulted "others" Set.empty (Common.set Common.text) id)) firsts)
+      within key = Map.findWithDefault Set.empty key others <> foldMap (\(identity, entry) -> if PrintingTable.inEnglish entry then Set.singleton (PrintingIdentity.set identity) else Set.empty) (first key)
+  withShippedSheets dataRoot (registryOver (rootIn dataRoot) loaded) {printings = known, firstPrinted = first, printedIn = within}
 
 -- The registry over the bundles in the web client's data directory, each name
 -- looked up as 'withCharacteristics' does, with every card file whole, and
@@ -184,9 +191,9 @@ stickerSheetNamed :: Registry m -> Text.Text -> Maybe StickerSheet.StickerSheet
 stickerSheetNamed registry name = Map.lookup (Slug.fromText name) (stickerSheets registry)
 
 -- | The registry knowing this printing table, and each card's first printing
--- in it.
+-- and sets in it.
 withPrintings :: PrintingTable.PrintingTable -> Registry m -> Registry m
-withPrintings table registry = registry {printings = table, firstPrinted = flip Map.lookup (firstPrintings table)}
+withPrintings table registry = registry {printings = table, firstPrinted = flip Map.lookup (firstPrintings table), printedIn = flip (Map.findWithDefault Set.empty) (PrintingTable.printedIn table)}
 
 -- | What this set code and collector number print, if the table says.
 printingAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe PrintingEntry.PrintingEntry
@@ -196,36 +203,39 @@ printingAt = entryAt . printings
 entryAt :: PrintingTable.PrintingTable -> PrintingIdentity.PrintingIdentity -> Maybe PrintingEntry.PrintingEntry
 entryAt table (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (PrintingTable.printings table) >>= Map.lookup number
 
--- | A card as the table says this printing of it is.
-printedAs :: PrintingTable.PrintingTable -> Card.Card -> PrintingIdentity.PrintingIdentity -> PrintingEntry.PrintingEntry -> Printing.Printing
-printedAs table card identity entry =
+-- | A card as the registry's table says this printing of it is.
+printedAs :: Registry m -> Card.Card -> PrintingIdentity.PrintingIdentity -> PrintingEntry.PrintingEntry -> Printing.Printing
+printedAs registry card identity entry =
   (Printing.ofCard card)
     { Printing.lights = PrintingEntry.lights entry,
       Printing.identity = Just identity,
       Printing.facts =
-        Just
-          PrintingFacts.MkPrintingFacts
-            { PrintingFacts.rarity = PrintingEntry.rarity entry,
-              PrintingFacts.border = PrintingEntry.border entry,
-              PrintingFacts.watermark = PrintingEntry.watermark entry,
-              PrintingFacts.marks = PrintingEntry.marks entry,
-              PrintingFacts.year = Applicative.asum [PrintingEntry.year entry, Map.lookup (PrintingIdentity.set identity) (PrintingTable.sets table) >>= SetEntry.year],
-              PrintingFacts.artists = artistsOf identity (PrintingTable.art table),
-              PrintingFacts.illustrations = illustrationsOf identity (PrintingTable.art table)
-            }
+        let within = printedIn registry (PrintingEntry.card entry)
+         in Just
+              PrintingFacts.MkPrintingFacts
+                { PrintingFacts.rarity = PrintingEntry.rarity entry,
+                  PrintingFacts.border = PrintingEntry.border entry,
+                  PrintingFacts.watermark = PrintingEntry.watermark entry,
+                  PrintingFacts.marks = PrintingEntry.marks entry,
+                  PrintingFacts.originally = PrintingTable.originallyAmong (printings registry) within,
+                  PrintingFacts.releases = Natural.length (PrintingTable.releasesAmong (printings registry) within),
+                  PrintingFacts.year = Applicative.asum [PrintingEntry.year entry, Map.lookup (PrintingIdentity.set identity) (PrintingTable.sets (printings registry)) >>= SetEntry.year],
+                  PrintingFacts.artists = artistsOf identity (PrintingTable.art (printings registry)),
+                  PrintingFacts.illustrations = illustrationsOf identity (PrintingTable.art (printings registry))
+                }
     }
 
 -- | Each face's artists, as PrintingFacts.artists has them.
 artistsOf :: PrintingIdentity.PrintingIdentity -> PrintingArt.PrintingArt -> [Set.Set Text.Text]
 artistsOf identity art =
-  let credited place = Maybe.fromMaybe Set.empty (Natural.Extra.toInt place >>= flip Seq.lookup (PrintingArt.credits art))
+  let credited place = Maybe.fromMaybe Set.empty (Natural.toInt place >>= flip Seq.lookup (PrintingArt.credits art))
    in fmap credited (facesOf SetArt.artists identity art)
 
 -- | Each face's illustration, as PrintingFacts.illustrations has them.
-illustrationsOf :: PrintingIdentity.PrintingIdentity -> PrintingArt.PrintingArt -> [Natural.Natural]
+illustrationsOf :: PrintingIdentity.PrintingIdentity -> PrintingArt.PrintingArt -> [Natural.Type.Natural]
 illustrationsOf = facesOf SetArt.illustrations
 
-facesOf :: (SetArt.SetArt -> Map.Map Text.Text [Natural.Natural]) -> PrintingIdentity.PrintingIdentity -> PrintingArt.PrintingArt -> [Natural.Natural]
+facesOf :: (SetArt.SetArt -> Map.Map Text.Text [Natural.Type.Natural]) -> PrintingIdentity.PrintingIdentity -> PrintingArt.PrintingArt -> [Natural.Type.Natural]
 facesOf part (PrintingIdentity.MkPrintingIdentity set number) art =
   Maybe.fromMaybe [] (Map.lookup set (PrintingArt.sets art) >>= Map.lookup number . part)
 
@@ -350,7 +360,7 @@ registryOver root loaded =
       near = nearby root loaded
       find name = near name >>= maybe (fmap (answerTo name) whole) (Right . Just)
       every = fmap (const (Maybe.mapMaybe referenceCard loaded)) whole
-   in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, firstPrinted = const Nothing, stickerSheets = Map.empty}
+   in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, firstPrinted = const Nothing, printedIn = const Set.empty, stickerSheets = Map.empty}
 
 -- A lookup among the files whose names hold the name's slug as a run of words,
 -- indexed at most once by a lazy thunk per run, which an application to the

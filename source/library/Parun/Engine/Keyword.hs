@@ -7579,7 +7579,7 @@ cascade =
       exile =
         Effect.MoveToZone
           ( MoveToZone.MkMoveToZone
-              (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) match (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing))
+              (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) match (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing LibraryPosition.Top))
               Zone.Exile
               plain
               (Just cascadeExiled)

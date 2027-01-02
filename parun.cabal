@@ -1047,6 +1047,8 @@ library
     Parun.Codec.ExchangeCardZones
     Parun.Codec.ExchangedValue
     Parun.Codec.ExchangedValueSpec
+    Parun.Codec.ExchangedZones
+    Parun.Codec.ExchangedZonesSpec
     Parun.Codec.ExchangeOwnership
     Parun.Codec.ExchangeSides
     Parun.Codec.ExchangeSidesSpec
@@ -3717,6 +3719,7 @@ library
     Parun.Types.ExchangeBlocks
     Parun.Types.ExchangeCardZones
     Parun.Types.ExchangedValue
+    Parun.Types.ExchangedZones
     Parun.Types.ExchangeOwnership
     Parun.Types.ExchangeSides
     Parun.Types.ExchangeValues

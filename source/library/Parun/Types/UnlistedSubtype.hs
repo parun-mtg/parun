@@ -47,6 +47,7 @@ data UnlistedSubtype
   | Autobot -- Optimus Prime, Inspiring Leader
   | Booster -- The Mystery Booster
   | Brainiac -- Painiac
+  | Bureaucrat -- Stet, Draconic Proofreader
   | Cephalid -- Khod, Etlan Shiis Envoy
   | Chameleon -- Surgeon General Commander
   | Chef -- The Master of Cuisine
@@ -135,6 +136,7 @@ word subtype = case subtype of
   Autobot -> Text.pack "Autobot"
   Booster -> Text.pack "Booster"
   Brainiac -> Text.pack "Brainiac"
+  Bureaucrat -> Text.pack "Bureaucrat"
   Cephalid -> Text.pack "Cephalid"
   Chameleon -> Text.pack "Chameleon"
   Chef -> Text.pack "Chef"
@@ -222,6 +224,7 @@ cardTypes subtype = case subtype of
   Autobot -> Set.fromList [CardType.Creature, CardType.Kindred]
   Booster -> Set.fromList [CardType.Creature, CardType.Kindred]
   Brainiac -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Bureaucrat -> Set.fromList [CardType.Creature, CardType.Kindred]
   Cephalid -> Set.fromList [CardType.Creature, CardType.Kindred]
   Chameleon -> Set.fromList [CardType.Creature, CardType.Kindred]
   Chef -> Set.fromList [CardType.Creature, CardType.Kindred]

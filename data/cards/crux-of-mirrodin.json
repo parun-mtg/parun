@@ -1,0 +1,154 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Crux of Mirrodin",
+      "oracleText": "Choose one —\n• Destroy all nonland permanent cards originally printed in the Mirrodin, Darksteel, Fifth Dawn, and Scars of Mirrodin expansions.\n• Destroy all nonland permanent cards originally printed in the Mirrodin Besieged, New Phyrexia, and Phyrexia: All Will Be One expansions.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HasCardType",
+                                "value": "Land"
+                              }
+                            },
+                            {
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "Printed",
+                                  "value": {
+                                    "type": "OriginallyIn",
+                                    "value": "MRD"
+                                  }
+                                },
+                                {
+                                  "type": "Printed",
+                                  "value": {
+                                    "type": "OriginallyIn",
+                                    "value": "DST"
+                                  }
+                                },
+                                {
+                                  "type": "Printed",
+                                  "value": {
+                                    "type": "OriginallyIn",
+                                    "value": "5DN"
+                                  }
+                                },
+                                {
+                                  "type": "Printed",
+                                  "value": {
+                                    "type": "OriginallyIn",
+                                    "value": "SOM"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "regenerability": "Regenerable"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "Destroy",
+                    "value": {
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "HasCardType",
+                                "value": "Land"
+                              }
+                            },
+                            {
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "Printed",
+                                  "value": {
+                                    "type": "OriginallyIn",
+                                    "value": "MBS"
+                                  }
+                                },
+                                {
+                                  "type": "Printed",
+                                  "value": {
+                                    "type": "OriginallyIn",
+                                    "value": "NPH"
+                                  }
+                                },
+                                {
+                                  "type": "Printed",
+                                  "value": {
+                                    "type": "OriginallyIn",
+                                    "value": "ONE"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "regenerability": "Regenerable"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

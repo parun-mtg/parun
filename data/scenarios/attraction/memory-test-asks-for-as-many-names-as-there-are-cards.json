@@ -1,0 +1,239 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "The Most Dangerous Gamer",
+            "label": "gamer",
+            "ready": true
+          }
+        ],
+        "sideDecks": [
+          {
+            "key": "Attraction",
+            "value": [
+              {
+                "card": "Memory Test",
+                "label": "test",
+                "lights": [
+                  4,
+                  6
+                ]
+              },
+              {
+                "card": "Bumper Cars",
+                "lights": [
+                  2,
+                  5,
+                  6
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Ornithopter"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Platinum Angel"
+          },
+          {
+            "card": "Mountain",
+            "label": "doomed"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "CR 609.3 a library short of five nonland cards is exiled whole, and Memory Test asks for the names of those there are",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$gamer"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "OrderTriggers": [
+          "Memory Test",
+          "$gamer"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Ornithopter",
+          "count": 1,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Seers",
+          "object": "Ornithopter",
+          "is": []
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "step": "DeclareBlockers",
+      "turn": 1,
+      "player": "bob"
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "step": "DeclareAttackers",
+      "turn": 2,
+      "player": "bob"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "RollDie",
+          "with": 4
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Ornithopter"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Hill Giant"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "OrderTriggers": [
+          "$gamer",
+          "$gamer"
+        ]
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$doomed"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Balloon Token",
+          "count": 3,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    }
+  ]
+}

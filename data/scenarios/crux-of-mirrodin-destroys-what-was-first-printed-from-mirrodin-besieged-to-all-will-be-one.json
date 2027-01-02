@@ -1,0 +1,289 @@
+{
+  "description": "Crux of Mirrodin destroys the nonland permanent cards originally printed in the sets of the second mode alone",
+  "note": "Bob has a creature from each of the seven sets. Alice's Bloodshot Trainee is the Scars of Mirrodin printing of a Future Sight card, and her Phyrexian Obliterator the ONE printing of a New Phyrexia one. Her Alpha Myr token is no card.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "WWCCC",
+        "hand": [
+          {
+            "card": "Crux of Mirrodin",
+            "label": "crux"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Bloodshot Trainee",
+            "printing": {
+              "set": "SOM",
+              "number": "85"
+            }
+          },
+          {
+            "card": "Alpha Myr",
+            "token": true,
+            "label": "token",
+            "printing": {
+              "set": "MRD",
+              "number": "142"
+            }
+          },
+          {
+            "card": "Phyrexian Obliterator",
+            "printing": {
+              "set": "ONE",
+              "number": "105"
+            }
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Hexplate Golem",
+            "printing": {
+              "set": "MBS",
+              "number": "109"
+            }
+          },
+          {
+            "card": "Rotted Hystrix",
+            "printing": {
+              "set": "NPH",
+              "number": "120"
+            }
+          },
+          {
+            "card": "Swooping Lookout",
+            "printing": {
+              "set": "ONE",
+              "number": "35"
+            }
+          },
+          {
+            "card": "Alpha Myr",
+            "printing": {
+              "set": "MRD",
+              "number": "142"
+            }
+          },
+          {
+            "card": "Scavenging Scarab",
+            "printing": {
+              "set": "DST",
+              "number": "51"
+            }
+          },
+          {
+            "card": "Dross Crocodile",
+            "printing": {
+              "set": "5DN",
+              "number": "47"
+            }
+          },
+          {
+            "card": "Alpha Tyrranax",
+            "printing": {
+              "set": "SOM",
+              "number": "109"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$crux",
+          "modes": [
+            1
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Hexplate Golem",
+          "zone": "Graveyard",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Rotted Hystrix",
+          "zone": "Graveyard",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Swooping Lookout",
+          "zone": "Graveyard",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Alpha Myr",
+          "zone": "Battlefield",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Scavenging Scarab",
+          "zone": "Battlefield",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Dross Crocodile",
+          "zone": "Battlefield",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Alpha Tyrranax",
+          "zone": "Battlefield",
+          "player": "bob",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Bloodshot Trainee",
+          "zone": "Battlefield",
+          "player": "alice",
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$token",
+          "power": 2,
+          "toughness": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Phyrexian Obliterator",
+          "zone": "Graveyard",
+          "player": "alice",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

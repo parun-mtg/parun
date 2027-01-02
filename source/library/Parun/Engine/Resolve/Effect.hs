@@ -483,7 +483,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             pricedOn board = Cost.withVariableIs (CastOffer.x offer) $ Projection.faceAsCast (Cost.asSpellProjected caster oid board) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
             -- CR 601.2f: the offer's own reduction rides every candidate, so it
             -- applies after any increase.
-            lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
+            lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing []]}
             -- CR 118.8 / 601.2f: the offer's additional mana is appended, so
             -- the printed mana cost stays its prefix (Cost.overPrinted,
             -- Cast.manaCostPaid).
