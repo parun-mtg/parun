@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
@@ -53,6 +54,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Loyalty as Loyalty
@@ -325,7 +327,7 @@ printed self keyword = case keyword of
   Keyword.Unearth c -> Cost.keyworded self (keywordWord self) (Text.pack "Unearth") c
   Keyword.Cascade -> [Text.pack "Cascade"]
   Keyword.Annihilator n -> counted "Annihilator" n
-  Keyword.LevelUp c -> Cost.keyworded self (keywordWord self) (Text.pack "Level up") c
+  Keyword.LevelUp x -> Cost.keyworded self (keywordWord self) (Text.pack (if LevelUp.splitSecond x then "Split second level up" else "Level up")) (LevelUp.cost x)
   Keyword.Infect -> [Text.pack "Infect"]
   Keyword.Squirrellink -> [Text.pack "Squirrellink"]
   Keyword.Proliferatelink -> [Text.pack "Proliferatelink"]
@@ -382,7 +384,8 @@ printed self keyword = case keyword of
   Keyword.Improvise -> [Text.pack "Improvise"]
   Keyword.Aftermath -> [Text.pack "Aftermath"]
   Keyword.Embalm c -> Cost.keyworded self (keywordWord self) (Text.pack "Embalm") c
-  Keyword.Augment c -> Cost.keyworded self (keywordWord self) (Text.pack "Augment") c
+  -- Ninja's timing is a sentence of its own, above the keyword's line.
+  Keyword.Augment a -> if Augment.instantSpeed a then [] else Cost.keyworded self (keywordWord self) (Text.pack "Augment") (Augment.cost a)
   Keyword.Motivate c -> Cost.keyworded self (keywordWord self) (Text.pack "Motivate") c
   Keyword.Ransom c -> Cost.keyworded self (keywordWord self) (Text.pack "Ransom") c
   Keyword.Eternalize c -> Cost.keyworded self (keywordWord self) (Text.pack "Eternalize") c
@@ -858,7 +861,8 @@ costedKeywords =
     Keyword.Evoke,
     Keyword.Prowl,
     Keyword.Unearth,
-    Keyword.LevelUp,
+    \c -> Keyword.LevelUp LevelUp.MkLevelUp {LevelUp.cost = c, LevelUp.splitSecond = False},
+    \c -> Keyword.LevelUp LevelUp.MkLevelUp {LevelUp.cost = c, LevelUp.splitSecond = True},
     Keyword.Miracle . KeywordCost.Stated,
     Keyword.Overload,
     Keyword.Outlast,
@@ -866,7 +870,7 @@ costedKeywords =
     Keyword.Surge,
     Keyword.Escalate,
     Keyword.Embalm,
-    Keyword.Augment,
+    \c -> Keyword.Augment Augment.MkAugment {Augment.cost = c, Augment.instantSpeed = False},
     Keyword.Motivate,
     Keyword.Ransom,
     Keyword.Eternalize,

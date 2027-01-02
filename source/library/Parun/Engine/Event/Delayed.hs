@@ -7,14 +7,17 @@ module Parun.Engine.Event.Delayed where
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Event.Binding as Event.Binding
 import qualified Parun.Engine.Event.Match as Match
 import qualified Parun.Engine.Event.Trigger as Trigger
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
@@ -22,12 +25,16 @@ import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.AttackCompany as AttackCompany
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
+import qualified Parun.Types.AttackerDeclared as AttackerDeclared
+import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
@@ -249,19 +256,50 @@ armDelayed kind ability declared source acquisition resolution controller captur
 -- it binds only what its bearer and the board say, and what refers to the event
 -- finds nothing (its ruling).
 -- (data/scenarios/trigger-happy-*)
-force :: PlayerId.PlayerId -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> GameState.GameState -> GameState.GameState
-force you bearer ability gs =
+--
+-- `given` is what an event it is treated as triggering on binds
+-- (`forceSelfAttacks`), and empty for none.
+force :: PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> GameState.GameState -> GameState.GameState
+force you bearer given ability gs =
   let declared = Projection.delayedSnapshotOf bearer gs
       -- What the event would have bound names nothing, answered so rather than
       -- left unbound, which a CR 601.2c offer would take for a slot not chosen
       -- yet; a number it would have given is 0 (CR 107.2).
       condition = TriggeredAbility.condition ability
       unfilled = Map.fromSet (const Binding.unfilled) (Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition))
-      bare = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject bearer) you ability (Map.unions [Trigger.bearerRecord gs bearer ability, Trigger.hostIfReferredTo declared gs bearer ability, unfilled]) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) 1 declared Nothing Nothing
+      bare = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject bearer) you ability (Map.unions [given, Trigger.bearerRecord gs bearer ability, Trigger.hostIfReferredTo declared gs bearer ability, unfilled]) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) 1 declared Nothing Nothing []
       captured = PendingTrigger.bindings (Trigger.amountsFixed gs bare)
       arm = armDelayed DelayedKind.Forced ability declared bearer (Game.acquisitionFor (TriggeredAbility.name ability) bearer gs) Nothing you captured (Just TurnWindow.AnyTurn) Nothing
       times = if PlayerEffect.silencesTriggers you bearer ability gs then 0 else 1 + PlayerEffect.additionalTriggers you bearer ability gs
    in Foldable.foldl' (\g _ -> arm g) gs (List.genericReplicate times ())
+
+-- CR 508.3a: an effect says `bearer`'s "whenever this creature attacks"
+-- triggers trigger (The Vast Scrier): each of its own attack abilities that
+-- would have on its being declared attacking what it is attacking, and none
+-- where it is attacking nothing. No declaration is recorded (CR 508.4), so
+-- nothing else sees one
+-- (docs/decisions/which-attack-triggers-the-vast-scrier-triggers.md).
+-- (data/scenarios/the-vast-scrier-*)
+forceSelfAttacks :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+forceSelfAttacks you bearer gs = Maybe.fromMaybe gs $ do
+  target <- Map.lookup bearer (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))
+  defender <- Defender.playerOf Projection.viewWithLastKnownAnywhere target gs
+  snapshot <- Projection.objectSnapshot bearer gs
+  let declared = GameEvent.AttackerDeclared (AttackerDeclared.MkAttackerDeclared bearer defender target 1 you snapshot)
+      board = Trigger.battlefieldCandidates gs
+      triggersOn ability = do
+        half <- Foldable.find (\half -> Match.matchesAt Map.empty Nothing board gs Nothing [] gs bearer you half declared) (selfAttacks (TriggeredAbility.condition ability))
+        Just (Event.Binding.eventBindingsOver board gs gs Nothing Map.empty bearer you half declared, ability)
+  Just (Foldable.foldl' (\g (given, ability) -> force you bearer given ability g) gs (Maybe.mapMaybe triggersOn (Trigger.abilitiesOf (Projection.project bearer gs))))
+
+-- CR 508.3a: the halves of a condition (CR 603.1b) that say "whenever this
+-- creature attacks", whatever it attacks. One also naming the creature's
+-- company ("attacks alone", CR 702.149a's training) says something else.
+selfAttacks :: TriggerCondition.TriggerCondition -> [TriggerCondition.TriggerCondition]
+selfAttacks condition = case condition of
+  TriggerCondition.AnyOf conditions -> Foldable.concatMap selfAttacks conditions
+  TriggerCondition.Attacks (AttackTrigger.Attacker t) | Filter.namesSource (AttackerTrigger.creature t) && AttackerTrigger.company t == AttackCompany.AnyCompany -> [condition]
+  _ -> []
 
 -- CR 603.7a: the printed Onset as the game first stores it. "Your next turn"
 -- has not begun yet, so settleOnsets supplies its number later.

@@ -56,6 +56,7 @@ settleLoyalty settle = do
               Nothing
               TapState.Untapped
               Map.empty
+              []
               Nothing
               Set.empty
               False

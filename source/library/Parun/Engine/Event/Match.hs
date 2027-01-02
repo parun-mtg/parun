@@ -193,6 +193,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -800,8 +801,8 @@ removalAdmitted admits removal = case admits of
 -- Parun.LeavesTriggerSpec's "CR 603.10a an exiled Kithkin Brinefarer" cases). A
 -- Self bearer is the departing card (CR 113.6k).
 --
--- GameEvent.LeftTheGame (CR 730.4a) is admitted only where the trigger names no
--- destination (Parun.OutsideTheGameSpec's Spirit Mascot case).
+-- GameEvent.LeftTheGame (CR 730.4a, 731.2b) is admitted only where the trigger
+-- names no destination (Parun.OutsideTheGameSpec's Spirit Mascot case).
 leavesZone :: Bool -> Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
 leavesZone delayed before board atEvent gs bearer you admitsTurn t event =
   let seen revealed = case LeavesZoneTrigger.card t of
@@ -985,6 +986,11 @@ additionalMoveTriggers gs you bearer group looksBack zc
        in PlayerEffect.additionalMoveTriggers TriggeringMove.Entering you [ZoneChange.object zc] (bearer, atIt) atIt atIt
   | ZoneChange.from zc == Zone.Battlefield = additionalLeavingTriggers gs you bearer group looksBack (ZoneChange.departed zc) (Game.dies zc)
   | otherwise = 0
+
+-- CR 603.2d: PlayerEffect.entryTappings of a zone change that is an entry, read
+-- off `additionalMoveTriggers`' game.
+entryTappings :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ZoneChange.ZoneChange -> [(RowSource.RowSource, Filter.Type.Filter Keyword.Type.Keyword)]
+entryTappings gs you bearer zc = PlayerEffect.entryTappings you (ZoneChange.object zc) bearer (atEntry gs (ZoneChange.object zc))
 
 -- CR 603.2d: how many additional times `departed` leaving the battlefield makes
 -- `bearer`'s ability trigger, plus, when `dies` (CR 700.4), those its dying
@@ -2399,9 +2405,11 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           GameEvent.StickerPut put ->
             PlayerRelation.holds (Game.teams gs) relation you (StickerPut.placer put)
               && Set.member (StickerPut.kind put) kinds
-              && case Projection.viewWithLastKnown (StickerPut.object put) gs (StickerPut.object put) of
-                Nothing -> False
-                Just view -> Filter.matches bearerContext view onto
+              && case StickerPut.object put of
+                -- An object outside the game is no permanent, so only a
+                -- condition naming no object admits it.
+                Nothing -> onto == Filter.Type.And []
+                Just oid -> maybe False (\view -> Filter.matches bearerContext view onto) (Projection.viewWithLastKnown oid gs oid)
           _ -> False
 
 -- CR 106.12a: did an activation that produced @produced@ produce the mana this

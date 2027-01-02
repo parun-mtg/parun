@@ -44,7 +44,7 @@ picked gs prompt answer =
           pure (seq names (seq mode (ShortcutPick.Branch names mode clause)))
         Prompt.OrderForEach _ _ _ recipients -> each ShortcutPick.Recipients recipients answer
         Prompt.OrderTimestamps _ _ permanents -> each ShortcutPick.Objects permanents answer
-        Prompt.OrderManaActivations _ _ permanents -> each ShortcutPick.Objects permanents answer
+        Prompt.OrderActivations _ _ permanents -> each ShortcutPick.Objects permanents answer
         Prompt.OrderEntries _ _ permanents -> each ShortcutPick.Objects permanents answer
         Prompt.ArrangeLibraryCards _ _ cards -> each ShortcutPick.Objects cards answer
         Prompt.ArrangeLibraryArrivals _ _ _ cards -> each ShortcutPick.Objects cards answer

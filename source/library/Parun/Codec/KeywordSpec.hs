@@ -12,6 +12,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
@@ -38,6 +39,7 @@ import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaCost as ManaCost
@@ -624,8 +626,8 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Augment (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
-      " {\"type\":\"Augment\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
+      (Keyword.Augment (Augment.MkAugment (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []) False))
+      " {\"type\":\"Augment\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}}} "
   Spec.it s "Motivate carries its cost" $
     CommonSpec.assertCodec
       s
@@ -660,12 +662,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
   -- COUNTER's -- CounterKind's "Level" and this keyword's "LevelUp" are two
   -- different wire tags for the two halves of rule 711.
   Spec.it s "LevelUp carries its cost" $ do
-    let levelUp n = Keyword.LevelUp (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])
+    let levelUp n = Keyword.LevelUp LevelUp.MkLevelUp {LevelUp.cost = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [], LevelUp.splitSecond = False}
     CommonSpec.assertCodec
       s
       Keyword.codec
       (levelUp 1)
-      " {\"type\":\"LevelUp\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+      " {\"type\":\"LevelUp\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}}} "
     Spec.assertBool s (Codec.encode Keyword.codec (levelUp 1) /= Codec.encode Keyword.codec (levelUp 4)) "the cost is part of the encoding"
   -- CR 702.107a's payload is a Cost too, Flashback's shape rather than Crew's
   -- Natural.

@@ -97,6 +97,7 @@ import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GuessAnswer as GuessAnswer
@@ -626,7 +627,7 @@ runs naming reader view =
         GameEvent.Drew d -> Just (Right (Drew.player d, "draws"))
         GameEvent.Looked l -> Just (Right (Looked.player l, "looks at"))
         GameEvent.AbilityActivated a | isManaAbility a -> Just (Right (AbilityWasActivated.player a, "gets mana from"))
-        GameEvent.LeftTheGame l -> Just (Left (LeftTheGame.from l))
+        GameEvent.LeftTheGame l | LeftTheGame.cause l /= GameExit.IntoPermanent -> Just (Left (LeftTheGame.from l))
         _ -> Nothing
    in List.groupBy (\a b -> Maybe.isJust (runner a) && runner a == runner b) . kept . filter (Maybe.isJust . event naming reader view)
 
@@ -985,7 +986,7 @@ event naming reader view logged =
         GameEvent.VentureMarkerEntered v -> said [acts naming reader (VentureMarkerEntered.player v) "moves", their reader (VentureMarkerEntered.player v), Text.pack "venture marker in", name (VentureMarkerEntered.dungeon v)]
         GameEvent.BecameAttached a -> said [name (BecameAttached.attachment a), Text.pack "becomes attached to", recipient (BecameAttached.host a)]
         GameEvent.BecameUnattached a -> said [name (BecameUnattached.attachment a), Text.pack "becomes unattached from", recipient (BecameUnattached.host a)]
-        GameEvent.LeftTheGame l -> said [Maybe.fromMaybe (Text.pack ("A " <> departedNoun (LeftTheGame.from l))) (knownName view (LeftTheGame.object l)), Text.pack "leaves the game"]
+        GameEvent.LeftTheGame l -> said [Maybe.fromMaybe (Text.pack ("A " <> departedNoun (LeftTheGame.from l))) (knownName view (LeftTheGame.object l)), Text.pack (if LeftTheGame.cause l == GameExit.IntoPermanent then "becomes part of a permanent" else "leaves the game")]
         GameEvent.LostTheGame pid -> said [acts naming reader pid "loses the game"]
         GameEvent.ManifestedDread d -> said [acts naming reader (ManifestedDread.player d) "manifests dread"]
         GameEvent.Instructed d ->
@@ -1017,7 +1018,7 @@ event naming reader view logged =
             ( [acts naming reader (CoinFlipped.flipper c) "flips a coin"]
                 <> foldMap (\won -> [Text.pack "and", conjugated reader (CoinFlipped.flipper c) (if won then "wins the flip" else "loses the flip")]) (CoinFlipped.won c)
             )
-        GameEvent.StickerPut p -> said [acts naming reader (StickerPut.placer p) "puts", sticker (StickerPut.kind p), Text.pack "on", name (StickerPut.object p)]
+        GameEvent.StickerPut p -> said [acts naming reader (StickerPut.placer p) "puts", sticker (StickerPut.kind p), Text.pack "on", maybe (Text.pack "an object from outside the game") name (StickerPut.object p)]
 
 -- | A player or object a damage event, an attachment or a target names, to
 -- a reader, as objective says.

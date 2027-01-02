@@ -1474,7 +1474,7 @@ payLinks settle dealt = do
       owed rider = List.sortOn (\((_, pid), _) -> List.elemIndex pid seats) (bySource (\ev -> Monad.guard (rider ev) *> DamageEvent.dealtByController ev) dealt)
       creating rider token =
         Foldable.for_ (owed rider) $ \((_, pid), n) ->
-          Event.simultaneously (Event.createTokens settle pid (NonEmpty.singleton (token, Nothing, n)) Nothing TapState.Untapped Map.empty Nothing Set.empty False)
+          Event.simultaneously (Event.createTokens settle pid (NonEmpty.singleton (token, Nothing, n)) Nothing TapState.Untapped Map.empty [] Nothing Set.empty False)
   creating DamageEvent.dealtBySquirrellink Keyword.Engine.squirrelToken
   creating DamageEvent.dealtByOnionfect Keyword.Engine.foodToken
   Foldable.for_ (owed DamageEvent.dealtByProliferatelink) $ \((source, pid), n) -> Settle.proliferate settle source pid n

@@ -297,7 +297,7 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice op
                 CastObligation.Mandatory -> pure OptionalDecision.Exercises
                 CastObligation.Optional -> Game.choose (Prompt.OfferedTokenCopy (Decide.deciderFor caster gs) caster copy name)
               Monad.when (decision == OptionalDecision.Exercises) (Foldable.for_ (Event.copiedTokenCard copy gs) mint)
-            mint card = Monad.void (Event.simultaneously (Event.together (Event.createTokens (settleWith runSubgame) caster (pure (card, Just (Event.copiedToken copy gs), 1)) Nothing TapState.Untapped Map.empty Nothing (Common.resolvingMarks resolving gs) False)))
+            mint card = Monad.void (Event.simultaneously (Event.together (Event.createTokens (settleWith runSubgame) caster (pure (card, Just (Event.copiedToken copy gs), 1)) Nothing TapState.Untapped Map.empty [] Nothing (Common.resolvingMarks resolving gs) False)))
          in if Foldable.any Card.isPermanentType types
               then token
               else Monad.when (Set.member CardType.Instant types || Set.member CardType.Sorcery types) (castAmong [copy])
@@ -713,6 +713,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.ChangeText payload -> Damage.changeText resolution payload
   Effect.AddMana payload -> Damage.addMana resolution payload
   Effect.ActivateManaAbilities payload -> Damage.activateManaAbilities performManaAbility runSubgame resolution payload
+  Effect.ActivateWithoutPaying payload -> Damage.activateWithoutPaying performManaAbility runSubgame resolution payload
   Effect.MoveMana payload -> Damage.moveMana (settleWith runSubgame) resolution payload
   Effect.Search payload -> Damage.search (settleWith runSubgame) performManaAbility runSubgame resolution payload
   Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
@@ -791,9 +792,11 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.WinGame payload -> Zones.winGame resolution payload
   Effect.ResetCommanderTax payload -> Zones.resetCommanderTax resolution payload
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
+  Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
   Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload
+  Effect.SetCoolness payload -> Zones.setCoolness resolution payload
   Effect.DecreaseSpeed payload -> Zones.decreaseSpeed resolution payload
   Effect.PlayerSacrifices payload -> Zones.playerSacrifices (settleWith runSubgame) resolution payload
   Effect.Vote payload -> Zones.vote resolution payload
@@ -902,7 +905,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
   Effect.Goad payload -> Counters.goad resolution payload
-  Effect.TriggerAbilityOf ref -> Objects.triggerAbilityOf resolution ref
+  Effect.TriggerAbilityOf payload -> Objects.triggerAbilityOf resolution payload
   Effect.ChooseSides payload -> Counters.chooseSides resolution payload
   Effect.Pair payload -> Counters.pair resolution chosen payload
   Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolution payload

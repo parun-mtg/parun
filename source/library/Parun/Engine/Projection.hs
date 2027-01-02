@@ -168,6 +168,8 @@ import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NameInsertion as NameInsertion
 import qualified Parun.Types.NameSource as NameSource
+import qualified Parun.Types.NoteFold as NoteFold
+import qualified Parun.Types.NoteTally as NoteTally
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -5858,6 +5860,7 @@ quantityReads q = case q of
   Quantity.Type.HasPlayerDesignation {} -> Set.empty
   Quantity.Type.IsStartingPlayer _ -> Set.empty
   Quantity.Type.PlayedWholePool _ -> Set.empty
+  Quantity.Type.WasWayBehind _ -> Set.empty
   Quantity.Type.NamedOutsideTheGame {} -> Set.empty
   Quantity.Type.IsActivePlayer _ -> Set.empty
   Quantity.Type.TurnsBegun {} -> Set.empty
@@ -5917,6 +5920,7 @@ quantityReads q = case q of
   -- The log names no aspect; the total is read like any term.
   Quantity.Type.RollTotalsThisTurn tally -> quantityReads (RollTotalsThisTurn.total tally)
   Quantity.Type.PermanentsDiedThisTurn -> Set.empty
+  Quantity.Type.MostSourcesOnStack -> Set.empty
   Quantity.Type.DamagePreventedThisWay -> Set.empty
   Quantity.Type.CardsExiledWithSource -> Set.empty
   Quantity.Type.SpellsCastUsingThisTurn _ -> Set.empty
@@ -5927,7 +5931,11 @@ quantityReads q = case q of
   -- CR 903.4a: read off the printed cards, which no layer writes.
   Quantity.Type.CommanderColors _ -> Set.empty
   Quantity.Type.CompletedDungeon {} -> Set.empty
-  Quantity.Type.NoteTally {} -> Set.empty
+  Quantity.Type.NoteTally tally -> case NoteTally.fold tally of
+    NoteFold.Total -> Set.empty
+    NoteFold.Highest -> Set.empty
+    NoteFold.Colors (Just _) -> Set.empty
+    NoteFold.Colors Nothing -> Set.singleton Colors
   Quantity.Type.EnteredThisTurn -> Set.empty
   Quantity.Type.PlaneswalkedTo _ -> Set.empty
   Quantity.Type.EnteredFrom _ -> Set.empty

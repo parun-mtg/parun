@@ -3,6 +3,7 @@
 module Parun.Types.Effect where
 
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.Amass as Amass
@@ -124,6 +125,7 @@ import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -148,6 +150,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Untap as Untap
@@ -178,6 +181,8 @@ data Effect card ability
     AddMana ManaAddition.ManaAddition
   | -- | CR 605.3: the players named activate a mana ability of each match they control.
     ActivateManaAbilities ActivateManaAbilities.ActivateManaAbilities
+  | -- | CR 602.2: you activate the ability with this cost of each match, its cost unpaid.
+    ActivateWithoutPaying ActivateWithoutPaying.ActivateWithoutPaying
   | -- | CR 106.13: some players lose all their unspent mana and others add it, as whole units.
     MoveMana MoveMana.MoveMana
   | -- | CR 701.23: players search zones for matching cards, put them somewhere, then shuffle.
@@ -268,6 +273,8 @@ data Effect card ability
     ResetCommanderTax PlayerRef.PlayerRef
   | -- | CR 903.10a: the damage these commanders have dealt the players named is counted no more.
     RemoveCommanderDamage RemoveCommanderDamage.RemoveCommanderDamage
+  | -- | Un-cards: cards are removed from this game, or from the match (CR 100.6a), to no zone.
+    RemoveFromGame RemoveFromGame.RemoveFromGame
   | -- | CR 104.4c / 801.15: the game is a draw for the controller and each player in range.
     DrawGame
   | -- | CR 119.7 / 119.8: redistribute any number of players' life totals, picked on resolution.
@@ -279,6 +286,8 @@ data Effect card ability
     -- Whether an effect may push speed past 4 is IncreaseSpeed's question;
     -- docs/synthetic-readings/whether-an-effect-can-raise-speed-past-4.md.
     DecreaseSpeed SpeedDecrease.SpeedDecrease
+  | -- | The players named each have this percentage for their coolness (Player.coolness).
+    SetCoolness PlayerQuantity.PlayerQuantity
   | -- | CR 111: create this many tokens of this text, binding every one made (CR 603.7c, 614.16).
     Create (Create.Create card ability)
   | -- | Alchemy's conjure: create a card in a zone, which unlike CR 111.1's token is a card.
@@ -349,8 +358,8 @@ data Effect card ability
     Detain ObjectRef.ObjectRef
   | -- | CR 701.15a: goad the permanents named, until this resolution's controller's next turn.
     Goad ObjectRef.ObjectRef
-  | -- | CR 603.2: a triggered ability chosen of the permanent named triggers, under your control.
-    TriggerAbilityOf ObjectRef.ObjectRef
+  | -- | CR 603.2: a triggered ability of the permanent named, or several, triggers under your control.
+    TriggerAbilityOf TriggerAbilityOf.TriggerAbilityOf
   | -- | Each object's controller puts it to the left or right of the source (Problematic Volcano).
     ChooseSides ObjectRef.ObjectRef
   | -- | CR 702.95a: pair the source with the permanent named, if CR 702.95c and CR 702.95d allow.

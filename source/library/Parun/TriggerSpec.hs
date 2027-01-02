@@ -599,7 +599,7 @@ delayedSpec s registry =
               -- built with the SAME Binding.fromChoices Cast.castSpell uses, so
               -- the collision is the real production shape, not a fabricated one.
               captured = Binding.fromChoices Map.empty Nothing (Seq.singleton (ModeIndex.MkModeIndex 7))
-              pending = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject (ObjectId.MkObjectId 0)) S.alice ability captured Nothing Nothing EventGroup.first 1 Map.empty Nothing Nothing
+              pending = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject (ObjectId.MkObjectId 0)) S.alice ability captured Nothing Nothing EventGroup.first 1 Map.empty Nothing Nothing []
               after = snd (Engine.runGamePure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Engine.placeOne pending))
               placedModes = case TurnRegisters.stack (GameState.turn after) of
                 placedId : _ -> case Game.lookupObject placedId after of
@@ -975,7 +975,7 @@ matchedClausePassSpec s registry =
 
             batch = do
               Engine.runTurnBasedActions Phase.PrecombatMain
-              Event.createTokens Settle.none S.alice (NonEmpty.singleton (Printing.card giant, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty False
+              Event.createTokens Settle.none S.alice (NonEmpty.singleton (Printing.card giant, Nothing, 1)) Nothing TapState.Untapped Map.empty [] Nothing Set.empty False
             advanced = S.runPure S.identityAnswer ready batch
             ((_, settled), asked) = State.runState (Engine.runGame (chronicleFirst chronicleId) advanced Engine.settleForPriority) []
         Spec.assertEqWith s "the Chronicle's chapter trigger on top, then chapter III, then its entering trigger" (triggerSourcesOnStack settled) [chronicleId, sagaId, chronicleId]

@@ -15,6 +15,7 @@ module Parun.Codec.Effect where
 
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Codec.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Codec.AddPhases as AddPhases
 import qualified Parun.Codec.AffectPlayers as AffectPlayers
 import qualified Parun.Codec.Amass as Amass
@@ -136,6 +137,7 @@ import qualified Parun.Codec.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Codec.RemoveCounters as RemoveCounters
 import qualified Parun.Codec.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Codec.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Codec.RemoveFromGame as RemoveFromGame
 import qualified Parun.Codec.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Codec.Repeat as Repeat
 import qualified Parun.Codec.RepeatIf as RepeatIf
@@ -160,6 +162,7 @@ import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.Surveil as Surveil
 import qualified Parun.Codec.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Codec.Tap as Tap
+import qualified Parun.Codec.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Codec.TurnFaceDown as TurnFaceDown
 import qualified Parun.Codec.Undesignate as Undesignate
 import qualified Parun.Codec.Untap as Untap
@@ -194,6 +197,7 @@ codec cardCodec abilityCodec =
           Arm.payload "ChangeText" ChangeText.codec Effect.ChangeText (\x -> case x of Effect.ChangeText y -> Just y; _ -> Nothing),
           Arm.payload "AddMana" ManaAddition.codec Effect.AddMana (\x -> case x of Effect.AddMana y -> Just y; _ -> Nothing),
           Arm.payload "ActivateManaAbilities" ActivateManaAbilities.codec Effect.ActivateManaAbilities (\x -> case x of Effect.ActivateManaAbilities y -> Just y; _ -> Nothing),
+          Arm.payload "ActivateWithoutPaying" ActivateWithoutPaying.codec Effect.ActivateWithoutPaying (\x -> case x of Effect.ActivateWithoutPaying y -> Just y; _ -> Nothing),
           Arm.payload "MoveMana" MoveMana.codec Effect.MoveMana (\x -> case x of Effect.MoveMana y -> Just y; _ -> Nothing),
           Arm.payload "Search" Search.codec Effect.Search (\x -> case x of Effect.Search y -> Just y; _ -> Nothing),
           Arm.nullary "ExileAllGraveyards" Effect.ExileAllGraveyards,
@@ -278,10 +282,12 @@ codec cardCodec abilityCodec =
           Arm.payload "WinGame" PlayerRef.codec Effect.WinGame (\x -> case x of Effect.WinGame y -> Just y; _ -> Nothing),
           Arm.payload "ResetCommanderTax" PlayerRef.codec Effect.ResetCommanderTax (\x -> case x of Effect.ResetCommanderTax y -> Just y; _ -> Nothing),
           Arm.payload "RemoveCommanderDamage" RemoveCommanderDamage.codec Effect.RemoveCommanderDamage (\x -> case x of Effect.RemoveCommanderDamage y -> Just y; _ -> Nothing),
+          Arm.payload "RemoveFromGame" RemoveFromGame.codec Effect.RemoveFromGame (\x -> case x of Effect.RemoveFromGame y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
           Arm.nullary "RedistributeLifeTotals" Effect.RedistributeLifeTotals,
           Arm.payload "IncreaseSpeed" PlayerQuantity.codec Effect.IncreaseSpeed (\x -> case x of Effect.IncreaseSpeed y -> Just y; _ -> Nothing),
+          Arm.payload "SetCoolness" PlayerQuantity.codec Effect.SetCoolness (\x -> case x of Effect.SetCoolness y -> Just y; _ -> Nothing),
           Arm.payload "DecreaseSpeed" SpeedDecrease.codec Effect.DecreaseSpeed (\x -> case x of Effect.DecreaseSpeed y -> Just y; _ -> Nothing),
           Arm.payload "Create" createCodec Effect.Create (\x -> case x of Effect.Create y -> Just y; _ -> Nothing),
           Arm.payload "Conjure" conjureCodec Effect.Conjure (\x -> case x of Effect.Conjure y -> Just y; _ -> Nothing),
@@ -321,7 +327,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
           Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
-          Arm.payload "TriggerAbilityOf" ObjectRef.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
+          Arm.payload "TriggerAbilityOf" TriggerAbilityOf.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
           Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
@@ -413,6 +419,7 @@ tagOf x = case x of
   Effect.ChangeText {} -> "ChangeText"
   Effect.AddMana {} -> "AddMana"
   Effect.ActivateManaAbilities {} -> "ActivateManaAbilities"
+  Effect.ActivateWithoutPaying {} -> "ActivateWithoutPaying"
   Effect.MoveMana {} -> "MoveMana"
   Effect.Search {} -> "Search"
   Effect.ExileAllGraveyards {} -> "ExileAllGraveyards"
@@ -497,9 +504,11 @@ tagOf x = case x of
   Effect.WinGame {} -> "WinGame"
   Effect.ResetCommanderTax {} -> "ResetCommanderTax"
   Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
+  Effect.RemoveFromGame {} -> "RemoveFromGame"
   Effect.DrawGame {} -> "DrawGame"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"
   Effect.IncreaseSpeed {} -> "IncreaseSpeed"
+  Effect.SetCoolness {} -> "SetCoolness"
   Effect.DecreaseSpeed {} -> "DecreaseSpeed"
   Effect.Create {} -> "Create"
   Effect.Conjure {} -> "Conjure"

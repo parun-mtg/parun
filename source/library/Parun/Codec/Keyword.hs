@@ -4,6 +4,7 @@ module Parun.Codec.Keyword where
 
 import qualified Control.Monad as Monad
 import qualified Data.Maybe as Maybe
+import qualified Parun.Codec.Augment as Augment
 import qualified Parun.Codec.Backup as Backup
 import qualified Parun.Codec.BeamMeUp as BeamMeUp
 import qualified Parun.Codec.CardName as CardName
@@ -24,6 +25,7 @@ import qualified Parun.Codec.Gift as Gift
 import qualified Parun.Codec.Impending as Impending
 import qualified Parun.Codec.KeywordCost as KeywordCost
 import qualified Parun.Codec.KeywordCount as KeywordCount
+import qualified Parun.Codec.LevelUp as LevelUp
 import qualified Parun.Codec.Morph as Morph
 import qualified Parun.Codec.Ninjutsu as Ninjutsu
 import qualified Parun.Codec.PaidCopies as PaidCopies
@@ -200,7 +202,7 @@ codec =
       Arm.nullary "Extort" Keyword.Extort,
       Arm.nullary "Fuse" Keyword.Fuse,
       Arm.nullary "Increment" Keyword.Increment,
-      Arm.payload "LevelUp" (Cost.codec codec) Keyword.LevelUp (\x -> case x of Keyword.LevelUp y -> Just y; _ -> Nothing),
+      Arm.payload "LevelUp" (LevelUp.codec codec) Keyword.LevelUp (\x -> case x of Keyword.LevelUp y -> Just y; _ -> Nothing),
       Arm.payload "Outlast" (Cost.codec codec) Keyword.Outlast (\x -> case x of Keyword.Outlast y -> Just y; _ -> Nothing),
       Arm.nullary "Prowess" Keyword.Prowess,
       Arm.nullary "Exploit" Keyword.Exploit,
@@ -259,7 +261,7 @@ codec =
       Arm.nullary "Bargain" Keyword.Bargain,
       Arm.payload "Craft" (Craft.codec codec) Keyword.Craft (\x -> case x of Keyword.Craft y -> Just y; _ -> Nothing),
       Arm.payload "Specialize" (Specialize.codec codec) Keyword.Specialize (\x -> case x of Keyword.Specialize y -> Just y; _ -> Nothing),
-      Arm.payload "Augment" (Cost.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
+      Arm.payload "Augment" (Augment.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
       Arm.payload "Motivate" (Cost.codec codec) Keyword.Motivate (\x -> case x of Keyword.Motivate y -> Just y; _ -> Nothing),
       Arm.payload "Ransom" (Cost.codec codec) Keyword.Ransom (\x -> case x of Keyword.Ransom y -> Just y; _ -> Nothing),
       Arm.nullary "Spree" Keyword.Spree,

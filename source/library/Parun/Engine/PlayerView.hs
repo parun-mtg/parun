@@ -242,6 +242,7 @@ seatView viewpoint gs seat = do
         SeatView.emptying = Mana.MkMana (Engine.Mana.emptying seat gs),
         SeatView.ringTemptations = Player.ringTemptations player,
         SeatView.speed = Player.speed player,
+        SeatView.coolness = Player.coolness player,
         SeatView.designations = Player.designations player,
         SeatView.completedDungeons = Player.completedDungeons player,
         SeatView.draftNotes = Player.draftNotes player,

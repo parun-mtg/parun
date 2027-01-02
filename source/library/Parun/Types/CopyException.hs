@@ -50,7 +50,7 @@ data CopyException count ability
     -- that created that one (CR 113.2c;
     -- Parun.Engine.Resolve.Common.settlingThisAbility).
     GainThisAbility
-  | -- | CR 707.9b: the copy hasn't the triggered or activated ability this effect is written inside.
+  | -- | CR 707.9b: the copy hasn't the ability this effect is written inside, or whose reflexive ability it is in.
     LoseThisAbility
   | -- | CR 707.9b / 205.1a / 205.1b: the copy is these card types, instead or in addition.
     --

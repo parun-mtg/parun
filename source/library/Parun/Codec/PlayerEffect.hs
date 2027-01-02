@@ -46,6 +46,7 @@ import qualified Parun.Codec.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Codec.StackObjectKind as StackObjectKind
 import qualified Parun.Codec.StateBasedAction as StateBasedAction
 import qualified Parun.Codec.StatedFlip as StatedFlip
+import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.TapForMana as TapForMana
 import qualified Parun.Codec.TargetRestriction as TargetRestriction
 import qualified Parun.Codec.TurnScope as TurnScope
@@ -159,6 +160,7 @@ codec =
           Arm.payload "KeywordRiderGrant" KeywordRiderGrant.codec PlayerEffect.KeywordRiderGrant (\x -> case x of PlayerEffect.KeywordRiderGrant y -> Just y; _ -> Nothing),
           Arm.payload "LoyaltyGrant" LoyaltyGrant.codec PlayerEffect.LoyaltyGrant (\x -> case x of PlayerEffect.LoyaltyGrant y -> Just y; _ -> Nothing),
           Arm.payload "MayTapForMana" TapForMana.codec PlayerEffect.MayTapForMana (\x -> case x of PlayerEffect.MayTapForMana y -> Just y; _ -> Nothing),
+          Arm.payload "MayActivateAsController" filterCodec PlayerEffect.MayActivateAsController (\x -> case x of PlayerEffect.MayActivateAsController y -> Just y; _ -> Nothing),
           Arm.payload "CantBeCountered" CounterProhibition.codec PlayerEffect.CantBeCountered (\x -> case x of PlayerEffect.CantBeCountered y -> Just y; _ -> Nothing),
           Arm.payload "SpellsYouCast" spellsYouCast (uncurry PlayerEffect.SpellsYouCast) (\x -> case x of PlayerEffect.SpellsYouCast y z -> Just (y, z); _ -> Nothing),
           Arm.payload "AdaptIgnoringCounters" filterCodec PlayerEffect.AdaptIgnoringCounters (\x -> case x of PlayerEffect.AdaptIgnoringCounters y -> Just y; _ -> Nothing),
@@ -184,6 +186,7 @@ codec =
           Arm.nullary "ControlledWhileSearching" PlayerEffect.ControlledWhileSearching,
           Arm.nullary "BlocksFromPiles" PlayerEffect.BlocksFromPiles,
           Arm.nullary "TargetsAtRandom" PlayerEffect.TargetsAtRandom,
+          Arm.payload "HasSubtype" Subtype.codec PlayerEffect.HasSubtype (\x -> case x of PlayerEffect.HasSubtype y -> Just y; _ -> Nothing),
           Arm.payload "YouChoose" handedChoice (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.payload "CantAttackWithCreatures" attackBan PlayerEffect.CantAttackWithCreatures (\x -> case x of PlayerEffect.CantAttackWithCreatures y -> Just y; _ -> Nothing),
@@ -240,6 +243,7 @@ tagOf x = case x of
   PlayerEffect.KeywordRiderGrant {} -> "KeywordRiderGrant"
   PlayerEffect.LoyaltyGrant {} -> "LoyaltyGrant"
   PlayerEffect.MayTapForMana {} -> "MayTapForMana"
+  PlayerEffect.MayActivateAsController {} -> "MayActivateAsController"
   PlayerEffect.CantBeCountered {} -> "CantBeCountered"
   PlayerEffect.SpellsYouCast {} -> "SpellsYouCast"
   PlayerEffect.AdaptIgnoringCounters {} -> "AdaptIgnoringCounters"
@@ -265,6 +269,7 @@ tagOf x = case x of
   PlayerEffect.ControlledWhileSearching {} -> "ControlledWhileSearching"
   PlayerEffect.BlocksFromPiles {} -> "BlocksFromPiles"
   PlayerEffect.TargetsAtRandom {} -> "TargetsAtRandom"
+  PlayerEffect.HasSubtype {} -> "HasSubtype"
   PlayerEffect.YouChoose {} -> "YouChoose"
   PlayerEffect.ExilesFoundWhileSearching {} -> "ExilesFoundWhileSearching"
   PlayerEffect.CantAttackWithCreatures {} -> "CantAttackWithCreatures"

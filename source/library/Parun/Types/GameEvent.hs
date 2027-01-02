@@ -231,7 +231,7 @@ data GameEvent
     BecameAttached BecameAttached.BecameAttached
   | -- | CR 701.3d: an attachment became unattached; never by phasing (CR 702.26j).
     BecameUnattached BecameUnattached.BecameUnattached
-  | -- | CR 800.4a / CR 730.4a: an object left the GAME, which no Moved event says.
+  | -- | CR 800.4a / 730.4a / 731.2b: an object left the GAME or merged, which no Moved event says.
     --
     -- Outside the battlefield, CR 730.4a's departure is a zone-change trigger
     -- event (Parun.OutsideTheGameSpec's Spirit Mascot case) and CR 800.4a's is

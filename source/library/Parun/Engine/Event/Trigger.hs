@@ -801,7 +801,7 @@ participants event =
         GameEvent.ManaAdded m -> ([ManaAdded.source m], [ManaAdded.player m])
         GameEvent.ManaAbilityResolved m -> one (ManaAbilityResolved.permanent m)
         GameEvent.CoinFlipped c -> player (CoinFlipped.flipper c)
-        GameEvent.StickerPut put -> ([StickerPut.object put], [StickerPut.placer put])
+        GameEvent.StickerPut put -> (Maybe.maybeToList (StickerPut.object put), [StickerPut.placer put])
         GameEvent.ActivatedAbilityResolved a -> one (ActivatedAbilitySource.source a)
         GameEvent.TriggeredAbilityResolved t -> one (TriggeredAbilitySource.source t)
 
@@ -2015,7 +2015,7 @@ eventTriggersGiven scope standing events gs =
                in fmap fst (Foldable.find fires (halves cond))
             -- CR 400.7d: the costs paid for the spell the bearer was ride on
             -- every ability it triggers (bearerRecord).
-            pend back (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor back) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (Match.spellTargetsMatching bindings Nothing (LoggedEvent.group logged) gs oid (controllerFor back) event) (declared back) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor back) cond event), hostIfReferredTo (declared back) (readAgainst back) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared back) Nothing (Visibility.triggerAudience (controllerFor back) oid (Match.gameAfter (LoggedEvent.group logged) gs))
+            pend back (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor back) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (Match.spellTargetsMatching bindings Nothing (LoggedEvent.group logged) gs oid (controllerFor back) event) (declared back) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor back) cond event), hostIfReferredTo (declared back) (readAgainst back) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared back) Nothing (Visibility.triggerAudience (controllerFor back) oid (Match.gameAfter (LoggedEvent.group logged) gs)) []
             -- CR 603.2d. A permanent entering doubles whichever side of the move
             -- the condition names
             -- (docs/decisions/a-silenced-entry-silences-its-departure.md), but
@@ -2044,6 +2044,11 @@ eventTriggersGiven scope standing events gs =
                       | LeftTheGame.from left == Zone.Battlefield ->
                           Match.additionalLeavingTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (LeftTheGame.object left) False
                     _ -> maybe 0 (Match.additionalMoveTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back) (Monad.mfilter ((== Zone.Battlefield) . ZoneChange.from) (movedOf event))
+            -- CR 603.2d: what its controller may tap for more, where `additional`
+            -- reads the entry.
+            tappable back cond = case Game.enteredBattlefieldChange event of
+              Just zc | not (Match.watchesCreation cond) -> Match.entryTappings gs (controllerFor back) oid zc
+              _ -> []
             -- CR 805.4d: one trigger per player whose step this is (stepCopies),
             -- each paired with which of CR 603.2d's instances it is.
             pends back (cond, ab) =
@@ -2052,7 +2057,8 @@ eventTriggersGiven scope standing events gs =
                in do
                     extra <- [0 .. additional back (cond, ab)]
                     trigger <- occurrences
-                    pure (extra, trigger)
+                    -- One offer for the ability, whatever else adds to it.
+                    pure (extra, if extra == 0 then trigger {PendingTrigger.tapping = tappable back cond} else trigger)
             -- CR 603.2c's key for `oncePerBatch`, Nothing when the condition is
             -- per-occurrence. By the ability's POSITION in the bearer's list
             -- (`positioned`), so two printings of one batch condition both
@@ -2135,7 +2141,9 @@ oncePerBatch joinOn entries =
         Just (first : rest) ->
           trigger
             { PendingTrigger.bindings = Event.Binding.batchBindings (fmap PendingTrigger.bindings (first :| rest)),
-              PendingTrigger.firedBy = Semigroup.sconcat (fmap PendingTrigger.firedBy (first :| rest))
+              PendingTrigger.firedBy = Semigroup.sconcat (fmap PendingTrigger.firedBy (first :| rest)),
+              -- One offer per effect, whichever of the batch it admits.
+              PendingTrigger.tapping = if Map.lookup (joinOn batch) canonical == Just batch then ListUtils.nubOrd (Foldable.concatMap PendingTrigger.tapping (first : rest)) else []
             }
         _ -> trigger
       go seen remaining = case remaining of
@@ -2183,7 +2191,7 @@ inherentTriggers held events gs =
             frozen = case source of
               TriggerSource.OfObject oid -> delayedAsTriggered board oid gs
               TriggerSource.Sourceless -> Map.empty
-            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing Nothing
+            pend logged = PendingTrigger.MkPendingTrigger source you ability (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs Nothing Map.empty bearer you cond (LoggedEvent.event logged)) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) 1 frozen Nothing Nothing []
             -- CR 603.2d: a sourceless ability has no object to name.
             additional = case source of
               TriggerSource.OfObject oid -> PlayerEffect.additionalTriggers you oid ability (Match.gameAfter (LoggedEvent.group (NonEmpty.head block)) gs)
@@ -2634,7 +2642,7 @@ stateTriggersOn board =
             armed (before, live) = 1 + Foldable.length (filter (live ==) before) > uncurry (instancesOnStack oid) live
             -- CR 400.7d and 608.2k, the event scan's stamps. A fence: no state
             -- trigger in data/cards/ reads either.
-            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfReferredTo (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing Nothing
+            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfReferredTo (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing Nothing []
             -- CR 603.2d, on a permanent; CR 603.8 holds each back while any is on
             -- the stack.
             instances ab = if Set.member oid (GameState.battlefield gs) then 1 + PlayerEffect.additionalTriggers ctrl oid ab gs else 1
@@ -2768,6 +2776,7 @@ reflexiveFiring entry =
     (DelayedTrigger.delayed entry)
     Nothing
     Nothing
+    []
 
 -- CR 113.2c: how many instances of `ability` a bearer's list holds
 -- (PendingTrigger.copies).
@@ -2855,6 +2864,8 @@ delayedMatches grouped gs =
           Nothing
           -- It triggers from no zone, its source aside.
           Nothing
+          -- CR 603.2d: an object's ability alone, never a delayed one.
+          []
    in (occurrences, pend)
 
 -- CR 603.7: delayed abilities whose trigger event is among these events, and

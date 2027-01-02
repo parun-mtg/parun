@@ -18,6 +18,7 @@ import qualified Parun.Codec.ActOnPermanentsSpec
 import qualified Parun.Codec.ActedOnSpec
 import qualified Parun.Codec.ActingPermanentSpec
 import qualified Parun.Codec.ActivateManaAbilitiesSpec
+import qualified Parun.Codec.ActivateWithoutPayingSpec
 import qualified Parun.Codec.ActivatedAbilitySourceSpec
 import qualified Parun.Codec.ActivatedAbilitySpec
 import qualified Parun.Codec.ActivationProhibitionSpec
@@ -90,6 +91,7 @@ import qualified Parun.Codec.AttackerUnblockedSpec
 import qualified Parun.Codec.AttackersAreSpec
 import qualified Parun.Codec.AttackingPlayersSpec
 import qualified Parun.Codec.AudienceSpec
+import qualified Parun.Codec.AugmentSpec
 import qualified Parun.Codec.AwaitedEventSpec
 import qualified Parun.Codec.BackupSpec
 import qualified Parun.Codec.BatchingSpec
@@ -142,6 +144,7 @@ spec s = do
   Parun.Codec.ActivatedAbilitySourceSpec.spec s
   Parun.Codec.ActivatedAbilitySpec.spec s
   Parun.Codec.ActivateManaAbilitiesSpec.spec s
+  Parun.Codec.ActivateWithoutPayingSpec.spec s
   Parun.Codec.ActOnPermanentsSpec.spec s
   Parun.Codec.ActivationProhibitionSpec.spec s
   Parun.Codec.ActivationRestrictionSpec.spec s
@@ -205,6 +208,7 @@ spec s = do
   Parun.Codec.AttackedDuringSpec.spec s
   Parun.Codec.AttackTargetSpec.spec s
   Parun.Codec.AudienceSpec.spec s
+  Parun.Codec.AugmentSpec.spec s
   Parun.Codec.BackupSpec.spec s
   Parun.Codec.BatchingSpec.spec s
   Parun.Codec.BecameAttackedSpec.spec s

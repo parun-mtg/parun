@@ -135,7 +135,7 @@ tightropeBoard dataRoot s registry land lands card = do
         Monad.guard (StickerSheet.name sheet == Text.pack "Eldrazi Guacamole Tightrope")
         pure sheet
       (oid, base) = S.addGraveyardCard cardPrinting S.alice (mainPhaseForAlice (S.landsFor landPrinting S.alice lands (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))))
-  pure (oid, Sticker.put S.alice oid (aliceSticker 0 StickerKind.Ability 1) Nothing base)
+  pure (oid, Sticker.put False S.alice oid (aliceSticker 0 StickerKind.Ability 1) Nothing base)
 
 atLife :: Integer -> GameState.GameState -> GameState.GameState
 atLife n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) S.alice (GameState.players gs)}
@@ -200,7 +200,7 @@ withSheets sheets gs =
 -- alice's first available art sticker on `oid`.
 stickerOn :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 stickerOn oid gs = case StickerSupply.available S.alice (Set.singleton StickerKind.Art) gs of
-  ref : _ -> Sticker.put S.alice oid ref Nothing gs
+  ref : _ -> Sticker.put False S.alice oid ref Nothing gs
   [] -> gs
 
 -- One of alice's name stickers, by its sheet's position in committedSheets'
@@ -545,7 +545,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     let plain = Deck.fromCards (Map.singleton mountain 20)
         (started, _) = startedWith ((S.alice, withSheetsDeck sheets plain) :| [(S.bob, plain)])
         (pikerId, board) = S.addExiledCard piker S.alice started
-        stickered = Sticker.put S.alice pikerId otter (Just 0) (Sticker.put S.alice pikerId night (Just 0) (board {GameState.players = Map.adjust (\p -> p {Player.chosenStickerSheets = Set.fromList [0, 2]}) S.alice (GameState.players board)}))
+        stickered = Sticker.put False S.alice pikerId otter (Just 0) (Sticker.put False S.alice pikerId night (Just 0) (board {GameState.players = Map.adjust (\p -> p {Player.chosenStickerSheets = Set.fromList [0, 2]}) S.alice (GameState.players board)}))
         ((_, restarted), _) = State.runState (Engine.runGame sheetDraws stickered (Setup.restartGame S.performer (Set.singleton pikerId) S.alice)) []
         words' = StickerSupply.available S.alice (Set.singleton StickerKind.Name) restarted
     Spec.assertEqWith s "the draw left out sheet 0 and took sheet 2" (chosenOf S.alice restarted) (Set.fromList [1, 2, 3])
@@ -620,7 +620,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         -- Adventure half may be cast from exile (CR 716.3d's own may not).
         grant = ExilePlayPermission.MkExilePlayPermission S.alice S.noSource Expiry.Never ManaSpending.AnyType Nothing Nothing PlayPermissionOrigin.Granted PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] Nothing (Filter.And [])
         permitted = exiled {GameState.objects = Map.adjust (\o -> o {Object.playPermissions = [grant]}) faeId (GameState.objects exiled)}
-        stickered = Sticker.put S.alice faeId otter (Just 2) permitted
+        stickered = Sticker.put False S.alice faeId otter (Just 2) permitted
         granted = CardName.MkCardName (Text.pack "Granted")
         casting = S.runPure S.identityAnswer stickered (Cast.castSpell S.manaPerformer S.alice faeId granted Facing.FaceUp)
         resolved = S.runPure S.identityAnswer casting Stack.resolveTop
@@ -645,7 +645,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
             State.modify' (NonEmpty.toList offered :)
             pure 2
           _ -> pure (S.identityAnswer p)
-        ((_, placed), asked) = State.runState (Engine.runGame answer (S.attach kitId bearsId g3) (Sticker.place False S.alice bearsId (Set.singleton StickerKind.Name) Nothing True Nothing)) []
+        ((_, placed), asked) = State.runState (Engine.runGame answer (S.attach kitId bearsId g3) (Sticker.place False False S.alice bearsId (Set.singleton StickerKind.Name) Nothing True Nothing)) []
         shown = Set.fromList (nameTexts bearsId placed)
     Spec.assertEqWith s "CR 123.6b the start or after up to three words, Wall of Stone's count" asked [[0, 1, 2, 3]]
     Spec.assertBool s (Set.member (Text.pack "Wall of Otter Stone") shown) "the longest name takes the word after two words"
@@ -660,7 +660,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
         (_, g2) = S.addPermanent piker S.bob g1
         (kitId, g3) = S.addPermanent kit S.alice g2
-        stickered = Sticker.put S.alice bearsId otter (Just 1) (S.attach kitId bearsId g3)
+        stickered = Sticker.put False S.alice bearsId otter (Just 1) (S.attach kitId bearsId g3)
         shown = Set.fromList (nameTexts bearsId stickered)
     Spec.assertBool s (Set.member (Text.pack "Goblin Otter Piker") shown) "CR 612.7 the Piker's name, with the word after its first"
     Spec.assertBool s (Set.member (Text.pack "Grizzly Otter Bears") shown) "and its own, Grizzly Otter Bears"
@@ -750,7 +750,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
       (board, [bearsId], [pikerId]) -> do
         let attackedWith gs = S.runPure S.aggressiveAnswer gs (Combat.declareAttackers S.manaPerformer S.alice)
             plain = attackedWith (withSheets sheets board)
-            stickered = attackedWith (Sticker.put S.alice bearsId sandwich Nothing (withSheets sheets board))
+            stickered = attackedWith (Sticker.put False S.alice bearsId sandwich Nothing (withSheets sheets board))
             blocked = S.runPure S.aggressiveAnswer stickered (Combat.declareBlockers S.manaPerformer >> drain)
         Spec.assertEqWith s "the sheet loads" (Foldable.length sheets) 1
         Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty plain) "CR 509.1c without the sticker bob may decline to block"
@@ -767,7 +767,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     sheets <- withJuggler dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
-        stickered ref = let (oid, gs) = S.addPermanent bears S.alice base in (oid, Sticker.put S.alice oid ref Nothing gs)
+        stickered ref = let (oid, gs) = S.addPermanent bears S.alice base in (oid, Sticker.put False S.alice oid ref Nothing gs)
         keywordsOn ref = let (oid, gs) = stickered ref in Map.keysSet (Projection.keywordsOf oid gs)
         (hasteBears, hasteBoard) = stickered (aliceSticker 2 StickerKind.Ability 0)
         (bolsterBears, bolsterBoard) = stickered (aliceSticker 4 StickerKind.Ability 0)
@@ -788,9 +788,9 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
           Monad.guard (StickerSheet.name sheet == Text.pack "Eldrazi Guacamole Tightrope")
           pure sheet
         (card, base) = S.addGraveyardCard bears S.alice (mainPhaseForAlice (S.landsFor forest S.alice 2 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))))
-        stickered = Sticker.put S.alice card (aliceSticker 0 StickerKind.Ability 1) Nothing base
+        stickered = Sticker.put False S.alice card (aliceSticker 0 StickerKind.Ability 1) Nothing base
         (_, jailed) = S.addPermanent jailer S.bob base
-        jailedThenStickered = Sticker.put S.alice card (aliceSticker 0 StickerKind.Ability 1) Nothing jailed
+        jailedThenStickered = Sticker.put False S.alice card (aliceSticker 0 StickerKind.Ability 1) Nothing jailed
         cast = S.runPure S.identityAnswer (S.runPure S.identityAnswer stickered (S.cast S.alice card)) Stack.resolveTop
     Spec.assertBool s (not (S.castable S.alice card base)) "CR 601.3 without the sticker the card stays in the graveyard"
     Spec.assertBool s (S.castable S.alice card (atLife 2 stickered)) "CR 119.4 at 2 life the sticker's cost can be paid"
@@ -857,13 +857,13 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     jailer <- S.printingOf s registry "Yixlid Jailer"
     let (card, base) = S.addGraveyardCard bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        jailedFirst = Sticker.put S.alice card hotDogFlying Nothing (snd (S.addPermanent jailer S.bob base))
+        jailedFirst = Sticker.put False S.alice card hotDogFlying Nothing (snd (S.addPermanent jailer S.bob base))
     Spec.assertEqWith s "CR 613.7 the card flies" (Projection.hasKeyword Keyword.Flying card jailedFirst) True
   Spec.it s "CR 123.8/613.7 of two P/T stickers the later one wins, either way round" $ do
     sheets <- committedSheets dataRoot
     bears <- S.printingOf s registry "Grizzly Bears"
     let (bearsId, g1) = S.addPermanent bears S.alice (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))
-        both first second = Sticker.put S.alice bearsId second Nothing (Sticker.put S.alice bearsId first Nothing g1)
+        both first second = Sticker.put False S.alice bearsId second Nothing (Sticker.put False S.alice bearsId first Nothing g1)
         pt gs = (Projection.powerOf bearsId gs, Projection.toughnessOf bearsId gs)
     Spec.assertEqWith s "CR 613.7 5/1 then 1/4 is a 1/4" (pt (both otterFiveOne minotaurOneFour)) (Just 1, Just 4)
     Spec.assertEqWith s "CR 613.7 1/4 then 5/1 is a 5/1" (pt (both minotaurOneFour otterFiveOne)) (Just 5, Just 1)
@@ -875,7 +875,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
     bonesplitter <- S.printingOf s registry "Bonesplitter"
     let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
-        stickeredBy add card = let (oid, gs) = add card S.alice base in (oid, Sticker.put S.alice oid otterFiveOne Nothing gs)
+        stickeredBy add card = let (oid, gs) = add card S.alice base in (oid, Sticker.put False S.alice oid otterFiveOne Nothing gs)
         pt (oid, gs) = (Projection.powerOf oid gs, Projection.toughnessOf oid gs)
     Spec.assertEqWith s "CR 123.8 a Bonesplitter card in a graveyard has no P/T" (pt (stickeredBy S.addGraveyardCard bonesplitter)) (Nothing, Nothing)
     Spec.assertEqWith s "CR 208.3a nor has an uncrewed Dreadnought on the battlefield" (pt (stickeredBy S.addPermanent dreadnought)) (Nothing, Nothing)
@@ -888,7 +888,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     giant <- S.printingOf s registry "Hill Giant"
     let base = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
         stickeredBoth g = case (namedIn Zone.Battlefield rats g, namedIn Zone.Battlefield scavengers g) of
-          ([r], [v]) -> Sticker.put S.alice v minotaurOneFour Nothing (Sticker.put S.alice r otterFiveOne Nothing g)
+          ([r], [v]) -> Sticker.put False S.alice v minotaurOneFour Nothing (Sticker.put False S.alice r otterFiveOne Nothing g)
           _ -> g
         -- The two cards stickered on the battlefield, then the trigger: the
         -- board chitteringHost would meld, built by hand so the stickers go on
@@ -918,7 +918,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
               placed = case (first, second) of
                 ((onRats, ref1), (_, ref2)) ->
                   let (one, two) = if onRats then (rId, vId) else (vId, rId)
-                   in Sticker.put S.alice two ref2 Nothing (Sticker.put S.alice one ref1 Nothing e2)
+                   in Sticker.put False S.alice two ref2 Nothing (Sticker.put False S.alice one ref1 Nothing e2)
               slot = SlotName.MkSlotName (Text.pack "melding")
               bound = Map.singleton slot (Set.fromList [Recipient.ToObject rId, Recipient.ToObject vId])
               after = S.runPure S.identityAnswer placed (Resolve.applyEffect S.noSource S.noSource S.alice bound Map.empty (Effect.Meld (Meld.MkMeld (ObjectRef.InSlot slot) (Just (Printing.card giant)) EntryRiders.defaultValue)))
@@ -949,7 +949,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
           Prompt.ChooseCost _ _ _ candidates _ _ -> mutateKicked candidates
           _ -> MutateSpec.mutatingAt MutateSide.Over bearsId p
         cast = S.runPure answer board (S.cast S.alice card)
-        merged = S.runPure answer (Sticker.put S.alice bearsId nightTwoThree Nothing cast) drain
+        merged = S.runPure answer (Sticker.put False S.alice bearsId nightTwoThree Nothing cast) drain
     Spec.assertEqWith s "both stickers are on the merged Bears" (stickerKindsOn bearsId merged) [StickerKind.PowerToughness, StickerKind.PowerToughness]
     Spec.assertEqWith s "CR 613.7k the spell's sticker, restamped, wins" (Projection.powerOf bearsId merged, Projection.toughnessOf bearsId merged) (Just 5, Just 1)
   -- Chittering Host takes an art sticker and is destroyed; two boards differing
@@ -960,7 +960,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     scavengers <- S.printingOf s registry "Midnight Scavengers"
     case chitteringHost rats scavengers (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)) of
       (Just hostId, melded_) -> do
-        let stickered = Sticker.put S.alice hostId (aliceSticker 1 StickerKind.Art 0) Nothing melded_
+        let stickered = Sticker.put False S.alice hostId (aliceSticker 1 StickerKind.Art 0) Nothing melded_
             idOf card = Map.lookup card (Bookkeeping.printingIds (GameState.bookkeeping stickered))
             dies keep = State.runState (Engine.runGame (keeping (idOf keep) S.identityAnswer) stickered (Event.destroy Settle.none Regenerability.Regenerable [hostId])) 0
             ((_, g), askedKeeper) = dies rats
@@ -977,7 +977,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     island <- S.printingOf s registry "Island"
     case chitteringHost rats scavengers (S.landsFor island S.bob 1 (withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers))) of
       (Just hostId, melded_) -> do
-        let stickered = Sticker.put S.alice hostId (aliceSticker 1 StickerKind.Art 0) Nothing melded_
+        let stickered = Sticker.put False S.alice hostId (aliceSticker 1 StickerKind.Art 0) Nothing melded_
             (unsummonId, g1) = S.addHandCard unsummon S.bob stickered
             ((_, g), askedKeeper) =
               State.runState
@@ -1033,7 +1033,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         board = S.landsFor island S.alice 4 withSpell
     case mMelded >>= \meldedId -> fmap ((,) meldedId . MeldSpec.componentPrintings . Object.source) (Game.lookupObject meldedId board) of
       Just (meldedId, components) | firstPid : _ <- Foldable.toList components -> do
-        let stickered = Sticker.put S.alice meldedId (aliceSticker 1 StickerKind.Art 0) Nothing board
+        let stickered = Sticker.put False S.alice meldedId (aliceSticker 1 StickerKind.Art 0) Nothing board
             designated = MeldSpec.designatingComponent meldedId firstPid stickered
             ((_, g), askedKeeper) = State.runState (Engine.runGame (keeping Nothing (MeldSpec.returningComponent meldedId)) designated (S.cast S.alice griptideId >> Stack.resolveTop)) 0
             kinds = Foldable.concatMap (\oid -> stickerKindsOn oid g)

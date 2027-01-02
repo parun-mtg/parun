@@ -16,4 +16,8 @@ data AbilityTrait
     IsNotKeyword
   | -- | CR 602.1: its text is "Sacrifice this [permanent]: Add [one mana of this type]" and no more (Oddric, Lunar Marquis).
     IsSacrificeForMana ManaType.ManaType
+  | -- | CR 706.1: it allows or requires a player to roll or reroll a die (Proper Laboratory Attire).
+    --
+    -- (docs/decisions/which-objects-protection-from-die-rolls-reaches.md)
+    RollsDice
   deriving (Eq, Ord, Show)

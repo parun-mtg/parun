@@ -44,6 +44,7 @@ import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeamMeUp as BeamMeUp
@@ -196,6 +197,7 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLoss as LifeLoss
@@ -857,7 +859,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = const []
       }
   Keyword.Annihilator n -> mempty {KeywordExpansion.triggered = perInstance [annihilator n]}
-  Keyword.LevelUp cost -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp cost]}
+  Keyword.LevelUp payload -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp payload]}
   Keyword.Infect -> mempty
   Keyword.Squirrellink -> mempty
   Keyword.Proliferatelink -> mempty
@@ -1174,7 +1176,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = const []
       }
   Keyword.Specialize spec -> mempty {KeywordExpansion.onBattlefield = perInstance [specialize spec]}
-  Keyword.Augment cost -> mempty {KeywordExpansion.fromHand = [augment cost]}
+  Keyword.Augment augmenting -> mempty {KeywordExpansion.fromHand = [augment augmenting]}
   -- The special action is Parun.Engine.Motivate's. Both halves of "can't attack or
   -- block" ask whether the creature's controller is among those who paid, so
   -- it stays motivated for a player who loses it and gets it back (Lazier
@@ -1744,18 +1746,20 @@ specialize spec =
         }
 
 -- Augment's whole ability: "[cost], Reveal this card from your hand: Combine it
--- with target host. Augment only as a sorcery."
-augment :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-augment cost =
+-- with target host. Augment only as a sorcery.", the last sentence lifted by
+-- Ninja's "You may activate this card's augment ability any time you could cast
+-- an instant."
+augment :: Augment.Augment Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+augment (Augment.MkAugment cost instantSpeed) =
   let slot = TargetSlot.required Pool.Creatures (Just (Filter.HasSupertype (Supertype.Unlisted UnlistedSupertype.Host)))
-      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget}
+      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget, Combine.origin = Nothing}
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.RevealThis]},
           ActivatedAbility.modal = Mint.oneModeTargeting (Map.singleton augmentTarget slot) (Seq.singleton effect),
           ActivatedAbility.maximumX = [],
           ActivatedAbility.definedX = Nothing,
-          ActivatedAbility.restrictions = [ActivationRestriction.SorcerySpeed],
+          ActivatedAbility.restrictions = if instantSpeed then [] else [ActivationRestriction.SorcerySpeed],
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,
@@ -2810,12 +2814,12 @@ primevalCounter = CounterName.UnsafeMkCounterName (Text.pack "primeval")
 --
 -- CR 602.5d is the ONLY restriction: the ability is still offered past the last
 -- level symbol's range (CR 711.4).
-levelUp :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-levelUp cost =
+levelUp :: LevelUp.LevelUp Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+levelUp payload =
   let gain = Effect.PutCounters (PutCounters.MkPutCounters CounterKind.Level [] (Quantity.Literal 1) (ObjectRef.InSlot Binding.triggerSource) Nothing Nothing Nothing [])
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost,
+          ActivatedAbility.cost = LevelUp.cost payload,
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton gain),
           ActivatedAbility.maximumX = [],
@@ -2824,7 +2828,7 @@ levelUp cost =
           ActivatedAbility.activator = Activator.Related PlayerRelation.You,
           ActivatedAbility.condition = Nothing,
           ActivatedAbility.name = Nothing,
-          ActivatedAbility.keyword = Nothing,
+          ActivatedAbility.keyword = Just (Keyword.LevelUp payload),
           ActivatedAbility.copyability = Copyability.Copyable,
           ActivatedAbility.chosenPlayer = Nothing
         }
@@ -4432,6 +4436,14 @@ qualityAdmitsNothing keyword =
 
 mintedAttachRestrictionsFor :: Keyword.Keyword -> [AttachRestriction.AttachRestriction]
 mintedAttachRestrictionsFor = KeywordExpansion.attachRestrictions . expansionOf
+
+-- CR 702.61a: does the ability this keyword states have split second while it is
+-- on the stack (The Fearsome Flock's "split second level up")? The rule speaks
+-- of spells; an ability given it stops the same things.
+statesSplitSecond :: Keyword.Keyword -> Bool
+statesSplitSecond keyword = case keyword of
+  Keyword.LevelUp payload -> LevelUp.splitSecond payload
+  _ -> False
 
 -- CR 702.177a: does rule 702 ADD RULES to the activated ability printed after
 -- this keyword, rather than state an ability of its own? These are the only

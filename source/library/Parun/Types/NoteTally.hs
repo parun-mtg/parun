@@ -6,8 +6,8 @@ import qualified Parun.Types.NoteFold as NoteFold
 import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | The payload of Parun.Types.Quantity's NoteTally arm: the numbers on one of
--- a player's lists of notes, folded into one.
+-- | The payload of Parun.Types.Quantity's NoteTally arm: one of a player's
+-- lists of notes, folded into a number.
 data NoteTally = MkNoteTally
   { player :: PlayerRef.PlayerRef,
     list :: NoteList.NoteList,
