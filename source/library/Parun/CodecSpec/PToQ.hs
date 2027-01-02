@@ -21,6 +21,7 @@ import qualified Parun.Codec.PayerGroupingSpec
 import qualified Parun.Codec.PayingSpec
 import qualified Parun.Codec.PaymentDecisionSpec
 import qualified Parun.Codec.PerTargetSpec
+import qualified Parun.Codec.PerformanceSpec
 import qualified Parun.Codec.PermanentActionSpec
 import qualified Parun.Codec.PermanentActsTriggerSpec
 import qualified Parun.Codec.PermanentBecomesDesignatedSpec
@@ -127,6 +128,7 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
+  Parun.Codec.PerformanceSpec.spec s
   Parun.Codec.PersonaSpec.spec s
   Parun.Codec.PilotSpec.spec s
   Parun.Codec.PlayPermissionOriginSpec.spec s

@@ -106,6 +106,7 @@ import qualified Parun.Codec.BecomeCopySpec
 import qualified Parun.Codec.BecomesBlockedSpec
 import qualified Parun.Codec.BecomesTapStateSpec
 import qualified Parun.Codec.BecomesTargetedTriggerSpec
+import qualified Parun.Codec.BecomingSpec
 import qualified Parun.Codec.BeginningStepSpec
 import qualified Parun.Codec.BeholdSpec
 import qualified Parun.Codec.BidSpec
@@ -221,6 +222,7 @@ spec s = do
   Parun.Codec.BecomeCopySpec.spec s
   Parun.Codec.BecomesBlockedSpec.spec s
   Parun.Codec.BecomesTapStateSpec.spec s
+  Parun.Codec.BecomingSpec.spec s
   Parun.Codec.BeginningStepSpec.spec s
   Parun.Codec.BeholdSpec.spec s
   Parun.Codec.BidSpec.spec s

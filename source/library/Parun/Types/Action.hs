@@ -66,8 +66,8 @@ data Action
     EndEffect ObjectId.ObjectId ObjectId.ObjectId
   | -- | CR 116.2c: pay this source's Parun.Types.LaterPayment of this identity; no effect ends.
     MakeLaterPayment ObjectId.ObjectId Timestamp.Timestamp
-  | -- | CR 307.5: take the sorcery-timed special action this object grants; no printing grants two.
-    PerformAsASorcery ObjectId.ObjectId
+  | -- | CR 116.2c: take the special action of instructions this object grants (Parun.Types.Performance); no printing grants two.
+    Perform ObjectId.ObjectId
   | -- | Keyword.Motivate: pay this creature's motivate cost, once for each player.
     Motivate ObjectId.ObjectId
   | -- | Keyword.SuperHaste: put this card from your hand onto the battlefield tapped and attacking.

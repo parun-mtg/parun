@@ -1,0 +1,1 @@
+Draws from a reflexive trigger of its special action, whose words stand in its reminder text.

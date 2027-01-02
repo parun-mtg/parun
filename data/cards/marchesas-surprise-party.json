@@ -1,0 +1,272 @@
+{
+  "faces": [
+    {
+      "delayedAbilities": {
+        "collect the reward": {
+          "condition": {
+            "type": "Reflexive"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "gameStartActions": [
+        {
+          "effects": [
+            {
+              "type": "ChooseQuality",
+              "value": {
+                "linked": true,
+                "quality": {
+                  "type": "Number",
+                  "value": {
+                    "least": 1,
+                    "most": 3
+                  }
+                },
+                "secret": true
+              }
+            }
+          ]
+        }
+      ],
+      "name": "Marchesa's Surprise Party",
+      "oracleText": "(Start the game with this conspiracy face up in the command zone. Before the game, secretly choose one of the following. During your end step, if you meet the condition, you may reveal your choice and turn this card face down. When you do, collect the reward.)\n• You've cast three or more spells this turn.\n• An opponent lost 6 or more life this turn.\n• There are nine or more cards in your graveyard.\nReward — Draw a card.",
+      "specialActions": [
+        {
+          "type": "Perform",
+          "value": {
+            "cost": {
+              "components": [
+                {
+                  "type": "RevealSecretChoice"
+                }
+              ],
+              "mana": []
+            },
+            "effects": [
+              {
+                "type": "ArmDelayedTrigger",
+                "value": {
+                  "name": "collect the reward"
+                }
+              },
+              {
+                "type": "TurnFaceDown",
+                "value": {
+                  "ref": {
+                    "type": "InSlot",
+                    "value": "self"
+                  }
+                }
+              }
+            ],
+            "restrictions": [
+              {
+                "type": "DuringPhase",
+                "value": {
+                  "scope": {
+                    "type": "PlayersTurn",
+                    "value": {
+                      "type": "Relative",
+                      "value": "You"
+                    }
+                  },
+                  "window": {
+                    "type": "Step",
+                    "value": {
+                      "type": "Ending",
+                      "value": "EndStep"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "OnlyIf",
+                "value": {
+                  "type": "Any",
+                  "value": [
+                    {
+                      "type": "All",
+                      "value": [
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "Exactly",
+                            "measured": {
+                              "type": "ChosenNumber"
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        },
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "AtLeast",
+                            "measured": {
+                              "type": "SpellsCast",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                }
+                              }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 3
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "All",
+                      "value": [
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "Exactly",
+                            "measured": {
+                              "type": "ChosenNumber"
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 2
+                            }
+                          }
+                        },
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "AtLeast",
+                            "measured": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Greatest",
+                                  "value": {
+                                    "type": "LifeChanged",
+                                    "value": {
+                                      "direction": "Lost",
+                                      "player": {
+                                        "type": "Candidate"
+                                      }
+                                    }
+                                  }
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "OverPlayers",
+                                  "value": {
+                                    "type": "Relative",
+                                    "value": "Opponent"
+                                  }
+                                }
+                              }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 6
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "All",
+                      "value": [
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "Exactly",
+                            "measured": {
+                              "type": "ChosenNumber"
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 3
+                            }
+                          }
+                        },
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "AtLeast",
+                            "measured": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    "zone": "Graveyard"
+                                  }
+                                }
+                              }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 9
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "SecretMission"
+        ],
+        "types": [
+          "Conspiracy"
+        ]
+      }
+    }
+  ]
+}

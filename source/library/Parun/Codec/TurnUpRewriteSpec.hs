@@ -10,7 +10,9 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AsCopy as AsCopy
+import qualified Parun.Types.Becoming as Becoming
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.CounterKind as CounterKind
@@ -18,8 +20,10 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
@@ -58,3 +62,9 @@ spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
           ]
       )
       " {\"type\":\"ChoiceOf\",\"value\":[{\"size\":{\"power\":5,\"toughness\":1}},{\"size\":{\"power\":1,\"toughness\":5}}]} "
+  Spec.it s "Becomes (The Good Time Sleuth, CR 611.2a)" $
+    CommonSpec.assertCodec
+      s
+      (TurnUpRewrite.codec Common.text Common.text)
+      (TurnUpRewrite.Becomes (Becoming.MkBecoming (SetPowerToughness.MkSetPowerToughness 5 4) (Set.singleton Color.Black) (Subtype.Listed ListedSubtype.Demon)))
+      " {\"type\":\"Becomes\",\"value\":{\"colors\":[\"Black\"],\"creatureType\":\"Demon\",\"size\":{\"power\":5,\"toughness\":4}}} "

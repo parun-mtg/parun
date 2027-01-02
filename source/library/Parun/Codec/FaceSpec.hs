@@ -185,6 +185,7 @@ baseFace =
       Face.canBeYourCommander = False,
       Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
+      Face.hidesCommanders = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
@@ -263,6 +264,7 @@ minimalFace =
       Face.canBeYourCommander = False,
       Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
+      Face.hidesCommanders = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
@@ -784,6 +786,9 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
   Spec.it s "MkFace, CR 103.1c's starting-player claim" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Power Play\",\"typeLine\":{\"types\":[\"Conspiracy\"]},\"claimsStartingPlayer\":true} "
     Spec.assertEq s (Face.claimsStartingPlayer <$> decodeFace v) (Right True)
+  Spec.it s "MkFace, a conspiracy that hides every commander" $ do
+    v <- CommonSpec.assertJson s " {\"name\":\"Command From the Shadows\",\"typeLine\":{\"types\":[\"Conspiracy\"]},\"hidesCommanders\":true} "
+    Spec.assertEq s (Face.hidesCommanders <$> decodeFace v) (Right True)
   -- CR 315.5a, for the same reason: the populated half needs its own case.
   Spec.it s "MkFace, CR 315.5a's additional opening hand" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Backup Plan\",\"typeLine\":{\"types\":[\"Conspiracy\"]},\"additionalHand\":7} "

@@ -25,6 +25,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Archenemy as Archenemy
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
@@ -38,6 +39,7 @@ import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Removal as Removal
+import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Turn as Turn
@@ -249,10 +251,10 @@ setupSpec s registry = Spec.describe s "Setup" $ do
   Spec.it s "CR 730.1b a subgame begins without what was noted in the game" $ do
     let notes = Map.singleton (CardName.MkCardName (Text.pack "The Keeper of Dark Pacts")) (Seq.singleton (DraftNote.Number 2))
         empty = Setup.emptyGame S.bothPlayers
-        played = empty {GameState.players = Map.adjust (\p -> p {Player.gameNotes = notes}) S.alice (GameState.players empty)}
-        notesOf gs = fmap Player.gameNotes (Map.lookup S.alice (GameState.players gs))
-    Spec.assertEqWith s "the game has them" (notesOf played) (Just notes)
-    Spec.assertEqWith s "the subgame none" (notesOf (Setup.subgameStateFrom S.alice played)) (Just Map.empty)
+        played = empty {GameState.players = Map.adjust (\p -> p {Player.gameNotes = notes, Player.secretNotes = notes}) S.alice (GameState.players empty)}
+        notesOf gs = fmap (\p -> (Player.gameNotes p, Player.secretNotes p)) (Map.lookup S.alice (GameState.players gs))
+    Spec.assertEqWith s "the game has them, the secret ones too" (notesOf played) (Just (notes, notes))
+    Spec.assertEqWith s "the subgame none" (notesOf (Setup.subgameStateFrom S.alice played)) (Just (Map.empty, Map.empty))
 
   -- CR 701.24a: its owner saw which card was offered, and the shuffle's fresh id
   -- is what keeps them from following it through the library.
@@ -1305,6 +1307,37 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     Spec.assertEqWith s "and Very Soil is still face up in the main game" (cardNames (Archenemy.faceUp after) after) ["The Very Soil Shall Shake"]
     Spec.assertEqWith s "CR 730.5 no scheme went into a library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 10
 
+-- Each leg gives a seat a hidden agenda too, whose name is asked for while the
+-- game is being set up: what every player can see of the commanders then, and at
+-- each prompt after, is what is read, as how many are shown and how many hidden.
+secretCommanderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+secretCommanderSpec s registry = Spec.describe s "Command From the Shadows" $ do
+  let perform = Resolve.performHandAction Engine.runner
+      asked gs game = State.runState (Engine.runGameAsked recordAsked gs game) []
+      tally (_, gs, _) =
+        let (seen, unseen) = List.partition (\oid -> Visibility.sees Viewpoint.Public oid gs == Visibility.Type.Visible) (Foldable.concatMap (\pid -> Commander.inCommandZone pid gs) [S.alice, S.bob])
+         in (Foldable.length seen, Foldable.length unseen)
+      begun alices bobs = do
+        forest <- S.printingOf s registry "Forest"
+        isamaru <- S.printingOf s registry "Isamaru, Hound of Konda"
+        rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
+        ofAlice <- traverse (S.printingOf s registry) alices
+        ofBob <- traverse (S.printingOf s registry) bobs
+        let deck commander conspiracies = (Deck.fromCards (Map.singleton forest 10)) {Deck.commander = Map.singleton commander 1, Deck.conspiracies = Map.fromList (fmap (\x -> (x, 1)) conspiracies)}
+            matchup = (S.alice, deck isamaru ofAlice) :| [(S.bob, deck rograkh ofBob)]
+        pure (asked (Setup.gameWith GameSettings.plain (S.alice :| [S.bob])) (Setup.newGame perform matchup))
+  Spec.it s "whoever brought it, no prompt of the setup shows a commander" $ do
+    (_, hidden) <- begun [] ["Immediate Action", "Command From the Shadows"]
+    (_, shown) <- begun [] ["Immediate Action"]
+    Spec.assertEqWith s "alice's hidden as bob is asked his agenda's name, then both" (Set.fromList (fmap tally hidden)) (Set.fromList [(0, 1), (0, 2)])
+    Spec.assertEqWith s "and both shown without it" (Set.fromList (fmap tally shown)) (Set.fromList [(1, 0), (2, 0)])
+  Spec.it s "CR 728.1 nor does any prompt of a restarted game, its first agenda's name among them" $ do
+    ((_, played), _) <- begun ["Immediate Action", "Command From the Shadows"] []
+    let revealed = Foldable.foldl' (flip Commander.unveil) played (GameState.command played)
+        (_, again) = asked revealed (Setup.startGameFromCards perform Set.empty)
+    Spec.assertEqWith s "both revealed in the game restarted" (tally (0 :: Int, revealed, [] :: [ObjectId.ObjectId])) (2, 0)
+    Spec.assertEqWith s "both hidden at every prompt" (Set.fromList (fmap tally again)) (Set.singleton (0, 2))
+
 -- CR 315.2 / 905.4 across the two funnels: bob held Power Play (CR 103.1c's
 -- card) back in his sideboard at the start, beside a Mountain, and a game built
 -- again from cards offers it to him once more. Each case's two legs differ only
@@ -1659,5 +1692,6 @@ spec s registry = Spec.describe s "Parun.Engine.Setup" $ do
   restartSpec s registry
   subgameSpec s registry
   supplementaryDeckSpec s registry
+  secretCommanderSpec s registry
   sideboardConspiracySpec s registry
   pregameExileSpec s registry

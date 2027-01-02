@@ -2,10 +2,10 @@
 
 module Parun.Types.SpecialAction where
 
-import qualified Data.Sequence as Seq
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Performance as Performance
 
 -- | CR 116.2: a special action a face's printed text grants. Named for the
 -- operation and never for the card, so the engine cases on no identity.
@@ -18,6 +18,6 @@ data SpecialAction effect
     -- The cost never goes through CR 601.2f: this is neither a cast nor an
     -- activation.
     IgnoreThisUntilEndOfTurn AbilityName.AbilityName (Cost.Cost Keyword.Keyword)
-  | -- | CR 307.5: do these any time its controller could cast a sorcery (Talon Gates' ruling).
-    PerformAsASorcery (Seq.Seq effect)
+  | -- | CR 116.2c: pay a cost to do these when its restrictions allow (Talon Gates, Marchesa's Surprise Party).
+    Perform (Performance.Performance effect)
   deriving (Eq, Ord, Show)
