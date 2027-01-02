@@ -141,6 +141,7 @@ import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
@@ -660,6 +661,8 @@ spec s registry = Spec.describe s "Bot" $ do
         shape power = EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
         entry source = ReplacementEntry.MkReplacementEntry (ObjectId.MkObjectId source) (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Assemble (Filter.And []) (InstructionRewrite.Scaled (Scaling.Multiply 2)))) Nothing
     Spec.assertEqWith s "occurrences" (drawn (Prompt.ChooseDelayedTriggerEvent decider S.alice oid (gained S.alice :| [gained S.bob]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "stored effects" (drawn (Prompt.ChooseTurnEffect decider S.alice oid (StatedEffect.of_ oid :| [StatedEffect.of_ oid]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "triggered abilities" (drawn (Prompt.ChooseTriggeredAbility decider S.alice oid (fmap (TriggerEntry.MkTriggerEntry (TriggerSource.OfObject oid)) (Monarch.crownSteal Crown.Monarch :| [Monarch.endStepReward Crown.Monarch])))) (Set.fromList [0, 1])
     Spec.assertEqWith s "die results" (drawn (Prompt.ChooseDieResult decider S.alice Nothing False ((3, S.alice, [], []) :| [(5, S.alice, [], []), (5, S.alice, [], [])]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "entry options" (drawn (Prompt.ChooseEntryOption decider S.alice oid [shape 3, shape 2])) (Set.fromList [0, 1])
     Spec.assertEqWith s "replacements" (drawn (Prompt.ChooseReplacement decider S.alice [entry 8, entry 9, entry 10])) (Set.fromList [0, 1, 2])

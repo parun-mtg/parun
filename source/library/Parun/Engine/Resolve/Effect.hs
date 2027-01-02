@@ -865,6 +865,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Forage -> Counters.forage (settleWith runSubgame) resolution
   Effect.Populate mSlot -> Counters.populate (settleWith runSubgame) (Resolution.resolving resolution) (Resolution.controller resolution) mSlot
   Effect.TimeTravel -> Counters.timeTravel (Resolution.resolving resolution) (Resolution.controller resolution)
+  Effect.HoldTurnEffect -> Counters.holdTurnEffect resolution
   Effect.Recruit -> Counters.recruit (settleWith runSubgame) (Resolution.controller resolution)
   Effect.Learn -> Counters.learn (settleWith runSubgame) resolution
   Effect.Cloak payload -> Counters.cloak (settleWith runSubgame) resolution chosen payload
@@ -883,6 +884,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
   Effect.Goad payload -> Counters.goad resolution payload
+  Effect.TriggerAbilityOf ref -> Objects.triggerAbilityOf resolution ref
   Effect.Pair payload -> Counters.pair resolution chosen payload
   Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolution payload
   Effect.ReturnDuringNextUntap ref -> Counters.returnDuringNextUntap resolution ref

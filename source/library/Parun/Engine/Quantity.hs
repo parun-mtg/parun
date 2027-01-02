@@ -520,6 +520,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             let isBoon entry = case DelayedTrigger.kind entry of
                   DelayedKind.Boon _ -> True
                   DelayedKind.Ordinary -> False
+                  DelayedKind.Forced -> False
                 held entry = isBoon entry && Foldable.elem (DelayedTrigger.controller entry) pids
              in Just (toInteger (Foldable.length (Seq.filter held (StoredEffects.delayedTriggers (GameState.stored gs)))))
         -- CR 732.1: the neither-state (Nothing) answers 0.

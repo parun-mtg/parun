@@ -348,6 +348,8 @@ data Effect card ability
     Detain ObjectRef.ObjectRef
   | -- | CR 701.15a: goad the permanents named, until this resolution's controller's next turn.
     Goad ObjectRef.ObjectRef
+  | -- | CR 603.2: a triggered ability chosen of the permanent named triggers, under your control.
+    TriggerAbilityOf ObjectRef.ObjectRef
   | -- | CR 702.95a: pair the source with the permanent named, if CR 702.95c and CR 702.95d allow.
     Pair ObjectRef.ObjectRef
   | -- | CR 502.3: the permanents named don't untap in their controller's next untap step or steps.
@@ -537,6 +539,8 @@ data Effect card ability
     Learn
   | -- | CR 701.56a: the resolving controller time travels.
     TimeTravel
+  | -- | CR 611.2b: a chosen "until end of turn" or "this turn" effect doesn't end while the source stays tapped.
+    HoldTurnEffect
   | -- | CR 701.70a: the resolving controller recruits.
     Recruit
   | -- | CR 701.57a: the payload's player discovers.

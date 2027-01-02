@@ -2254,6 +2254,8 @@ headingOf naming shown request =
           Just voter | Offer.playerOf voter /= Just (Question.seat question) -> Text.pack "Choose " <> Offer.playerName naming voter <> Text.pack "'s vote for " <> self <> Text.pack "."
           _ -> Text.pack "Vote for " <> self <> Text.pack "."
         "ChooseReplacement" -> Just (Text.pack "Choose the replacement effect that applies first.")
+        "ChooseTurnEffect" -> Just (self <> Text.pack ": choose the effect that doesn\8217t end.")
+        "ChooseTriggeredAbility" -> Just (self <> Text.pack ": choose the ability that triggers.")
         "ChooseDredge" -> Just (Text.pack "Draw a card, or dredge instead?")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")

@@ -1539,6 +1539,7 @@ effect context e = case e of
   Effect.Untap r -> Object.untapped context r
   Effect.Detain {} -> []
   Effect.Goad {} -> []
+  Effect.TriggerAbilityOf {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
   Effect.ReturnDuringNextUntap {} -> []
@@ -1590,6 +1591,7 @@ effect context e = case e of
   Effect.Populate {} -> []
   Effect.Learn {} -> []
   Effect.TimeTravel {} -> []
+  Effect.HoldTurnEffect {} -> []
   Effect.Recruit {} -> []
   Effect.Discover d -> Object.discovered context d
   Effect.Cloak {} -> []

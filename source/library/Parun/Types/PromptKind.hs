@@ -77,6 +77,8 @@ data PromptKind
   | ChooseReadAheadChapter
   | ChooseDamageSource
   | ChooseDelayedTriggerEvent
+  | ChooseTurnEffect
+  | ChooseTriggeredAbility
   | ChooseCardInGraveyard
   | ChooseCardInHand
   | ChooseCardFromAmong

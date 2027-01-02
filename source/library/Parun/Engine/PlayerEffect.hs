@@ -526,8 +526,11 @@ applyingGiven printed pid gs =
 -- sweep at the next settle has yet to drop it, as inside one instruction
 -- (Parun.VisibilitySpec's "CR 611.2b Temporal Aperture's reveal ends as its card
 -- leaves the top, inside one instruction").
+--
+-- Settle False, since whether an "until end of turn" effect kept past its time
+-- ends (`settling`) is itself read off these rows; the sweep ends it.
 standing :: GameState.GameState -> ActivePlayerEffect.ActivePlayerEffect -> Bool
-standing gs active = Expiry.begun gs (ActivePlayerEffect.expiry active) && not (Expiry.endsAt gs Expiry.Settle (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active))
+standing gs active = Expiry.begun gs (ActivePlayerEffect.expiry active) && not (Expiry.endsAt gs (Expiry.Settle False) (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active))
 
 -- A printed row's source: its choices are read off the object live (CR 611.3a).
 liveSource :: Maybe ObjectId.ObjectId -> RowSource.RowSource
@@ -1311,6 +1314,11 @@ phasesReversed pid gs = odd (Foldable.length (filter ((== PlayerEffect.PhasesRev
 -- (docs/decisions/when-effects-staying-power-kept-end.md).
 turnEffectsLast :: GameState.GameState -> Bool
 turnEffectsLast gs = Foldable.any (\pid -> Foldable.any ((== PlayerEffect.TurnEffectsDontEnd) . snd) (applying pid gs)) (Game.stillPlaying gs)
+
+-- | CR 611.2b: a settle of this board, at which an effect kept past its time
+-- ends only if a cleanup step would now end it (turnEffectsLast).
+settling :: GameState.GameState -> Expiry.Moment
+settling gs = Expiry.Settle (not (turnEffectsLast gs))
 
 -- | CR 405.5 / 608.1: the stack, the object to resolve next first: its bottom
 -- one under Queue of Beetles, the rest in their order. Read for every player,

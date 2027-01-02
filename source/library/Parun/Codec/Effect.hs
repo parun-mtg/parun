@@ -222,6 +222,7 @@ codec cardCodec abilityCodec =
           Arm.nullary "Forage" Effect.Forage,
           Arm.optionalPayload "Populate" SlotName.codec Effect.Populate (\x -> case x of Effect.Populate y -> Just y; _ -> Nothing),
           Arm.nullary "TimeTravel" Effect.TimeTravel,
+          Arm.nullary "HoldTurnEffect" Effect.HoldTurnEffect,
           Arm.nullary "Recruit" Effect.Recruit,
           Arm.payload "Discover" Discover.codec Effect.Discover (\x -> case x of Effect.Discover y -> Just y; _ -> Nothing),
           Arm.nullary "Learn" Effect.Learn,
@@ -317,6 +318,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
           Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
+          Arm.payload "TriggerAbilityOf" ObjectRef.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
           Arm.payload "ReturnDuringNextUntap" ObjectRef.codec Effect.ReturnDuringNextUntap (\x -> case x of Effect.ReturnDuringNextUntap y -> Just y; _ -> Nothing),
@@ -437,6 +439,7 @@ tagOf x = case x of
   Effect.Forage {} -> "Forage"
   Effect.Populate {} -> "Populate"
   Effect.TimeTravel {} -> "TimeTravel"
+  Effect.HoldTurnEffect {} -> "HoldTurnEffect"
   Effect.Recruit {} -> "Recruit"
   Effect.Discover {} -> "Discover"
   Effect.Learn {} -> "Learn"
@@ -531,6 +534,7 @@ tagOf x = case x of
   Effect.Airbend {} -> "Airbend"
   Effect.Assimilate {} -> "Assimilate"
   Effect.Goad {} -> "Goad"
+  Effect.TriggerAbilityOf {} -> "TriggerAbilityOf"
   Effect.Pair {} -> "Pair"
   Effect.DoesNotUntapNext {} -> "DoesNotUntapNext"
   Effect.ReturnDuringNextUntap {} -> "ReturnDuringNextUntap"
