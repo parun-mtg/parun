@@ -34,6 +34,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
+import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
@@ -1546,9 +1547,9 @@ actedView viewOf gs shape acted = case shape of
 -- controlled as it countered, of a spell cast by one it relates to `you` (CR
 -- 603.10e).
 countering :: Teams.Teams -> Maybe PlayerId.PlayerId -> CounteringTrigger.CounteringTrigger -> GameEvent.GameEvent -> Maybe Countering.Countering
-countering teams you (CounteringTrigger.MkCounteringTrigger kind counterer caster) event =
+countering teams you (CounteringTrigger.MkCounteringTrigger kind counterer caster holder) event =
   let admitted c
-        | PlayerRelation.holdsFor teams counterer you (Just (Countering.controller c)) && PlayerRelation.holdsFor teams caster you (Countering.caster c) = Just c
+        | PlayerRelation.holdsFor teams counterer you (Just (Countering.controller c)) && PlayerRelation.holdsFor teams caster you (Countering.caster c) && PlayerRelation.holdsFor teams holder you (Just (Countering.holder c)) = Just c
         | otherwise = Nothing
    in case (kind, event) of
         (CounteredKind.Spell, GameEvent.SpellCountered c) -> admitted c
@@ -1567,6 +1568,12 @@ dealtToView ev view =
       Filter.dealtDamageThisTurn = [ev],
       Filter.dealtDamageBeforeThisTurn = []
     }
+
+-- Whether this damage, dealt to a player, costs life (CR 120.3a): not with
+-- infect (CR 120.3b), nor onionfect or psychic damage, by their reminder text
+-- (docs/decisions/what-onionfect-damage-does-to-what-it-is-dealt-to.md).
+costsLife :: DamageEvent.DamageEvent -> Bool
+costsLife de = not (DamageEvent.dealtByInfect de || DamageEvent.dealtByOnionfect de || DamageEvent.psychic de)
 
 -- CR 120.4b: a damaged creature with the toughness it had as it was dealt this
 -- damage, before wither's or infect's counters (CR 120.4c):
@@ -1714,6 +1721,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.targetViews = targetViewsOf peers gs (Set.unions (Map.elems (LastKnown.targets lastKnown))),
           Filter.targetCount = Foldable.sum (fmap Natural.Extra.length (Map.elems (LastKnown.targets lastKnown))),
           Filter.isCard = Game.sourceIsCard (LastKnown.source lastKnown),
+          Filter.unCard = Game.sourceIsUnCard gs (LastKnown.source lastKnown),
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
           Filter.combined = Game.sourceIsCombined (LastKnown.source lastKnown),
           Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.source lastKnown) gs,
@@ -2289,6 +2297,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.isCard = False,
       -- CR 903.3: lastKnownView fills it from the record for a departed object.
       Filter.commander = False,
+      -- lastKnownView fills it from the record for a departed object.
+      Filter.unCard = False,
       -- CR 103.2a: the SpellCast arm supplies it.
       Filter.startingDeckOf = Nothing,
       -- CR 113.3b: a snapshot is of no ability on the stack.
@@ -2366,6 +2376,9 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.preparedSpell = False,
       -- CR 601.2b's chosen modes are an OBJECT's bindings.
       Filter.modesChosen = Nothing,
+      -- Nor is this one of its modes: a regression fence, no card asking it of a
+      -- snapshot.
+      Filter.countersSpell = Modal.countersSpell Seq.empty (PC.spell snapshot),
       -- CR 601.2i's place in the turn's casts is read by id, lastKnownView's.
       Filter.castOrdinal = Nothing,
       -- CR 716.2b / 721.2b / 723.2b.

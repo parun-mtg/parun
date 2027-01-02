@@ -31,11 +31,13 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Referent as Referent
+import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Announcement as Announcement
@@ -119,8 +121,30 @@ activateAbility pid srcId ability = Monad.void (activateAbilityWith (const False
 -- mana ability starts while the cost is paid (CR 605.4a). `refused` names the
 -- completions CR 733.3 forbids (Parun.Engine.Fragmented.forbidden). Answers how
 -- a completed activation was announced and paid, and Nothing for one rejected.
+--
+-- An activation reversed after its targets were drawn at random is made again,
+-- the draw standing, until the same answers fail twice, as a cast is
+-- (Parun.Engine.Cast.castSpellWith), save one CR 733.3 refuses.
 activateAbilityWith :: (Completion.Completion -> Bool) -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game (Maybe Completion.Completion)
-activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Event.activating $ do
+activateAbilityWith refused runSubgame pid srcId ability = do
+  key <- State.gets (drawKey srcId ability)
+  let attempt failed = do
+        (completed, answered) <- Replay.recording (activateAbilityOnce refused runSubgame pid srcId ability)
+        bookkeeping <- State.gets GameState.bookkeeping
+        let drawn = Map.member key (Bookkeeping.drawnTargets bookkeeping)
+            looped = Map.lookup pid (Bookkeeping.undone bookkeeping) == Just Undoing.RepeatedLoop
+        if Maybe.isNothing completed && drawn && not looped && Set.notMember answered failed
+          then attempt (Set.insert answered failed)
+          else pure completed
+  attempt Set.empty
+
+-- Bookkeeping.drawnTargets' key for this ability of `srcId`.
+drawKey :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> (ObjectId.ObjectId, Maybe (Acquisition.Acquisition, StackedAbility.StackedAbility))
+drawKey srcId ability gs = (srcId, Just (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)))
+
+-- activateAbilityWith's one attempt.
+activateAbilityOnce :: (Completion.Completion -> Bool) -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Type.Game (Maybe Completion.Completion)
+activateAbilityOnce refused runSubgame pid srcId ability = Event.announcing . Event.activating $ do
   before <- State.get
   -- CR 602.2a: the reveal precedes the ability becoming an object on the stack.
   revealed <- revealIfHidden pid srcId
@@ -160,7 +184,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           (\quantity -> Target.countingBy (ActivatedAbility.name ability) (Just pid) Map.empty srcId gs quantity <$ Monad.guard (Set.null (QuantitySlot.slots quantity)))
           (Modal.Type.selection (ActivatedAbility.modal ability))
       -- CR 601.2e via CR 602.2b: an illegal proposal returns to `before`.
-      reject = Nothing <$ (State.put before >> Game.noteUndoing pid Undoing.IllegalProposal)
+      reject = Nothing <$ (State.modify' (\g -> Game.keepingDraws g before) >> Game.noteUndoing pid Undoing.IllegalProposal)
       stamp = ActivatedAbility.keyword ability
       -- CR 605.1a / 606.2 / 107.5: the ability's facts off its PRINTED cost
       -- (Game.abilityFacts), asked by both gates and the payment alike, so a
@@ -169,7 +193,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability)
       -- The mana this activation may be paid with, asked by both gates and the
       -- payment alike.
-      spendable = ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs
+      spendableFor = Activatable.spendableFor srcId ability gs
       -- CR 602.2b / 601.2i: the activation as it is recorded once activated,
       -- and as a move made while it is under way records it (Market Gnome).
       activation = Game.activationBy AbilityKind.NonManaAbility pid (Just abilId) srcId (Just ability)
@@ -201,6 +225,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
   if not (Modal.selectionSatisfiedBy legal selection chosenModes)
     then reject
     else do
+      let spendable = spendableFor chosenModes
       -- CR 700.17: the activating player faced a dilemma, rewound with the rest
       -- of the activation by a rejection below.
       Monad.when (Modal.facesDilemma chosenModes (ActivatedAbility.modal ability)) $
@@ -233,14 +258,14 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- they are answered: the gate below has to measure a cost the targets
           -- can still change (aimingSomewhere). Read off `gs`, the pre-stack
           -- board.
-          slots = Target.announcedSlots pid srcId gs (Modal.modesTargetSlots chosenModes (ActivatedAbility.modal ability))
+          slots = Target.slotsToAnnounce pid srcId gs (Modal.modesTargetSlots chosenModes (ActivatedAbility.modal ability))
           -- The PRE-X map: `unannounced` is True, so a slot's CR 202.3 computed
           -- bound reading the X states no bound rather than an unmeetable one.
           -- A regression fence: no ability in `data/cards/` has both a cost
           -- that reads a bound slot (aimingSomewhere's slotReading) and a slot
           -- with a computed bound. CR 601.2c is ANSWERED from `sets` below.
           unannouncedSets = Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) True chosenSeed srcId slots gs
-          aimableUnannounced = [(Target.aimingRanges (ActivatedAbility.name ability) (Just pid) srcId Nothing slots unannouncedSets gs, fmap Activatable.recipientObjects unannouncedSets)]
+          aimableUnannounced = [(Target.aimingRanges (ActivatedAbility.name ability) (Just pid) srcId Nothing slots unannouncedSets gs, fmap Activatable.aimedReferents unannouncedSets)]
           -- CR 101.1: the ceiling this ABILITY's own words put on X (Blighted
           -- Nightmare). Read once, HERE (CR 601.2b), so a creature that leaves
           -- in response cannot shrink it, and off the SOURCE permanent (CR
@@ -299,10 +324,12 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- here instead, against no X, and reused at CR 601.2c's position below
       -- (the scenario
       -- reflecting-mirror-x-is-twice-its-target-spell-s-mana-value).
+      let standing = Target.standingDraws (drawKey srcId ability before) before
+          choosing x bound offered = Target.chooseTargets (Target.selectionAdmitted StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) bound srcId x slots offered gs) standing (ActivatedAbility.name ability) pid abilId srcId bound x slots offered
       earlyTargets <-
         if Set.null (Cost.definingSlots ability slots)
           then pure Nothing
-          else Just <$> Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId chosenSeed 0 slots unannouncedSets
+          else Just <$> choosing 0 chosenSeed unannouncedSets
       let -- CR 107.3c: the X the ability's own text defines, which its activator
           -- does not get to choose, read once.
           defined = Cost.definedX (sequenceA =<< announcedPlayer) mDefining (maybe Map.empty (\(aimed, _, _) -> aimed) earlyTargets) pid srcId ability gs
@@ -340,7 +367,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- (Filter.boundUnannounced).
           seed = Map.union chosenSeed (Binding.fromChoices Map.empty mAmount Seq.empty)
           sets = Target.legalSets StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) False seed srcId slots gs
-          aimable = [(Target.aimingRanges (ActivatedAbility.name ability) (Just pid) srcId (Just (Maybe.fromMaybe 0 mAmount)) slots sets gs, fmap Activatable.recipientObjects sets)]
+          aimable = [(Target.aimingRanges (ActivatedAbility.name ability) (Just pid) srcId (Just (Maybe.fromMaybe 0 mAmount)) slots sets gs, fmap Activatable.aimedReferents sets)]
           -- CR 601.4 via CR 602.2b: the chosen modes judged against the
           -- instruction as the announcement settles it (Modal.settle), its
           -- ceiling reading the X just announced, so a "choose up to X" refuses
@@ -388,15 +415,17 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- measures through (Cost.substitutedManas): a half this offer makes
           -- payable is a half CR 601.2b leaves to the payer.
           announcedCost <- Cost.announceNonManaActivation paying (Maybe.fromMaybe 0 mAmount) pid srcId ability gathered gs announcedAtX
-          (chosen, drawn, seats) <- maybe (Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets) pure earlyTargets
+          (chosen, drawn, seats) <- maybe (choosing (Maybe.fromMaybe 0 mAmount) seed sets) pure earlyTargets
+          State.modify' (Target.rememberDraws (drawKey srcId ability before) slots chosen Map.empty)
           if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
             then reject
             else do
               -- CR 602.2b / 601.2d: the division among the targets just fixed.
-              announcedDivisions <- Target.announceDivision (ActivatedAbility.name ability) pid abilId srcId seed slots seats chosen
+              announcedDivisions <- Target.announceDivision standing (ActivatedAbility.name ability) pid abilId srcId seed slots seats chosen
               case announcedDivisions of
                 Nothing -> reject
                 Just divisions -> do
+                  State.modify' (Target.rememberDraws (drawKey srcId ability before) slots chosen divisions)
                   -- CR 113.7: bind the source permanent under the reserved self
                   -- slot, so "this creature" resolves as a slot read, and CR
                   -- 109.5's "you", the activating player `pid`, under its own.
@@ -436,7 +465,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- Parun.Codec.CostModifier refuses a target criterion on an
                   -- addition to an activation, so the ones measured above are
                   -- the ones charged below.
-                  let aimedAt = Set.unions (fmap Activatable.recipientObjects (Map.elems chosen))
+                  let aimedAt = Set.unions (fmap Activatable.aimedReferents (Map.elems chosen))
                       targeted = Cost.activationAdjustments aimedAt facts pid srcId gs
                   -- The total comes back confined where the ability says "Spend
                   -- only black mana on X" (Cost.confineX).
@@ -463,7 +492,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- board, before a cost can sacrifice the source. A payment that
                   -- reverses restores `before`, and CR 734.1's partial reversal
                   -- drops the announcement's segment (Parun.Engine.Reversal).
-                  State.modify' (ActivationRestriction.logActivation announced pid srcId (Just ability) AbilityKind.NonManaAbility aimedAt)
+                  State.modify' (ActivationRestriction.logActivation announced pid srcId (Just ability) AbilityKind.NonManaAbility (Set.fromList (Maybe.mapMaybe Recipient.objectOf (Set.toList aimedAt))))
                   -- CR 601.2g/h via Parun.Engine.Cost.pay. The gates above
                   -- prove SOME sequence of choices pays, but Unpaid is
                   -- reachable all the same: a mis-tapped colour is a choice the
@@ -485,6 +514,8 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                     -- path restores `before`, so no rejected activation leaves
                     -- a record of any kind below.
                     Payment.Paid bound -> do
+                      -- The next activation draws anew.
+                      State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.drawnTargets = Map.delete (drawKey srcId ability before) (Bookkeeping.drawnTargets (GameState.bookkeeping g))}})
                       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor bound activation)))
                       -- CR 106.6: the delayed abilities on the mana spent to
                       -- activate it trigger.

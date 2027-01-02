@@ -10,6 +10,7 @@ import qualified Parun.Codec.CostComponent as CostComponent
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.InZone as InZone
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.ManaSpecification as ManaSpecification
 import qualified Parun.Codec.ManaSpending as ManaSpending
 import qualified Parun.Codec.PermissionCost as PermissionCost
 import qualified Parun.Codec.PermissionLimit as PermissionLimit
@@ -25,6 +26,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.InZone as InZone.Type
+import qualified Parun.Types.ManaSpecification as ManaSpecification.Type
 import qualified Parun.Types.ManaSpending as ManaSpending.Type
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PermissionPool as PermissionPool
@@ -69,6 +71,7 @@ codec =
       <*> Fields.defaulted "creatureTypes" Set.empty (Common.set Subtype.codec) CastFromZone.creatureTypes
       <*> Fields.defaulted "outsideTheGame" False Common.boolean CastFromZone.outsideTheGame
       <*> Fields.defaulted "asThoughYours" False Common.boolean CastFromZone.asThoughYours
+      <*> Fields.defaulted "spendOnly" Nothing (Common.maybe ManaSpecification.codec) CastFromZone.spendOnly
 
 verbIsPrinted :: CastFromZone.CastFromZone -> Either Text.Text CastFromZone.CastFromZone
 verbIsPrinted grant
@@ -77,5 +80,6 @@ verbIsPrinted grant
   | Maybe.isNothing (CastFromZone.from grant) && not (CastFromZone.outsideTheGame grant) = Left (Text.pack "CastFromZone: a permission opening no zone must open outside the game")
   | CastFromZone.asThoughYours grant && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: \"as though those cards were in your graveyard\" is unprinted outside a graveyard")
   | not (Foldable.all (\relation -> Foldable.elem relation [PlayerRelation.Type.You, PlayerRelation.Type.AnyPlayer]) (CastFromZone.exiledInstead grant)) = Left (Text.pack "CastFromZone: an exile rider watching a graveyard other than \"your\" or \"a\" graveyard is unprinted and not supported")
+  | CastFromZone.spendOnly grant == Just ManaSpecification.Type.ChosenColor = Left (Text.pack "CastFromZone: spending only mana of a chosen color under a permission is unprinted and not supported")
   | CastFromZone.pool grant == PermissionPool.TopCard && fmap InZone.Type.zone (CastFromZone.from grant) /= Just Zone.Graveyard = Left (Text.pack "CastFromZone: a top-card pool is a graveyard's; a library permission is narrowed to its top card already")
   | otherwise = Right grant

@@ -34,6 +34,7 @@ import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Codec.SoleDesignation as SoleDesignation
+import qualified Parun.Codec.SourceAbilities as SourceAbilities
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.SubtypeFamily as SubtypeFamily
 import qualified Parun.Codec.Supertype as Supertype
@@ -114,7 +115,7 @@ codec abilityCodec =
           Arm.payload "GainEnchant" TargetSlot.codec Modification.GainEnchant (\x -> case x of Modification.GainEnchant y -> Just y; _ -> Nothing),
           Arm.payload "LoseEnchant" TargetSlot.codec Modification.LoseEnchant (\x -> case x of Modification.LoseEnchant y -> Just y; _ -> Nothing),
           Arm.payload "GainCastingPermission" CastingPermission.codec Modification.GainCastingPermission (\x -> case x of Modification.GainCastingPermission y -> Just y; _ -> Nothing),
-          Arm.payload "GainAbilitiesOfSource" (Common.set Keyword.codec) Modification.GainAbilitiesOfSource (\x -> case x of Modification.GainAbilitiesOfSource y -> Just y; _ -> Nothing),
+          Arm.payload "GainAbilitiesOfSource" SourceAbilities.codec Modification.GainAbilitiesOfSource (\x -> case x of Modification.GainAbilitiesOfSource y -> Just y; _ -> Nothing),
           Arm.nullary "GainThisAbility" Modification.GainThisAbility,
           Arm.nullary "GainChosenKeyword" Modification.GainChosenKeyword,
           Arm.payload "GainKeywordsAmong" keywordsAmong (\(d, h, f) -> Modification.GainKeywordsAmong d h f) (\x -> case x of Modification.GainKeywordsAmong d h f -> Just (d, h, f); _ -> Nothing),
@@ -162,6 +163,7 @@ codec abilityCodec =
           Arm.payload "Intensify" Quantity.codec Modification.Intensify (\x -> case x of Modification.Intensify y -> Just y; _ -> Nothing),
           Arm.payload "IncreaseCost" ManaCost.codec Modification.IncreaseCost (\x -> case x of Modification.IncreaseCost y -> Just y; _ -> Nothing),
           Arm.nullary "LoyaltyIsToughness" Modification.LoyaltyIsToughness,
+          Arm.nullary "ExchangeCounterBonuses" Modification.ExchangeCounterBonuses,
           Arm.payload "LethalDamage" LethalDamage.codec Modification.LethalDamage (\x -> case x of Modification.LethalDamage y -> Just y; _ -> Nothing),
           Arm.nullary "NotesExiled" Modification.NotesExiled,
           Arm.optionalPayload "Goaded" PlayerId.codec Modification.Goaded (\x -> case x of Modification.Goaded y -> Just y; _ -> Nothing)
@@ -223,6 +225,7 @@ tagOf x = case x of
   Modification.Intensify {} -> "Intensify"
   Modification.IncreaseCost {} -> "IncreaseCost"
   Modification.LoyaltyIsToughness {} -> "LoyaltyIsToughness"
+  Modification.ExchangeCounterBonuses {} -> "ExchangeCounterBonuses"
   Modification.NotesExiled -> "NotesExiled"
   Modification.LethalDamage {} -> "LethalDamage"
   Modification.Goaded {} -> "Goaded"

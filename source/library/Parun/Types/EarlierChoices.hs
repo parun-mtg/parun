@@ -9,4 +9,6 @@ data EarlierChoices
     Forgotten
   | -- | The new choice joins them (Day of the Moon).
     Kept
+  | -- | The new choice joins them and is none of them (Investi-Gate's "two Ravnica Guilds").
+    Distinct
   deriving (Bounded, Enum, Eq, Ord, Show)

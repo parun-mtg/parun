@@ -71,6 +71,7 @@ offer namer gs action =
         Action.EndEffect oid resolution -> ("EndEffect", on oid <> [("offer", natural (Int.toNaturalSaturating (EndEffect.offerIndex oid resolution gs) + 1))])
         Action.MakeLaterPayment oid _ -> ("MakeLaterPayment", on oid)
         Action.PerformAsASorcery oid -> ("PerformAsASorcery", on oid)
+        Action.Motivate oid -> ("Motivate", on oid)
         Action.PayLifeForMana life mana -> ("PayLifeForMana", [("life", natural life), ("mana", Reply.encode (Reply.viaCodec Codec.ManaType.codec) namer mana)])
         Action.RollPlanarDie -> ("RollPlanarDie", [])
         Action.RepeatPass -> ("RepeatPass", [])

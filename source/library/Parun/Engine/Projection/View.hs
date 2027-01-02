@@ -271,6 +271,8 @@ viewOfCardLapsed lapsed face =
           -- CR 108.2: a printed face is a card's.
           Filter.isCard = True,
           Filter.commander = False,
+          -- The card the face is of says it, not the face.
+          Filter.unCard = False,
           Filter.startingDeckOf = Nothing,
           Filter.activatedAbility = Nothing,
           Filter.activationCost = Nothing,
@@ -318,6 +320,7 @@ viewOfCardLapsed lapsed face =
           Filter.prototyped = False,
           Filter.preparedSpell = False,
           Filter.modesChosen = Nothing,
+          Filter.countersSpell = Modal.countersSpell Seq.empty (Face.spell face),
           Filter.castOrdinal = Nothing,
           -- The inset frame is the card's and not the face's; no printed card
           -- asks for one outside the game.
@@ -745,6 +748,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.isCard = Game.isCardObject oid gs,
       -- CR 903.3.
       Filter.commander = Commander.isCommander oid gs,
+      Filter.unCard = Game.isUnCard oid gs,
       -- CR 103.2a.
       Filter.startingDeckOf = Game.lookupObject oid gs >>= \obj -> Ante.startingDeckOf obj gs,
       -- CR 113.3b.
@@ -848,6 +852,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.preparedSpell = Foldable.any Object.castPrepared (Game.lookupObject oid gs),
       -- CR 700.2 / 700.2d.
       Filter.modesChosen = modesChosenOf oid pc controller gs,
+      -- CR 701.6a, of the modes announced so far (CR 601.2b).
+      Filter.countersSpell = Modal.countersSpell (foldMap (Binding.modesOf . Object.bindings) (Game.lookupObject oid gs)) (PC.spell pc),
       Filter.castOrdinal = Game.castOrdinalOf oid gs,
       -- CR 716.2b / 721.2b / 723.2b: copiable values.
       Filter.insetFrames = Count.insetFramesOf pc,
@@ -2070,6 +2076,7 @@ noCharacteristics =
       PC.goadedBy = Set.empty,
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
+      PC.countersExchanged = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,
@@ -2265,6 +2272,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.goadedBy = Set.empty,
               PC.tapCounts = Map.empty,
               PC.loyaltyIsToughness = False,
+              PC.countersExchanged = False,
               PC.lethalDamage = Set.empty,
               PC.notesExiled = False,
               -- CR 707.2: copiable, so a card carrying a copy stamp or a

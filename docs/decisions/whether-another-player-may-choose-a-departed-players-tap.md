@@ -14,7 +14,7 @@
   800.4g hands over would then never matter. The player who decides taps it: CR
   800.4g hands over the choice alone.
 - **Site**: `Parun.Engine.Resolve.Common.clauseIsImpossibleFor` and
-  `Parun.Engine.Resolve.Arms.Counters.tap`. The departure scenarios
+  `Parun.Engine.Resolve.Arms.Counters.instructedTo`. The departure scenarios
   `cr-800-4g-curse-of-inertia-s-tap-is-chosen-for-a-dead-attacking-player` and
   `cr-608-2d-a-dead-defending-player-s-own-draw-is-offered-to-nobody`.
 - **Issue**: #14793.

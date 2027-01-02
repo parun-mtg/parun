@@ -256,6 +256,8 @@ merge graft action sid target side = do
                     }
           )
         Foldable.for_ action (\done -> State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed done target Nothing Nothing [] Nothing))))
+        -- Commander enchantment on a commander spell that merged.
+        Carry.keepEnchanted sid (Seq.singleton target)
         pure True
       _ -> pure False
     _ -> pure False

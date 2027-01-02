@@ -88,6 +88,13 @@ spec s = Spec.describe s "Parun.Codec.Pool" $ do
       (Pool.PermanentsAnd PermanentPartner.ExiledCards)
       " {\"type\":\"PermanentsAndExiledCards\"} "
   -- CR 404.1: the cards in a graveyard, tagged with WHOSE.
+  Spec.it s "PermanentsAndCommanders" $
+    CommonSpec.assertCodec
+      s
+      Pool.codec
+      (Pool.PermanentsAnd PermanentPartner.Commanders)
+      " {\"type\":\"PermanentsAndCommanders\"} "
+  -- CR 404.1: the cards in a graveyard, tagged with WHOSE.
   Spec.it s "CardsInGraveyard" $
     CommonSpec.assertCodec
       s

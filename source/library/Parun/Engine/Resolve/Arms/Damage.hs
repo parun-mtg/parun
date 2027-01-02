@@ -198,7 +198,7 @@ import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Zone as Zone
 
 dealDamage :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> Resolution.Resolution -> DealDamage.DealDamage -> Game.Type.Game ()
-dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep stated mTally mDamaged mExcessTally unpreventable) = do
+dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep stated mTally mDamaged mExcessTally unpreventable psychic) = do
   -- CR 101.4 / 608.2h: judged on the board the event it is part of began on,
   -- where a payment is part of it too
   -- (osseous-sticktwister-s-damage-counts-a-weakness-sacrificed-beside-it)
@@ -255,7 +255,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
             Just n <- [amountFor context (DamagePart.quantity part) recipient]
             Monad.guard (n > 0)
             -- CR 615.12: rides each event, so it outlives none of them.
-            pure (Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable}
+            pure (Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable, DamageEvent.psychic = psychic}
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a: BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state the amounts were read against.
@@ -447,7 +447,7 @@ modified board resolution (ModifyTarget.MkModifyTarget duration modification ref
                 -- (archetype-of-courage/cr-113-11-a-resolved-grant-is-not-created-and-stays-gone-after-the-archetype-leaves)
                 store swept g m = case (live, Projection.admitting gs m swept) of
                   (Nothing, []) -> g
-                  (_, objs) -> stored objs g m
+                  (_, objs) -> Foldable.foldl' (\h (given, those) -> stored those h given) g (Replacement.replacingBonuses gs duration m objs)
                 stored objs g m =
                   let (ts, g1) = Game.freshTimestamp g
                       boxes = Projection.movedTextBoxes (Resolution.source resolution) m objs g

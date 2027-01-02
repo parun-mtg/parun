@@ -78,6 +78,7 @@ import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceChoices as SourceChoices
@@ -234,7 +235,7 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
     let (piker, g1) = S.addPermanent pikerPrinting S.alice (Setup.emptyGame S.bothPlayers)
         (ts, g2) = Game.freshTimestamp g1
-        onlyOption = EntryOption.MkEntryOption {EntryOption.power = 3, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
+        onlyOption = EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 3 3), EntryOption.keywords = Set.empty, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
         active =
           ActiveReplacement.MkActiveReplacement
             { ActiveReplacement.effect = ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChoiceOf [onlyOption])),
@@ -313,7 +314,7 @@ galvanicBlastSpec s registry =
           (victim, g3) = S.addPermanent pikerPrinting S.bob g2
           (ts, g4) = Game.freshTimestamp g3
           armed = S.addReplacement (blastShape mine ts) g4
-          hit src = S.runPure S.identityAnswer armed (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src (Recipient.ToCreature victim) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False])
+          hit src = S.runPure S.identityAnswer armed (Damage.applyDamage Settle.none [DamageEvent.MkDamageEvent src (Recipient.ToCreature victim) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False])
       Spec.assertEqWith s "its own source's 2 becomes 4" (S.damageOf victim (hit mine)) (Just 4)
       Spec.assertEqWith s "another source's 2 stays 2" (S.damageOf victim (hit theirs)) (Just 2)
 

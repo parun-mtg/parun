@@ -74,6 +74,7 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.BindAmount as BindAmount
@@ -796,7 +797,7 @@ participants event =
         GameEvent.Plotted oid -> one oid
         GameEvent.BecameTapped t -> one (BecameTapped.permanent t)
         GameEvent.TappedToPay t -> one (TappedToPay.permanent t)
-        GameEvent.BecameUntapped oid -> one oid
+        GameEvent.BecameUntapped t -> one (BecameUntapped.permanent t)
         GameEvent.TappedForMana t -> one (TappedForMana.permanent t)
         GameEvent.ManaAdded m -> ([ManaAdded.source m], [ManaAdded.player m])
         GameEvent.ManaAbilityResolved m -> one (ManaAbilityResolved.permanent m)

@@ -36,6 +36,7 @@ import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
+import qualified Parun.Engine.Event.Entry as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Outside as Event
@@ -116,6 +117,7 @@ import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.ExtraVotes as ExtraVotes
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
@@ -168,6 +170,7 @@ import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Piling as Piling
@@ -335,7 +338,7 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
          in case EntryRiders.attachedTo riders of
               Just (EntryHost.Chosen CardSelection.AtRandom _ _) -> fmap (fmap Recipient.ToObject) (Game.drawAmong Prompt.RandomObject (Maybe.mapMaybe Recipient.objectOf hosts))
               Just (EntryHost.Chosen CardSelection.ByChoice chooser _) -> byChoice chooser
-              Just (EntryHost.Specified _) -> byChoice Nothing
+              Just (EntryHost.Specified {}) -> byChoice Nothing
               Nothing -> byChoice Nothing
       -- CR 303.4f, 303.4i: the same choice for what becomes an Aura only as it
       -- enters, made once it is one (Entry.seatEnteringAura; Flickerform's
@@ -475,7 +478,7 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
                       then Event.orderEntries (fst . mover) (Set.fromList (fmap fst arrivals)) (fmap fst arrivals)
                       else pure (fmap fst (Event.inAskingOrder before (fmap (\(oid, _) -> (oid, zone)) arrivals)))
                   let inOrder = Maybe.mapMaybe (\oid -> fmap ((,) oid) (lookup oid arrivals)) ordered
-                  batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending (fst . mover) (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder)))
+                  batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending (fst . mover) (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder) <* Event.runAlongside settle))
                   -- CR 613.7m: the members that entered together take their
                   -- stamps in APNAP order, each seat choosing its own. Not on
                   -- the one-at-a-time road above.
@@ -728,23 +731,27 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
       -- (CR 112.1a) or of a card (CR 707.10a) is not offered
       -- (data/scenarios/guile/cr-707-10a-*). An id no longer live passes, for
       -- offerCastOnce's first question and CastOffer's `copied`
-      -- (Common.castableCopy) to answer.
-      isCard board oid = maybe True (Game.sourceIsCard . Object.source) (Game.lookupObject oid board)
+      -- (Common.castableCopy) to answer. So does a copy created in exile to be
+      -- cast from there (docs/decisions/what-tokens-created-in-exile-are.md).
+      isCard board oid = maybe True (\obj -> Game.sourceIsCard (Object.source obj) || Object.exiledCopy obj == Just ExiledCopy.Suspended) (Game.lookupObject oid board)
       -- CR 607.3: a caster named as an owner is offered their own cards alone
       -- (data/scenarios/exiled-cards's Spell Queller scenario).
       theirs pid oid = case caster of
         PlayerRef.OwnersOfExiledBy _ _ -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
         _ -> True
       casters = Common.apnapPlayersOf caster resolution gs
-  -- CR 400.11: the cards outside the game are the caster's own, each stood in
-  -- by an object (Event.holdOwned) the cast brings in. CR 101.4: several
-  -- casters take their offers in APNAP order.
+  -- CR 400.11: each card outside the game is stood in by an object
+  -- (Event.holdOwned, Event.holdSideboard) the cast brings in. CR 101.4:
+  -- several casters take their offers in APNAP order.
   spells <-
     Foldable.concat
       <$> Traversable.for
         casters
         ( \pid -> do
-            outside <- if outsideTheGame then Event.holdOwned (Resolution.source resolution) pid else pure []
+            outside <- case outsideTheGame of
+              Nothing -> pure []
+              Just OutsideOffer.Owned -> Event.holdOwned (Resolution.source resolution) pid
+              Just (OutsideOffer.Sideboard whose until_) -> Foldable.concat <$> traverse (Event.holdSideboard (Resolution.source resolution) pid until_) (Common.apnapPlayersOf whose resolution gs)
             live <- State.get
             offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )

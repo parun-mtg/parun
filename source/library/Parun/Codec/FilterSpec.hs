@@ -958,6 +958,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.IsCommander
       " {\"type\":\"IsCommander\"} "
+  Spec.it s "IsUnCard" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Filter.IsUnCard
+      " {\"type\":\"IsUnCard\"} "
   Spec.it s "IsToken" $
     CommonSpec.assertCodec
       s
@@ -1243,6 +1249,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.IsModal
       " {\"type\":\"IsModal\"} "
+  Spec.it s "WouldCounterSpell" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      Filter.WouldCounterSpell
+      " {\"type\":\"WouldCounterSpell\"} "
   -- Edgewall Innkeeper's "has an Adventure".
   Spec.it s "HasInsetFrame" $
     CommonSpec.assertCodec

@@ -35,6 +35,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SoleDesignation as SoleDesignation
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
@@ -60,13 +61,13 @@ data Modification ability
     GainCastingPermission CastingPermission.CastingPermission
   | -- | Layer 6, CR 613.1f: gains a whole quoted ability, the gaining object its source (CR 113.7).
     GainAbility ability
-  | -- | Layer 6, CR 613.1f / 702.165a: gains the source's abilities below backup, so not these.
+  | -- | Layer 6, CR 613.1f / 702.165a: gains the non-backup abilities a backup ability shares.
     --
     -- Expanded as the ability resolves into one GainKeyword or GainAbility per
     -- copiable ability (CR 702.165d), so this arm never reaches
     -- Parun.Engine.Projection (data/scenarios/keyword-trigger's CR 702.165a
     -- scenarios).
-    GainAbilitiesOfSource (Set.Set Keyword.Keyword)
+    GainAbilitiesOfSource SourceAbilities.SourceAbilities
   | -- | Layer 6, CR 613.1f: gains the triggered or activated ability this effect is written inside.
     --
     -- Expanded as the ability resolves, as GainAbilitiesOfSource is, into a
@@ -196,6 +197,8 @@ data Modification ability
   | -- | Its toughness becomes its loyalty, in no CR rule
     -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
     LoyaltyIsToughness
+  | -- | CR 122.1a / 613.4c: each +1\/+1 counter on it gives -1\/-1, and each -1\/-1 counter +1\/+1.
+    ExchangeCounterBonuses
   | -- | CR 120.6 / 704.5g: lethal damage to it is read as the LethalDamage says.
     LethalDamage LethalDamage.LethalDamage
   | -- | CR 607.2e: notes the mana value of each card put into exile.

@@ -26,7 +26,9 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
+import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
@@ -265,6 +267,7 @@ import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
@@ -293,6 +296,7 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.SpecializeCondition as SpecializeCondition
 import qualified Parun.Types.SpecializeInto as SpecializeInto
@@ -326,6 +330,7 @@ import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Ward as Ward
@@ -385,6 +390,7 @@ expansionOf keyword = case keyword of
   Keyword.Deworded -> mempty
   Keyword.Nimble -> mempty
   Keyword.Thoughtweft -> mempty
+  Keyword.CommanderEnchantment -> mempty
   Keyword.LivingMetal -> mempty
   Keyword.MoreThanMeetsTheEye _ -> mempty
   Keyword.Protection protection ->
@@ -853,6 +859,9 @@ expansionOf keyword = case keyword of
   Keyword.Annihilator n -> mempty {KeywordExpansion.triggered = perInstance [annihilator n]}
   Keyword.LevelUp cost -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp cost]}
   Keyword.Infect -> mempty
+  Keyword.Squirrellink -> mempty
+  Keyword.Proliferatelink -> mempty
+  Keyword.Onionfect -> mempty
   Keyword.BattleCry -> mempty {KeywordExpansion.triggered = perInstance [battleCry]}
   Keyword.LivingWeapon ->
     mempty
@@ -1166,6 +1175,21 @@ expansionOf keyword = case keyword of
       }
   Keyword.Specialize spec -> mempty {KeywordExpansion.onBattlefield = perInstance [specialize spec]}
   Keyword.Augment cost -> mempty {KeywordExpansion.fromHand = [augment cost]}
+  -- The special action is Parun.Engine.Motivate's. Both halves of "can't attack or
+  -- block" ask whether the creature's controller is among those who paid, so
+  -- it stays motivated for a player who loses it and gets it back (Lazier
+  -- Goblin's 2019-11-12 ruling).
+  Keyword.Motivate _ ->
+    let unpaid =
+          AffectedUnless.MkAffectedUnless
+            { AffectedUnless.affected = Affected.Matching Filter.IsSource,
+              AffectedUnless.unless = Just (Condition.Compares (Compares.MkCompares (Quantity.MotivatedBy (PlayerRef.Relative PlayerRelation.You)) Comparison.AtLeast (Quantity.Literal 1))),
+              AffectedUnless.name = Nothing,
+              AffectedUnless.amount = Nothing
+            }
+     in mempty {KeywordExpansion.combatRestrictions = [CombatRestriction.CantAttack unpaid, CombatRestriction.CantBlock unpaid]}
+  -- A price alone, which Parun.Engine.EndEffect reads.
+  Keyword.Ransom _ -> mempty
   Keyword.Craft spec ->
     mempty
       { -- CR 702.167a states an ACTIVATED ability and no triggered one, so
@@ -1233,6 +1257,7 @@ expansionOf keyword = case keyword of
         KeywordExpansion.replacements = const []
       }
   Keyword.Exhaust -> mempty
+  Keyword.Spark -> mempty
   Keyword.Boast -> mempty
   Keyword.PowerUp -> mempty
   Keyword.ClassLevel _ -> mempty
@@ -2084,7 +2109,8 @@ graveyardTokenCopy exceptions cost =
               CreateCopy.exceptions = exceptions,
               CreateCopy.creator = PlayerRef.Relative PlayerRelation.You,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2176,7 +2202,8 @@ encore cost =
               CreateCopy.exceptions = [],
               CreateCopy.creator = PlayerRef.Relative PlayerRelation.You,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
       required =
         Effect.RequireAttack
@@ -2372,6 +2399,8 @@ numberOf keyword = case keyword of
   Keyword.Craft _ -> Nothing
   Keyword.Specialize _ -> Nothing
   Keyword.Augment _ -> Nothing
+  Keyword.Motivate _ -> Nothing
+  Keyword.Ransom _ -> Nothing
   Keyword.WebSlinging _ -> Nothing
   Keyword.Sneak _ -> Nothing
   Keyword.Foretell _ -> Nothing
@@ -2398,6 +2427,7 @@ numberOf keyword = case keyword of
   Keyword.Deworded -> Nothing
   Keyword.Nimble -> Nothing
   Keyword.Thoughtweft -> Nothing
+  Keyword.CommanderEnchantment -> Nothing
   Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Nothing
   Keyword.Reach -> Nothing
@@ -2417,6 +2447,9 @@ numberOf keyword = case keyword of
   Keyword.Fear -> Nothing
   Keyword.Intimidate -> Nothing
   Keyword.Infect -> Nothing
+  Keyword.Squirrellink -> Nothing
+  Keyword.Proliferatelink -> Nothing
+  Keyword.Onionfect -> Nothing
   Keyword.Wither -> Nothing
   Keyword.Exalted -> Nothing
   Keyword.LivingWeapon -> Nothing
@@ -2489,6 +2522,7 @@ numberOf keyword = case keyword of
   Keyword.Storied -> Nothing
   Keyword.Assist -> Nothing
   Keyword.Exhaust -> Nothing
+  Keyword.Spark -> Nothing
   Keyword.Boast -> Nothing
   Keyword.Forecast -> Nothing
   Keyword.PowerUp -> Nothing
@@ -3722,6 +3756,18 @@ plotCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 plotCosts keywords =
   Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Plot cost -> Just cost; _ -> Nothing) keywords))
 
+-- What Parun.Engine.Motivate's special action costs, one entry per distinct
+-- motivate cost the creature has.
+motivateCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
+motivateCosts keywords =
+  Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Motivate cost -> Just cost; _ -> Nothing) keywords))
+
+-- What Parun.Engine.EndEffect charges for an effect whose end is its source's
+-- ransom, likewise.
+ransomCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
+ransomCosts keywords =
+  Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Ransom cost -> Just cost; _ -> Nothing) keywords))
+
 -- CR 702.143a: what a card's own foretell keywords say it may be CAST for.
 -- Never the cost of the special action, which CR 116.2h fixes at {2}.
 --
@@ -4398,6 +4444,7 @@ mintedAttachRestrictionsFor = KeywordExpansion.attachRestrictions . expansionOf
 addsRulesToPrintedAbility :: Keyword.Keyword -> Bool
 addsRulesToPrintedAbility keyword = case keyword of
   Keyword.Exhaust -> True
+  Keyword.Spark -> True
   Keyword.Boast -> True
   Keyword.Forecast -> True
   Keyword.PowerUp -> True
@@ -4417,6 +4464,17 @@ printedRiders keyword = case keyword of
     ]
   Keyword.Exhaust -> [ActivationRestriction.TimesEver 1]
   Keyword.PowerUp -> [ActivationRestriction.TimesEver 1]
+  -- "Activate only one spark ability per turn, and only as a sorcery", counted
+  -- over the activator's permanents, and none once the permanent has lost spark
+  -- or never had it (Blood Poet's 2019-11-12 rulings).
+  Keyword.Spark ->
+    let sparking = ActivationCriteria.MkActivationCriteria {ActivationCriteria.grantedBy = Just (KeywordDesignator.OfKeyword Keyword.Spark), ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
+        activated = Quantity.ActivationsThisTurn ActivationsThisTurn.MkActivationsThisTurn {ActivationsThisTurn.activator = PlayerRef.Relative PlayerRelation.You, ActivationsThisTurn.source = Filter.And [], ActivationsThisTurn.criteria = sparking}
+        bearing = Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And [Filter.IsSource, Filter.HasKeyword Keyword.Spark]) Aggregation.Members)
+     in [ ActivationRestriction.SorcerySpeed,
+          ActivationRestriction.OnlyIf (Condition.Compares (Compares.MkCompares activated Comparison.AtMost (Quantity.Literal 0))),
+          ActivationRestriction.OnlyIf (Condition.Compares (Compares.MkCompares bearing Comparison.AtLeast (Quantity.Literal 1)))
+        ]
   Keyword.ClassLevel level ->
     [ ActivationRestriction.OnlyIf
         ( Condition.Compares
@@ -4533,6 +4591,8 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Compleated -> True
   Keyword.Craft _ -> True
   Keyword.Specialize _ -> True
+  Keyword.Motivate _ -> True
+  Keyword.Ransom _ -> True
   Keyword.Crew _ -> True
   Keyword.CumulativeUpkeep _ -> True
   Keyword.Dash _ -> True
@@ -4553,6 +4613,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Exalted -> True
   Keyword.Exert _ -> True
   Keyword.Exhaust -> True
+  Keyword.Spark -> True
   Keyword.Exploit -> True
   Keyword.Extort -> True
   Keyword.Fabricate _ -> True
@@ -4579,6 +4640,9 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Increment -> True
   Keyword.Indestructible -> True
   Keyword.Infect -> True
+  Keyword.Squirrellink -> True
+  Keyword.Proliferatelink -> True
+  Keyword.Onionfect -> True
   Keyword.Ingest -> True
   Keyword.Intimidate -> True
   Keyword.JobSelect -> True
@@ -4589,6 +4653,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Deworded -> True
   Keyword.Nimble -> True
   Keyword.Thoughtweft -> True
+  Keyword.CommanderEnchantment -> True
   Keyword.LivingMetal -> True
   Keyword.LivingWeapon -> True
   Keyword.Melee -> True
@@ -5007,6 +5072,8 @@ familyOf keyword = case keyword of
   Keyword.Craft _ -> Just KeywordFamily.Craft
   Keyword.Specialize _ -> Just KeywordFamily.Specialize
   Keyword.Augment _ -> Just KeywordFamily.Augment
+  Keyword.Motivate _ -> Just KeywordFamily.Motivate
+  Keyword.Ransom _ -> Just KeywordFamily.Ransom
   Keyword.WebSlinging _ -> Just KeywordFamily.WebSlinging
   Keyword.Sneak _ -> Just KeywordFamily.Sneak
   Keyword.Foretell _ -> Just KeywordFamily.Foretell
@@ -5033,6 +5100,7 @@ familyOf keyword = case keyword of
   Keyword.Deworded -> Nothing
   Keyword.Nimble -> Nothing
   Keyword.Thoughtweft -> Nothing
+  Keyword.CommanderEnchantment -> Nothing
   Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Just KeywordFamily.MoreThanMeetsTheEye
   Keyword.Reach -> Nothing
@@ -5052,6 +5120,9 @@ familyOf keyword = case keyword of
   Keyword.Fear -> Nothing
   Keyword.Intimidate -> Nothing
   Keyword.Infect -> Nothing
+  Keyword.Squirrellink -> Nothing
+  Keyword.Proliferatelink -> Nothing
+  Keyword.Onionfect -> Nothing
   Keyword.Wither -> Nothing
   Keyword.Devour _ -> Just KeywordFamily.Devour
   Keyword.Amplify _ -> Just KeywordFamily.Amplify
@@ -5131,6 +5202,7 @@ familyOf keyword = case keyword of
   Keyword.Storied -> Nothing
   Keyword.Assist -> Nothing
   Keyword.Exhaust -> Nothing
+  Keyword.Spark -> Nothing
   Keyword.Boast -> Nothing
   Keyword.Forecast -> Nothing
   Keyword.PowerUp -> Nothing
@@ -5267,7 +5339,8 @@ myriad =
               CreateCopy.exceptions = [],
               CreateCopy.creator = PlayerRef.Relative PlayerRelation.You,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
       loop =
         Effect.ForEach
@@ -6120,7 +6193,7 @@ provoke =
               (Just (RestrictedCreatures.Named (ObjectRef.InSlot Binding.triggerSource)))
               RequirementArity.EachSubject
           )
-      untap = Effect.Untap (ObjectRef.InSlot provokeTarget)
+      untap = Effect.Untap (Untap.plain (ObjectRef.InSlot provokeTarget))
    in Mint.triggerOf
         (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue))
         Nothing
@@ -6363,7 +6436,8 @@ paidTokenCopies keyword quantity exceptions ordinal =
               CreateCopy.exceptions = exceptions,
               CreateCopy.creator = PlayerRef.Relative PlayerRelation.You,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
    in Mint.triggerIf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
@@ -6507,7 +6581,7 @@ backup (Backup.MkBackup n kind above) =
         Effect.ModifyTarget
           ModifyTarget.MkModifyTarget
             { ModifyTarget.duration = Duration.UntilEndOfTurn,
-              ModifyTarget.modification = Modification.GainAbilitiesOfSource above,
+              ModifyTarget.modification = Modification.GainAbilitiesOfSource (SourceAbilities.Below above),
               ModifyTarget.ref = ObjectRef.InSlot backupTarget,
               ModifyTarget.each = Nothing
             }
@@ -6618,6 +6692,10 @@ rebelToken = creatureToken (Text.pack "Rebel Token") [Subtype.Listed ListedSubty
 heroToken :: Card.Card
 heroToken = creatureToken (Text.pack "Hero Token") [Subtype.Listed ListedSubtype.Hero] Set.empty 1 1
 
+-- | Squirrellink's token, by Earl of Squirrel's reminder text: 1/1 green Squirrel creature.
+squirrelToken :: Card.Card
+squirrelToken = creatureToken (Text.pack "Squirrel Token") [Subtype.Listed ListedSubtype.Squirrel] (Set.singleton Color.Green) 1 1
+
 -- A vanilla creature token: CR 111.3's characteristics and nothing else, for the
 -- rules whose token has no ability of its own.
 creatureToken :: Text.Text -> [Subtype.Subtype] -> Set.Set Color.Color -> Integer -> Integer -> Card.Card
@@ -6699,6 +6777,7 @@ tokenCard name typeLine colors stats abilities =
   Card.MkCard
     { Card.layout = Layout.Normal,
       Card.synthetic = False,
+      Card.unCard = False,
       Card.faces =
         NonEmpty.singleton
           Face.MkFace
@@ -6994,7 +7073,7 @@ miracle cost =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7320,7 +7399,7 @@ cascade =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match)),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer =
@@ -7396,7 +7475,7 @@ ripple n =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source))),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer =
@@ -7493,7 +7572,7 @@ suspendLastCounter keyword =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just keyword, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7511,9 +7590,9 @@ suspendLastCounter keyword =
         { TriggeredAbility.functionsFrom = Set.singleton Zone.Exile
         }
 
--- CR 702.62a's "if it's exiled": a count of the exile zone kept by
--- Filter.IsSource. PlayerRef.Relative AnyPlayer because exile is shared and has
--- no per-player copy to name (Parun.Types.InZone).
+-- CR 702.62a's "if it's exiled", asked of the object itself: a count of the
+-- exile zone is of cards alone (CR 108.2b), and a copy can have suspend too
+-- (split-into-three-parts-suspends-a-permanent-and-two-copies).
 --
 -- Dropping it would change no outcome in this pool: CR 400.7 mints a fresh id
 -- as the card leaves exile, so Parun.Engine.Resolve.Effect.offerCast finds no
@@ -7526,7 +7605,7 @@ stillExiled :: Condition.Condition
 stillExiled =
   Condition.Compares
     ( Compares.MkCompares
-        (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) Filter.IsSource Aggregation.Members))
+        (Quantity.Count (Count.MkCount (Scope.OverBound BoundReading.AsBound Binding.triggerSource) (Filter.And [Filter.IsSource, Filter.IsInZone Zone.Exile]) Aggregation.Members))
         Comparison.AtLeast
         (Quantity.Literal 1)
     )
@@ -7555,7 +7634,7 @@ reboundUpkeep =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot reboundSlot),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just Keyword.Rebound, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7597,7 +7676,7 @@ cipherTrigger card =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.EachCardEncodedOnSource (Just (Filter.IsObject card))),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7687,7 +7766,7 @@ paradigmCopy =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot paradigmSlot),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7724,7 +7803,7 @@ madnessCast payload =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               -- Rule 702.35a's "ITS OWNER may cast it": a card in exile has no
               -- controller (CR 108.4), so CR 108.4a makes the owner this
               -- trigger's controller and the two seats coincide.

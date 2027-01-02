@@ -61,6 +61,7 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.Binding as Binding.Type
@@ -1585,10 +1586,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               -- game stands in it though they are scanned in the upkeep (CR
               -- 502.4; data/scenarios's the-ninth-doctor pair).
               holdsThen = maybe True (Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) bearerContext atEvent bearer) (BecomesTapState.while watched)
-              -- The event's tapper against CR 109.5's `you`.
-              -- Parun.Codec.BecomesTapState admits a tapper only beside a tap
-              -- paying no cost, so the other arms never read it.
-              tappedBy pid = maybe True (\relation -> PlayerRelation.holds (Game.teams gs) relation you pid) (BecomesTapState.tapper watched)
+              -- The event's tapper or untapper against CR 109.5's `you`.
+              -- Parun.Codec.BecomesTapState refuses one beside a paying
+              -- keyword, so TappedToPay's arm never reads it.
+              turnedBy pid = maybe True (\relation -> PlayerRelation.holds (Game.teams gs) relation you pid) (BecomesTapState.tapper watched)
               -- The event's cause, not the creature's status: one declared
               -- earlier and tapped later by an effect still fires it (Verity
               -- Circle's ruling). Asked again on resolution (CR 603.4), the
@@ -1599,9 +1600,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 -- for that keyword. One paying none reads only BecameTapped,
                 -- which the same tap also wrote, so a TappedToPay naming no
                 -- keyword matches nothing here.
-                GameEvent.BecameTapped tapped -> BecomesTapState.status watched == TapState.Tapped && Maybe.isNothing (BecomesTapState.paying watched) && tappedBy (BecameTapped.tapper tapped) && causedBy (BecameTapped.cause tapped) && watches (BecameTapped.permanent tapped)
+                GameEvent.BecameTapped tapped -> BecomesTapState.status watched == TapState.Tapped && Maybe.isNothing (BecomesTapState.paying watched) && turnedBy (BecameTapped.tapper tapped) && causedBy (BecameTapped.cause tapped) && watches (BecameTapped.permanent tapped)
                 GameEvent.TappedToPay paid -> BecomesTapState.status watched == TapState.Tapped && Maybe.isJust (TappedToPay.keyword paid) && BecomesTapState.paying watched == TappedToPay.keyword paid && watches (TappedToPay.permanent paid)
-                GameEvent.BecameUntapped untapped -> BecomesTapState.status watched == TapState.Untapped && watches untapped
+                GameEvent.BecameUntapped untapped -> BecomesTapState.status watched == TapState.Untapped && turnedBy (BecameUntapped.untapper untapped) && watches (BecameUntapped.permanent untapped)
                 -- CR 106.12a: a mana activation writes BecameTapped too, so
                 -- matching this one here would fire twice off one tap.
                 GameEvent.TappedForMana _ -> False
@@ -2435,7 +2436,7 @@ damageCausing :: [LoggedEvent.LoggedEvent] -> GameEvent.GameEvent -> [GameEvent.
 damageCausing groupEvents event = case event of
   GameEvent.LifeLost change | LifeChange.cause change == Just LifeLossCause.ByDamage -> do
     dealt@(GameEvent.DamageDealt ev) <- fmap LoggedEvent.event groupEvents
-    Monad.guard (Recipient.playerOf (DamageEvent.target ev) == Just (LifeChange.player change) && not (DamageEvent.dealtByInfect ev))
+    Monad.guard (Recipient.playerOf (DamageEvent.target ev) == Just (LifeChange.player change) && Count.costsLife ev)
     pure dealt
   _ -> []
 

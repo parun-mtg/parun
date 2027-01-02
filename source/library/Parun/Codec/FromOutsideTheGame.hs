@@ -15,10 +15,10 @@ import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 
 -- | A bare object keyed by the record's field names.
 
--- Every key is required but `differentIn` and `pick`: each is a clause of the
+-- Every key down to `reveal` is required: each is a clause of the
 -- printed sentence that every producer STATES, so a default would let a card
--- file that omitted one print a sentence its card does not. For those two the
--- absent key is the sentence that does not print the clause.
+-- file that omitted one print a sentence its card does not. For the
+-- rest the absent key is the sentence that does not print the clause.
 codec :: Codec.Codec FromOutsideTheGame.FromOutsideTheGame
 codec =
   Fields.object $
@@ -30,3 +30,5 @@ codec =
       <*> Fields.required "reveal" Common.boolean FromOutsideTheGame.reveal
       <*> Fields.defaulted "differentIn" Set.empty (Common.set DifferentIn.codec) FromOutsideTheGame.differentIn
       <*> Fields.defaulted "pick" Nothing (Common.maybe OutsidePick.codec) FromOutsideTheGame.pick
+      <*> Fields.optional "sample" Common.natural FromOutsideTheGame.sample
+      <*> Fields.defaulted "exiledFaceDown" False Common.boolean FromOutsideTheGame.exiledFaceDown

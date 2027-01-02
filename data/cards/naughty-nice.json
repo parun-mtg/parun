@@ -157,5 +157,6 @@
   ],
   "layout": {
     "type": "Split"
-  }
+  },
+  "unCard": true
 }

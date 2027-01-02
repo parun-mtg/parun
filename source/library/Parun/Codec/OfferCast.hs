@@ -8,6 +8,7 @@ import qualified Parun.Codec.CastObligation as CastObligation
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.CastRepetition as CastRepetition
 import qualified Parun.Codec.ObjectRef as ObjectRef
+import qualified Parun.Codec.OutsideOffer as OutsideOffer
 import qualified Parun.Codec.PermissionVerb as PermissionVerb
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.SlotName as SlotName
@@ -32,7 +33,7 @@ codec =
   Fields.objectWith verbIsPrinted $
     OfferCast.MkOfferCast
       <$> Fields.optional "ref" ObjectRef.codec OfferCast.ref
-      <*> Fields.defaulted "outsideTheGame" False Common.boolean OfferCast.outsideTheGame
+      <*> Fields.optional "outsideTheGame" OutsideOffer.codec OfferCast.outsideTheGame
       <*> Fields.defaulted "caster" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec OfferCast.caster
       <*> Fields.defaulted "optionality" CastObligation.Type.Optional CastObligation.codec OfferCast.optionality
       <*> Fields.defaulted "verb" PermissionVerb.Type.Cast PermissionVerb.codec OfferCast.verb
@@ -46,5 +47,5 @@ verbIsPrinted :: OfferCast.OfferCast -> Either Text.Text OfferCast.OfferCast
 verbIsPrinted offer
   | OfferCast.verb offer == PermissionVerb.Type.CastAsAdventure = Left (Text.pack "OfferCast: casting as an Adventure is unprinted and not supported")
   | OfferCast.verb offer == PermissionVerb.Type.PlayLand = Left (Text.pack "OfferCast: an offer to play a land alone is unprinted and not supported")
-  | Maybe.isNothing (OfferCast.ref offer) && not (OfferCast.outsideTheGame offer) = Left (Text.pack "OfferCast: an offer needs a ref or outsideTheGame")
+  | Maybe.isNothing (OfferCast.ref offer) && Maybe.isNothing (OfferCast.outsideTheGame offer) = Left (Text.pack "OfferCast: an offer needs a ref or outsideTheGame")
   | otherwise = Right offer

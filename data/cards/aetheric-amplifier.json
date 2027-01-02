@@ -158,6 +158,32 @@
                                   }
                                 }
                               }
+                            },
+                            {
+                              "kind": "Merch",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Merch",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "kind": "Spark",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Spark",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
                             }
                           ],
                           "kind": "Energy",

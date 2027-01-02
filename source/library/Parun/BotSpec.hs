@@ -141,6 +141,7 @@ import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SeatSide as SeatSide
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerKind as StickerKind
@@ -599,7 +600,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- CR 615.7: a shield with 3 left over hits of 2 and 3 spends all 3, each
   -- hit taking at most its own damage.
   Spec.it s "allocates a shield every way that spends it" $ do
-    let hit n = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
+    let hit n = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False
     Spec.assertEqWith s "shares" (drawn (Prompt.AllocateDamage decider S.alice oid [hit 2, hit 3] 3)) (Set.fromList [[0, 3], [1, 2], [2, 1]])
 
   -- Each candidate the caller found legal, CR 118.13's payable routes included.
@@ -610,7 +611,7 @@ spec s registry = Spec.describe s "Bot" $ do
         names = fmap (CardName.MkCardName . Text.pack) ("Fire" :| ["Ice"])
         kinds = CounterKind.PlusOnePlusOne :| [CounterKind.Shield]
         stickers = StickerRef.MkStickerRef S.alice 0 StickerKind.Art 0 :| [StickerRef.MkStickerRef S.alice 1 StickerKind.Art 2]
-        grant = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.HasCardType CardType.Creature) PermissionLimit.Unlimited PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False
+        grant = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.HasCardType CardType.Creature) PermissionLimit.Unlimited PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing
         permissions = Just (ObjectId.MkObjectId 8, grant) :| [Nothing]
         every :: (Ord r) => NonEmpty.NonEmpty r -> Set.Set r
         every = Set.fromList . NonEmpty.toList
@@ -661,7 +662,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- entries included.
   Spec.it s "picks any index into the offer" $ do
     let gained who = GameEvent.LifeGained (LifeChange.MkLifeChange who 4 True Nothing Nothing)
-        shape power = EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
+        shape power = EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness power 3), EntryOption.keywords = Set.empty, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
         entry source = ReplacementEntry.MkReplacementEntry (ObjectId.MkObjectId source) (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Assemble (Filter.And []) (InstructionRewrite.Scaled (Scaling.Multiply 2)))) Nothing
     Spec.assertEqWith s "occurrences" (drawn (Prompt.ChooseDelayedTriggerEvent decider S.alice oid (gained S.alice :| [gained S.bob]))) (Set.fromList [0, 1])
     Spec.assertEqWith s "stored effects" (drawn (Prompt.ChooseTurnEffect decider S.alice oid (StatedEffect.of_ oid :| [StatedEffect.of_ oid]))) (Set.fromList [0, 1])

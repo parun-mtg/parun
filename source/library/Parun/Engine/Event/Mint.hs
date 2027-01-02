@@ -11,6 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
@@ -22,6 +23,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.ExileLooker as ExileLooker
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
@@ -39,6 +41,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -97,6 +100,29 @@ mintOutside pid printingId gs =
           }
       )
 
+-- CR 707.2 / 101.1: a copy created in exile, owned by its creator (CR 112.2a)
+-- and standing there while it has suspend (Prepare.copyStands;
+-- docs/decisions/what-tokens-created-in-exile-are.md).
+--
+-- On its front face, whichever the original showed (CR 712.6a). Values that are
+-- the card's own are left to the card, whose every face may then be cast (CR
+-- 712.8b; split-into-three-parts-casts-a-copy-as-its-back-face); only others
+-- are stamped.
+--
+-- No zone-change event, and none of a token's creation: see the decision.
+mintExiledCopy :: PlayerId.PlayerId -> Card.Type.Card -> TokenCopy.TokenCopy -> Game.Type.Game ObjectId.ObjectId
+mintExiledCopy pid card copied = do
+  printingId <- State.state (Game.intern (Printing.ofCard card))
+  gs <- State.get
+  let (front, back) = case (TokenCopy.face copied, TokenCopy.turned copied) of
+        (Just _, Just turned) -> (turned, Just (TokenCopy.values copied))
+        (_, turned) -> (TokenCopy.values copied, turned)
+      stamped
+        | front == outsideSnapshot pid printingId gs = Map.empty
+        | otherwise = Binding.setTurnedCopy back (Binding.setOwnCopy front Map.empty)
+      copy ts = (Object.new pid (Source.OfCardCopy printingId) Zone.Exile ts) {Object.bindings = stamped, Object.exiledCopy = Just ExiledCopy.Suspended}
+  placeObject pid copy Zone.Exile LibraryPosition.defaultValue
+
 -- CR 707.2: the copiable values of this printing, read off a counterfactual
 -- board that is thrown away with the read.
 outsideSnapshot :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
@@ -138,12 +164,16 @@ conjure pid card copied dest position concealed = do
       printingId <- State.state (Game.intern (Printing.ofCard card))
       oid <- State.state (mintCard pid Nothing printingId dest position TapState.Untapped)
       Foldable.for_ copied (markDuplicate oid)
-      Foldable.for_ concealed $ \lookers ->
-        State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True, Object.exileLookers = Set.map ExileLooker.ThePlayer lookers}) oid (GameState.objects g)})
+      Foldable.for_ concealed $ \lookers -> State.modify' (conceal lookers oid)
       -- Toralf's Disciple's ruling (2024-11-08): a conjured card is "put" into
       -- its zone.
       Record.recordPlaced True dest [oid]
       pure (Just oid)
+
+-- CR 406.3: a card minted into exile lies face down there, for these players
+-- alone to look at.
+conceal :: Set.Set PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+conceal lookers oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True, Object.exileLookers = Set.map ExileLooker.ThePlayer lookers}) oid (GameState.objects gs)}
 
 -- Write a duplicate's CR 707.2 snapshot onto an object already minted. Between
 -- the mint and the entry for the battlefield road, so CR 616.1's loop and CR
