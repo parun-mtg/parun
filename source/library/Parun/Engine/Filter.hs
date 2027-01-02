@@ -128,6 +128,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PrintedFact as PrintedFact
 import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingMark as PrintingMark
@@ -136,6 +137,7 @@ import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.SeatSide as SeatSide
@@ -1579,7 +1581,7 @@ data Context = MkContext
     -- CR 205.2a: the card type the SOURCE chose as it entered (CR 614.1c), for
     -- HasChosenCardType. Filled where sourceChosenColors is.
     sourceChosenCardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
-    -- CR 607.2d: the watermark, set and artist the SOURCE chose, for
+    -- CR 607.2d: the printed qualities the SOURCE chose, for
     -- HasChosenPrinted. Filled where sourceChosenColors is.
     sourceChosenPrinted :: Map.Map PrintedQuality.PrintedQuality Text.Text,
     -- CR 607.2d: the numbers the SOURCE chose, in order, for Quantity.ChosenNumber
@@ -4478,6 +4480,10 @@ changedOr quality own view = maybe (own view) Set.singleton (Map.lookup quality 
 identityOf :: View -> Maybe PrintingIdentity.PrintingIdentity
 identityOf view = printing view >>= Printing.identity
 
+-- What the table says of the candidate's printing, if it is one.
+factsOf :: View -> Maybe PrintingFacts.PrintingFacts
+factsOf view = printing view >>= Printing.facts
+
 -- The year the candidate's printing was released, if it is one.
 releaseYear :: View -> Maybe Natural.Natural
 releaseYear view = printing view >>= Printing.facts >>= PrintingFacts.year
@@ -4488,6 +4494,8 @@ printedValues quality = case quality of
   PrintedQuality.Watermark -> watermarks
   PrintedQuality.Set -> expansionSymbols
   PrintedQuality.Artist -> artists
+  PrintedQuality.Border -> foldMap (Set.singleton . PrintingBorder.word . PrintingFacts.border) . factsOf
+  PrintedQuality.Rarity -> foldMap (Set.singleton . Rarity.word . PrintingFacts.rarity) . factsOf
 
 -- CR 508.1b: the player or planeswalker the candidate is attacking, at most one,
 -- and never a battle.

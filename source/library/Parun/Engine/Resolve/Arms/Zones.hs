@@ -1860,7 +1860,7 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
           Event.reveal RevealCause.Ordinary owner oid
           asked <- Common.askedChooser resolution guesser
           Foldable.for_ asked $ \pid -> do
-            answer <- Event.askPrinted PrintedQuality.Artist [] pid (Resolution.source resolution)
+            answer <- Event.askPrinted PrintedQuality.Artist Nothing [] pid (Resolution.source resolution)
             Foldable.for_ answer $ \(word, artist) -> do
               State.modify' (guessed (Just pid))
               Event.announce pid (Resolution.source resolution) [AnnouncedChoice.MkWord word]

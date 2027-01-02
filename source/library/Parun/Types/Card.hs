@@ -25,7 +25,7 @@ data Card = MkCard
     --
     -- (docs/decisions/which-cards-are-un-cards.md, script/ingest/un-cards.jq)
     unCard :: Bool,
-    -- | What tells this card from another of its name or file slug, in its key's brackets; the rules never read this.
+    -- | What tells this card from another of its name or file slug, in its key's brackets, an un-set's by the letter of its collector number; the rules never read this.
     variant :: Maybe Text.Text
   }
   deriving (Eq, Ord, Show)

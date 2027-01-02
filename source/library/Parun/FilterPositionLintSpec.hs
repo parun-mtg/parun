@@ -1857,7 +1857,7 @@ writesColors quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
-  ChosenQuality.Printed _ _ -> False
+  ChosenQuality.Printed {} -> False
   ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
@@ -1873,7 +1873,7 @@ writesSubtype quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
-  ChosenQuality.Printed _ _ -> False
+  ChosenQuality.Printed {} -> False
   ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
@@ -1889,7 +1889,7 @@ writesCardType quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
-  ChosenQuality.Printed _ _ -> False
+  ChosenQuality.Printed {} -> False
   ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers NameHasChosenLetter,
@@ -1906,7 +1906,7 @@ writesLetter quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
-  ChosenQuality.Printed _ _ -> False
+  ChosenQuality.Printed {} -> False
   ChosenQuality.RandomCard _ -> False
 
 -- CR 607.2d's chosen letter in the source-framed positions, where
@@ -1933,9 +1933,9 @@ writesPrinted quality = case quality of
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
   ChosenQuality.RandomCard _ -> False
-  ChosenQuality.Printed _ _ -> True
+  ChosenQuality.Printed {} -> True
 
--- CR 607.2d's chosen watermark, set or artist in the source-framed positions, where
+-- CR 607.2d's chosen printed quality in the source-framed positions, where
 -- Filter.Context.sourceChosenPrinted is filled, and a granted bare protection
 -- quality (grantedChosen, Fascist Art Director).
 hasChosenPrintedCounts :: CardSpec.Surveyed -> (Int, Int)
@@ -1945,11 +1945,11 @@ hasChosenPrintedCounts card =
    in (framed + granted, elsewhere - granted)
 
 -- grantedChosen's printed-quality atom: a bare protection quality, of the chosen
--- artist or watermark (Parun.Engine.Keyword.printedFact).
+-- artist.
 barePrinted :: Keyword.Keyword -> Bool
 barePrinted k = case k of
   Keyword.Protection protection -> case Protection.quality protection of
-    Filter.Type.HasChosenPrinted quality -> quality /= PrintedQuality.Set
+    Filter.Type.HasChosenPrinted quality -> quality == PrintedQuality.Artist
     _ -> False
   _ -> False
 
@@ -7595,7 +7595,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
-        (Filter.Type.HasChosenPrinted PrintedQuality.Watermark, ChosenQuality.Printed PrintedQuality.Watermark [], hasChosenPrintedCounts, hasChosenPrintedTag),
+        (Filter.Type.HasChosenPrinted PrintedQuality.Watermark, ChosenQuality.Printed PrintedQuality.Watermark Nothing [], hasChosenPrintedCounts, hasChosenPrintedTag),
         (Filter.Type.NameHasChosenLetter LetterPlace.AtStart, ChosenQuality.Letter ChoiceOrdinal.First Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do

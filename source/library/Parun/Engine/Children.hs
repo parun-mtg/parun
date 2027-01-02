@@ -3254,7 +3254,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
   ChosenQuality.Keyword holders -> ChosenQuality.Keyword <$> onCards holders
-  ChosenQuality.Printed _ _ -> pure quality
+  ChosenQuality.Printed {} -> pure quality
   ChosenQuality.RandomCard cards -> ChosenQuality.RandomCard <$> onCards cards
 
 -- | One option an entering permanent may be (CR 208.2b).

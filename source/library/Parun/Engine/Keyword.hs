@@ -4428,7 +4428,7 @@ grantedBy granter chosen colorless subtype cardType number printed chosenPlayer 
 -- several; colorless, where `colorless` says so, is no colour at all (CR
 -- 105.2c); hexproof's likewise (CR 702.11d). Filter.HasChosenSubtype, bare or a
 -- conjunct, is a landwalk's (CR 702.14a) or a protection's. Bare too are
--- Filter.HasChosenCardType, Filter.HasChosenPrinted and the parity of the chosen
+-- Filter.HasChosenCardType, the chosen artist and the parity of the chosen
 -- number. A comparison
 -- against Operand.ChosenNumber may be under Not, And or Or (Haktos the
 -- Unscarred's ruling, 2020-01-24). CR 702.16k's Filter.OfChosenPlayer names the
@@ -4436,9 +4436,10 @@ grantedBy granter chosen colorless subtype cardType number printed chosenPlayer 
 -- scenario
 -- concerted-effort-shares-true-name-nemesis-s-protection-from-the-chosen-player).
 --
--- Unprinted: a granted Filter.HasChosenSubtype CandidateOwner is left as it
--- stands. Parun.FilterPositionLintSpec's "CR 607.2d no card asks" lint keeps it
--- out of card data.
+-- Unprinted: a granted Filter.HasChosenSubtype CandidateOwner, or a
+-- Filter.HasChosenPrinted of anything but an artist, is left as it stands.
+-- Parun.FilterPositionLintSpec's "CR 607.2d no card asks" lint keeps it out of
+-- card data.
 --
 -- grantedBy's first half, and part of Parun.Engine.Projection.freezeQuantities'
 -- answer for a resolution's grant, whose source has left the stack by
@@ -4492,10 +4493,10 @@ withChoices chosen colorless subtype cardType number printed chosenPlayer keywor
                 protection
                   { Protection.quality = maybe (Filter.Or []) Filter.HasCardType (ChoiceOrdinal.chosenAt ordinal =<< cardType)
                   }
-          | Filter.HasChosenPrinted quality <- Protection.quality protection ->
+          | Filter.HasChosenPrinted PrintedQuality.Artist <- Protection.quality protection ->
               Keyword.Protection
                 protection
-                  { Protection.quality = maybe (Filter.Or []) (Filter.Printed . printedFact quality) (Map.lookup quality printed)
+                  { Protection.quality = maybe (Filter.Or []) (Filter.Printed . PrintedFact.ByArtist) (Map.lookup PrintedQuality.Artist printed)
                   }
           | readsChosenSubtype (Protection.quality protection) ->
               Keyword.Protection
@@ -4515,17 +4516,6 @@ withChoices chosen colorless subtype cardType number printed chosenPlayer keywor
         Keyword.Hexproof (Just (Filter.HasChosenColor Nothing)) -> Keyword.Hexproof (Just baked)
         Keyword.Landwalk criterion -> Keyword.Landwalk (subtypeWritten criterion)
         _ -> keyword
-
--- What a printing with this value of the quality answers.
---
--- Unprinted: protection from a chosen set, which would miss an expansion symbol
--- an effect gave a source. Parun.FilterPositionLintSpec's "CR 607.2d no card
--- asks" lint keeps it out of card data.
-printedFact :: PrintedQuality.PrintedQuality -> Text.Text -> PrintedFact.PrintedFact
-printedFact quality value = case quality of
-  PrintedQuality.Watermark -> PrintedFact.Watermarked (Just value)
-  PrintedQuality.Set -> PrintedFact.InSet value
-  PrintedQuality.Artist -> PrintedFact.ByArtist value
 
 -- CR 702.16k / 608.2h: a bare Filter.OfChosenPlayer as the player chosen, and
 -- the empty Or, protection from nothing, where none was.

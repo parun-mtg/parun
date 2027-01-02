@@ -197,14 +197,23 @@ pooled cards every =
 
 -- | The card with each face's Oracle text set from 'texts', where it has one;
 -- Left where 'exactText' finds two. A variant (Card.variant) keeps the text it
--- has: the reduction's is the other card's of its name.
+-- has: the reduction's one is the other card's of its name. Where it has
+-- several, they are the variants' (Ineffable Blessing), so Left where none is the
+-- face's.
 stamp :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Card.Card -> Either Text.Text Card.Card
 stamp (exact, byFace) card =
   let stampFace face = do
         let name = CardName.unwrap (Face.name face)
         own <- exactText exact (EngineCard.cardKey card, name)
         pure (maybe face (\text -> face {Face.oracleText = Just text}) (Foldable.asum [own, Map.lookup name byFace]))
-   in if Maybe.isJust (Card.variant card) then Right card else fmap (\faces -> card {Card.faces = faces}) (traverse stampFace (Card.faces card))
+      -- 'texts' keys a card by its name alone.
+      plain = EngineCard.cardKey card {Card.variant = Nothing}
+      matched face =
+        let name = CardName.unwrap (Face.name face)
+            known = Map.findWithDefault Set.empty (plain, name) exact
+         in Monad.when (Set.size known > 1 && Set.disjoint known (foldMap Set.singleton (Face.oracleText face))) $
+              Left (Text.pack "texts: none is the text of " <> EngineCard.cardKey card)
+   in if Maybe.isJust (Card.variant card) then card <$ traverse matched (Card.faces card) else fmap (\faces -> card {Card.faces = faces}) (traverse stampFace (Card.faces card))
 
 -- | A line of normalised Oracle text as the keyword it names: a bare one, or
 -- one whose payload is a number, a mana cost (CR 107.4) or both, read by

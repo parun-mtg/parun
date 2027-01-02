@@ -72,16 +72,17 @@ codec keywordCodec =
           (,)
             <$> Fields.defaulted "ordinal" ChoiceOrdinal.First ChoiceOrdinal.codec fst
             <*> Fields.defaulted "among" Nothing (Common.maybe Common.text) snd
+      printed =
+        Fields.object $
+          (,,)
+            <$> Fields.required "quality" PrintedQuality.codec (\(q, _, _) -> q)
+            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty Common.text)) (\(_, a, _) -> a)
+            <*> Fields.defaulted "except" [] (Common.list Common.text) (\(_, _, e) -> e)
       exiledCard =
         Fields.object $
           (,)
             <$> Fields.required "pile" ExiledPile.codec fst
             <*> Fields.required "filter" (Filter.codec keywordCodec) snd
-      printed =
-        Fields.object $
-          (,)
-            <$> Fields.required "quality" PrintedQuality.codec fst
-            <*> Fields.defaulted "except" [] (Common.list Common.text) snd
    in Arm.tagged
         tagOf
         [ Arm.payload "Colors" colors (\(range, colorless, among, selection) -> ChosenQuality.Colors range colorless among selection) (\x -> case x of ChosenQuality.Colors range colorless among selection -> Just (range, colorless, among, selection); _ -> Nothing),
@@ -94,7 +95,7 @@ codec keywordCodec =
           Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing),
           Arm.payload "CardName" (Filter.codec keywordCodec) ChosenQuality.CardName (\x -> case x of ChosenQuality.CardName y -> Just y; _ -> Nothing),
           Arm.payload "Keyword" (Filter.codec keywordCodec) ChosenQuality.Keyword (\x -> case x of ChosenQuality.Keyword y -> Just y; _ -> Nothing),
-          Arm.payload "Printed" printed (uncurry ChosenQuality.Printed) (\x -> case x of ChosenQuality.Printed y except -> Just (y, except); _ -> Nothing),
+          Arm.payload "Printed" printed (\(quality, among, except) -> ChosenQuality.Printed quality among except) (\x -> case x of ChosenQuality.Printed quality among except -> Just (quality, among, except); _ -> Nothing),
           Arm.payload "RandomCard" (Filter.codec keywordCodec) ChosenQuality.RandomCard (\x -> case x of ChosenQuality.RandomCard y -> Just y; _ -> Nothing)
         ]
 

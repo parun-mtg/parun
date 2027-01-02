@@ -357,17 +357,18 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     found <- maybe (pure Nothing) (admittedReferenceCard cards Nothing) drawn
     Foldable.for_ found $ \printingId -> State.modify' (Game.recordChoice Chosen.Card acquisition (const (Just printingId)) oid)
     pure (fmap AnnouncedChoice.MkName (Maybe.maybeToList (drawn <* found)))
-  ChosenQuality.Printed printed except -> do
-    picked <- askPrinted printed except chooser oid
+  ChosenQuality.Printed printed among except -> do
+    picked <- askPrinted printed among except chooser oid
     Foldable.for_ picked $ \(_, value) -> State.modify' (Game.recordChoice Chosen.Printed acquisition (Just . Map.insert printed value . Maybe.fromMaybe Map.empty) oid)
     pure (fmap (AnnouncedChoice.MkWord . fst) (Maybe.maybeToList picked))
 
--- | A watermark, set or artist the printing table has, less those in `except`,
--- as `chooser` named it for `oid` and as a printing has it.
-askPrinted :: PrintedQuality.PrintedQuality -> [Text.Text] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Text.Text, Text.Text))
-askPrinted printed except chooser oid = do
-  known <- Game.ask (Prompt.ReferencePrinted printed)
-  picked <- Game.chooseAmong (\decider who -> Prompt.ChooseWord decider who oid) chooser (Map.keys (Map.withoutKeys known (Set.fromList except)))
+-- | A value of a printing's quality, one of those in `among` if given and none
+-- of those in `except`, as `chooser` named it for `oid` and as a printing has it.
+askPrinted :: PrintedQuality.PrintedQuality -> Maybe (NonEmpty.NonEmpty Text.Text) -> [Text.Text] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Text.Text, Text.Text))
+askPrinted printed among except chooser oid = do
+  every <- Game.ask (Prompt.ReferencePrinted printed)
+  let known = Map.withoutKeys (maybe every (Map.restrictKeys every . Set.fromList . NonEmpty.toList) among) (Set.fromList except)
+  picked <- Game.chooseAmong (\decider who -> Prompt.ChooseWord decider who oid) chooser (Map.keys known)
   pure (picked >>= \word -> fmap ((,) word) (Map.lookup word known))
 
 -- | CR 108.1: the reference card of this name, interned, provided the filter
@@ -426,7 +427,7 @@ secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.ExiledCard {} -> []
   ChosenQuality.CardName _ -> []
   ChosenQuality.Keyword _ -> []
-  ChosenQuality.Printed _ _ -> []
+  ChosenQuality.Printed {} -> []
   ChosenQuality.RandomCard _ -> []
 
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
@@ -558,5 +559,5 @@ restoreQuality quality acquisition oid before = case quality of
      in Game.markChosenExile mine (Set.lookupMin marked) gs
   ChosenQuality.CardName _ -> Game.restoreChoice Chosen.Names acquisition oid before
   ChosenQuality.Keyword _ -> Game.restoreChoice Chosen.Keyword acquisition oid before
-  ChosenQuality.Printed _ _ -> Game.restoreChoice Chosen.Printed acquisition oid before
+  ChosenQuality.Printed {} -> Game.restoreChoice Chosen.Printed acquisition oid before
   ChosenQuality.RandomCard _ -> Game.restoreChoice Chosen.Card acquisition oid before

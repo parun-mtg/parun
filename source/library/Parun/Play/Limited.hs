@@ -90,7 +90,7 @@ printed registry written identity =
       at = fmap (\(PrintingIdentity.MkPrintingIdentity set number) -> (set, number)) identity
       printing = DeckList.printingOf registry 0 name at
       found card = either (const Nothing) Just (card >>= printing)
-   in fmap found <$> DeckList.resolve registry 0 name
+   in fmap found <$> DeckList.resolveAt registry 0 name at
 
 -- | A printing's rarity (Registry.rarityAt), special for one the registry has
 -- none of.

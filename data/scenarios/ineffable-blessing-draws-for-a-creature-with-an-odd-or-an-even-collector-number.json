@@ -1,0 +1,463 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "c1-0"
+          },
+          {
+            "card": "Forest",
+            "label": "c1-1"
+          },
+          {
+            "card": "Plains",
+            "label": "c2-0"
+          },
+          {
+            "card": "Plains",
+            "label": "c3-0"
+          },
+          {
+            "card": "Plains",
+            "label": "c3-1"
+          },
+          {
+            "card": "Forest",
+            "label": "c4-0"
+          },
+          {
+            "card": "Forest",
+            "label": "c4-1"
+          },
+          {
+            "card": "Plains",
+            "label": "c5-0"
+          },
+          {
+            "card": "Plains",
+            "label": "c5-1"
+          },
+          {
+            "card": "Forest",
+            "label": "c6-0"
+          },
+          {
+            "card": "Forest",
+            "label": "c6-1"
+          },
+          {
+            "card": "Forest",
+            "label": "c7-0"
+          },
+          {
+            "card": "Forest",
+            "label": "c7-1"
+          },
+          {
+            "card": "Plains",
+            "label": "c8-0"
+          },
+          {
+            "card": "Plains",
+            "label": "c8-1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Ineffable Blessing (e)",
+            "label": "c1"
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "c2",
+            "printing": {
+              "number": "39",
+              "set": "2ED"
+            }
+          },
+          {
+            "card": "Amateur Auteur",
+            "label": "c3",
+            "printing": {
+              "number": "3a",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "c4",
+            "printing": {
+              "number": "200",
+              "set": "2ED"
+            }
+          },
+          {
+            "card": "Raise the Alarm",
+            "label": "c5"
+          },
+          {
+            "card": "Ineffable Blessing (e)",
+            "label": "c6"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "c7",
+            "printing": {
+              "number": "200",
+              "set": "2ED"
+            }
+          },
+          {
+            "card": "Raise the Alarm",
+            "label": "c8"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 607.2d whole card: Ineffable Blessing draws as a creature whose collector number is of the parity chosen as it entered enters",
+  "note": "The Lions are number 39, the Auteur 3a and the Bears 200. A token has no number, so neither choice draws for one.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$c1-0",
+            "$c1-1",
+            null
+          ],
+          "object": "$c1"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseParity",
+          "with": "Odd"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$c2-0",
+            null
+          ],
+          "object": "$c2"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plains",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$c3-0",
+            "$c3-1",
+            null
+          ],
+          "object": "$c3"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plains",
+          "count": 2,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$c4-0",
+            "$c4-1",
+            null
+          ],
+          "object": "$c4"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plains",
+          "count": 2,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$c5-0",
+            "$c5-1",
+            null
+          ],
+          "object": "$c5"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plains",
+          "count": 2,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$c6-0",
+            "$c6-1",
+            null
+          ],
+          "object": "$c6"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseParity",
+          "with": "Even"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$c7-0",
+            "$c7-1",
+            null
+          ],
+          "object": "$c7"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plains",
+          "count": 3,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$c8-0",
+            "$c8-1"
+          ],
+          "object": "$c8"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plains",
+          "count": 3,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

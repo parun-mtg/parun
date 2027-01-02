@@ -441,7 +441,8 @@ slugFor = Slug.fromText . CardName.unwrap
 -- Parun.Interpreter.chosenCard finds a card holding it.
 --
 -- A variant (Card.variant) owns its key alone, so the first card of its name or
--- slug is found as if it were not there; see 'claims'.
+-- slug is found as if it were not there; see 'claims'. Of the variants an un-set
+-- letters, the first is that card (Parun.Engine.Card.ownsName).
 --
 -- An own name claimed by two cards is fatal, and so is a card repeating its own
 -- face name; see 'ambiguities'.
@@ -482,12 +483,13 @@ data Claimants = MkClaimants
 instance Semigroup Claimants where
   MkClaimants a b c <> MkClaimants a' b' c' = MkClaimants (Map.union a a') (Map.union b b') (Map.unionWith (+) c c')
 
--- The slugs a card owns: those of the names it has off the stack, or a
--- variant's key's alone.
+-- The slugs a card owns: those of the names it has off the stack, if a bare one
+-- means it, and a variant's key's.
 owned :: Card.Card -> Set.Set Slug.Slug
-owned card
-  | Maybe.isJust (Card.variant card) = Set.singleton (filedAs card)
-  | otherwise = Set.map slugFor (EngineCard.combinedNames card)
+owned card =
+  Set.union
+    (if EngineCard.ownsName card then Set.map slugFor (EngineCard.combinedNames card) else Set.empty)
+    (if Maybe.isJust (Card.variant card) then Set.singleton (filedAs card) else Set.empty)
 
 -- Every face name of every card, by slug, with who claims it. A variant claims
 -- its key too, and its faces' names joined, which Parun.DeckList.resolve asks

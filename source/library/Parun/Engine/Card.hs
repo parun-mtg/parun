@@ -212,6 +212,12 @@ cardKey card =
   Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) (NonEmpty.toList (Card.faces card)))
     <> foldMap (\variant -> Text.pack " (" <> variant <> Text.singleton ')') (Card.variant card)
 
+-- | Whether a bare name means this card: it is no variant (Card.variant), or the
+-- first of the variants an un-set letters ("Ineffable Blessing (a)").
+-- (docs/decisions/which-of-several-cards-of-one-name-a-name-means.md)
+ownsName :: Card.Card -> Bool
+ownsName = Foldable.all (== Text.singleton 'a') . Card.variant
+
 -- | A name a registry answers this very card by (Parun.Registry.index): its
 -- first face's, or a variant's key, since another card has its name.
 lookupName :: Card.Card -> CardName.CardName

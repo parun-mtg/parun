@@ -52,7 +52,7 @@ data ObjectChoices = MkObjectChoices
     objects :: !(Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId)),
     -- | CR 607.2d: the keyword last chosen, payload and all.
     keyword :: !(Map.Map Acquisition.Acquisition Keyword.Keyword),
-    -- | CR 607.2d: the watermark, the set and the artist last chosen, as Parun.Types.PrintedQuality says each is written.
+    -- | CR 607.2d: the value of each printed quality last chosen, as Parun.Types.PrintedQuality says each is written.
     printed :: !(Map.Map Acquisition.Acquisition (Map.Map PrintedQuality.PrintedQuality Text.Text)),
     -- | CR 607.2d: the card of the Oracle reference last chosen (Polis the Planeshifter's plane).
     card :: !(Map.Map Acquisition.Acquisition PrintingId.PrintingId)

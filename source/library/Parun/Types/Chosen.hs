@@ -42,7 +42,7 @@ data Chosen a where
   Objects :: Chosen (Set.Set ObjectId.ObjectId)
   -- | CR 607.2d: the last chosen keyword (ObjectChoices.keyword).
   Keyword :: Chosen Keyword.Keyword
-  -- | CR 607.2d: the watermark, set and artist last chosen (ObjectChoices.printed).
+  -- | CR 607.2d: the value of each printed quality last chosen (ObjectChoices.printed).
   Printed :: Chosen (Map.Map PrintedQuality.PrintedQuality Text.Text)
   -- | CR 607.2d: the last chosen card of the Oracle reference (ObjectChoices.card).
   Card :: Chosen PrintingId.PrintingId
