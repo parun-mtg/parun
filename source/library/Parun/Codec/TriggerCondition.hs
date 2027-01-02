@@ -53,6 +53,7 @@ import qualified Parun.Codec.SpellCast as SpellCast
 import qualified Parun.Codec.StateTrigger as StateTrigger
 import qualified Parun.Codec.StepBegins as StepBegins
 import qualified Parun.Codec.TappedForManaTrigger as TappedForManaTrigger
+import qualified Parun.Codec.TrackerTrigger as TrackerTrigger
 import qualified Parun.Codec.TransformTrigger as TransformTrigger
 import qualified Parun.Codec.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.JsonCodec.Arm as Arm
@@ -100,6 +101,7 @@ codec =
           Arm.payload "LifeChanges" LifeTrigger.codec TriggerCondition.LifeChanges (\x -> case x of TriggerCondition.LifeChanges y -> Just y; _ -> Nothing),
           Arm.payload "CountersChange" CounterTrigger.codec TriggerCondition.CountersChange (\x -> case x of TriggerCondition.CountersChange y -> Just y; _ -> Nothing),
           Arm.payload "SelfBecomesClassLevel" ClassLevel.codec TriggerCondition.SelfBecomesClassLevel (\x -> case x of TriggerCondition.SelfBecomesClassLevel y -> Just y; _ -> Nothing),
+          Arm.payload "TrackerChanges" TrackerTrigger.codec TriggerCondition.TrackerChanges (\x -> case x of TriggerCondition.TrackerChanges y -> Just y; _ -> Nothing),
           Arm.payload "SpellCast" SpellCast.codec TriggerCondition.SpellCast (\x -> case x of TriggerCondition.SpellCast y -> Just y; _ -> Nothing),
           Arm.payload "AbilityActivated" filterCodec TriggerCondition.AbilityActivated (\x -> case x of TriggerCondition.AbilityActivated y -> Just y; _ -> Nothing),
           Arm.payload "PutOntoStack" filterCodec TriggerCondition.PutOntoStack (\x -> case x of TriggerCondition.PutOntoStack y -> Just y; _ -> Nothing),
@@ -180,6 +182,7 @@ tagOf x = case x of
   TriggerCondition.LifeChanges {} -> "LifeChanges"
   TriggerCondition.CountersChange {} -> "CountersChange"
   TriggerCondition.SelfBecomesClassLevel {} -> "SelfBecomesClassLevel"
+  TriggerCondition.TrackerChanges {} -> "TrackerChanges"
   TriggerCondition.SpellCast {} -> "SpellCast"
   TriggerCondition.AbilityActivated {} -> "AbilityActivated"
   TriggerCondition.PutOntoStack {} -> "PutOntoStack"

@@ -144,6 +144,7 @@ codec keywordCodec =
       Arm.payload "MeasureParity" measureParity (uncurry Filter.MeasureParity) (\x -> case x of Filter.MeasureParity m p -> Just (m, p); _ -> Nothing),
       Arm.nullary "ManaCostRepeatsSymbol" Filter.ManaCostRepeatsSymbol,
       Arm.payload "ManaCostHasSymbol" ManaSymbolKind.codec Filter.ManaCostHasSymbol (\x -> case x of Filter.ManaCostHasSymbol y -> Just y; _ -> Nothing),
+      Arm.payload "HasNumeral" Common.natural Filter.HasNumeral (\x -> case x of Filter.HasNumeral y -> Just y; _ -> Nothing),
       Arm.payload "HasManaCost" ManaCost.codec Filter.HasManaCost (\x -> case x of Filter.HasManaCost y -> Just y; _ -> Nothing),
       Arm.payload "ControllerIs" Holder.codec Filter.ControllerIs (\x -> case x of Filter.ControllerIs y -> Just y; _ -> Nothing),
       Arm.payload "HeldBy" heldBy (uncurry Filter.HeldBy) (\x -> case x of Filter.HeldBy h r -> Just (h, r); _ -> Nothing),
@@ -487,6 +488,7 @@ tagOf x = case x of
   Filter.MeasureParity {} -> "MeasureParity"
   Filter.ManaCostRepeatsSymbol -> "ManaCostRepeatsSymbol"
   Filter.ManaCostHasSymbol {} -> "ManaCostHasSymbol"
+  Filter.HasNumeral {} -> "HasNumeral"
   Filter.HasManaCost {} -> "HasManaCost"
   Filter.ControllerIs {} -> "ControllerIs"
   Filter.HeldBy {} -> "HeldBy"

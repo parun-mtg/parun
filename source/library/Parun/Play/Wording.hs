@@ -183,6 +183,8 @@ import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TeamId as TeamId
+import qualified Parun.Types.TrackerChange as TrackerChange
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerAudience as TriggerAudience
 import qualified Parun.Types.TriggerSource as TriggerSource
@@ -1017,6 +1019,12 @@ event naming reader view logged =
         GameEvent.DaytimeChanged Daytime.Day -> said [Text.pack "Night becomes day"]
         GameEvent.DaytimeChanged Daytime.Night -> said [Text.pack "Day becomes night"]
         GameEvent.ClassLevelSet c -> said [name (ClassLevelChange.object c), Text.pack "becomes level", Text.pack (show (ClassLevel.unwrap (ClassLevelChange.after c)))]
+        GameEvent.TrackerChanged c ->
+          let at = case TrackerChange.place c of
+                TrackerPlace.Numbered n -> Text.pack (show n)
+                TrackerPlace.Worded word -> word
+                TrackerPlace.OfPlayer p -> player naming p
+           in said [Text.pack "The tracker on", name (TrackerChange.object c), Text.pack "goes from", Text.pack (show (TrackerChange.before c)), Text.pack "to", Text.pack (show (TrackerChange.after c)), Text.pack "for", at]
         GameEvent.Plotted oid -> said [name oid, Text.pack "becomes plotted"]
         GameEvent.CoinFlipped c ->
           said

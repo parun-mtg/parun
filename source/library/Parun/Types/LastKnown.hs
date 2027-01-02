@@ -89,7 +89,7 @@ data LastKnown = MkLastKnown
     -- | CR 608.2h: Object.tracker as it left.
     --
     -- (data/scenarios/a-second-instant-finds-bucket-list-already-full-and-draws-one-more.json)
-    tracker :: !(Map.Map Acquisition.Acquisition (Map.Map (TrackerPlace.TrackerPlace Natural.Natural) Natural.Natural)),
+    tracker :: !(Map.Map Acquisition.Acquisition (Map.Map (TrackerPlace.TrackerPlace PlayerId.PlayerId Natural.Natural) Natural.Natural)),
     -- | CR 607.5: the acquisition of the abilities it had as it left.
     acquisition :: !Acquisition.Acquisition,
     -- | CR 508.1k: was it attacking as it left, even attacking nothing (CR 506.4c).

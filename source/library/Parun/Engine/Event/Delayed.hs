@@ -190,6 +190,7 @@ controllerTurnScoped cond = case cond of
   -- CR 715.3a's entry replacement fires whenever the Saga enters.
   TriggerCondition.CountersChange _ -> False
   TriggerCondition.SelfBecomesClassLevel _ -> False
+  TriggerCondition.TrackerChanges _ -> False
   -- CR 601.2i, CR 117.1a: the condition's own TurnScope (CR 603.3a, CR 109.5).
   TriggerCondition.SpellCast (SpellCast.MkSpellCast _ scope _ _ _ _ _ _ _ _) -> Turn.isControllersTurn scope
   -- CR 117.1b.

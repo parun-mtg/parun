@@ -158,6 +158,9 @@ import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TargetedSubject as TargetedSubject
+import qualified Parun.Types.TrackerChange as TrackerChange
+import qualified Parun.Types.TrackerPlace as TrackerPlace
+import qualified Parun.Types.TrackerTrigger as TrackerTrigger
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -508,6 +511,11 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- CR 603.2 / 700.13: the player who committed the crime.
   (TriggerCondition.PlayerCommitsCrime _, GameEvent.CommittedCrime crime) ->
     Binding.setTriggerPlayer (CommittedCrime.player crime) Map.empty
+  -- CR 603.2: the player whose place it is.
+  (TriggerCondition.TrackerChanges _, GameEvent.TrackerChanged change) -> case TrackerChange.place change of
+    TrackerPlace.OfPlayer pid -> Binding.setTriggerPlayer pid Map.empty
+    TrackerPlace.Numbered _ -> Map.empty
+    TrackerPlace.Worded _ -> Map.empty
   -- CR 603.9: the player who lost. Unconditional given a match.
   (TriggerCondition.PlayerLosesGame _, GameEvent.LostTheGame loser) ->
     Binding.setTriggerPlayer loser Map.empty
@@ -1541,6 +1549,10 @@ eventBindingSlots cond = case cond of
           _ -> Set.empty
      in object <> amount <> kinds <> putter <> takers
   TriggerCondition.SelfBecomesClassLevel _ -> Set.empty
+  TriggerCondition.TrackerChanges watched -> case TrackerTrigger.place watched of
+    TrackerPlace.OfPlayer _ -> Set.singleton Binding.triggerPlayer
+    TrackerPlace.Numbered _ -> Set.empty
+    TrackerPlace.Worded _ -> Set.empty
   -- CR 709.5h's permanent is the bearer (CR 113.7a). The HALF is not bound: no
   -- printing says "that door".
   TriggerCondition.SelfHalfUnlocked _ -> Set.empty

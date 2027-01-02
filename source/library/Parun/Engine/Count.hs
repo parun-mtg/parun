@@ -37,6 +37,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.NameWords as NameWords
+import qualified Parun.Engine.Numeral as Numeral
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
@@ -1437,6 +1438,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -2243,6 +2245,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.manaValue = PC.manaValue snapshot,
       -- CR 202.1.
       Filter.manaCost = PC.manaCost snapshot,
+      Filter.numerals = Numeral.shown snapshot,
       Filter.controller = mController,
       -- CR 108.3: the caller's to supply, off CR 608.2h's record or, for a
       -- cast, off Game.ownerWithLastKnown, since a spell still on the stack has
@@ -2616,6 +2619,7 @@ overlaySnapshot deploy zone home lapsed snapshot live =
           Filter.intensity = Filter.intensity sampled,
           Filter.manaValue = Filter.manaValue sampled,
           Filter.manaCost = Filter.manaCost sampled,
+          Filter.numerals = Filter.numerals sampled,
           Filter.activatedAbilityCosts = Filter.activatedAbilityCosts sampled,
           Filter.hasAbility = Filter.hasAbility sampled,
           Filter.controllerGrants = Filter.controllerGrants sampled,

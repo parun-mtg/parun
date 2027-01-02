@@ -83,6 +83,7 @@ import qualified Parun.Codec.StickerPut as StickerPut
 import qualified Parun.Codec.TappedForKeyword as TappedForKeyword
 import qualified Parun.Codec.TappedForMana as TappedForMana
 import qualified Parun.Codec.TappedToPay as TappedToPay
+import qualified Parun.Codec.TrackerChange as TrackerChange
 import qualified Parun.Codec.Transformed as Transformed
 import qualified Parun.Codec.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Codec.TurnedFaceUp as TurnedFaceUp
@@ -186,6 +187,7 @@ codec =
       Arm.nullary "GameBegan" GameEvent.GameBegan,
       Arm.payload "TurnedUpOffDeck" TurnedUpOffDeck.codec GameEvent.TurnedUpOffDeck (\x -> case x of GameEvent.TurnedUpOffDeck y -> Just y; _ -> Nothing),
       Arm.payload "ClassLevelSet" ClassLevelChange.codec GameEvent.ClassLevelSet (\x -> case x of GameEvent.ClassLevelSet y -> Just y; _ -> Nothing),
+      Arm.payload "TrackerChanged" TrackerChange.codec GameEvent.TrackerChanged (\x -> case x of GameEvent.TrackerChanged y -> Just y; _ -> Nothing),
       Arm.payload "Plotted" ObjectId.codec GameEvent.Plotted (\x -> case x of GameEvent.Plotted y -> Just y; _ -> Nothing),
       Arm.payload "BecameTapped" BecameTapped.codec GameEvent.BecameTapped (\x -> case x of GameEvent.BecameTapped y -> Just y; _ -> Nothing),
       Arm.payload "TappedToPay" TappedToPay.codec GameEvent.TappedToPay (\x -> case x of GameEvent.TappedToPay y -> Just y; _ -> Nothing),
@@ -285,6 +287,7 @@ tagOf x = case x of
   GameEvent.DaytimeChanged {} -> "DaytimeChanged"
   GameEvent.GameBegan {} -> "GameBegan"
   GameEvent.ClassLevelSet {} -> "ClassLevelSet"
+  GameEvent.TrackerChanged {} -> "TrackerChanged"
   GameEvent.Plotted {} -> "Plotted"
   GameEvent.BecameTapped {} -> "BecameTapped"
   GameEvent.TappedToPay {} -> "TappedToPay"

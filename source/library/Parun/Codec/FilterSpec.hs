@@ -286,6 +286,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.ManaCostHasSymbol ManaSymbolKind.PhyrexianSymbol)
       " {\"type\":\"ManaCostHasSymbol\",\"value\":{\"type\":\"PhyrexianSymbol\"}} "
+  Spec.it s "HasNumeral" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.HasNumeral 5)
+      " {\"type\":\"HasNumeral\",\"value\":5} "
   Spec.it s "HasManaCost" $
     CommonSpec.assertCodec
       s

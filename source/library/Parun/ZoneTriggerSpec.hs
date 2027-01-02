@@ -12,6 +12,7 @@ module Parun.ZoneTriggerSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -275,6 +276,9 @@ import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TrackerChange as TrackerChange
+import qualified Parun.Types.TrackerPlace as TrackerPlace
+import qualified Parun.Types.TrackerTrigger as TrackerTrigger
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -1427,6 +1431,7 @@ representativeEvents cond =
         -- CR 717.2a's own event, on `departed` and not the bearer, the arm above's
         -- shape: the pair does not match, which is what pins the floor.
         TriggerCondition.SelfBecomesClassLevel n -> one (GameEvent.ClassLevelSet (ClassLevelChange.MkClassLevelChange departed (ClassLevel.MkClassLevel 1) n))
+        TriggerCondition.TrackerChanges (TrackerTrigger.MkTrackerTrigger place from to) -> one (GameEvent.TrackerChanged (TrackerChange.MkTrackerChange departed (Bifunctor.first (const S.bob) place) (Maybe.fromMaybe 4 from) (Maybe.fromMaybe 5 to)))
         -- CR 601.2i's own event, CR 707.10's copy, or both, as the condition
         -- watches. Both halves are bound whichever ids the event
         -- names -- the spell under `thatSpell`, the caster or copier under
@@ -1897,6 +1902,8 @@ everyTriggerCondition =
     -- Great Goblin's kind-free one and Stalwart Successor's first-time one.
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 1) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.SelfBecomesClassLevel (ClassLevel.MkClassLevel 2),
+    TriggerCondition.TrackerChanges (TrackerTrigger.MkTrackerTrigger (TrackerPlace.Worded (Text.pack "doom")) (Just 1) Nothing),
+    TriggerCondition.TrackerChanges (TrackerTrigger.MkTrackerTrigger (TrackerPlace.OfPlayer PlayerRelation.AnyPlayer) Nothing (Just 5)),
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) (CounterMotion.Removed Nothing) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) (CounterMotion.TakenOff PlayerRelation.Opponent) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Loyalty)) (CounterMotion.Removed Nothing) CounterHolder.Self Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),

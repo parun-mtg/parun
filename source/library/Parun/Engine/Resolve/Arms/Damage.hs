@@ -203,6 +203,8 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.ThrownDie as ThrownDie
+import qualified Parun.Types.TrackerChange as TrackerChange
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Unblocking as Unblocking
@@ -1335,19 +1337,37 @@ noteFor resolution kind = do
 -- (bucket-list-copied-by-mirage-mirror-starts-with-an-empty-list-each-time).
 -- Every ruling says the mark is on no object, so nothing that puts or removes
 -- counters is asked. A source that has left has no tracker to mark (CR 400.7),
--- and an undetermined number marks nothing.
+-- and an undetermined number marks nothing. A player place is each named
+-- player's (Water Gun Balloon Game's reset).
+--
+-- Recorded only where the number changed, and only under the abilities the
+-- source has now: a trigger watches the tracker its own text is printed with.
 markTracker :: Resolution.Resolution -> MarkTracker.MarkTracker Quantity.Type.Quantity -> Game.Type.Game ()
-markTracker resolution mark = do
+markTracker resolution (MarkTracker.MkMarkTracker place value) = do
   gs <- State.get
   let source = Resolution.source resolution
       acquisition = Game.readingAcquisition (Resolution.resolving resolution) source gs source
       viewOf = Slots.effectViewOf resolution gs
       context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       number = fmap Integer.toNaturalSaturating . Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) source
-      marked (MarkTracker.MkMarkTracker place value) o =
-        o {Object.tracker = Map.alter (Just . Map.filter (> 0) . Map.insert place value . Maybe.fromMaybe Map.empty) acquisition (Object.tracker o)}
-  Foldable.for_ (traverse number mark) $ \read_ ->
-    State.modify' (\g -> g {GameState.objects = Map.adjust (marked read_) source (GameState.objects g)})
+      places = case place of
+        TrackerPlace.OfPlayer ref -> fmap TrackerPlace.OfPlayer (Foldable.toList (Slots.playerRefPlayers resolution gs ref))
+        TrackerPlace.Numbered at -> fmap TrackerPlace.Numbered (Foldable.toList (number at))
+        TrackerPlace.Worded word -> [TrackerPlace.Worded word]
+      held = Game.trackerUnder acquisition source gs
+      changes = do
+        Monad.guard (Map.member source (GameState.objects gs))
+        after <- Foldable.toList (number value)
+        at <- places
+        let before = Map.findWithDefault 0 at held
+        Monad.guard (before /= after)
+        pure (TrackerChange.MkTrackerChange source at before after)
+      marked change o =
+        o {Object.tracker = Map.alter (Just . Map.filter (> 0) . Map.insert (TrackerChange.place change) (TrackerChange.after change) . Maybe.fromMaybe Map.empty) acquisition (Object.tracker o)}
+  Foldable.for_ changes $ \change -> do
+    State.modify' (\g -> g {GameState.objects = Map.adjust (marked change) source (GameState.objects g)})
+    Monad.when (acquisition == Game.acquisitionOf source gs) $
+      State.modify' (Event.recordEvent (GameEvent.TrackerChanged change))
 
 -- One more note on the controller's list (Player.gameNotes), or two colours in
 -- its place. Whatever writes the list does not take it along as it leaves

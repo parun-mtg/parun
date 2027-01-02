@@ -431,6 +431,7 @@ marked naming o =
            let worded place = case place of
                  TrackerPlace.Numbered n -> show n
                  TrackerPlace.Worded word -> Text.unpack word
+                 TrackerPlace.OfPlayer p -> Text.unpack (Wording.player naming p)
                mark (place, n) = worded place <> (if n == 1 then "" else " \215" <> show n)
                places = List.intercalate ", " (fmap mark (Map.toList (ObjectView.tracker o)))
            pure ("Tracker: " <> places, "Marked on its printed tracker: " <> places)

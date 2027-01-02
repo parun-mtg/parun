@@ -802,6 +802,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.MeasureParity {} -> False
   Filter.Type.ManaCostRepeatsSymbol {} -> False
   Filter.Type.ManaCostHasSymbol {} -> False
+  Filter.Type.HasNumeral {} -> False
   Filter.Type.HasManaCost {} -> False
   Filter.Type.HasCardType {} -> False
   Filter.Type.HasSupertype {} -> False

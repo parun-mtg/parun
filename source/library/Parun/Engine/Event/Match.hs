@@ -216,6 +216,9 @@ import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TargetedSubject as TargetedSubject
+import qualified Parun.Types.TrackerChange as TrackerChange
+import qualified Parun.Types.TrackerPlace as TrackerPlace
+import qualified Parun.Types.TrackerTrigger as TrackerTrigger
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -1194,6 +1197,7 @@ anyTriggerReads event = case event of
   GameEvent.DaytimeChanged {} -> True
   GameEvent.GameBegan -> True
   GameEvent.ClassLevelSet {} -> True
+  GameEvent.TrackerChanged {} -> True
   GameEvent.Plotted {} -> True
   GameEvent.BecameTapped {} -> True
   GameEvent.TappedToPay {} -> True
@@ -1774,6 +1778,20 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- action.
         TriggerCondition.SelfBecomesClassLevel n -> case event of
           GameEvent.ClassLevelSet (ClassLevelChange.MkClassLevelChange oid before after) -> oid == bearer && before < n && n <= after
+          _ -> False
+        -- CR 603.2: markTracker records only a change, so `from` alone says it
+        -- moved off that number and `to` alone that it moved onto that one.
+        TriggerCondition.TrackerChanges watched -> case event of
+          GameEvent.TrackerChanged change ->
+            TrackerChange.object change == bearer
+              && ( case (TrackerTrigger.place watched, TrackerChange.place change) of
+                     (TrackerPlace.OfPlayer relation, TrackerPlace.OfPlayer pid) -> PlayerRelation.holds (Game.teams gs) relation you pid
+                     (TrackerPlace.Numbered wanted, TrackerPlace.Numbered number) -> wanted == number
+                     (TrackerPlace.Worded wanted, TrackerPlace.Worded word) -> wanted == word
+                     _ -> False
+                 )
+              && Foldable.all (== TrackerChange.before change) (TrackerTrigger.from watched)
+              && Foldable.all (== TrackerChange.after change) (TrackerTrigger.to watched)
           _ -> False
         -- CR 601.2i. The spell's controller is the event's caster (CR 601.2a).
         -- Read live off the stack: the cast is the last thing Cast.castSpell
