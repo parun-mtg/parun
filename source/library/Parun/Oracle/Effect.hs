@@ -334,7 +334,15 @@ mode context printed =
         body <- Foldable.foldlM (followedBy context) first rest
         separator <- Target.breaks context
         [Prose.sentence (Text.pack "choose " <> Target.wording announced) <> separator <> body]
-   in named' <> chosen
+      -- CR 701.15a: a goad that is all the mode does. One beside another
+      -- instruction is not spelled out here.
+      goading = do
+        [(_, c)] <- [clauses']
+        Monad.guard (c == unridden c)
+        [Effect.Goad (ObjectRef.InSlot s)] <- [Foldable.toList (Clause.effects c)]
+        Monad.guard (Map.keys (Mode.targetSlots m) == [s])
+        Prose.sentence . (Text.pack "goad " <>) . Target.wording <$> Target.target inner s
+   in named' <> chosen <> goading
 
 -- | A count bound ahead of the clauses gated on it, so that no clause can
 -- change it for the next (CR 608.2h), read in their gates themselves: "instead"
@@ -1538,7 +1546,7 @@ effect context e = case e of
   Effect.Tap t -> Object.tapped context t
   Effect.Untap r -> Object.untapped context r
   Effect.Detain {} -> []
-  Effect.Goad r -> Object.goaded context r
+  Effect.Goad {} -> []
   Effect.ChooseSides {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
