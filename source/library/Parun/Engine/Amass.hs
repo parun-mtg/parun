@@ -116,6 +116,7 @@ armyToken subtype color =
               Face.canBeYourCommander = False,
               Face.commanderLife = Nothing,
               Face.claimsStartingPlayer = False,
+              Face.hidesCommanders = False,
               Face.additionalHand = Nothing,
               Face.startingHandSize = Nothing,
               Face.anteOnly = False,

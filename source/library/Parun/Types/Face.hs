@@ -112,6 +112,8 @@ data Face card = MkFace
     commanderLife :: Maybe CommanderLife.CommanderLife,
     -- | CR 103.1c: whether this card prints "you are the starting player".
     claimsStartingPlayer :: Bool,
+    -- | CR 101.1 / 903.6: whether each player's commanders start face down and secret (Command From the Shadows).
+    hidesCommanders :: Bool,
     -- | CR 315.5a: how many cards the "additional hand" this card has its owner draw holds.
     additionalHand :: Maybe Natural.Natural,
     -- | CR 103.5 / 315.5a: the starting hand size this card gives its owner.

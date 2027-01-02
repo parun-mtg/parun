@@ -369,6 +369,7 @@ castKeyword reason = case reason of
   FaceDownReason.EnteredFaceDown -> Nothing
   FaceDownReason.CastFaceDown -> Nothing
   FaceDownReason.HiddenAgenda -> Nothing
+  FaceDownReason.SecretCommander -> Nothing
 
 -- | An action as a verb phrase within a sentence: the label's own case bar
 -- its first letter, and an activation by its source alone.

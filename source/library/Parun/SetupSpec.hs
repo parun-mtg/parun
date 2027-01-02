@@ -25,6 +25,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.FaceSpec as FaceSpec
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Archenemy as Archenemy
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
@@ -37,6 +38,7 @@ import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Turn as Turn
@@ -1286,6 +1288,26 @@ supplementaryDeckSpec s registry = Spec.describe s "supplementary decks" $ do
     Spec.assertEqWith s "and Very Soil is still face up in the main game" (cardNames (Archenemy.faceUp after) after) ["The Very Soil Shall Shake"]
     Spec.assertEqWith s "CR 730.5 no scheme went into a library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 10
 
+-- Command From the Shadows is the last seat's, so the deck that hides every
+-- commander is the last one built, after a prompt of its own.
+secretCommanderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+secretCommanderSpec s registry =
+  Spec.it s "Command From the Shadows, whoever brought it, lets no prompt of the setup show a commander" $ do
+    forest <- S.printingOf s registry "Forest"
+    isamaru <- S.printingOf s registry "Isamaru, Hound of Konda"
+    rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
+    action <- S.printingOf s registry "Immediate Action"
+    shadows <- S.printingOf s registry "Command From the Shadows"
+    let deck commander conspiracies = (Deck.fromCards (Map.singleton forest 10)) {Deck.commander = Map.singleton commander 1, Deck.conspiracies = Map.fromList (fmap (\x -> (x, 1)) conspiracies)}
+        matchup conspiracies = (S.alice, deck isamaru []) :| [(S.bob, deck rograkh conspiracies)]
+        commandersSeen gs = List.partition (\oid -> Visibility.sees Viewpoint.Public oid gs == Visibility.Type.Visible) (Foldable.concatMap (\pid -> Commander.inCommandZone pid gs) [S.alice, S.bob])
+        setUp conspiracies =
+          let game = Setup.newGame (Resolve.performHandAction Engine.playSubgame) (matchup conspiracies)
+              (_, asks) = State.runState (Engine.runGameAsked recordAsked (Setup.gameWith GameSettings.plain (S.alice :| [S.bob])) game) []
+           in fmap (\(_, gs, _) -> let (seen, unseen) = commandersSeen gs in (Foldable.length seen, Foldable.length unseen)) asks
+    Spec.assertEqWith s "alice's hidden as bob is asked his agenda's name, then both" (Set.fromList (setUp [action, shadows])) (Set.fromList [(0, 1), (0, 2)])
+    Spec.assertEqWith s "and both shown without it" (Set.fromList (setUp [action])) (Set.fromList [(1, 0), (2, 0)])
+
 -- CR 315.2 / 905.4 across the two funnels: bob held Power Play (CR 103.1c's
 -- card) back in his sideboard at the start, beside a Mountain, and a game built
 -- again from cards offers it to him once more. Each case's two legs differ only
@@ -1640,5 +1662,6 @@ spec s registry = Spec.describe s "Parun.Engine.Setup" $ do
   restartSpec s registry
   subgameSpec s registry
   supplementaryDeckSpec s registry
+  secretCommanderSpec s registry
   sideboardConspiracySpec s registry
   pregameExileSpec s registry

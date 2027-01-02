@@ -138,6 +138,7 @@ codec cardCodec =
       -- CR 103.1c: False is the absence of a card stating its controller is the
       -- starting player.
       <*> Fields.defaulted "claimsStartingPlayer" False Common.boolean Face.claimsStartingPlayer
+      <*> Fields.defaulted "hidesCommanders" False Common.boolean Face.hidesCommanders
       <*> Fields.defaulted "additionalHand" Nothing (Common.maybe Common.natural) Face.additionalHand
       <*> Fields.defaulted "startingHandSize" Nothing (Common.maybe StartingHandSize.codec) Face.startingHandSize
       -- CR 407.3: False is the absence of the ante reminder.

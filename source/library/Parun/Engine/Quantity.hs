@@ -1549,6 +1549,7 @@ recordOf record pid gs p = toInteger $ case record of
   PlayerRecord.Commanders -> Natural.length (Commander.commanderIdentitiesOf pid gs)
   PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
   PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Player.commanderCasts p)
+  PlayerRecord.SecretCommanders -> Natural.length (Commander.secretsOf pid gs)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
   PlayerRecord.Coolness -> Player.coolness p
 

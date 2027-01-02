@@ -40,6 +40,8 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DraftBooster as DraftBooster
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownReason as FaceDownReason
+import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameEvent as GameEvent
@@ -390,6 +392,30 @@ isFaceUpCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFaceUpCommander oid gs = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj -> not (Game.isHiddenZone (Object.zone obj) || Facing.isFaceDown (Object.facing obj) || Object.exiledFaceDown obj) && isCommander oid gs
+
+-- | Command From the Shadows: is this a commander still face down and secret in
+-- the command zone? Every commander that isn't has been revealed, so a player
+-- with none has revealed them all
+-- (docs/decisions/whether-a-player-with-no-commander-has-revealed-them-all.md).
+isSecret :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isSecret oid gs =
+  let secret facing = case facing of
+        Facing.FaceDown state -> FaceDownState.reason state == FaceDownReason.SecretCommander
+        Facing.FaceUp -> False
+   in Set.member oid (GameState.command gs) && maybe False (secret . Object.facing) (Game.lookupObject oid gs)
+
+-- | This player's commanders that are still secret.
+secretsOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+secretsOf pid gs = filter (\oid -> isSecret oid gs) (commandersOf pid gs)
+
+-- | Command From the Shadows: every commander in the command zone face down.
+-- Asked only as a game is set up, so none once revealed is turned down again.
+hideAll :: GameState.GameState -> GameState.GameState
+hideAll gs = Foldable.foldl' (flip (Game.turnFacing (Facing.faceDown FaceDownReason.SecretCommander))) gs (filter (\oid -> isCommander oid gs) (Set.toList (GameState.command gs)))
+
+-- | Turn a secret commander face up for good; anything else is left alone.
+unveil :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+unveil oid gs = if isSecret oid gs then Game.turnFacing Facing.FaceUp oid gs else gs
 
 -- | CR 903.3's designation, read off the cards representing this object: the
 -- printing and identity of each designated one.

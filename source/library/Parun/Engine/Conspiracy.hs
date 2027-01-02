@@ -13,6 +13,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.RuleFamily as RuleFamily
@@ -85,6 +86,13 @@ hideAgenda pid oid = do
             pure (Set.insert name chosen)
       names <- Foldable.foldlM ask Set.empty [1 .. count]
       State.modify' $ \g -> Game.recordChoice Chosen.Names (Game.acquisitionOf oid g) (const (Just (Map.singleton pid names))) oid g
+
+-- | CR 101.1 / 903.6: every commander face down and secret, where a conspiracy
+-- face up in the command zone says so (Command From the Shadows).
+keepCommandersSecret :: GameState.GameState -> GameState.GameState
+keepCommandersSecret gs =
+  let says oid = isConspiracy oid gs && maybe False Face.hidesCommanders (Game.faceOf oid gs)
+   in if Foldable.any says (GameState.command gs) then Commander.hideAll gs else gs
 
 -- | CR 702.106a, 702.106f: how many names a face's agenda chooses.
 agendaNames :: Map.Map Keyword.Keyword a -> Maybe Natural.Natural

@@ -307,6 +307,7 @@ codec =
       Arm.payload "Commanders" PlayerRef.codec (Quantity.Recorded PlayerRecord.Commanders) (\x -> case x of Quantity.Recorded PlayerRecord.Commanders y -> Just y; _ -> Nothing),
       Arm.payload "CommanderCasts" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderCasts) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderCasts y -> Just y; _ -> Nothing),
       Arm.payload "CommanderTax" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderTax) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderTax y -> Just y; _ -> Nothing),
+      Arm.payload "SecretCommanders" PlayerRef.codec (Quantity.Recorded PlayerRecord.SecretCommanders) (\x -> case x of Quantity.Recorded PlayerRecord.SecretCommanders y -> Just y; _ -> Nothing),
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
       Arm.payload "Coolness" PlayerRef.codec (Quantity.Recorded PlayerRecord.Coolness) (\x -> case x of Quantity.Recorded PlayerRecord.Coolness y -> Just y; _ -> Nothing),
       Arm.payload "CommanderColors" CommanderColors.codec Quantity.CommanderColors (\x -> case x of Quantity.CommanderColors y -> Just y; _ -> Nothing),
@@ -577,6 +578,7 @@ tagOf x = case x of
   Quantity.Recorded PlayerRecord.Commanders _ -> "Commanders"
   Quantity.Recorded PlayerRecord.CommanderCasts _ -> "CommanderCasts"
   Quantity.Recorded PlayerRecord.CommanderTax _ -> "CommanderTax"
+  Quantity.Recorded PlayerRecord.SecretCommanders _ -> "SecretCommanders"
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.Recorded PlayerRecord.Coolness _ -> "Coolness"
   Quantity.CommanderColors {} -> "CommanderColors"

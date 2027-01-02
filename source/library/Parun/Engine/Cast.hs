@@ -2073,12 +2073,12 @@ playedRows effects pid oid mName gs
 
 -- CR 406.3a: a card exiled face down is turned face up just before the player
 -- announces they are playing it. A card being cast face down (CR 708.4) turns
--- nothing up. Written as STATE, so the gate, the cost and the announcement all
--- see the turn.
+-- nothing up. A secret commander is turned up likewise. Written as STATE, so the
+-- gate, the cost and the announcement all see the turn.
 turnedUpForPlay :: ObjectId.ObjectId -> Facing.Facing -> GameState.GameState -> GameState.GameState
 turnedUpForPlay oid facing gs = case facing of
   Facing.FaceDown _ -> gs
-  Facing.FaceUp -> gs {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = False}) oid (GameState.objects gs)}
+  Facing.FaceUp -> Commander.unveil oid gs {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = False}) oid (GameState.objects gs)}
 
 -- CR 601.3, 601.2b and 601.2h: correctly timed, in a zone this player may cast
 -- it from, fillable, prohibited by nothing, and payable for at least ONE
