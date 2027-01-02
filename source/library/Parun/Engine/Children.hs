@@ -1885,7 +1885,7 @@ copyOriginalChildren c original = case original of
   CopyOriginal.Named name -> pure (CopyOriginal.Named name)
   CopyOriginal.ChosenName -> pure CopyOriginal.ChosenName
   CopyOriginal.Defined card -> fmap CopyOriginal.Defined (onCard c card)
-  CopyOriginal.AtRandom from -> fmap CopyOriginal.AtRandom (fromReferenceChildren c from)
+  CopyOriginal.AtRandom part from -> fmap (CopyOriginal.AtRandom part) (fromReferenceChildren c from)
 
 namedCopySourceChildren :: (Applicative f) => EffectChildren card ability f -> NamedCopySource.NamedCopySource -> f NamedCopySource.NamedCopySource
 namedCopySourceChildren c names = case names of

@@ -358,7 +358,7 @@ data Prompt r where
   ChooseFromOutsideTheGame :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (OutsideCard.OutsideCard, Natural.Natural) -> Natural.Natural -> Natural.Natural -> Prompt [OutsideCard.OutsideCard]
   -- | CR 309.5a \/ 701.49b: which room of this dungeon card a venturing player moves into.
   ChooseRoom :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty RoomIndex.RoomIndex -> Prompt RoomIndex.RoomIndex
-  -- | CR 709.5f \/ 709.5g: which half of a permanent is locked or unlocked, by name (CR 709.4a).
+  -- | CR 709.5f \/ 709.5g: which half of a permanent is locked or unlocked, or copied, by name (CR 709.4a).
   ChooseHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardName.CardName -> Prompt CardName.CardName
   -- | CR 704.5j: which same-named legendary permanent its controller keeps, one prompt per name.
   --

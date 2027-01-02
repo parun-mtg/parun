@@ -75,7 +75,6 @@ section 6 says what is out of scope and why.
 | Biting Remark | CMB1, CMB2 | Not yet | Scrycast, a cast in the middle of a scry | #16663 |
 | Blacker Lotus | OLEP, SLD, UGL | Impossible | A physical act or object (the card torn up) |  |
 | Blood Poet | CMB1, CMB2 | Not yet | Spark, loyalty-like abilities paid in spark counters, one a turn among all your permanents | #16663 |
-| Blu, Mansion Prince | UNK | Not yet | A token copy of one half of a random Room card, unlocked | #16705 |
 | Blue Ribbon | UNF | Impossible | People outside the game |  |
 | Blue Screen of Death | UNK | Impossible | A physical act or object (the seconds taken) |  |
 | Blufferfish | UNF | Impossible | What a player says, does, knows or is |  |
@@ -640,7 +639,6 @@ section 6 says what is out of scope and why.
 | The Countering Runner | UNK | Not yet | Psychic damage, which causes no loss of life and loses the game at 20 | #16731 |
 | The Darkhold | MDD | Not yet | Its release: the set is not out yet |  |
 | The Destined | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Disciple of Nissa | UNK | Not yet | X different cards of the reference copied at random | #16731 |
 | The Egotistical Velociraptor | UNK | Impossible | People outside the game |  |
 | The Explorer | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Fact Checker | UNK | Impossible | A guess replaced by choosing its outcome |  |

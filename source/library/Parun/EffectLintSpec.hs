@@ -156,6 +156,7 @@ import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
+import qualified Parun.Types.CopyPart as CopyPart
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
@@ -2413,13 +2414,39 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no effect makes a permanent a copy of a random reference card" $ do
     let becomesRandom effect = case effect of
           Effect.BecomeCopy x -> case BecomeCopy.original x of
-            CopyOriginal.AtRandom _ -> True
+            CopyOriginal.AtRandom {} -> True
             _ -> False
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any becomesRandom . CardSpec.surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
-    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+  -- Unprinted: half of a card that is no Room (CopyPart.OneHalf,
+  -- Parun.Engine.Resolve.Arms.Objects.chosenHalf); Blu, Mansion Prince copies
+  -- half a Room.
+  Spec.it s "only a Room is copied by the half" $ do
+    let room = Filter.Type.HasSubtype (Subtype.Type.Listed ListedSubtype.Room)
+        roomsOnly f = case f of
+          Filter.Type.And fs -> Foldable.elem room fs
+          _ -> f == room
+        halves effect = case effect of
+          Effect.CreateCopy x | CopyOriginal.AtRandom CopyPart.OneHalf from <- CreateCopy.original x -> [from]
+          _ -> []
+        asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap halves . CardSpec.surveyedAuthoredEffects) surveys)) pool)
+        offends = not . roomsOnly . FromReference.filter
+    Spec.assertBool s (not (Foldable.null asked)) "no card copies half a card"
+    Spec.assertEqWith s "half of another card" (fmap fst (filter (Foldable.any offends . snd) asked)) []
+    -- Not vacuous: the same pick over every card offends.
+    Spec.assertBool s (Foldable.all (Foldable.all (\from -> offends from {FromReference.filter = Filter.Type.And []}) . snd) asked) "half of any card offends"
+  -- Layout.Room's half is a token copy's (CR 709.5b), never a printed card's.
+  Spec.it s "no card is printed as one half of a Room" $ do
+    let lone layout = case layout of
+          Layout.Room half -> Maybe.isJust half
+          _ -> False
+        offenders = fmap (S.nameOf . Printing.card . fst) (filter (lone . Card.Type.layout . Printing.card . fst) pool)
+    Spec.assertEqWith s "a lone half" offenders []
+    -- Not vacuous: a lone half offends.
+    Spec.assertBool s (lone (Layout.Room (Just minBound))) "a lone half offends"
   -- CastingCosts.becomesAsPaid names a card for each option of the first choice,
   -- and one the reference lacks would leave the spell as it is.
   Spec.it s "a spell that becomes a card as it is paid for names one in the pool for each option" $ do
@@ -2460,14 +2487,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             NamedCopySource.Choosing from -> [from]
             NamedCopySource.AtRandom from -> [from]
             NamedCopySource.SameManaCostAs _ from -> [from]
-          Effect.CreateCopy x | CopyOriginal.AtRandom from <- CreateCopy.original x -> [from]
-          Effect.BecomeCopy x | CopyOriginal.AtRandom from <- BecomeCopy.original x -> [from]
+          Effect.CreateCopy x | CopyOriginal.AtRandom _ from <- CreateCopy.original x -> [from]
+          Effect.BecomeCopy x | CopyOriginal.AtRandom _ from <- BecomeCopy.original x -> [from]
           _ -> []
         table = PrintingTable.printings (Registry.printings registry)
         sets = Maybe.mapMaybe FromReference.set . picks
         unknown = filter (\code -> Map.notMember code table) . sets
         named f = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap f . CardSpec.surveyedAuthoredEffects) surveys)) pool)
-        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
+        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
     Spec.assertBool s (not (Foldable.null (named sets))) "no card names a set"
     Spec.assertEqWith s "a set the table lacks" (named unknown) []
     -- Not vacuous: a doctored code offends, its case counting, and a real one does not.
@@ -3978,6 +4005,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Nothing, _) -> False
             (Just (EntryHost.Specified _), _) -> False
             (_, CopyOriginal.OfObject _) -> True
+            (_, CopyOriginal.AtRandom {}) -> True
             (Just (EntryHost.Chosen CardSelection.AtRandom Nothing _), _) -> False
             (Just _, _) -> True
           _ -> False

@@ -3737,7 +3737,7 @@ originalQuantities original = case original of
   CopyOriginal.Named {} -> []
   CopyOriginal.ChosenName -> []
   CopyOriginal.Defined {} -> []
-  CopyOriginal.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
+  CopyOriginal.AtRandom _ from -> Maybe.maybeToList (FromReference.amount from)
 
 copyExceptionQuantities :: [CopyException.CopyException Quantity.Type.Quantity ability] -> [Quantity.Type.Quantity]
 copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChildren (Functor.Const . pure) Children.copyLeaves)

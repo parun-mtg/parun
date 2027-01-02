@@ -2266,7 +2266,7 @@ headingOf naming shown request =
         "ChooseCoinResult" -> Just (Text.pack "Choose the coin to keep." <> Offer.flipsNote naming shown offer)
         -- CR 706.4, 706.6.
         "ChooseDieResult" -> Just (Text.pack (if Maybe.isJust (Protocol.field "ignored" offer) then "Choose the result to ignore." else "Choose the result to use."))
-        "ChooseHalf" -> Just (Text.pack "Choose a door of " <> self <> Text.pack ".")
+        "ChooseHalf" -> Just (Text.pack "Choose a door for " <> self <> Text.pack ".")
         "ChooseProliferate" -> Just (Text.pack "Proliferate: choose permanents and players to get another counter of each kind they have")
         "ChooseClash" -> Just (Text.pack "Clash: keep the revealed card on top of your library, or put it on the bottom?")
         "ChooseFromOutsideTheGame" -> Just (Text.pack "Choose cards from outside the game")
