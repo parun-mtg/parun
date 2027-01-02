@@ -733,6 +733,7 @@ objectWith before entry between closed =
         castFrom <- field Object.castFrom
         castFromPileOf <- field Object.castFromPileOf
         castBy <- field Object.castBy
+        cardsOverCast <- field Object.cardsOverCast
         landPlayedBy <- field Object.landPlayedBy
         castUsing <- field Object.castUsing
         castInstance <- field Object.castInstance
@@ -826,6 +827,7 @@ objectWith before entry between closed =
               Object.castFrom = castFrom,
               Object.castFromPileOf = castFromPileOf,
               Object.castBy = castBy,
+              Object.cardsOverCast = cardsOverCast,
               Object.landPlayedBy = landPlayedBy,
               Object.castUsing = castUsing,
               Object.castInstance = castInstance,

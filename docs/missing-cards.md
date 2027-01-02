@@ -624,7 +624,6 @@ section 6 says what is out of scope and why.
 | Ticking Mime Bomb | UNF | Impossible | People outside the game |  |
 | Time Machine | UNH | Impossible | An effect that waits for the next game |  |
 | Time Sidewalk | CMB1, CMB2 | Impossible | Token cards, as Bone Rattler and Gunk Slug want |  |
-| Toofer, Keeper of the Full Grip | MB2 | Not yet | Card advantage, each player's cards counted before a spell was cast and after it resolves | #16691 |
 | Topdeck the Halls | HHO | Impossible | Foils, promos and alternate frames or art |  |
 | Torn Between Heads | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Touch and Go | UNH | Impossible | What a player says, does, knows or is |  |

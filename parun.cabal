@@ -2481,6 +2481,7 @@ library
     Parun.Engine.BlockRequirement
     Parun.Engine.BoundSlots
     Parun.Engine.Card
+    Parun.Engine.CardAdvantage
     Parun.Engine.Cast
     Parun.Engine.Children
     Parun.Engine.ChoiceOrdinal
