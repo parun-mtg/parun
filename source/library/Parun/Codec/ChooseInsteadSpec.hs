@@ -20,5 +20,5 @@ spec s = Spec.describe s "Parun.Codec.ChooseInstead" $ do
     CommonSpec.assertCodec
       s
       (ChooseInstead.codec Common.natural)
-      (ChooseInstead.MkChooseInstead (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 0))) 1 2)
+      (ChooseInstead.MkChooseInstead (Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 0)))) 1 2)
       " {\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":1},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}},\"ordinary\":1,\"instead\":2} "

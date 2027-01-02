@@ -44,6 +44,7 @@ greenUnit =
       ManaUnit.spendTrigger = Nothing,
       ManaUnit.sourceChoices = Nothing,
       ManaUnit.sourceLastExiled = Nothing,
+      ManaUnit.sourceWatermarks = Set.empty,
       ManaUnit.producer = Nothing,
       ManaUnit.undecided = False
     }
@@ -84,7 +85,8 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
             SpellWasCast.permission = Just (ObjectId.MkObjectId 5),
             SpellWasCast.manaSpent = Mana.MkMana [greenUnit],
             SpellWasCast.faceDown = True,
-            SpellWasCast.sacrificed = Set.fromList [ObjectId.MkObjectId 6, ObjectId.MkObjectId 8]
+            SpellWasCast.sacrificed = Set.fromList [ObjectId.MkObjectId 6, ObjectId.MkObjectId 8],
+            SpellWasCast.additionalCost = True
           }
       )
       ( "{\"player\":0,\"spell\":7,\"characteristics\":"
@@ -93,5 +95,5 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}],\"permission\":5,\"manaSpent\":["
           <> greenUnitJson
-          <> "],\"faceDown\":true,\"sacrificed\":[6,8]}"
+          <> "],\"faceDown\":true,\"sacrificed\":[6,8],\"additionalCost\":true}"
       )

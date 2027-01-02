@@ -32,4 +32,5 @@ fields =
     <*> Fields.defaulted "chosenNumberBy" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) ObjectChoices.numberBy
     <*> Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) ObjectChoices.objects
     <*> Fields.defaulted "chosenKeyword" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec Keyword.codec)) ObjectChoices.keyword
+    <*> Fields.defaulted "chosenWatermark" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec Common.text)) ObjectChoices.watermark
     <*> Fields.defaulted "chosenCard" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec PrintingId.codec)) ObjectChoices.card

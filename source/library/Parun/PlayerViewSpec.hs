@@ -73,6 +73,9 @@ import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
+import qualified Parun.Types.BecameAttached as BecameAttached
+import qualified Parun.Types.BecameTarget as BecameTarget
+import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Board as Board
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -1529,6 +1532,38 @@ spec s registry = Spec.describe s "PlayerView" $ do
         gs = S.runPure naming (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
         told = filter (Text.isInfixOf (Text.pack "chooses")) (loggedFor S.bob gs)
     Spec.assertEqWith s "bob's log names the name" told [Text.pack "Player 1 chooses Shock for Conjurer's Ban."]
+  -- CR 400.2: that a card of the hand is targeted or enchanted is public, which
+  -- one it is not. Alice is the positive of every line bob is the negative of.
+  Spec.it s "an opponent is not told which card in a hand Don't Worry About It targets, enchants or came off" $ do
+    aura <- S.printingOf s registry "Don't Worry About It"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    giant <- S.printingOf s registry "Hill Giant"
+    forest <- S.printingOf s registry "Forest"
+    island <- S.printingOf s registry "Island"
+    let (chosen, withBears) = S.addObjectIn Zone.Hand bears S.alice (S.landsFor forest S.alice 1 (S.landsFor island S.alice 2 (Setup.emptyGame S.bothPlayers)))
+        (spell, staged) = S.addHandCard aura S.alice (snd (S.addObjectIn Zone.Hand giant S.alice withBears))
+        answer :: Prompt.Prompt r -> r
+        answer = aimedAt (== Recipient.ToObject chosen)
+        cast = S.runPure answer (primedMain staged) (S.cast S.alice spell)
+        enchanting = S.runPure answer cast Engine.priorityLoop
+        tucked = S.runPure answer enchanting (Event.changeZone Settle.none chosen Zone.Library >> Engine.settleForPriority)
+        seenBy seat = PlayerView.viewFor (Viewpoint.Seat seat)
+        targets seat = Foldable.concatMap ObjectView.targets (PlayerView.Type.stack (seenBy seat cast))
+        hosts seat = Maybe.mapMaybe ObjectView.attachedTo (PlayerView.Type.battlefield (seenBy seat enchanting))
+        naming seat gs =
+          Foldable.length . filter id . flip fmap (PlayerView.Type.witnessed (seenBy seat gs)) $ \logged -> case LoggedEvent.event logged of
+            GameEvent.BecameTarget became -> BecameTarget.targeted became == Recipient.ToObject chosen
+            GameEvent.BecameAttached became -> BecameAttached.host became == Recipient.ToObject chosen
+            GameEvent.BecameUnattached became -> BecameUnattached.host became == Recipient.ToObject chosen
+            _ -> False
+    Spec.assertEqWith s "alice sees what it targets" (targets S.alice) [Recipient.ToObject chosen]
+    Spec.assertEqWith s "bob does not" (targets S.bob) []
+    Spec.assertEqWith s "alice sees what it enchants" (hosts S.alice) [Recipient.ToObject chosen]
+    Spec.assertEqWith s "bob does not" (hosts S.bob) []
+    Spec.assertEqWith s "alice is told of both" (naming S.alice enchanting) 2
+    Spec.assertEqWith s "bob of neither" (naming S.bob enchanting) 0
+    Spec.assertEqWith s "alice is told what it came off" (naming S.alice tucked) 3
+    Spec.assertEqWith s "bob still is not" (naming S.bob tucked) 0
   Spec.it s "a look reaches only its audience" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, placed) = S.addObjectIn Zone.Hand piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -1542,7 +1577,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
                       Looked.card = oid,
                       Looked.characteristics = Projection.project oid placed,
                       Looked.audience = Set.singleton S.alice
-                    }
+                    },
+              LoggedEvent.audience = Nothing
             }
         gs =
           placed
@@ -2159,7 +2195,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
       shock <- labelled "shock"
       let (_, shown) = Engine.runGamePure S.identityAnswer (Staged.state built) (Event.reveal RevealCause.Ordinary S.bob giant)
           -- What a subgame bringing the Shock in records (Parun.Engine.Setup).
-          leaving = LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame shock Zone.Hand GameExit.IntoSubgame False)}
+          leaving = LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame shock Zone.Hand GameExit.IntoSubgame False), LoggedEvent.audience = Nothing}
           gone = Game.overTurn (\registers -> registers {TurnRegisters.events = TurnRegisters.events registers |> leaving}) shown
           known gs = fmap ObjectView.object (knownTo S.carol gs)
           knownToAlice gs = fmap ObjectView.object (knownTo S.alice gs)
@@ -2570,7 +2606,7 @@ started s registry = do
   red <- Cards.redDeck (S.printingOf s registry)
   green <- Cards.greenDeck (S.printingOf s registry)
   let matchup = (S.alice, red) :| [(S.bob, green)]
-  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup)))
+  pure (snd (Engine.runGamePure S.castAnswer (Setup.gameWith GameSettings.plain (fmap fst matchup)) (Setup.newGame (Resolve.performHandAction Engine.runner) matchup)))
 
 -- A player's hand and library.
 hiddenOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]

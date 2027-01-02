@@ -5,6 +5,7 @@ module Parun.Types.ObjectChoices where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
@@ -50,6 +51,8 @@ data ObjectChoices = MkObjectChoices
     objects :: !(Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId)),
     -- | CR 607.2d: the keyword last chosen, payload and all.
     keyword :: !(Map.Map Acquisition.Acquisition Keyword.Keyword),
+    -- | CR 607.2d: the watermark last chosen, as PrintingEntry.watermark names it.
+    watermark :: !(Map.Map Acquisition.Acquisition Text.Text),
     -- | CR 607.2d: the card of the Oracle reference last chosen (Polis the Planeshifter's plane).
     card :: !(Map.Map Acquisition.Acquisition PrintingId.PrintingId)
   }
@@ -69,5 +72,6 @@ empty =
       numberBy = Map.empty,
       objects = Map.empty,
       keyword = Map.empty,
+      watermark = Map.empty,
       card = Map.empty
     }

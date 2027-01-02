@@ -6,6 +6,7 @@ module Parun.Types.Chosen where
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -40,5 +41,7 @@ data Chosen a where
   Objects :: Chosen (Set.Set ObjectId.ObjectId)
   -- | CR 607.2d: the last chosen keyword (ObjectChoices.keyword).
   Keyword :: Chosen Keyword.Keyword
+  -- | CR 607.2d: the last chosen watermark (ObjectChoices.watermark).
+  Watermark :: Chosen Text.Text
   -- | CR 607.2d: the last chosen card of the Oracle reference (ObjectChoices.card).
   Card :: Chosen PrintingId.PrintingId

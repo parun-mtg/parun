@@ -55,6 +55,8 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.Convoking as Convoking
+import qualified Parun.Types.CostAnswer as CostAnswer
+import qualified Parun.Types.CostAnswered as CostAnswered
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -217,7 +219,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) ProjectedCharacteristicsSpec.testCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty))
+      (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) ProjectedCharacteristicsSpec.testCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty False))
       ( "{\"type\":\"SpellCast\",\"value\":{\"player\":0,\"spell\":7,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"zone\":\"Hand\"}}"
@@ -773,6 +775,14 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.Expended (Expended.MkExpended (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) 2 5))
       " {\"type\":\"Expended\",\"value\":{\"player\":1,\"spell\":7,\"before\":2,\"after\":5}} "
+  -- The payer and the controller distinct, so a codec that swapped them would
+  -- not round-trip.
+  Spec.it s "CostAnswered" $
+    CommonSpec.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.CostAnswered (CostAnswered.MkCostAnswered (PlayerId.MkPlayerId 1) (PlayerId.MkPlayerId 0) (CostAnswer.Paid 2)))
+      " {\"type\":\"CostAnswered\",\"value\":{\"payer\":1,\"controller\":0,\"answer\":{\"type\":\"Paid\",\"value\":2}}} "
   -- CR 706.2. The roller, a number distinct from it so a codec that swapped
   -- them would not round-trip, and a natural result's reading.
   Spec.it s "DieResultSettled" $

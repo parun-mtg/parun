@@ -1375,10 +1375,10 @@ movedTextBoxes src m objs gs =
                 TextBox.acquisition = maybe (Game.acquisitionOf oid gs) (TextBox.acquisition . snd) (Game.textBoxOn oid gs),
                 TextBox.text = printedTextOf oid gs,
                 TextBox.wordChanges = PC.wordChanges pc,
-                TextBox.marks = Maybe.fromMaybe (View.printedTextMarks oid gs) (View.textMarksOf oid pc gs),
+                TextBox.printed = Maybe.fromMaybe (View.ownTextBoxPrint oid gs) (View.textBoxPrintOf oid pc gs),
                 TextBox.beside = False
               }
-      emptied box = box {TextBox.text = View.noCharacteristics, TextBox.wordChanges = [], TextBox.marks = Set.empty}
+      emptied box = box {TextBox.text = View.noCharacteristics, TextBox.wordChanges = [], TextBox.printed = mempty}
       -- The word changes go into the text, which later ones reach as part of one
       -- text box.
       joining box = box {TextBox.text = Foldable.foldl' (\p swap -> applyWordSwaps [swap] p) (TextBox.text box) (TextBox.wordChanges box), TextBox.wordChanges = [], TextBox.beside = True}
@@ -2215,6 +2215,7 @@ withCharacteristicsFrom view object gs context =
       Filter.sourceCounters = Filter.counters <$> view,
       Filter.sourceColors = foldMap Filter.colors view,
       Filter.sourceSectors = foldMap (Sector.sectorsIn . Filter.designations) view,
+      Filter.sourceWatermarks = foldMap Filter.watermarks view,
       Filter.sourceNames = foldMap Filter.names view,
       Filter.sourceCreatureTypes = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) view,
       Filter.sourceAttacked = foldMap Filter.attackTargets view,
@@ -5227,6 +5228,8 @@ traitReads trait = case trait of
   Trait.ManaValue -> Set.empty
   -- IsAttackingPlaneswalker's, and likewise a regression fence.
   Trait.Attacked -> Set.fromList [Controller, Types]
+  -- Filter.Printed's reason.
+  Trait.Watermark -> Set.empty
 
 -- Which aspects a Filter reads. Exhaustive on purpose, not over
 -- Parun.Engine.Children: a new arm reading a projected characteristic must be
@@ -5309,6 +5312,8 @@ filterReads f = case f of
   Filter.Type.HasChosenSubtype _ -> Set.singleton Subtypes
   -- The chosen half arrives on the Context.
   Filter.Type.HasChosenCardType _ -> Set.singleton Types
+  -- Printed's reason.
+  Filter.Type.HasChosenWatermark -> Set.empty
   Filter.Type.IsExiledWithSource _ -> Set.empty
   Filter.Type.IsLastExiledWithSource -> Set.empty
   Filter.Type.IsChosenObject -> Set.empty
@@ -5656,6 +5661,7 @@ filterReadsPeers f = case f of
   Filter.Type.Noted _ -> False
   Filter.Type.HasChosenSubtype _ -> False
   Filter.Type.HasChosenCardType _ -> False
+  Filter.Type.HasChosenWatermark -> False
   Filter.Type.IsExiledWithSource _ -> False
   Filter.Type.IsLastExiledWithSource -> False
   Filter.Type.IsChosenObject -> False

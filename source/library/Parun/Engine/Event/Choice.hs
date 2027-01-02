@@ -245,7 +245,9 @@ settleChosenColors chooser oid exception = case exception of
 -- (data/scenarios/koh-the-face-stealer-has-the-triggered-ability-of-the-last-chosen-card.json)
 --
 -- A card name (CR 201.4) is always asked, its offer being the Oracle card
--- reference, and judged by Parun.Interpreter.policingCardNames.
+-- reference, and judged by Parun.Interpreter.policingCardNames. A watermark is
+-- one of those the printing table holds
+-- (docs/decisions/what-a-watermark-is-and-which-may-be-chosen.md).
 chooseQuality :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game [AnnouncedChoice.AnnouncedChoice]
 chooseQuality quality chooser reader acquisition oid = case quality of
   ChosenQuality.Colors range offered among selection -> do
@@ -353,6 +355,11 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     found <- maybe (pure Nothing) (admittedReferenceCard cards Nothing) drawn
     Foldable.for_ found $ \printingId -> State.modify' (Game.recordChoice Chosen.Card acquisition (const (Just printingId)) oid)
     pure (fmap AnnouncedChoice.MkName (Maybe.maybeToList (drawn <* found)))
+  ChosenQuality.Watermark -> do
+    offered <- Game.ask Prompt.ReferenceWatermarks
+    picked <- Game.chooseAmong (\decider who -> Prompt.ChooseWord decider who oid) chooser offered
+    Foldable.for_ picked $ \watermark -> State.modify' (Game.recordChoice Chosen.Watermark acquisition (const (Just watermark)) oid)
+    pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList picked))
 
 -- | CR 108.1: the reference card of this name, interned, provided the filter
 -- admits it.
@@ -410,6 +417,7 @@ secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.ExiledCard {} -> []
   ChosenQuality.CardName _ -> []
   ChosenQuality.Keyword _ -> []
+  ChosenQuality.Watermark -> []
   ChosenQuality.RandomCard _ -> []
 
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
@@ -541,4 +549,5 @@ restoreQuality quality acquisition oid before = case quality of
      in Game.markChosenExile mine (Set.lookupMin marked) gs
   ChosenQuality.CardName _ -> Game.restoreChoice Chosen.Names acquisition oid before
   ChosenQuality.Keyword _ -> Game.restoreChoice Chosen.Keyword acquisition oid before
+  ChosenQuality.Watermark -> Game.restoreChoice Chosen.Watermark acquisition oid before
   ChosenQuality.RandomCard _ -> Game.restoreChoice Chosen.Card acquisition oid before

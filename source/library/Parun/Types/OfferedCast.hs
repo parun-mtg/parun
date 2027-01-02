@@ -2,6 +2,7 @@
 
 module Parun.Types.OfferedCast where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -21,5 +22,7 @@ data OfferedCast = MkOfferedCast
     -- | CR 118.9: the costs the cast may be announced for, replacing CR 601.2b's own unless empty.
     applied :: [CandidateCost.CandidateCost],
     -- | CR 118.14: how the caster may spend mana toward the cost.
-    spending :: ManaSpending.ManaSpending
+    spending :: ManaSpending.ManaSpending,
+    -- | CR 700.2: how many more modes than printed the caster may choose.
+    additionalModes :: Natural.Natural
   }

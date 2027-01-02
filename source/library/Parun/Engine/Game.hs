@@ -130,6 +130,7 @@ import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Noted as Noted
+import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
@@ -879,6 +880,20 @@ drawSelection offered =
     (>>= \n -> Seq.lookup (Natural.toIntSaturating n - 1) (Seq.fromList offered))
     (drawAmong (Prompt.RandomNumber 1 . Foldable.maximum) [1 .. Natural.length offered])
 
+-- | CR 700.2a / 700.2b: one of these selections of `source`'s modes, drawn at
+-- random. Where an effect lets its controller choose how many are drawn, they
+-- say so first and the draw is among those (Far Out's ruling of 2022-10-07). A
+-- number none of them has is the fewest.
+drawModes :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Seq.Seq ModeIndex.ModeIndex] -> Game.Game (Maybe (Seq.Seq ModeIndex.ModeIndex))
+drawModes decider pid source offered = case NonEmpty.nonEmpty (Set.toAscList (Set.fromList (fmap Natural.length offered))) of
+  Just sizes@(fewest NonEmpty.:| _ : _) -> do
+    let most = NonEmpty.last sizes
+        gaps = Set.difference (Set.fromList [fewest .. most]) (Set.fromList (NonEmpty.toList sizes))
+    answer <- choose (Prompt.ChooseNumber decider pid source fewest NumberFloor.Least (Just most) gaps)
+    let size = if Foldable.elem answer sizes then answer else fewest
+    drawSelection (filter ((== size) . Natural.length) offered)
+  _ -> drawSelection offered
+
 -- | CR 734.1: the state a reversal returns to, with the modes and targets drawn
 -- at random up to `since` still known (Bookkeeping.drawnModes and
 -- drawnTargets), so that casting the spell or activating the ability again draws
@@ -1281,7 +1296,7 @@ rekeyChoices from to =
    in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
-everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Card
+everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Watermark . f Chosen.Card
 
 choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
 choicesIn field = case field of
@@ -1295,6 +1310,7 @@ choicesIn field = case field of
   Chosen.NumberBy -> ObjectChoices.numberBy
   Chosen.Objects -> ObjectChoices.objects
   Chosen.Keyword -> ObjectChoices.keyword
+  Chosen.Watermark -> ObjectChoices.watermark
   Chosen.Card -> ObjectChoices.card
 
 overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
@@ -1309,6 +1325,7 @@ overChoicesIn field f o = case field of
   Chosen.NumberBy -> o {ObjectChoices.numberBy = f (ObjectChoices.numberBy o)}
   Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
   Chosen.Keyword -> o {ObjectChoices.keyword = f (ObjectChoices.keyword o)}
+  Chosen.Watermark -> o {ObjectChoices.watermark = f (ObjectChoices.watermark o)}
   Chosen.Card -> o {ObjectChoices.card = f (ObjectChoices.card o)}
 
 -- CR 509.1g.
@@ -3547,6 +3564,7 @@ castOf event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing
@@ -3841,6 +3859,7 @@ abilityResolved event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing
@@ -3940,6 +3959,7 @@ discardOf event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing
@@ -4315,6 +4335,7 @@ movedChange event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing
@@ -4424,6 +4445,7 @@ damageDealt event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing
@@ -4636,6 +4658,7 @@ lifeChangeOf direction event =
         GameEvent.Instructed {} -> Nothing
         GameEvent.CommittedCrime {} -> Nothing
         GameEvent.Expended {} -> Nothing
+        GameEvent.CostAnswered {} -> Nothing
         GameEvent.DieResultSettled _ -> Nothing
         GameEvent.RolledToVisit _ -> Nothing
         GameEvent.PlanarDieRolled _ -> Nothing

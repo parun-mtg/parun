@@ -1453,6 +1453,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.MayChooseOneOrMoreModes -> False
   PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -1545,6 +1546,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.MayChooseOneOrMoreModes -> False
   PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
@@ -2060,6 +2062,7 @@ effectObjectRefs effect =
         Effect.SwitchBlockers {} -> []
         Effect.ExchangeBlocks {} -> []
         Effect.Counter (Counter.MkCounter ref _ _ _) -> read_ [ref]
+        Effect.ResolveSpell ref -> read_ [ref]
         -- Only the one permanent Phylactery Lich chooses: no test reaches "up to".
         Effect.PutCounters put -> fmap (\part -> ([OnePermanent], PutCountersPart.ref part)) (Foldable.toList (PutCounters.parts put))
         -- A READ: which of the swept objects get a part is asked of the

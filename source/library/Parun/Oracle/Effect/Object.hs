@@ -252,6 +252,7 @@ offeredCopy o
     CastOffer.reduction (OfferCast.offer o) == 0,
     Maybe.isNothing (CastOffer.additionalMana (OfferCast.offer o)),
     Maybe.isNothing (CastOffer.x (OfferCast.offer o)),
+    CastOffer.additionalModes (OfferCast.offer o) == 0,
     not (CastOffer.withoutExtraTurns (OfferCast.offer o)) =
       [Predicate.MkPredicate Nothing (Text.pack "copy the exiled card. If you do, you may cast the copy without paying its mana cost") [] [] Nothing False]
   | otherwise = []

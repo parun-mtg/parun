@@ -33,6 +33,7 @@ import qualified Parun.Codec.CoinFlipped as CoinFlipped
 import qualified Parun.Codec.CommittedCrime as CommittedCrime
 import qualified Parun.Codec.ControlChanged as ControlChanged
 import qualified Parun.Codec.Convoking as Convoking
+import qualified Parun.Codec.CostAnswered as CostAnswered
 import qualified Parun.Codec.CountedAct as CountedAct
 import qualified Parun.Codec.CounterChange as CounterChange
 import qualified Parun.Codec.Countering as Countering
@@ -177,6 +178,7 @@ codec =
       Arm.payload "Instructed" Instructed.codec GameEvent.Instructed (\x -> case x of GameEvent.Instructed y -> Just y; _ -> Nothing),
       Arm.payload "CommittedCrime" CommittedCrime.codec GameEvent.CommittedCrime (\x -> case x of GameEvent.CommittedCrime y -> Just y; _ -> Nothing),
       Arm.payload "Expended" Expended.codec GameEvent.Expended (\x -> case x of GameEvent.Expended y -> Just y; _ -> Nothing),
+      Arm.payload "CostAnswered" CostAnswered.codec GameEvent.CostAnswered (\x -> case x of GameEvent.CostAnswered y -> Just y; _ -> Nothing),
       Arm.payload "DieResultSettled" (DieResult.codec PlayerId.codec) GameEvent.DieResultSettled (\x -> case x of GameEvent.DieResultSettled y -> Just y; _ -> Nothing),
       Arm.payload "RolledToVisit" VisitRoll.codec GameEvent.RolledToVisit (\x -> case x of GameEvent.RolledToVisit y -> Just y; _ -> Nothing),
       Arm.payload "PlanarDieRolled" PlanarDieRolled.codec GameEvent.PlanarDieRolled (\x -> case x of GameEvent.PlanarDieRolled y -> Just y; _ -> Nothing),
@@ -275,6 +277,7 @@ tagOf x = case x of
   GameEvent.Instructed {} -> "Instructed"
   GameEvent.CommittedCrime {} -> "CommittedCrime"
   GameEvent.Expended {} -> "Expended"
+  GameEvent.CostAnswered {} -> "CostAnswered"
   GameEvent.DieResultSettled {} -> "DieResultSettled"
   GameEvent.RolledToVisit {} -> "RolledToVisit"
   GameEvent.PlanarDieRolled {} -> "PlanarDieRolled"

@@ -88,6 +88,7 @@ codec keywordCodec =
           Arm.payload "ExiledCard" exiledCard (uncurry ChosenQuality.ExiledCard) (\x -> case x of ChosenQuality.ExiledCard pile cards -> Just (pile, cards); _ -> Nothing),
           Arm.payload "CardName" (Filter.codec keywordCodec) ChosenQuality.CardName (\x -> case x of ChosenQuality.CardName y -> Just y; _ -> Nothing),
           Arm.payload "Keyword" (Filter.codec keywordCodec) ChosenQuality.Keyword (\x -> case x of ChosenQuality.Keyword y -> Just y; _ -> Nothing),
+          Arm.nullary "Watermark" ChosenQuality.Watermark,
           Arm.payload "RandomCard" (Filter.codec keywordCodec) ChosenQuality.RandomCard (\x -> case x of ChosenQuality.RandomCard y -> Just y; _ -> Nothing)
         ]
 
@@ -103,4 +104,5 @@ tagOf x = case x of
   ChosenQuality.ExiledCard {} -> "ExiledCard"
   ChosenQuality.CardName {} -> "CardName"
   ChosenQuality.Keyword {} -> "Keyword"
+  ChosenQuality.Watermark -> "Watermark"
   ChosenQuality.RandomCard {} -> "RandomCard"
