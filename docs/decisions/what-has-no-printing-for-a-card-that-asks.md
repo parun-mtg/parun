@@ -14,7 +14,9 @@
   conjured card and a card made by name alone have none, and neither does a
   face-down permanent or spell: every question is answered no, so "isn't from
   MOM" is true of them. A merged permanent answers by its topmost component,
-  none if that is a token, and a melded one by the first of its cards.
+  none if that is a token, and a melded one by the first of its cards. An effect
+  may give any of them an artist or an expansion symbol
+  (`docs/decisions/what-changing-an-artist-or-an-expansion-symbol-changes.md`).
 - **Rejected**: The copied card's printing, or for a token the one its maker
   was printed in: neither is printed on the object. The hidden card's own for a
   face-down permanent: the answer would tell an opponent what it is. Any or all

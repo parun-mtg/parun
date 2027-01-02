@@ -4,6 +4,7 @@ module Parun.Types.Modification where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
@@ -34,6 +35,7 @@ import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
 import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SoleDesignation as SoleDesignation
@@ -226,4 +228,12 @@ data Modification ability
     LethalDamage LethalDamage.LethalDamage
   | -- | CR 607.2e: notes the mana value of each card put into exile.
     NotesExiled
+  | -- | Its artist or expansion symbol becomes this, in no layer (CR 109.3); card data writes Nothing, for the one chosen for the source (ObjectChoices.printed).
+    --
+    -- Unprinted: a watermark, which Parun.Codec.Modification refuses, and any
+    -- writer but a resolution naming its objects, which
+    -- Parun.AbilitySlotLintSpec's "CR 109.3 no card sets an artist or an
+    -- expansion symbol but on named objects as it resolves" keeps out of card
+    -- data.
+    SetPrinted PrintedQuality.PrintedQuality (Maybe Text.Text)
   deriving (Eq, Ord, Show)

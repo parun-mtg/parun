@@ -2077,6 +2077,7 @@ stubView table oid =
                 Filter.combined = False,
                 Filter.printing = Nothing,
                 Filter.createdTokens = [],
+                Filter.printedChanges = Map.empty,
                 Filter.textBoxPrint = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,

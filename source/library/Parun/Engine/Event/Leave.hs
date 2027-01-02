@@ -289,6 +289,7 @@ lastKnownFrom gs oid obj =
         (Object.counters obj)
         -- CR 123.1: the stickers, per-incarnation like the counters.
         (Object.stickers obj)
+        (Game.printedChanges oid gs)
         -- CR 613.1a's layer, with CR 707.8a's other face and shown face beside
         -- it. The other face is forced: a thunk under its Just would retain
         -- this board.

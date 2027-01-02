@@ -18,6 +18,7 @@ import qualified Data.Ord as Ord
 import Data.Sequence (ViewR ((:>)), (<|), (|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
@@ -130,6 +131,7 @@ import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Noted as Noted
@@ -151,6 +153,7 @@ import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingId as PrintingId
@@ -2682,6 +2685,18 @@ textBoxesPutOn oid gs =
         Affected.TheseObjects held | Set.member oid held -> fmap ((,) (ContinuousEffect.timestamp eff)) (Map.lookup oid =<< ContinuousEffect.textBoxes eff)
         _ -> Nothing
    in Maybe.mapMaybe putOn (StoredEffects.continuousEffects (GameState.stored gs))
+
+-- The artist and the expansion symbol effects gave `oid`, the latest of each
+-- standing (CR 613.7). Stored effects alone, no static ability making one. No
+-- characteristic (CR 109.3), so read here and not in a layer, and not copiable
+-- (CR 707.2).
+printedChanges :: ObjectId.ObjectId -> GameState.GameState -> Map.Map PrintedQuality.PrintedQuality Text.Text
+printedChanges oid gs =
+  let change eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
+        (Modification.SetPrinted quality (Just value), Affected.TheseObjects held) | Set.member oid held -> Just (quality, (ContinuousEffect.timestamp eff, value))
+        _ -> Nothing
+      later new old = if fst new > fst old then new else old
+   in Map.map snd (Map.fromListWith later (Maybe.mapMaybe change (StoredEffects.continuousEffects (GameState.stored gs))))
 
 -- CR 612.5: Nothing where `oid` carries its own text box.
 textBoxMovedAt :: ObjectId.ObjectId -> GameState.GameState -> Maybe Timestamp.Timestamp

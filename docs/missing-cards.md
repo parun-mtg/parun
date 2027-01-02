@@ -72,7 +72,6 @@ section 6 says what is out of scope and why.
 | Bow of the Hunter | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | "Brims" Barone, Midway Mobster | UNF | Impossible | What a player says, does, knows or is |  |
 | Bronze Calendar | UGL, UND | Impossible | What a player says, does, knows or is |  |
-| Brushstroke Paintermage | UNH | Not yet | A card's artist, and changing it | #16625 |
 | Bureaucracy | UGL | Impossible | What a player says, does, knows or is |  |
 | Byode, Inverse Sun | PH21 | Impossible | Which universe a card is from |  |
 | Calmwater Mentor | NAU | Not yet | Its release: the set is not out yet |  |
@@ -188,7 +187,6 @@ section 6 says what is out of scope and why.
 | Goramou the Coral-Taken | NAU | Not yet | Its release: the set is not out yet |  |
 | Granny's Payback | PAL04, UNH | Impossible | What a player says, does, knows or is |  |
 | Graveyard Busybody | ULST, UST | Not yet | Flavor text, and every graveyard being also yours | #16689 |
-| Greater Morphling | UNH | Not yet | A card's artist and expansion symbol, and changing both | #16625 |
 | Grimlock, Dinobot Leader // Grimlock, Ferocious King | H17 | Impossible | A physical act or object (a toy) |  |
 | Grown from the Stump | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Guess Who it Is! | UNK | Impossible | What a player says, does, knows or is |  |

@@ -4713,6 +4713,7 @@ modificationFilters amounts modification = case modification of
     LoyaltyMeasure.Permanents counted -> unframed [CountedLoyalty.permanents counted]
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
+  Modification.SetPrinted {} -> []
   Modification.CantBeGoaded -> []
   -- Matched against an attachment of the source, by Projection's SharedByHost arm.
   Modification.SharesBonuses f -> unframed [f]
