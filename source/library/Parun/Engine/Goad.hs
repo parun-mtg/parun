@@ -31,6 +31,11 @@ goad until_ oid gs =
           (GameState.objects gs)
     }
 
+-- CR 101.2: can an instruction goad this permanent (Modification.CantBeGoaded)?
+-- Asked before anything is marked, so one goaded already stays goaded.
+goadable :: GameState.GameState -> ObjectId.ObjectId -> Bool
+goadable gs oid = not (PC.cantBeGoaded (Projection.project oid gs))
+
 -- This permanent is no longer goaded, whoever goaded it: the one-shot goads go,
 -- and so does its place in every goad a resolution stored, whose other creatures
 -- keep theirs. A static ability's goad is not stored and applies again at once,

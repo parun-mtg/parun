@@ -61,19 +61,21 @@
                       {
                         "type": "Goad",
                         "value": {
-                          "type": "EachMatching",
-                          "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "HasChosenName",
-                                "value": "AnyChooser"
-                              }
-                            ]
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasChosenName",
+                                  "value": "AnyChooser"
+                                }
+                              ]
+                            }
                           }
                         }
                       }
@@ -128,19 +130,21 @@
                       {
                         "type": "Goad",
                         "value": {
-                          "type": "EachMatching",
-                          "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "HasChosenName",
-                                "value": "AnyChooser"
-                              }
-                            ]
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasChosenName",
+                                  "value": "AnyChooser"
+                                }
+                              ]
+                            }
                           }
                         }
                       }
@@ -195,19 +199,21 @@
                       {
                         "type": "Goad",
                         "value": {
-                          "type": "EachMatching",
-                          "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "HasChosenName",
-                                "value": "AnyChooser"
-                              }
-                            ]
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasChosenName",
+                                  "value": "AnyChooser"
+                                }
+                              ]
+                            }
                           }
                         }
                       }

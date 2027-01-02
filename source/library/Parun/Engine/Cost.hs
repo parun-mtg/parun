@@ -61,6 +61,7 @@ import qualified Parun.Engine.Event.Deal as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Leave as Leave
+import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Propose as Event
@@ -1218,7 +1219,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 )
                          in CandidateCost.plain
                               (Just (Keyword.Type.BeamMeUp beamMeUp))
-                              (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) yourCreature)]})
+                              (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) yourCreature Zone.Hand)]})
                       -- CR 702.187b's cost, offered only while its "as long as
                       -- you discarded this card this turn" holds of the CASTER.
                       -- A madness card declined into the graveyard was
@@ -3640,6 +3641,12 @@ tapCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipie
 tapCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
   filter (\candidate -> Event.tapPermitted TapCause.OtherTap candidate gs) (criterionPool board slots pid oid criterion)
 
+-- The permanents a CostComponent.Sacrifice of this count draws on.
+sacrificesToPay :: ObjectCount.ObjectCount -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+sacrificesToPay count = case count of
+  ObjectCount.Every -> Replacement.sacrificesOfEvery
+  ObjectCount.Exactly _ -> Replacement.sacrificeCandidates
+
 -- `tapCandidates` for a tap, and for a sacrifice the matching permanents the
 -- payer controls less any CR 101.2 says can't be sacrificed (CR 701.21a).
 totalPowerCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapForTotalPower.TapForTotalPower Keyword.Type.Keyword -> [ObjectId.ObjectId]
@@ -4232,7 +4239,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- Not the tapping axis: a permanent tapped for the mana can still be
         -- returned:
         -- cr-601-2b-infernal-harvest-pays-with-three-untapped-swamps-then-returns-them-all
-        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion) ->
+        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion _) ->
           claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidates board slots pid oid criterion)) n
         -- Nothing until CR 601.2b fixes the count.
         CostComponent.ReturnPermanents _ -> Nothing
@@ -4558,7 +4565,7 @@ fedInto zone slots pid oid components supposed = do
             whole pool = Just (Set.fromList pool, Natural.length pool)
          in case component of
               CostComponent.DiscardCards discard | DiscardCards.count discard == ObjectCount.Every -> whole (discardCandidates slots pid oid (DiscardCards.whichCards discard) state)
-              CostComponent.Sacrifice sacrifice | Sacrifice.count sacrifice == ObjectCount.Every -> whole (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) state)
+              CostComponent.Sacrifice sacrifice | Sacrifice.count sacrifice == ObjectCount.Every -> whole (Replacement.sacrificesOfEvery (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) state)
               _ -> fmap (\claim -> (Claim.Type.pool claim, Claim.objectsOf claim)) (claimOf on slots pid oid component)
       arrives card = case Game.lookupObject card reached of
         Just object
@@ -4616,7 +4623,7 @@ lifeMoved pid oid effect =
             let you part = DamagePart.ref part == ObjectRef.InSlot Binding.you
                 n = Foldable.sum (fmap (\part -> amountOf (DamagePart.quantity part) gs) (filter you (Foldable.toList (DealDamage.parts damage))))
             Monad.when (n > 0) $ do
-              (dealt, _) <- Event.resolveDamageBatch [(Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n) {DamageEvent.psychic = DealDamage.psychic damage}]
+              (dealt, _) <- Event.resolveDamageBatch Settle.none [(Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n) {DamageEvent.psychic = DealDamage.psychic damage}]
               let suffered = Foldable.sum (fmap DamageEvent.amount (filter (\event -> DamageEvent.target event == Recipient.ToPlayer pid && Count.costsLife event) dealt))
               Event.resolveLifeLoss Settle.none LifeLossCause.ByDamage pid suffered >>= Event.loseLifeTotal LifeLossCause.ByDamage pid
         _ -> Nothing
@@ -4858,8 +4865,8 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                   made paid option = do
                     (offered, priced) <- Production.manaRepricingsGiven Production.Activating (Just pid) slots (Just paid) Map.empty source board
                     Monad.guard (offered == option)
-                    let units = Foldable.concatMap (\(ref, mana) -> if Foldable.elem pid (Mana.recipientsOf pid Map.empty paid ref) then Production.unitsOf mana else []) (Map.toList (ManaOption.yield priced))
-                        watch = Mana.sourceWatch from
+                    let watch = Mana.sourceWatch from
+                        units = Foldable.concatMap (\(ref, mana) -> Mana.shareFor watch pid source (Mana.recipientsOf pid Map.empty paid ref) (Production.unitsOf mana)) (Map.toList (ManaOption.yield priced))
                     -- CR 605.4a: with what the mana triggers it fires add.
                     bonus <- Mana.triggeredYields watch (Set.intersection (Mana.watchHolders watch) (Set.fromList taken)) pid Map.empty source priced (Mana.Type.MkMana units) board
                     let resolving = do
@@ -5854,6 +5861,16 @@ canPaySomeCompletion slots subject spending pid oid total_ substitute cost gs =
 lifeForManaOffers :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Natural.Type.Natural, ManaType.ManaType)]
 lifeForManaOffers effects pid gs = filter (Event.lifePayable pid gs . fst) (fmap (\(_, life, mana) -> (life, mana)) (PlayerEffect.lifeForMana effects))
 
+-- CR 106.3 / 106.4: each of these players adds the units beside them, made by
+-- `source`, every addition recorded (CR 605.1b).
+addingMana :: ManaAddedCause.ManaAddedCause -> ObjectId.ObjectId -> [(PlayerId.PlayerId, [ManaUnit.ManaUnit])] -> GameState.GameState -> GameState.GameState
+addingMana cause source additions gs =
+  let adding state (adder, units) =
+        Event.recordEvent
+          (GameEvent.ManaAdded (ManaAdded.MkManaAdded {ManaAdded.player = adder, ManaAdded.source = source, ManaAdded.mana = Set.fromList (fmap ManaUnit.manaType units), ManaAdded.cause = cause}))
+          (Mana.addMana adder units state)
+   in Foldable.foldl' adding gs additions
+
 -- CR 116.2c: Channel's special action. No mana ability (CR 605.1a), so nothing
 -- it adds fires a triggered mana ability (CR 605.5a), and an ordinary trigger
 -- watching the mana reaches the stack through CR 117.5's scan. Answers the
@@ -5870,12 +5887,11 @@ payLifeForMana perform pid life manaType = Mana.setApart $ do
     [] -> pure noActivations
     source : _ -> do
       _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid life
-      let unit = Mana.lifeForManaUnit manaType
-          added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = source, ManaAdded.mana = Set.singleton manaType, ManaAdded.cause = ManaAddedCause.SpecialAction}
-      State.modify' (Event.recordEvent (GameEvent.ManaAdded added) . Mana.addMana pid [unit])
+      additions <- State.gets (\gs -> Replacement.manaAdders gs (Just pid) source pid [Mana.lifeForManaUnit manaType])
+      State.modify' (addingMana ManaAddedCause.SpecialAction source additions)
       end <- State.get
       pure
-        ( [ManaActivation.MkManaActivation {ManaActivation.sources = source :| [], ManaActivation.spent = [], ManaActivation.added = [unit], ManaActivation.reversible = False}],
+        ( [ManaActivation.MkManaActivation {ManaActivation.sources = source :| [], ManaActivation.spent = [], ManaActivation.added = Foldable.concatMap snd (filter ((== pid) . fst) additions), ManaActivation.reversible = False}],
           [ManaSegment.MkManaSegment {ManaSegment.activation = 0, ManaSegment.opened = start, ManaSegment.closed = end}]
         )
 
@@ -6253,7 +6269,7 @@ withoutForbiddenPayments slots subject pid oid gs cost =
         CostComponent.Sacrifice sacrifice ->
           let criterion = Sacrifice.whichPermanents sacrifice
            in (\f -> CostComponent.Sacrifice (f sacrifice))
-                <$> counted CausedAct.Sacrifice (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion gs) (Sacrifice.count sacrifice) (\x -> x {Sacrifice.whichPermanents = without CausedAct.Sacrifice criterion})
+                <$> counted CausedAct.Sacrifice (sacrificesToPay (Sacrifice.count sacrifice) (Just pid) slots pid (Just oid) criterion gs) (Sacrifice.count sacrifice) (\x -> x {Sacrifice.whichPermanents = without CausedAct.Sacrifice criterion})
         CostComponent.DiscardCards discard ->
           let criterion = DiscardCards.whichCards discard
            in (\f -> CostComponent.DiscardCards (f discard))
@@ -6764,7 +6780,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   --
   -- REDUNDANT with that claim on every board this pool can build. A FENCE, not
   -- proven behaviour.
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> payableAnnounced amount $ \n ->
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion _) -> payableAnnounced amount $ \n ->
     Natural.length (returnCandidates board slots pid oid criterion) >= n
   -- CR 118.3 for the exile.
   CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ _) ->
@@ -6830,10 +6846,10 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
     Nothing -> False
     Just obj -> Object.zone obj == Zone.Hand && Object.owner obj == pid
   -- CR 701.20a: in the payer's hand, or in the command zone for commander
-  -- ninjutsu (CR 702.49d).
+  -- ninjutsu (CR 702.49d), or in the library for library ninjutsu.
   CostComponent.RevealThis -> case Game.lookupObject oid gs of
     Nothing -> False
-    Just obj -> Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Command] && Object.owner obj == pid
+    Just obj -> Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Command, Zone.Library] && Object.owner obj == pid
   -- CR 118.3: payable only while the card is in the paying player's own
   -- graveyard or hand, the zone the component names (CR 113.6m).
   --
@@ -9575,7 +9591,9 @@ tapForManaWith perform window singled inFlight refused instructed activator oid 
                             -- CR 106.6: mana made under a grant (Piracy) carries the
                             -- grant's restriction, whoever's pool it reaches.
                             let activated = fmap (fmap (fmap (maybe id Mana.restrictUnit (Monad.join (access chosen))))) shares
-                            State.modify' (\g -> Foldable.foldl' (\acc (recipient, units) -> Mana.addMana recipient units acc) g activated)
+                                -- CR 614.1a: Mana Abundance's "instead all players add that mana".
+                                additions = Foldable.concatMap (uncurry (Replacement.manaAdders gsNow (Just controller) oid)) activated
+                            State.modify' (\g -> Foldable.foldl' (\acc (adder, units) -> Mana.addMana adder units acc) g additions)
                             -- CR 608.2c: the "that color" the trailing effects
                             -- read. A clause's shares are added as one, so its
                             -- additions are not told apart: Parun.CardSpec
@@ -9597,7 +9615,7 @@ tapForManaWith perform window singled inFlight refused instructed activator oid 
                             bound2 <- ManaAbilityPerformer.effects perform oid reader controller bound1 (filter (Maybe.isNothing . ManaAbility.manaProduced) trailing)
                             Monad.when choosing $
                               State.modify' (Game.recordChoice Chosen.Colors acquisition (const standing) oid)
-                            pure (answers2, bound2, filled <> shares, made <> produced)
+                            pure (answers2, bound2, filled <> additions, made <> produced)
                   -- CR 602.2's history, off `gs`, the board the activation
                   -- began on: a Treasure its own cost sacrificed is still
                   -- logged as what it was. The intrinsic route is logged too,
@@ -9978,7 +9996,7 @@ chosenFor moment slots pid oid free component = do
         | otherwise = Nothing
   case component of
     CostComponent.Sacrifice (Sacrifice.MkSacrifice count criterion axes) -> do
-      pool <- fmap (filter free) (offeredFrom (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion))
+      pool <- fmap (filter free) (offeredFrom (sacrificesToPay count (Just pid) slots pid (Just oid) criterion))
       case countOf count pool of
         Nothing -> pure Nothing
         Just n -> picking n pool (Game.choose (Prompt.ChooseSacrifices decider pid oid pool n (earlierPayers moment))) (\chosen -> allApart axes chosen gs)
@@ -10227,14 +10245,14 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- TapPermanents is (data/scenarios/cost's "Infernal Harvest for X 0 returns
   -- no Swamp"), and reject-not-repair.
   --
-  -- CR 400.3 makes the bare Zone.Hand the owner's. The returns are ONE event on
+  -- CR 400.3 makes the bare zone the owner's. The returns are ONE event on
   -- ONE board (data/scenarios/cost's "CR 601.2h Gush's two returned Islands
   -- draw once for Synthetic Return Ledger").
   --
   -- Binds Binding.returnedPermanent, the ids as they were BEFORE the move: CR
   -- 702.49c's ninja reads what the returned creature was attacking, last known
   -- information (CR 608.2h) filed under the old id (CR 400.7).
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> paidAnnounced amount $ \n -> do
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion into) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let candidates = returnCandidates (Snapshot.each gs) slots pid oid criterion
         decider = Decide.deciderFor pid gs
@@ -10244,7 +10262,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
         else Game.choose (Prompt.ChooseReturns decider pid oid candidates n)
     if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n
       then do
-        Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\returned -> (returned, Zone.Hand)) (Set.toAscList chosen)))
+        Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\returned -> (returned, into)) (Set.toAscList chosen)))
+        -- CR 701.24a / 701.24c: each owner's library is shuffled, whether or
+        -- not the permanent reached it.
+        Monad.when (into == Zone.Library) $
+          Foldable.traverse_ Event.shuffleLibrary (Set.fromList (Maybe.mapMaybe (\returned -> fmap Object.owner (Game.lookupObject returned gs)) (Set.toAscList chosen)))
         pure (Payment.Paid (Binding.paidObjects Binding.returnedPermanent (Set.map Recipient.ToObject chosen)))
       else pure Payment.Unpaid
   -- CR 406.2 as a cost: the payer chooses (CR 118.1), and the exiles are ONE
@@ -10680,8 +10702,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
       let here = Projection.project oid g
           stamped manaType = (Mana.lifeForManaUnit manaType) {ManaUnit.tags = Production.productionTagsGiven (Production.manaTypesFor (Just pid) oid g) here oid g, ManaUnit.producer = Production.producerOf here oid g}
           unit = Replacement.resolutionUnit g pid oid (stamped printed)
-          added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton (ManaUnit.manaType unit), ManaAdded.cause = ManaAddedCause.Resolution}
-       in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)
+       in addingMana ManaAddedCause.Resolution oid (Replacement.manaAdders g (Just pid) oid pid [unit]) g
     pure bindsNothing
   -- CR 613.1b: the payer chooses among `criterionPool` and gains control of it
   -- indefinitely, a layer-2 effect from the object the cost is on (CR 611.2c).

@@ -18,6 +18,7 @@ import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Commander.Designation as Designation
 import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
@@ -165,7 +166,7 @@ teamStartingLife commander members
   | otherwise = 30 + 15 * toInteger (max 0 (members - 2))
 
 -- CR 903.5a, 702.124b: counts what the deck NAMED and not what
--- Parun.Engine.Commander.designations allows, rule 903.5a being about the cards
+-- Parun.Engine.Commander.Designation.designations allows, rule 903.5a being about the cards
 -- the player brought.
 deckSize :: Deck.Deck -> Natural.Type.Natural
 deckSize deck = Foldable.sum (Map.elems (Deck.cards deck)) + Foldable.sum (Deck.commander deck)
@@ -456,13 +457,13 @@ createDeck pid deck = do
   cardIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.cards deck))
   libraryCards <- fmap Foldable.concat . Traversable.for cardIds $ \(printingId, n) ->
     Monad.replicateM (Natural.toIntSaturating n) (createCard pid printingId)
+  settings <- State.gets (MatchScope.settings . GameState.match)
   -- Interned for every card the deck NAMED, because CR 702.139b counts each of
   -- them in `starting` below even when CR 702.124h refuses the designation.
-  commanderIds <- traverse (State.state . Game.intern) (Commander.occurrences (Deck.commander deck))
-  -- CR 903.6 / CR 702.124b. Which cards those are is Commander.designations'
+  commanderIds <- traverse (State.state . Game.intern) (Designation.occurrences (Designation.brought settings deck))
+  -- CR 903.6 / CR 702.124b. Which cards those are is Designation.designations'
   -- judgement, not this deck's claim.
-  settings <- State.gets (MatchScope.settings . GameState.match)
-  designatedIds <- traverse (State.state . Game.intern) (Commander.occurrences (Commander.designations settings deck))
+  designatedIds <- traverse (State.state . Game.intern) (Designation.occurrences (Designation.designations settings deck))
   -- CR 903.3: the card put there is the one designated, by its identity, so
   -- another copy of the printing in the library is no commander.
   commanderCards <- Traversable.for designatedIds $ \printingId -> do
@@ -951,17 +952,24 @@ claimStartingPlayer = do
   -- so a face-down conspiracy claims nothing (CR 315.5, 315.5b).
   let claims pid = Foldable.any (maybe False Face.claimsStartingPlayer . (\x -> Game.faceOf x gs)) (Game.zoneMembers Zone.Command pid gs)
   starter <- Game.drawAmong Prompt.RandomFirstPlayer (filter claims (Game.stillPlayingInOrder gs))
-  Foldable.for_ starter $ \pid ->
-    State.modify'
-      ( \g ->
-          g
-            { GameState.seating = Game.rotateTo pid (GameState.seating g),
-              GameState.turn =
-                (GameState.turn g)
-                  { TurnRegisters.activePlayer = pid
-                  }
-            }
-      )
+  Foldable.for_ starter (State.modify' . startWith)
+
+-- The seats rotated so that this player takes the first turn.
+startWith :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+startWith pid gs =
+  gs
+    { GameState.seating = Game.rotateTo pid (GameState.seating gs),
+      GameState.turn = (GameState.turn gs) {TurnRegisters.activePlayer = pid}
+    }
+
+-- CR 103.1, once the starting player was already determined: the seats rotate as
+-- claimStartingPlayer's do, and what newGame read off the first one is read
+-- again (CR 807.4b, 103.8).
+changeStartingPlayer :: PlayerId.PlayerId -> Game.Type.Game ()
+changeStartingPlayer pid = do
+  State.modify' (GrandMelee.handOut . startWith pid)
+  countFirstTurn
+  State.modify' (Event.recordEvent (GameEvent.StartingPlayerDetermined pid))
 
 -- CR 806.3 / 807.3: a Free-for-All or Grand Melee game, which is any game on no
 -- teams (every other variant has them, CR 808.1, 809.1, 810.1, 811.1); a team's
@@ -988,17 +996,7 @@ randomEmperorFirst = do
   gs <- State.get
   let emperors = GameSettings.emperors (MatchScope.settings (GameState.match gs))
   drawn <- Game.drawAmong Prompt.RandomFirstPlayer (filter (Emperors.isEmperor emperors) (GameState.seating gs))
-  Foldable.for_ drawn $ \starter ->
-    State.modify'
-      ( \g ->
-          g
-            { GameState.seating = Game.rotateTo starter (GameState.seating g),
-              GameState.turn =
-                (GameState.turn g)
-                  { TurnRegisters.activePlayer = starter
-                  }
-            }
-      )
+  Foldable.for_ drawn (State.modify' . startWith)
 
 -- CR 808.4. Team vs. Team is a game between teams that is no other team variant
 -- -- CR 800.2 allows one -- and CR 103.1b replaces the determination in an
@@ -1019,17 +1017,7 @@ randomTeamFirst = do
           && not (Foldable.any (\x -> Archenemy.isArchenemy x gs) order)
   Monad.when teamVsTeam $ do
     drawn <- Game.drawAmong Prompt.RandomFirstPlayer (teamStarters (GameSettings.teams settings) order)
-    Foldable.for_ drawn $ \starter ->
-      State.modify'
-        ( \g ->
-            g
-              { GameState.seating = Game.rotateTo starter (GameState.seating g),
-                GameState.turn =
-                  (GameState.turn g)
-                    { TurnRegisters.activePlayer = starter
-                    }
-              }
-        )
+    Foldable.for_ drawn (State.modify' . startWith)
 
 -- CR 808.4: each team's starting seat, in turn order. A team's seats run left
 -- from its first seat after a non-teammate (Seating.openings), wrapping the turn

@@ -1,0 +1,42 @@
+{
+  "description": "CR 903.4: Barce, Friend Finder admits no legend of two colors, so neither she nor Jedit Ojanen, white and blue, is designated",
+  "final": [
+    {
+      "Count": {
+        "card": "Barce, Friend Finder",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Jedit Ojanen",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Barce, Friend Finder",
+        "Jedit Ojanen"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

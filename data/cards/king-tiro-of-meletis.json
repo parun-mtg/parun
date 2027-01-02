@@ -5,9 +5,10 @@
         {
           "type": "AlsoCommander",
           "value": {
-            "names": [
-              "King Kynaios of Meletis"
-            ]
+            "matching": {
+              "type": "HasName",
+              "value": "King Kynaios of Meletis"
+            }
           }
         }
       ],

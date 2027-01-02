@@ -1960,6 +1960,8 @@ library
     Parun.Codec.RiderObligationSpec
     Parun.Codec.RollAdjustment
     Parun.Codec.RollAdjustmentSpec
+    Parun.Codec.RollCause
+    Parun.Codec.RollCauseSpec
     Parun.Codec.RollDie
     Parun.Codec.RollDieSpec
     Parun.Codec.RolledNumber
@@ -2214,6 +2216,8 @@ library
     Parun.Codec.TeamIdSpec
     Parun.Codec.Teams
     Parun.Codec.TeamsSpec
+    Parun.Codec.TextBoxMove
+    Parun.Codec.TextBoxMoveSpec
     Parun.Codec.TextWord
     Parun.Codec.TextWordSpec
     Parun.Codec.TheseDiscard
@@ -2483,6 +2487,7 @@ library
     Parun.Engine.BlockRequirement
     Parun.Engine.BoundSlots
     Parun.Engine.Card
+    Parun.Engine.CardAdvantage
     Parun.Engine.Cast
     Parun.Engine.Children
     Parun.Engine.ChoiceOrdinal
@@ -2492,6 +2497,7 @@ library
     Parun.Engine.Combat
     Parun.Engine.CombatRestriction
     Parun.Engine.Commander
+    Parun.Engine.Commander.Designation
     Parun.Engine.Companion
     Parun.Engine.Condition
     Parun.Engine.Conspiracy
@@ -2676,6 +2682,7 @@ library
     Parun.Engine.Stored
     Parun.Engine.Subtype
     Parun.Engine.Summoning
+    Parun.Engine.SuperHaste
     Parun.Engine.Suspend
     Parun.Engine.TapRole
     Parun.Engine.Target
@@ -4282,6 +4289,7 @@ library
     Parun.Types.RiderClause
     Parun.Types.RiderObligation
     Parun.Types.RollAdjustment
+    Parun.Types.RollCause
     Parun.Types.RollDie
     Parun.Types.RolledNumber
     Parun.Types.RollEnd
@@ -4453,6 +4461,7 @@ library
     Parun.Types.TeamId
     Parun.Types.Teams
     Parun.Types.TextBox
+    Parun.Types.TextBoxMove
     Parun.Types.TextWord
     Parun.Types.TheseDiscard
     Parun.Types.Threshold

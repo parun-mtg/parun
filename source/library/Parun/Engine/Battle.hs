@@ -234,6 +234,7 @@ siegeDefeat =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
    in Mint.trigger (lastDefenseCounter (CounterMotion.Removed Nothing)) (Seq.fromList [exileDefeated, offer])

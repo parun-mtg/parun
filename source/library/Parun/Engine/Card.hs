@@ -113,6 +113,7 @@ faceDownFace listed =
           Face.pregameExile = Nothing,
           Face.draftAbilities = [],
           Face.countsAsNamedFor = Set.empty,
+          Face.countsAsCreatures = Nothing,
           Face.keywords = Map.fromSet (const 1) (FaceDownCharacteristics.keywords listed),
           Face.colorIndicator = Set.empty,
           Face.characteristicPT = Nothing,
@@ -372,6 +373,10 @@ merge2 l r =
           -- What the object has for rules purposes is combinedNames above, which
           -- every name question goes through (Parun.Engine.Projection.hasName).
           Face.name = CardName.join (Face.name l :| [Face.name r]),
+          -- CR 709.4c, read for its mana symbols.
+          Face.oracleText = case (Face.oracleText l, Face.oracleText r) of
+            (Just left, Just right) -> Just (left <> Text.pack "\n" <> right)
+            (left, right) -> firstJust left right,
           -- CR 709.4b, colours and mana value deriving from it.
           Face.manaCost = concatCosts (Face.manaCost l) (Face.manaCost r),
           -- CR 709.4c.
@@ -1079,6 +1084,7 @@ subtractHalf :: Face.Face Card.Card -> Face.Face Card.Card
 subtractHalf face =
   face
     { Face.name = CardName.MkCardName Text.empty,
+      Face.oracleText = Nothing,
       Face.manaCost = Nothing,
       Face.keywords = Map.empty,
       Face.staticAbilities = [],

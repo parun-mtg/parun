@@ -27,6 +27,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Commander.Designation as Designation
 import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.DeckOption as DeckOption
@@ -175,7 +176,7 @@ atMost most counted deck =
 -- CR 903.5a / 903.12d: atMost, unless a card the deck designates as its
 -- commander lifts the maximum (CR 903.5e), legal commander or not, as
 -- inIdentity reads them. Read off the front face, as
--- Parun.Engine.Commander.soleCommander reads CR 903.3a's ability.
+-- Parun.Engine.Commander.Designation.soleCommander reads CR 903.3a's ability.
 commanderAtMost :: Natural.Natural -> Deck.Deck -> [Violation.Violation]
 commanderAtMost most deck
   | Foldable.any (Set.member DeckRule.NoMaximumDeckSize . Face.deckRules . Card.frontFace . Printing.card) (Map.keys (Deck.commander deck)) = []
@@ -380,12 +381,12 @@ noSideboard deck =
    in sideboardAtMost (if companion then 1 else 0) deck
 
 -- CR 903.3 / 903.12c / 702.124: a commander, designated as
--- Parun.Engine.Commander.designations allows; each card of a refused
+-- Parun.Engine.Commander.Designation.designations allows; each card of a refused
 -- designation is reported.
 commanders :: GameSettings.GameSettings -> Deck.Deck -> [Violation.Violation]
 commanders settings deck
   | Map.null (Deck.commander deck) = [Violation.NoCommander]
-  | Map.null (Commander.designations settings deck) = fmap (Violation.IllegalCommander . Face.name . Card.combined . Printing.card) (Map.keys (Deck.commander deck))
+  | Map.null (Designation.designations settings deck) = fmap (Violation.IllegalCommander . Face.name . Card.combined . Printing.card) (Map.keys (Deck.commander deck))
   | otherwise = []
 
 -- CR 903.5c / 903.5d: each card of the deck inside the combined colour identity

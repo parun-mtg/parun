@@ -55,6 +55,14 @@ rulesTextSymbols =
   let go s = case s of
         [] -> []
         '(' : rest -> go (drop 1 (dropWhile (/= ')') rest))
+        c : rest -> c : go rest
+   in textSymbols . Text.pack . go . Text.unpack
+
+-- | CR 107.4: every mana symbol in a text box, its reminder text's included.
+textSymbols :: Text.Text -> [ManaSymbol.ManaSymbol]
+textSymbols =
+  let go s = case s of
+        [] -> []
         '{' : rest ->
           let (inside, after) = break (== '}') rest
            in foldMap pure (symbol (Text.pack inside)) <> go (drop 1 after)

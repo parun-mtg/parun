@@ -152,6 +152,7 @@ testCharacteristics =
       PC.countersExchanged = True,
       PC.lethalDamage = Set.fromList [LethalDamage.MeasuredByPower, LethalDamage.DealtByOneSource],
       PC.notesExiled = True,
+      PC.cantBeGoaded = True,
       -- Parun.Codec.FaceSpec's own values for the four cost fields.
       PC.castingCosts =
         CastingCosts.MkCastingCosts
@@ -191,10 +192,12 @@ testCharacteristics =
       PC.counterability = Counterability.CantBeCountered Nothing,
       PC.copyability = Copyability.CantBeCopied,
       PC.circled = Set.fromList [Color.Blue, Color.Black],
+      PC.textSymbols = Set.singleton (ManaSymbol.Generic 2),
       -- Synthetic for prepare's reason: a Mountain has no colour-defining
       -- ability (CR 604.3).
       PC.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.singleton Color.White, CharacteristicColors.chosen = True, CharacteristicColors.outsideIdentity = False},
       PC.countsAsNamedFor = Set.singleton (CardName.MkCardName (Text.pack "Muscle Burst")),
+      PC.countsAsCreatures = Just 5,
       -- The recursive field, carrying the all-default record so the nested
       -- object's own defaults are exercised too (CR 707.3).
       PC.flipped = Just minimalCharacteristics
@@ -245,6 +248,7 @@ testCharacteristicsJson =
     <> "\"countersExchanged\":true,"
     <> "\"lethalDamage\":[\"MeasuredByPower\",\"DealtByOneSource\"],"
     <> "\"notesExiled\":true,"
+    <> "\"cantBeGoaded\":true,"
     <> "\"additionalCosts\":[{\"type\":\"TapThis\"}],"
     <> "\"additionalCostChoices\":[[{\"components\":[{\"type\":\"TapThis\"}],\"mana\":[]},{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}]],"
     <> "\"optionalCosts\":[{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},\"limit\":1}],"
@@ -266,8 +270,10 @@ testCharacteristicsJson =
     <> "\"counterability\":{\"type\":\"CantBeCountered\"},"
     <> "\"copyability\":\"CantBeCopied\","
     <> "\"circled\":[\"Blue\",\"Black\"],"
+    <> "\"textSymbols\":[{\"type\":\"Generic\",\"value\":2}],"
     <> "\"characteristicColors\":{\"colors\":[\"White\"],\"chosen\":true},"
     <> "\"countsAsNamedFor\":[\"Muscle Burst\"],"
+    <> "\"countsAsCreatures\":5,"
     <> "\"flipped\":{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]}}"
 
 -- | Every field but the two required ones at its default.
@@ -329,6 +335,7 @@ minimalCharacteristics =
       PC.countersExchanged = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
+      PC.cantBeGoaded = False,
       PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
       PC.actsBeforeGame = False,
@@ -346,8 +353,10 @@ minimalCharacteristics =
       PC.counterability = Counterability.Counterable,
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
+      PC.textSymbols = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
+      PC.countsAsCreatures = Nothing,
       PC.flipped = Nothing
     }
 

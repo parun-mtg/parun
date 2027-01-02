@@ -778,14 +778,14 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 3, DieResult.sides = 20, DieResult.result = 6, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing})
+      (GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 3, DieResult.sides = 20, DieResult.result = 6, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing, DieResult.cause = Nothing})
       " {\"type\":\"DieResultSettled\",\"value\":{\"roller\":3,\"sides\":20,\"result\":6,\"reading\":\"NaturalResult\"}} "
   -- CR 701.52a.
   Spec.it s "RolledToVisit" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 2, DieResult.sides = 8, DieResult.result = 5, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing}, VisitRoll.visited = Set.singleton (ObjectId.MkObjectId 7)})
+      (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 2, DieResult.sides = 8, DieResult.result = 5, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing, DieResult.cause = Nothing}, VisitRoll.visited = Set.singleton (ObjectId.MkObjectId 7)})
       " {\"type\":\"RolledToVisit\",\"value\":{\"rolled\":{\"roller\":2,\"sides\":8,\"result\":5},\"visited\":[7]}} "
   -- CR 701.32.
   Spec.it s "TurnedUpOffDeck" $

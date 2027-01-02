@@ -57,8 +57,10 @@
                   {
                     "type": "Goad",
                     "value": {
-                      "type": "InSlot",
-                      "value": "goaded"
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "goaded"
+                      }
                     }
                   },
                   {

@@ -254,6 +254,7 @@ codec keywordCodec =
       -- representing the candidate rather than the candidate.
       Arm.payload "RepresentedByCard" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Shown) (\x -> case x of Filter.RepresentedByCard CardSide.Shown y -> Just y; _ -> Nothing),
       Arm.payload "HasBackFace" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Back) (\x -> case x of Filter.RepresentedByCard CardSide.Back y -> Just y; _ -> Nothing),
+      Arm.payload "WasOriginally" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Original) (\x -> case x of Filter.RepresentedByCard CardSide.Original y -> Just y; _ -> Nothing),
       Arm.nullary "IsExiledFaceDown" Filter.IsExiledFaceDown,
       Arm.payload "HasExileMark" ExileMark.codec Filter.HasExileMark (\x -> case x of Filter.HasExileMark y -> Just y; _ -> Nothing),
       Arm.nullary "Transformed" Filter.Transformed,
@@ -579,6 +580,7 @@ tagOf x = case x of
   Filter.IsFaceDown {} -> "IsFaceDown"
   Filter.RepresentedByCard CardSide.Shown _ -> "RepresentedByCard"
   Filter.RepresentedByCard CardSide.Back _ -> "HasBackFace"
+  Filter.RepresentedByCard CardSide.Original _ -> "WasOriginally"
   Filter.IsExiledFaceDown {} -> "IsExiledFaceDown"
   Filter.HasExileMark {} -> "HasExileMark"
   Filter.Transformed {} -> "Transformed"

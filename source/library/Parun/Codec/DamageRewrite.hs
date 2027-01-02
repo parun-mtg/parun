@@ -41,6 +41,7 @@ codec effectCodec =
       Arm.payload "PreventUpTo" preventUpTo (\(span_, least, y) -> DamageRewrite.PreventUpTo span_ least y) (\x -> case x of DamageRewrite.PreventUpTo span_ least y -> Just (span_, least, y); _ -> Nothing),
       Arm.payload "PreventHalf" Rounding.codec DamageRewrite.PreventHalf (\x -> case x of DamageRewrite.PreventHalf y -> Just y; _ -> Nothing),
       Arm.payload "Scale" Scaling.codec DamageRewrite.Scale (\x -> case x of DamageRewrite.Scale y -> Just y; _ -> Nothing),
+      Arm.payload "AddDieRoll" Common.natural DamageRewrite.AddDieRoll (\x -> case x of DamageRewrite.AddDieRoll y -> Just y; _ -> Nothing),
       Arm.payload "Redirect" (RedirectDestination.codec Recipient.codec) DamageRewrite.Redirect (\x -> case x of DamageRewrite.Redirect y -> Just y; _ -> Nothing),
       Arm.payload "RedirectNext" redirectNext (uncurry DamageRewrite.RedirectNext) (\x -> case x of DamageRewrite.RedirectNext n y -> Just (n, y); _ -> Nothing),
       Arm.payload "RedirectMatching" (Filter.codec Keyword.codec) DamageRewrite.RedirectMatching (\x -> case x of DamageRewrite.RedirectMatching y -> Just y; _ -> Nothing),
@@ -87,6 +88,7 @@ tagOf x = case x of
   DamageRewrite.PreventUpTo {} -> "PreventUpTo"
   DamageRewrite.PreventHalf {} -> "PreventHalf"
   DamageRewrite.Scale {} -> "Scale"
+  DamageRewrite.AddDieRoll {} -> "AddDieRoll"
   DamageRewrite.Redirect {} -> "Redirect"
   DamageRewrite.RedirectNext {} -> "RedirectNext"
   DamageRewrite.RedirectMatching {} -> "RedirectMatching"
