@@ -5013,9 +5013,9 @@ playerEffectFilters playerEffect = case playerEffect of
   -- exactly as the cast-side one above is (City in a Bottle's is an Or of
   -- HasName, Damping Engine's is `And []`).
   PlayerEffect.CantPlayLands f -> [f]
-  -- CR 305.1's play-as-copy permission: the played card's qualities, and the
+  -- CR 305.1 / 601.3's play-as-copy permission: the played card's qualities, and the
   -- reference card's, read against the printed card (CR 400.11).
-  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f original) -> [f, original]
+  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f original _) -> [f, original]
   -- CR 601.3's zone permission, narrowed by the card's own qualities exactly as
   -- the timing permission beside it is (Yawgmoth's Will's is `And []`, Garruk's
   -- Horde's "creature spells"). WHOSE zone rides beside the Filter and is no

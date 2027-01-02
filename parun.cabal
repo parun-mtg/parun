@@ -1674,6 +1674,8 @@ library
     Parun.Codec.PlayAsCopy
     Parun.Codec.PlayAsCopySpec
     Parun.Codec.Played
+    Parun.Codec.PlayedAs
+    Parun.Codec.PlayedAsSpec
     Parun.Codec.PlayedSpec
     Parun.Codec.PlayerActed
     Parun.Codec.PlayerAction
@@ -4022,6 +4024,7 @@ library
     Parun.Types.PlayAsCopy
     Parun.Types.PlayBudget
     Parun.Types.Played
+    Parun.Types.PlayedAs
     Parun.Types.PlayedDecision
     Parun.Types.Player
     Parun.Types.PlayerActed

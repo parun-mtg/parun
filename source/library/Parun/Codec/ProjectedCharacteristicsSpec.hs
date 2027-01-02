@@ -155,6 +155,7 @@ testCharacteristics =
         CastingCosts.MkCastingCosts
           { CastingCosts.additionalCosts = [CostComponent.TapThis],
             CastingCosts.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])],
+            CastingCosts.becomesAsPaid = [],
             CastingCosts.optionalCosts = [OptionalCost.MkOptionalCost (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) (Just 1)],
             CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing Nothing],
             CastingCosts.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]

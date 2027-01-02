@@ -1,0 +1,49 @@
+{
+  "description": "Banned Eldraine Card paid for with {1} and {3}{R}{G} resolves with Escape to the Wilds's instructions, exiling five cards",
+  "note": "docs/decisions/what-banned-eldraine-card-is-as-it-is-cast.md",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Mountain", "label": "m1"},
+          {"card": "Mountain", "label": "m2"},
+          {"card": "Mountain", "label": "m3"},
+          {"card": "Forest", "label": "f1"},
+          {"card": "Forest", "label": "f2"},
+          {"card": "Forest", "label": "f3"}
+        ],
+        "hand": [
+          {"card": "Banned Eldraine Card", "label": "banned"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$banned", "mana": ["$m1", "$m2", "$m3", "$f1", "$f2", "$f3"], "cost": [{"type": "Generic", "value": 1}, {"type": "Generic", "value": 3}, {"type": "OfType", "value": {"type": "Colored", "value": "Red"}}, {"type": "OfType", "value": {"type": "Colored", "value": "Green"}}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Exile", "card": "Plains", "count": 5}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Banned Eldraine Card", "names": ["Escape to the Wilds"]}}}
+  ]
+}

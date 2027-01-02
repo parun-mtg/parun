@@ -244,9 +244,10 @@ data PlayerEffect
     -- A library reference means its TOP CARD (Parun.Engine.Cast.pileCandidates;
     -- Parun.CastPermissionSpec's FutureSight group).
     PlayLandsFrom InZone.InZone
-  | -- | CR 305.1 / 707.2: may play a matching card from hand as a copy of a random reference card.
+  | -- | CR 305.1 / 601.3 / 707.2: may play a matching card from hand as a copy of a reference card.
     --
-    -- (data/scenarios/vanguard/dakkon-blackblade-avatar-plays-a-colored-card-as-a-random-basic-land.json)
+    -- (data/scenarios/vanguard/dakkon-blackblade-avatar-plays-a-colored-card-as-a-random-basic-land.json,
+    -- form-of-the-mulldrifter-casts-a-creature-card-as-mulldrifter.json)
     PlayAsCopy PlayAsCopy.PlayAsCopy
   | -- | CR 702.170f: a matching card in the named zone may be plotted for its plot or mana cost.
     PlotFrom PlotFromZone.PlotFromZone

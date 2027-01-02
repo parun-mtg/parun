@@ -1,0 +1,50 @@
+{
+  "description": "CR 601.3 / 707.2 under The Colossal Dreadmaw a Gray Ogre card is cast for {4}{G}{G} as a 6/6 Colossal Dreadmaw with trample",
+  "note": "The Colossal Dreadmaw card in hand would be the same spell cast either way, so it is offered once.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "The Colossal Dreadmaw", "label": "maw"},
+          {"card": "Forest", "label": "f1"},
+          {"card": "Forest", "label": "f2"},
+          {"card": "Forest", "label": "f3"},
+          {"card": "Forest", "label": "f4"},
+          {"card": "Forest", "label": "f5"},
+          {"card": "Forest", "label": "f6"}
+        ],
+        "hand": [
+          {"card": "Gray Ogre", "label": "ogre"},
+          {"card": "Colossal Dreadmaw", "label": "real"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "Cast $real", "Cast $ogre", "ActivateManaAbility $f1", "ActivateManaAbility $f2", "ActivateManaAbility $f3", "ActivateManaAbility $f4", "ActivateManaAbility $f5", "ActivateManaAbility $f6"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ogre", "mana": ["$f1", "$f2", "$f3", "$f4", "$f5", "$f6"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Gray Ogre", "names": ["Colossal Dreadmaw"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Gray Ogre", "power": 6, "toughness": 6}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "Gray Ogre", "keyword": {"type": "Trample"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Supertypes", "is": [], "object": "Gray Ogre"}}}
+  ]
+}
