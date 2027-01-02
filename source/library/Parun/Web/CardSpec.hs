@@ -278,7 +278,7 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
     Spec.assertEqWith s "the sheet" (filter (\w -> Foldable.notElem (Text.pack w) sheet) ["Attacking Jace", "Targeted by Shock", "Monstrous"]) []
   Spec.it s "a tracker is one mark, naming its places in order" $ do
     let tracked = ObjectViewSpec.hidden {ObjectView.tracker = Map.fromList [(TrackerPlace.Worded (Text.pack "instant"), 1), (TrackerPlace.Numbered 7, 1), (TrackerPlace.Numbered 0, 2)]}
-    Spec.assertEqWith s "the label" (fmap fst (Web.Card.marked (Naming.MkNaming Map.empty) tracked)) ["Tracker: 0 \215\&2, 7, instant"]
+    Spec.assertEqWith s "the label, and the sheet's line" (Web.Card.marked (Naming.MkNaming Map.empty) tracked) [("Tracker: 0 \215\&2, 7, instant", "Marked on its printed tracker: 0 \215\&2, 7, instant")]
 
   Spec.describe s "artName" $ do
     let quiet = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []}

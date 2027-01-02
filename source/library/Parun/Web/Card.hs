@@ -431,7 +431,8 @@ marked naming o =
                  TrackerPlace.Numbered n -> show n
                  TrackerPlace.Worded word -> Text.unpack word
                mark (place, n) = worded place <> (if n == 1 then "" else " \215" <> show n)
-           pure ("Tracker: " <> List.intercalate ", " (fmap mark (Map.toList (ObjectView.tracker o))), "What is marked on the tracker printed on it")
+               places = List.intercalate ", " (fmap mark (Map.toList (ObjectView.tracker o)))
+           pure ("Tracker: " <> places, "Marked on its printed tracker: " <> places)
        )
     <> ( do
            Just n <- [ObjectView.beneathCopy o]
