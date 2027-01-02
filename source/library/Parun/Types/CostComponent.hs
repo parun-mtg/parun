@@ -152,7 +152,7 @@ data CostComponent keyword
     ChooseOpponent Gift.Gift
   | -- | CR 601.2h: the paying player chooses this quality, recorded on the object the cost is on.
     --
-    -- Unprinted: any quality but a subtype of a family, a number by choice up to a most, or a word, which Parun.Codec.CostComponent.unprintedAsCost refuses; a permanent spell choosing anything but a subtype, which Parun.CardSpec's "no permanent card chooses a quality other than a subtype as a cost" keeps out.
+    -- Unprinted: any quality but a subtype of a family, a number by choice up to a most, or a word, which Parun.Codec.CostComponent.unprintedAsCost refuses.
     ChooseQuality (ChosenQuality.ChosenQuality keyword)
   | -- | CR 701.67a: an untapped artifact or creature may be tapped for each of this generic mana.
     --

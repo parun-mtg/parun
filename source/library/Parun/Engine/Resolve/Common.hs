@@ -4028,6 +4028,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
+        Effect.WinnerWinsMatch {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals {} -> False
         Effect.IncreaseSpeed {} -> False
@@ -6136,7 +6137,8 @@ gateOptionsFor resolving source payer options gs =
 payGateAgreed :: Resolution.Resolution -> PayOffer.PayOffer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> PlayerId.PlayerId -> PayGate.PayGate -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Cost.Type.Cost Keyword.Type.Keyword) -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> Game.Type.Game (Maybe (Cost.Type.Cost Keyword.Type.Keyword))
 payGateAgreed resolution offer earlier payer gate slots owed options = do
   gs <- State.get
-  let total cost = maybe cost (\x -> Cost.plus x cost) owed
+  let source = Resolution.source resolution
+      total cost = maybe cost (\x -> Cost.plus x cost) owed
       causing = asCausedBy resolution gs
       -- Picking an option pays nothing yet where the payer can still refuse.
       unsettled = case PayGate.obligation gate of
@@ -6157,7 +6159,7 @@ payGateAgreed resolution offer earlier payer gate slots owed options = do
         Just cost -> do
           decision <- case PayGate.obligation gate of
             PayObligation.Mandatory -> pure PaymentDecision.Pays
-            PayObligation.Optional -> Game.chooseRestarting (restartingOffer gate) (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer (Resolution.resolving resolution) offer cost earlier)
+            PayObligation.Optional -> Game.chooseRestarting (restartingOffer gate) (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer (Resolution.resolving resolution) offer (Cost.withDrawPrices payer source gs cost) earlier)
           pure (if decision == PaymentDecision.Pays then Just cost else Nothing)
 
 -- CR 104.4b: what an answer to a gate's offer restarts. Paying is an optional

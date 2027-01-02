@@ -16,6 +16,7 @@ import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Archenemy as Archenemy
+import qualified Parun.Engine.Bank as Bank
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Commander.Designation as Designation
@@ -84,6 +85,7 @@ import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RestartSignal as RestartSignal
+import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
@@ -263,8 +265,10 @@ inheritedLinks from =
       Links.notedCards = Links.notedCards from
     }
 
--- CR 100.6a / 800.2: the match a game built from nothing is the first game of,
--- parun modelling no match around it: no subgame has begun in it yet.
+-- CR 100.6a / 800.2: the match as a game built from nothing begins in it, this
+-- game its first and no subgame begun yet. Of the match's earlier games
+-- (Parun.Play.Series) it knows GameSettings.losses, and createDeck adds
+-- Deck.banked.
 newMatch :: GameSettings.GameSettings -> MatchScope.MatchScope
 newMatch settings =
   MatchScope.MkMatchScope
@@ -273,7 +277,11 @@ newMatch settings =
       MatchScope.gamesThisMatch = 1,
       MatchScope.gameNumber = 1,
       MatchScope.limits = Limits.standard,
-      MatchScope.removals = MatchRemovals.none
+      MatchScope.removals = MatchRemovals.none,
+      MatchScope.losses = GameSettings.losses settings,
+      MatchScope.banked = Map.empty,
+      MatchScope.decides = False,
+      MatchScope.wonBy = Nothing
     }
 
 -- CR 728.1 / 730.2 / 800.2: a game of `match` nothing has happened in yet, with
@@ -439,6 +447,10 @@ createDeck pid deck = do
       Monad.replicateM_ (Natural.toIntSaturating n) $ do
         oid <- State.state (placeCard Zone.Exile pid printingId)
         State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.exiledBeforeGame = Map.insert oid name (Links.exiledBeforeGame (GameState.links gs))}})
+  -- Memory Bank: "banked cards begin the next games in a match in exile".
+  bankedIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.banked deck))
+  Foldable.for_ bankedIds $ \(printingId, n) ->
+    Monad.replicateM_ (Natural.toIntSaturating n) (State.state (placeCard Zone.Exile pid printingId) >>= State.modify' . Bank.begin)
   -- CR 903.7 / CR 103.4 / CR 103.4d / CR 902.4 / CR 810.4.
   State.modify' $ \gs ->
     gs
@@ -701,10 +713,11 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
   State.modify' $ \g ->
     let (split, next) = splitComponents (Bookkeeping.nextObjectId (GameState.bookkeeping g)) (GameState.objects g)
      in g {GameState.objects = split, GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.nextObjectId = next}}
-  -- CR 728.1 / 730.1a: numbered after every game of the match begun so far.
+  -- CR 728.1 / 730.1a: numbered after every game of the match begun so far. It
+  -- is not the game a Snap Judgment before it named.
   State.modify' $ \g ->
     let begun = 1 + MatchScope.gamesThisMatch (GameState.match g)
-     in g {GameState.match = (GameState.match g) {MatchScope.gamesThisMatch = begun, MatchScope.gameNumber = begun}}
+     in g {GameState.match = (GameState.match g) {MatchScope.gamesThisMatch = begun, MatchScope.gameNumber = begun, MatchScope.decides = False}}
   gs <- State.get
   let owners = Game.stillPlayingInOrder gs
       -- Filtered by `isCard`, so an exemption cannot smuggle a token or an
@@ -1178,7 +1191,9 @@ restartGame perform exempt starter = do
     let staying oid = Set.member oid exempt && Set.member oid (GameState.exile gs)
      in gs {GameState.objects = Map.mapWithKey (\oid obj -> if staying oid then obj else obj {Object.stickers = Seq.empty}) (GameState.objects gs)}
   State.modify' increaseStartingLife
-  startGameFromCards perform exempt
+  -- Another game of the match, which its banked cards begin in exile.
+  banked <- State.state Bank.restart
+  startGameFromCards perform (Set.union exempt banked)
 
 -- CR 730.2: build a fresh subgame state from the parent's LIBRARY cards, plus
 -- CR 730.2a's supplementary decks, CR 730.2b's vanguards and CR 730.2c's
@@ -1376,6 +1391,21 @@ followHome before after =
         arrivals | Set.null arrivals -> gs
         arrivals -> Carry.keptHome oid arrivals (Carry.perpetuated oid arrivals gs)
    in Map.foldlWithKey' follow after gone
+
+-- CR 104.3: who lost a finished game: everyone in it but the winners. No one
+-- lost a drawn one (Ruff, Underdog Champ's ruling).
+losersOf :: GameState.GameState -> [PlayerId.PlayerId]
+losersOf gs = case GameState.result gs of
+  Just (Result.Won winners) -> filter (\pid -> Foldable.notElem pid winners) (GameState.seating gs)
+  Just (Result.TeamWon team) -> filter (\pid -> Teams.teamOf (Game.teams gs) pid /= Just team) (GameState.seating gs)
+  Just Result.Drawn -> []
+  Nothing -> []
+
+-- Who won a finished game, if one player did.
+soleWinnerOf :: GameState.GameState -> Maybe PlayerId.PlayerId
+soleWinnerOf gs = case GameState.result gs of
+  Just (Result.Won (pid NonEmpty.:| [])) -> Just pid
+  _ -> Nothing
 
 -- CR 730.5: each player's traditional cards in the subgame, in every zone but
 -- its command zone, go into their main-game library, which playSubgame then
@@ -1655,6 +1685,10 @@ funnelBack finalSub parent =
                 -- the games the subgame began on the match's books.
                 MatchScope.gamesThisMatch = max (MatchScope.gamesThisMatch (GameState.match parent)) (MatchScope.gamesThisMatch (GameState.match finalSub)),
                 -- The subgame began with the parent's.
-                MatchScope.removals = MatchScope.removals (GameState.match finalSub)
+                MatchScope.removals = MatchScope.removals (GameState.match finalSub),
+                MatchScope.banked = MatchScope.banked (GameState.match finalSub),
+                -- docs/decisions/whether-a-subgame-is-a-game-of-the-match-for-losses-and-snap-judgment.md.
+                MatchScope.losses = Map.unionWith (+) (MatchScope.losses (GameState.match finalSub)) (Map.fromList (fmap (\pid -> (pid, 1)) (losersOf finalSub))),
+                MatchScope.wonBy = Foldable.asum [MatchScope.wonBy (GameState.match finalSub), Monad.guard (MatchScope.decides (GameState.match finalSub)) *> soleWinnerOf finalSub]
               }
         }

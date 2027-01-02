@@ -2,9 +2,11 @@
 
 module Parun.Codec.GameSettings where
 
+import qualified Data.Map.Strict as Map
 import qualified Parun.Codec.AttackOption as AttackOption
 import qualified Parun.Codec.Emperors as Emperors
 import qualified Parun.Codec.Format as Format
+import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Codec.Teams as Teams
 import qualified Parun.JsonCodec.Codec as Codec
@@ -14,7 +16,8 @@ import qualified Parun.Types.GameSettings as GameSettings
 
 -- | An OBJECT and not a bare boolean: each further option of CR 800.2 is
 -- another field here. 'Fields.required' rather than a default, so no reader has
--- to guess which options are in play.
+-- to guess which options are in play. The losses are no option, and left out
+-- where there are none.
 codec :: Codec.Codec GameSettings.GameSettings
 codec =
   Fields.object $
@@ -33,3 +36,4 @@ codec =
       <*> Fields.required "ante" Common.boolean GameSettings.ante
       <*> Fields.required "singlePlanarDeck" Common.boolean GameSettings.singlePlanarDeck
       <*> Fields.required "format" (Common.maybe Format.codec) GameSettings.format
+      <*> Fields.defaulted "losses" Map.empty (Common.multiset PlayerId.codec) GameSettings.losses

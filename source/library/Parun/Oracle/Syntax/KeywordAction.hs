@@ -241,6 +241,7 @@ special =
         [ Grammar.exactly ("abandon " <> Reference.self) Effect.Abandon,
           -- CR 104.4c.
           Grammar.exactly "the game is a draw" Effect.DrawGame,
+          Grammar.exactly "the player who wins this game also wins the match" Effect.WinnerWinsMatch,
           Grammar.exactly "proliferate" (Effect.Proliferate Nothing),
           Grammar.exactly "populate" (Effect.Populate Nothing),
           Grammar.exactly "learn" Effect.Learn,

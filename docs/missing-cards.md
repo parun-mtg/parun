@@ -307,7 +307,6 @@ section 6 says what is out of scope and why.
 | May of the Machine | UNK | Impossible | The players' surroundings or belongings (today's date) |  |
 | Meddling Kids | UNH | Impossible | Whether letters spell a word, which the players settle |  |
 | Meet and Greet "Sisay" | UNF | Impossible | Printed lines of text |  |
-| Memory Bank | CMB1, CMB2 | Not yet | Bank, a card exiled until the match ends and cast in a later game | #16678 |
 | Memory Test | UNF | Not yet | Naming five face-down exiled cards from memory, a card exiled twice named twice, then "if you named them correctly" | #16718 |
 | Mesa Chicken | UGL | Impossible | What a player says, does, knows or is |  |
 | Metagamer | CMB1, CMB2 | Impossible | The deck that won the latest major tournament |  |
@@ -403,7 +402,6 @@ section 6 says what is out of scope and why.
 | Rock Star | UNF | Impossible | People outside the game |  |
 | Rod of Spanking | UNH | Impossible | What a player says, does, knows or is |  |
 | Royal Booster | OUNK | Impossible | A booster pack opened as a deck the monarch draws from |  |
-| Ruff, Underdog Champ | CMB1, CMB2 | Not yet | Whether you have lost a game this match, and errata making Hound mean Dog once it is revealed | #16678 |
 | Runed Terror | MB2 | Impossible | Players take their phases in turn, so several turns are under way at once |  |
 | Sacrifice Play | UST | Impossible | People outside the game |  |
 | Saga of Krark Losing His Thumb | UNK | Not yet | Flip ahead, a coin flipped in place of a lore counter, the chapter repeated on a loss | #16731 |
@@ -433,7 +431,6 @@ section 6 says what is out of scope and why.
 | Sly Spy | UST | Not yet | A way to tell the variants apart (a collector number, say); two variants read which way a creature faces in its art, and one takes a player's finger out of the game | #16689 |
 | Smart Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Smelt // Herd // Saw | CMB1, CMB2 | Not yet | Nothing known; its halves' names are other cards', so it is a variant | #16868 |
-| Snap Judgment | MB2 | Not yet | The winner of the game wins the match | #16691 |
 | Snapsail Rider | UNK | Impossible | A match's tournament points |  |
 | Solaflora, Intergalactic Icon | UNF | Impossible | Auras, Equipment, counters and stickers on it affect other creatures as though they were on them, with nothing in fact attached to or on those (its rulings) |  |
 | Sole Performer | UNF | Not yet | {T} as something a player has and spends for a {T} cost in place of tapping, though not under CR 302.6 and only for the symbol (its rulings). The payment planner prices a mana ability's {T} as a claim on its source (`Parun.Engine.Cost.claimOf`), at most once (`uncountedCeiling`), so each such route needs a second way to be paid out of an amount every source shares: a field of `Activations` and `Commitment` read wherever `Parun.Engine.Mana` walks `energy`, beside the cost checks and the payment | #16726 |
@@ -494,7 +491,6 @@ section 6 says what is out of scope and why.
 | The Art of Magic | OUNK | Impossible | What a player says, does, knows or is (their favorite art) |  |
 | The Asker of More Mana | UNK | Not yet | {1} more for every payment of mana, whatever asked for it | #16731 |
 | The Avenger | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Battle of Dragon Brothers // Fate Reforged | UNK | Not yet | A word chosen by the front face that the back face's chapters read, the card having been cast between | #16731 |
 | The Beleaguered Boxer | UNK | Impossible | Cards swapped out of the deck for good |  |
 | The Big Aquarium | OUNK | Impossible | Which creatures are marine animals |  |
 | The Big Idea | ULST, UST | Not yet | The next six-sided die replaced by the total of two, each of them still a roll: one unit of `Throw.units` summing two dice, where `throwSettled`'s `settling` keeps one of them and `recordRoll` pairs each die with a result of its own. Pixie Guide's added die, Krark's Other Thumb's pairs and a second activation may each apply before or after it (CR 616.1) | #16689 |
@@ -540,7 +536,6 @@ section 6 says what is out of scope and why.
 | The Octopus Official | UNK | Not yet | Four piles of two cards kept as a bracket, and one card cast four times | #16731 |
 | The Philosopher | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Playful Winners | UNK | Impossible | A tally mark kept from game to game |  |
-| The Pleasant Taxer | UNK | Not yet | A tax on searching a library, and one on a draw | #16731 |
 | The Policy Maker | UNK | Impossible | People outside the game |  |
 | The Pro Tour | OUNK | Impossible | A card drafted from a booster pack |  |
 | The Protector | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

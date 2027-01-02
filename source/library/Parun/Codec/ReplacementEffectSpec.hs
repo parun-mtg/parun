@@ -265,7 +265,7 @@ spec s =
           CommonSpec.assertCodec
             s
             codec
-            (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.GainLife 5)))
+            (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False False Nothing Nothing (DrawRewrite.GainLife 5)))
             " {\"type\":\"DrawR\",\"value\":{\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"GainLife\",\"value\":5}}} "
         -- CR 121.2a: Alms Collector, the one DrawCountR producer.
         Spec.it s "DrawCountR (Alms Collector)" $

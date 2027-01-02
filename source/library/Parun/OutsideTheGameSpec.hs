@@ -332,7 +332,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
               Deck.sideDecks = Map.empty,
               Deck.stickerSheets = Seq.empty,
               Deck.draftNotes = Map.empty,
-              Deck.exiledBeforeGame = Map.empty
+              Deck.exiledBeforeGame = Map.empty,
+              Deck.banked = Map.empty
             }
         after = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.createDeck S.alice deck)
         heldBy pid = traverse (\(i, n) -> fmap (\p -> (p, n)) (Game.printingOf i after)) (Map.toList (poolOf pid after))
@@ -940,8 +941,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         (red, g2) = S.addPermanent piker S.alice twice
         (blue, g3) = S.addPermanent merfolk S.alice g2
         sharing row = case ActiveReplacement.effect row of
-          ReplacementEffect.DrawR (DrawR.MkDrawR w e n k f (DrawRewrite.FromOutsideTheGame p)) ->
-            row {ActiveReplacement.effect = ReplacementEffect.DrawR (DrawR.MkDrawR w e n k f (DrawRewrite.FromOutsideTheGame p {FromOutsideTheGame.filter = Filter.Shares Trait.Color Anchor.Source}))}
+          ReplacementEffect.DrawR (DrawR.MkDrawR w e n x k f (DrawRewrite.FromOutsideTheGame p)) ->
+            row {ActiveReplacement.effect = ReplacementEffect.DrawR (DrawR.MkDrawR w e n x k f (DrawRewrite.FromOutsideTheGame p {FromOutsideTheGame.filter = Filter.Shares Trait.Color Anchor.Source}))}
           _ -> row
         board = g3 {GameState.stored = (GameState.stored g3) {StoredEffects.replacements = zipWith (\src row -> (sharing row) {ActiveReplacement.source = src}) [red, blue] (StoredEffects.replacements (GameState.stored g3))}}
         drawn preferred = S.runPure (preferringRow preferred) board (Event.drawCard Settle.none S.alice)

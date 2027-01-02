@@ -2,9 +2,12 @@
 
 module Parun.Types.GameSettings where
 
+import qualified Data.Map.Strict as Map
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.Format as Format
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Teams as Teams
 
@@ -43,7 +46,9 @@ data GameSettings = MkGameSettings
     -- | CR 901.15: whether a Planechase game uses one communal planar deck.
     singlePlanarDeck :: Bool,
     -- | CR 100.2: the format the decks were built for; Nothing is no format's construction rules.
-    format :: Maybe Format.Format
+    format :: Maybe Format.Format,
+    -- | CR 100.6a: how many games of its match each player lost before this one.
+    losses :: Map.Map PlayerId.PlayerId Natural.Natural
   }
   deriving (Eq, Ord, Show)
 
@@ -66,5 +71,6 @@ plain =
       grandMelee = False,
       ante = False,
       singlePlanarDeck = False,
-      format = Nothing
+      format = Nothing,
+      losses = Map.empty
     }
