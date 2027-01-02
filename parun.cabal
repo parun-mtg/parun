@@ -4462,6 +4462,7 @@ library
     Parun.Types.Teams
     Parun.Types.TextBox
     Parun.Types.TextBoxMove
+    Parun.Types.TextBoxPrint
     Parun.Types.TextWord
     Parun.Types.TheseDiscard
     Parun.Types.Threshold

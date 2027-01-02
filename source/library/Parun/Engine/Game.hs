@@ -1296,7 +1296,7 @@ rekeyChoices from to =
    in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
-everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword
+everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Watermark
 
 choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
 choicesIn field = case field of
@@ -1310,6 +1310,7 @@ choicesIn field = case field of
   Chosen.NumberBy -> ObjectChoices.numberBy
   Chosen.Objects -> ObjectChoices.objects
   Chosen.Keyword -> ObjectChoices.keyword
+  Chosen.Watermark -> ObjectChoices.watermark
 
 overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
 overChoicesIn field f o = case field of
@@ -1323,6 +1324,7 @@ overChoicesIn field f o = case field of
   Chosen.NumberBy -> o {ObjectChoices.numberBy = f (ObjectChoices.numberBy o)}
   Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
   Chosen.Keyword -> o {ObjectChoices.keyword = f (ObjectChoices.keyword o)}
+  Chosen.Watermark -> o {ObjectChoices.watermark = f (ObjectChoices.watermark o)}
 
 -- CR 509.1g.
 isBlocking :: ObjectId.ObjectId -> GameState.GameState -> Bool
