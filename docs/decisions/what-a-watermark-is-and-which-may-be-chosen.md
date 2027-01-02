@@ -19,9 +19,9 @@
   watermark for each set's symbol: no player could tell that from the card's
   design, which is the same for all. Two watermarks for that Phoebe: her text
   boxes are as one, and one has a watermark or hasn't.
-- **Site**: `Parun.Types.PrintingTable.watermarks`, and
+- **Site**: `Parun.Types.PrintingTable.choosable`, and
   `script/ingest/printings.jq` for the sets' symbols. Proved by
   `Parun.RegistrySpec`'s "the watermarks a choice offers are those the table's
-  printings have, each once" and the scenario
+  printings have, each once, and the sets are all it knows, by name" and the scenario
   `stamp-of-approval-takes-every-sets-symbol-as-one-watermark`.
 - **Issue**: #16833.

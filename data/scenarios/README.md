@@ -16,7 +16,7 @@ subdirectory named for that spec.
   player `counters` (`[{ "key": "Energy", "value": 3 }]`), a
   `team` number (CR 808.1), a `range` of influence (CR 801.2a, default
   unlimited), `emperor` (CR 809.2), a `speed` (CR 702.179b, none unless
-  given), a `manaPool` of unrestricted mana one letter per unit (`"RRC"`, CR
+  given), the `gamesLost` of this match before this one (CR 100.6a, default 0), a `manaPool` of unrestricted mana one letter per unit (`"RRC"`, CR
   106.4) and
   `battlefield`, `hand`, `graveyard`, `library`, `exile`, `command` (CR
   408.1) and `ante` (CR 407) placements (a
@@ -42,7 +42,7 @@ subdirectory named for that spec.
   Attraction's (CR 718.1, `[2, 3, 6]`), the `printing` of its card it is,
   which brings that printing's lights unless `lights` is given (`{ "set":
   "10E", "number": "39" }`; a card placed without one has no rarity, set,
-  watermark or mark to be asked for), the colours `circled` on it, a
+  number, year, watermark or mark to be asked for), the colours `circled` on it, a
   Cryptic Spires' (CR 207.5, `["Blue", "Black"]`), the `options` chosen for it as its deck was built, a Built Bear's (`["ward", "+1/+1"]`), and the `designations` it
   carries, a battlefield Contraption's sprocket (`["Sprocket1"]`), and the `stickers` already on it (CR 123.1), each `{ "owner": "alice", "sheet": 0, "kind": "Ability", "index": 0 }` naming a sticker its owner seat's `stickerSheets` print (CR 123.3a, a name sticker's `position` too, CR 123.6b), put as a placement puts one but with no "whenever you place a sticker" event. `stack` lists the
   spells on the stack, top first, each a placement with its `owner` seat

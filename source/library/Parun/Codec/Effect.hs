@@ -104,6 +104,7 @@ import qualified Parun.Codec.LookAt as LookAt
 import qualified Parun.Codec.MakeForetold as MakeForetold
 import qualified Parun.Codec.ManaAddition as ManaAddition
 import qualified Parun.Codec.ManifestDread as ManifestDread
+import qualified Parun.Codec.MarkTracker as MarkTracker
 import qualified Parun.Codec.Meld as Meld
 import qualified Parun.Codec.Mill as Mill
 import qualified Parun.Codec.ModifyTarget as ModifyTarget
@@ -246,6 +247,7 @@ codec cardCodec abilityCodec =
           Arm.optionalPayload "Venture" Subtype.codec Effect.Venture (\x -> case x of Effect.Venture y -> Just y; _ -> Nothing),
           Arm.nullary "ExileHandThenDraw" Effect.ExileHandThenDraw,
           Arm.payload "Note" NoteKind.codec Effect.Note (\x -> case x of Effect.Note y -> Just y; _ -> Nothing),
+          Arm.payload "MarkTracker" MarkTracker.codec Effect.MarkTracker (\x -> case x of Effect.MarkTracker y -> Just y; _ -> Nothing),
           Arm.payload "PlayerSacrifices" PlayerSacrifices.codec Effect.PlayerSacrifices (\x -> case x of Effect.PlayerSacrifices y -> Just y; _ -> Nothing),
           Arm.payload "Vote" Vote.codec Effect.Vote (\x -> case x of Effect.Vote y -> Just y; _ -> Nothing),
           Arm.payload "Bid" Bid.codec Effect.Bid (\x -> case x of Effect.Bid y -> Just y; _ -> Nothing),
@@ -294,6 +296,7 @@ codec cardCodec abilityCodec =
           Arm.payload "RemoveCommanderDamage" RemoveCommanderDamage.codec Effect.RemoveCommanderDamage (\x -> case x of Effect.RemoveCommanderDamage y -> Just y; _ -> Nothing),
           Arm.payload "RemoveFromGame" RemoveFromGame.codec Effect.RemoveFromGame (\x -> case x of Effect.RemoveFromGame y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
+          Arm.nullary "WinnerWinsMatch" Effect.WinnerWinsMatch,
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
           Arm.nullary "RedistributeLifeTotals" Effect.RedistributeLifeTotals,
           Arm.payload "IncreaseSpeed" PlayerQuantity.codec Effect.IncreaseSpeed (\x -> case x of Effect.IncreaseSpeed y -> Just y; _ -> Nothing),
@@ -472,6 +475,7 @@ tagOf x = case x of
   Effect.Venture {} -> "Venture"
   Effect.ExileHandThenDraw {} -> "ExileHandThenDraw"
   Effect.Note {} -> "Note"
+  Effect.MarkTracker {} -> "MarkTracker"
   Effect.PlayerSacrifices {} -> "PlayerSacrifices"
   Effect.Vote {} -> "Vote"
   Effect.Bid {} -> "Bid"
@@ -522,6 +526,7 @@ tagOf x = case x of
   Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.RemoveFromGame {} -> "RemoveFromGame"
   Effect.DrawGame {} -> "DrawGame"
+  Effect.WinnerWinsMatch {} -> "WinnerWinsMatch"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"
   Effect.IncreaseSpeed {} -> "IncreaseSpeed"
   Effect.SetCoolness {} -> "SetCoolness"

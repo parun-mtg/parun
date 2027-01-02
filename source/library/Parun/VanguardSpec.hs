@@ -46,7 +46,8 @@ deckOf mountain vanguard =
       Deck.sideDecks = Map.empty,
       Deck.stickerSheets = Seq.empty,
       Deck.draftNotes = Map.empty,
-      Deck.exiledBeforeGame = Map.empty
+      Deck.exiledBeforeGame = Map.empty,
+      Deck.banked = Map.empty
     }
 
 -- Alice brings `vanguard`, bob brings none. Bob's deck is built too, so his

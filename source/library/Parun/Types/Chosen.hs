@@ -16,6 +16,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 
 -- | Which of an object's per-acquisition choices (CR 607.2d / 607.5), indexed
 -- by what one acquisition's entry holds.
@@ -40,5 +41,5 @@ data Chosen a where
   Objects :: Chosen (Set.Set ObjectId.ObjectId)
   -- | CR 607.2d: the last chosen keyword (ObjectChoices.keyword).
   Keyword :: Chosen Keyword.Keyword
-  -- | CR 607.2d: the last chosen watermark (ObjectChoices.watermark).
-  Watermark :: Chosen Text.Text
+  -- | CR 607.2d: the watermark and set last chosen (ObjectChoices.printed).
+  Printed :: Chosen (Map.Map PrintedQuality.PrintedQuality Text.Text)

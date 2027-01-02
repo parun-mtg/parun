@@ -75,6 +75,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedCard as PrintedCard
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Quantity as Quantity
@@ -88,6 +89,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Vanguard as Vanguard
@@ -425,6 +427,15 @@ marked naming o =
        )
     <> fmap (\d -> Monad.join (,) (designationWord d <> foldMap (\n -> " " <> show n) (Map.lookup d (ObjectView.designationValues o)))) (Set.toList (ObjectView.designations o))
     <> ( do
+           Monad.guard (not (Map.null (ObjectView.tracker o)))
+           let worded place = case place of
+                 TrackerPlace.Numbered n -> show n
+                 TrackerPlace.Worded word -> Text.unpack word
+               mark (place, n) = worded place <> (if n == 1 then "" else " \215" <> show n)
+               places = List.intercalate ", " (fmap mark (Map.toList (ObjectView.tracker o)))
+           pure ("Tracker: " <> places, "Marked on its printed tracker: " <> places)
+       )
+    <> ( do
            Just n <- [ObjectView.beneathCopy o]
            pure ("Copy", "A copy: beneath the copy effect, it is " <> Text.unpack (CardName.unwrap n) <> " (CR 707.2)")
        )
@@ -482,7 +493,7 @@ chosen naming view o =
           <> each ObjectChoices.colorless (const [("Colorless", "Chosen: colorless")])
           <> each ObjectChoices.cardType (\ts -> let w = joined (fmap (Text.unpack . Oracle.Filter.cardTypeWord) (NonEmpty.toList ts)) in [(w, "Chosen card type: " <> w)])
           <> each ObjectChoices.keyword (foldMap (\w -> [(Text.unpack w, "Chosen keyword: " <> Text.unpack w)]) . Maybe.listToMaybe . Oracle.Keyword.printed (Text.pack "this creature"))
-          <> each ObjectChoices.watermark (\w -> [(Text.unpack w, "Chosen watermark: " <> Text.unpack w)])
+          <> each ObjectChoices.printed (foldMap (\(quality, w) -> [(Text.unpack w, "Chosen " <> (case quality of PrintedQuality.Watermark -> "watermark"; PrintedQuality.Set -> "set") <> ": " <> Text.unpack w)]) . Map.toList)
           <> each ObjectChoices.names named
           <> each ObjectChoices.players (fmap (uncurry picked) . Map.toList)
           <> each ObjectChoices.number (\ns -> let w = joined (fmap show (NonEmpty.toList ns)) in [(w, "Chosen number: " <> w)])

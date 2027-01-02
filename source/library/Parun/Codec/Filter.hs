@@ -59,6 +59,7 @@ import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.PlayerRole as PlayerRole
 import qualified Parun.Codec.PrintedFact as PrintedFact
+import qualified Parun.Codec.PrintedQuality as PrintedQuality
 import qualified Parun.Codec.ProducedType as ProducedType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
@@ -179,7 +180,7 @@ codec keywordCodec =
       Arm.payload "Noted" NoteList.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
       -- A bare tag is the first choice, a card's only one.
       Arm.optionalPayload "HasChosenSubtype" ChoiceReading.codec (Filter.HasChosenSubtype . Maybe.fromMaybe (ChoiceReading.Type.At ChoiceOrdinal.First)) (\x -> case x of Filter.HasChosenSubtype (ChoiceReading.Type.At ChoiceOrdinal.First) -> Just Nothing; Filter.HasChosenSubtype reading -> Just (Just reading); _ -> Nothing),
-      Arm.nullary "HasChosenWatermark" Filter.HasChosenWatermark,
+      Arm.payload "HasChosenPrinted" PrintedQuality.codec Filter.HasChosenPrinted (\x -> case x of Filter.HasChosenPrinted y -> Just y; _ -> Nothing),
       Arm.optionalPayload "HasChosenCardType" ChoiceOrdinal.codec (Filter.HasChosenCardType . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenCardType ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenCardType ordinal -> Just (Just ordinal); _ -> Nothing),
       Arm.payload "IsExiledWithSource" ExiledPile.codec Filter.IsExiledWithSource (\x -> case x of Filter.IsExiledWithSource y -> Just y; _ -> Nothing),
       Arm.nullary "IsLastExiledWithSource" Filter.IsLastExiledWithSource,
@@ -521,7 +522,7 @@ tagOf x = case x of
   Filter.Noted {} -> "Noted"
   Filter.HasChosenSubtype {} -> "HasChosenSubtype"
   Filter.HasChosenCardType {} -> "HasChosenCardType"
-  Filter.HasChosenWatermark -> "HasChosenWatermark"
+  Filter.HasChosenPrinted {} -> "HasChosenPrinted"
   Filter.IsExiledWithSource {} -> "IsExiledWithSource"
   Filter.IsLastExiledWithSource -> "IsLastExiledWithSource"
   Filter.IsChosenObject -> "IsChosenObject"

@@ -108,6 +108,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
@@ -148,6 +149,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied TurnTally.AttractionsVisited (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"AttractionsVisitedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "ComponentsNamed (S.N.O.T.)" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.ComponentsNamed (CardName.MkCardName (Text.pack "S.N.O.T.")))
+      " {\"type\":\"ComponentsNamed\",\"value\":\"S.N.O.T.\"} "
   Spec.it s "LettersInName counts one letter" $
     CommonSpec.assertCodec
       s
@@ -560,6 +567,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.DesignationValue Designation.Monstrous)
       " {\"type\":\"DesignationValue\",\"value\":\"Monstrous\"} "
+  Spec.it s "Tracked" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Tracked (TrackerPlace.Worded (Text.pack "instant")))
+      " {\"type\":\"Tracked\",\"value\":{\"type\":\"Worded\",\"value\":\"instant\"}} "
   Spec.it s "StoredResultsOfSameValue" $
     CommonSpec.assertCodec
       s

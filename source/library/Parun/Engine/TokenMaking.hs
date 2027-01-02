@@ -334,6 +334,8 @@ created effect = case effect of
   Effect.SetLifeTotal {} -> []
   Effect.LoseGame {} -> []
   Effect.WinGame {} -> []
+  Effect.WinnerWinsMatch {} -> []
+  Effect.MarkTracker {} -> []
   Effect.ResetCommanderTax {} -> []
   Effect.GiveFromOutsideTheGame {} -> []
   Effect.AddCompanions {} -> []

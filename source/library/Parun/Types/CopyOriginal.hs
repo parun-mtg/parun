@@ -24,4 +24,6 @@ data CopyOriginal card
     -- One the filter admits for its back face is copied with that face up
     -- (CR 707.8a).
     AtRandom CopyPart.CopyPart FromReference.FromReference
+  | -- | CR 108.1 / 707.2: a card of the Oracle reference the filter admits, the resolving controller choosing.
+    Choosing FromReference.FromReference
   deriving (Eq, Ord, Show)

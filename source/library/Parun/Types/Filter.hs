@@ -59,6 +59,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -204,8 +205,8 @@ data Filter keyword
     HasChosenSubtype ChoiceReading.ChoiceReading
   | -- | CR 205.2a: it has the card type the source chose at this ordinal; False where none is.
     HasChosenCardType ChoiceOrdinal.ChoiceOrdinal
-  | -- | CR 607.2d: its printing has the watermark the source chose (ObjectChoices.watermark); False where none is.
-    HasChosenWatermark
+  | -- | CR 607.2d: its printing has the watermark or set the source chose (ObjectChoices.printed); False where none is.
+    HasChosenPrinted PrintedQuality.PrintedQuality
   | -- | CR 607.2a / 607.2b: it is a card in exile in one of the source's linked piles.
     IsExiledWithSource ExiledPile.ExiledPile
   | -- | CR 607.2a: it is the last card exiled with the source, as baked onto a mana unit.

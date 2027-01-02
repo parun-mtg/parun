@@ -33,7 +33,7 @@ promptKindOf prompt = case prompt of
   Prompt.LookUpCard {} -> PromptKind.LookUpCard
   Prompt.ReferenceCards {} -> PromptKind.ReferenceCards
   Prompt.ReferenceNames {} -> PromptKind.ReferenceNames
-  Prompt.ReferenceWatermarks -> PromptKind.ReferenceWatermarks
+  Prompt.ReferencePrinted _ -> PromptKind.ReferencePrinted
   Prompt.ChooseDieResult {} -> PromptKind.ChooseDieResult
   Prompt.FlipCoin {} -> PromptKind.FlipCoin
   Prompt.CallCoin {} -> PromptKind.CallCoin

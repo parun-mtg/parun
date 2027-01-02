@@ -870,6 +870,7 @@ effectPlayerRefs effect = case effect of
     RemoveFromGame.ChosenName -> []
     RemoveFromGame.FromSideboard ref _ -> [ref]
   Effect.DrawGame -> []
+  Effect.WinnerWinsMatch -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
@@ -988,6 +989,7 @@ effectPlayerRefs effect = case effect of
   Effect.RollDie rollDie -> [RollDie.roller rollDie]
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
   Effect.ExileHandThenDraw -> []
+  Effect.MarkTracker {} -> []
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
   Effect.Note (NoteKind.InGame _ _) -> []
@@ -1038,7 +1040,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetOwner (SetOwner.MkSetOwner player _) -> [player]
   Effect.ExchangeOwnership {} -> []
   Effect.Shuffle ref -> [ref]
-  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
+  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
   Effect.GrantPlayFromExile x -> durationPlayerRefs (GrantPlayFromExile.duration x) <> [GrantPlayFromExile.player x]
@@ -1234,6 +1236,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> quantitySlots quantity
   Effect.Venture {} -> Map.empty
   Effect.ExileHandThenDraw -> Map.empty
+  Effect.MarkTracker mark -> joinSlots (fmap quantitySlots (Foldable.toList mark))
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -1313,6 +1316,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.RemoveFromGame {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
+  Effect.WinnerWinsMatch {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -1495,7 +1499,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ExchangeOwnership {} -> Map.empty
   Effect.Shuffle {} -> Map.empty
   -- The reference is a read, bound by an earlier effect of the list (CR 400.7).
-  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ targeting _) -> joinSlots [maybe Map.empty objectRefSlots ref, maybe Map.empty objectRefSlots targeting, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
+  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ _ targeting _) -> joinSlots [maybe Map.empty objectRefSlots ref, maybe Map.empty objectRefSlots targeting, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
   Effect.OfferNamedCopy x -> joinSlots (fmap quantitySlots (namedCopyQuantities x))
   Effect.OfferNotedCopy {} -> Map.empty
   Effect.GrantPlayFromExile grant -> joinTwo (durationSlots (GrantPlayFromExile.duration grant)) (maybe Map.empty conditionSlots (GrantPlayFromExile.condition grant))
@@ -1625,7 +1629,7 @@ replacementRowReads re = case re of
   ReplacementEffect.LifeLossR {} -> ([], [])
   ReplacementEffect.LifeGainR {} -> ([], [])
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   ReplacementEffect.DrawCountR {} -> ([], [])
   ReplacementEffect.InstructionR row -> maybe id addFilter (InstructionR.spellFilter row) $ case InstructionR.rewrite row of
     InstructionRewrite.PutCountersInstead instead -> ([CountersInstead.filter instead], [])
@@ -1672,6 +1676,7 @@ entryRewriteReads rewrite = case rewrite of
   -- could name: Parun.Engine.Event.Core evaluates it under a bare
   -- Filter.contextFor.
   EntryRewrite.EntersAttachedTo filter_ -> ([filter_], [])
+  EntryRewrite.MergeInto filter_ -> ([filter_], [])
   EntryRewrite.Riot -> ([], [])
   EntryRewrite.ReadAhead -> ([], [])
   EntryRewrite.Unleash -> ([], [])
@@ -1739,6 +1744,7 @@ drawRewriteReads rewrite = case rewrite of
   DrawRewrite.Dredge _ -> ([], [])
   DrawRewrite.YouDraw -> ([], [])
   DrawRewrite.OthersMayPayLife _ -> ([], [])
+  DrawRewrite.UnlessPays _ -> ([], [])
   DrawRewrite.FromGraveyardOrLose filter_ _ -> ([filter_], [])
   DrawRewrite.RevealUntilChosenKind _ -> ([], [])
   DrawRewrite.DrawInstead _ -> ([], [])
@@ -1882,7 +1888,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.LifeLossR _ -> []
   ReplacementEffect.LifeGainR _ -> []
   ReplacementEffect.CounterLossR _ -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR _ -> []
   ReplacementEffect.DrawCountR _ -> []
   ReplacementEffect.InstructionR _ -> []
@@ -1922,6 +1928,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.RevealAnyNumber _ -> []
   EntryRewrite.ExileFromGraveyard _ -> []
   EntryRewrite.EntersAttachedTo _ -> []
+  EntryRewrite.MergeInto _ -> []
   EntryRewrite.Riot -> []
   EntryRewrite.ReadAhead -> []
   EntryRewrite.Unleash -> []
@@ -2127,6 +2134,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Venture {} -> True
   Effect.ExileHandThenDraw -> True
+  Effect.MarkTracker mark -> Foldable.all Quantity.slotsAreExhaustive mark
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2188,6 +2196,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.RemoveCommanderDamage {} -> True
   Effect.RemoveFromGame {} -> True
   Effect.DrawGame {} -> True
+  Effect.WinnerWinsMatch {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
@@ -2449,6 +2458,7 @@ hasRead wanted =
         Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Venture {} -> False
         Effect.ExileHandThenDraw -> False
+        Effect.MarkTracker mark -> Foldable.any (Quantity.hasRead wanted) mark
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
         Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2510,6 +2520,7 @@ hasRead wanted =
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
+        Effect.WinnerWinsMatch {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
         Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
@@ -2786,6 +2797,7 @@ boundSlots effect = case effect of
   Effect.Venture {} -> Set.empty
   Effect.ExileHandThenDraw -> Set.empty
   Effect.Note {} -> Set.empty
+  Effect.MarkTracker {} -> Set.empty
   -- CR 701.38a: the objects tied for most votes. A word vote has one slot per
   -- word, holding its tally (CR 701.38b); a player vote one slot holding every
   -- player's tally.
@@ -2834,6 +2846,7 @@ boundSlots effect = case effect of
   Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.RemoveFromGame {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
+  Effect.WinnerWinsMatch {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
   Effect.IncreaseSpeed {} -> Set.empty
@@ -3804,6 +3817,7 @@ originalQuantities original = case original of
   CopyOriginal.ChosenName -> []
   CopyOriginal.Defined {} -> []
   CopyOriginal.AtRandom _ from -> Maybe.maybeToList (FromReference.amount from)
+  CopyOriginal.Choosing from -> Maybe.maybeToList (FromReference.amount from)
 
 copyExceptionQuantities :: [CopyException.CopyException Quantity.Type.Quantity ability] -> [Quantity.Type.Quantity]
 copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChildren (Functor.Const . pure) Children.copyLeaves)
@@ -4108,6 +4122,7 @@ foreseen effect = case effect of
   Effect.DoesNotUntapNext {} -> Nothing
   Effect.Draw {} -> Nothing
   Effect.DrawGame {} -> Nothing
+  Effect.WinnerWinsMatch {} -> Nothing
   Effect.Earthbend {} -> Nothing
   Effect.EndCombatPhase {} -> Nothing
   Effect.EndTurn {} -> Nothing
@@ -4173,6 +4188,7 @@ foreseen effect = case effect of
   Effect.MoveToZone {} -> Nothing
   Effect.NextDamageInstance {} -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.OfferCast {} -> Nothing
   Effect.OfferNamedCopy {} -> Nothing
   Effect.OfferNotedCopy {} -> Nothing
