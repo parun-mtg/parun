@@ -46,6 +46,7 @@ import qualified Parun.Codec.TotalPowerActSpec
 import qualified Parun.Codec.ToughnessSpec
 import qualified Parun.Codec.TrackerChangeSpec
 import qualified Parun.Codec.TrackerPlaceSpec
+import qualified Parun.Codec.TrackerSpec
 import qualified Parun.Codec.TrackerTriggerSpec
 import qualified Parun.Codec.TraitSpec
 import qualified Parun.Codec.TransformRSpec
@@ -168,6 +169,7 @@ spec s = do
   Parun.Codec.TopOfLibrarySpec.spec s
   Parun.Codec.TopOfLibraryUntilSpec.spec s
   Parun.Codec.TotalCapSpec.spec s
+  Parun.Codec.TrackerSpec.spec s
   Parun.Codec.TotalPowerActSpec.spec s
   Parun.Codec.ToughnessSpec.spec s
   Parun.Codec.TraitSpec.spec s

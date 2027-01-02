@@ -17,5 +17,7 @@ data CarryOver
   = Carried
   | -- | CR 400.7i / 614.1d: a land play, carrying only the entry rows naming the land.
     Played
+  | -- | CR 707.2: Played, of a card played as a copy of a land, whose stamp goes with it.
+    PlayedAsCopy
   | NotCarried
   deriving (Eq, Ord, Show)

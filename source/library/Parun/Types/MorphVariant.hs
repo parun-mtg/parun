@@ -11,4 +11,6 @@ data MorphVariant
   | Mega
   | -- | Flavor Disaster's negamorph, megamorph with a -1/-1 counter (its rulings, 2024-11-08).
     Nega
+  | -- | Spellmorph Raise Dead's spellmorph: cast from the battlefield for the cost, never turned up.
+    Spell
   deriving (Bounded, Enum, Eq, Ord, Show)

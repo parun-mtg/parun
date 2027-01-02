@@ -1020,7 +1020,7 @@ zoneMembers zone pid = ownedMembers zone (Just pid)
 
 -- The objects among every permanent and, beside them, a
 -- Parun.Types.PermanentPartner. A player is no object, so Players adds none, and
--- Parun.Codec.CountersFromPermanents refuses Commanders.
+-- Parun.Codec.CountersFromPermanents refuses Commanders and Trackers.
 permanentsAnd :: Maybe PermanentPartner.PermanentPartner -> GameState.GameState -> [ObjectId.ObjectId]
 permanentsAnd partner gs =
   ownedMembers Zone.Battlefield Nothing gs <> case partner of
@@ -1028,6 +1028,7 @@ permanentsAnd partner gs =
     Just PermanentPartner.ExiledCards -> ownedMembers Zone.Exile Nothing gs
     Just PermanentPartner.Players -> []
     Just PermanentPartner.Commanders -> []
+    Just PermanentPartner.Trackers -> []
 
 -- CR 602.2's off-battlefield candidates, whose owner activates them (CR 108.4a).
 activationZoneMembers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]

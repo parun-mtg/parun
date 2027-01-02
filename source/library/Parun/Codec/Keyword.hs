@@ -111,6 +111,7 @@ codec =
       Arm.payload "Multikicker" (Cost.codec codec) Keyword.Multikicker (\x -> case x of Keyword.Multikicker y -> Just y; _ -> Nothing),
       Arm.payload "StickerKicker" (Cost.codec codec) Keyword.StickerKicker (\x -> case x of Keyword.StickerKicker y -> Just y; _ -> Nothing),
       Arm.payload "Flashback" (Cost.codec codec) Keyword.Flashback (\x -> case x of Keyword.Flashback y -> Just y; _ -> Nothing),
+      Arm.payload "Flashforward" (Cost.codec codec) Keyword.Flashforward (\x -> case x of Keyword.Flashforward y -> Just y; _ -> Nothing),
       Arm.nullary "Fear" Keyword.Fear,
       Arm.nullary "Intimidate" Keyword.Intimidate,
       Arm.payload "Morph" (Morph.codec codec) Keyword.Morph (\x -> case x of Keyword.Morph y -> Just y; _ -> Nothing),
@@ -190,6 +191,7 @@ codec =
       Arm.payload "Devour" (Devour.codec codec) Keyword.Devour (\x -> case x of Keyword.Devour y -> Just y; _ -> Nothing),
       Arm.nullary "Exalted" Keyword.Exalted,
       Arm.payload "Unearth" (Cost.codec codec) Keyword.Unearth (\x -> case x of Keyword.Unearth y -> Just y; _ -> Nothing),
+      Arm.payload "Fossilize" (Cost.codec codec) Keyword.Fossilize (\x -> case x of Keyword.Fossilize y -> Just y; _ -> Nothing),
       Arm.payload "Embalm" (Cost.codec codec) Keyword.Embalm (\x -> case x of Keyword.Embalm y -> Just y; _ -> Nothing),
       Arm.payload "Eternalize" (Cost.codec codec) Keyword.Eternalize (\x -> case x of Keyword.Eternalize y -> Just y; _ -> Nothing),
       Arm.nullary "Mentor" Keyword.Mentor,
@@ -365,6 +367,7 @@ tagOf x = case x of
   Keyword.Multikicker {} -> "Multikicker"
   Keyword.StickerKicker {} -> "StickerKicker"
   Keyword.Flashback {} -> "Flashback"
+  Keyword.Flashforward {} -> "Flashforward"
   Keyword.Fear {} -> "Fear"
   Keyword.Intimidate {} -> "Intimidate"
   Keyword.Morph {} -> "Morph"
@@ -431,6 +434,7 @@ tagOf x = case x of
   Keyword.Devour {} -> "Devour"
   Keyword.Exalted {} -> "Exalted"
   Keyword.Unearth {} -> "Unearth"
+  Keyword.Fossilize {} -> "Fossilize"
   Keyword.Embalm {} -> "Embalm"
   Keyword.Eternalize {} -> "Eternalize"
   Keyword.Mentor {} -> "Mentor"

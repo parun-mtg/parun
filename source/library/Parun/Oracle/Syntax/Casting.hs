@@ -809,8 +809,8 @@ hastened late = Grammar.embed (\f -> [PlayerEffect.CastAsThoughItHadFlash f Noth
 disguised :: Grammar [PlayerEffect.PlayerEffect]
 disguised =
   Grammar.embed
-    (\(f, name) -> [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f (Filter.HasName name) PlayedAs.SpellOfChoice)])
-    (\es -> case es of [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f (Filter.HasName name) PlayedAs.SpellOfChoice)] -> Just (f, name); _ -> Nothing)
+    (\(f, name) -> [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f (Filter.HasName name) PlayedAs.SpellOfChoice PermissionLimit.Unlimited)])
+    (\es -> case es of [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f (Filter.HasName name) PlayedAs.SpellOfChoice PermissionLimit.Unlimited)] -> Just (f, name); _ -> Nothing)
     (Grammar.before "cast " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your hand as though they were the card ") Reference.cardName))
 
 -- | What spells may be cast for rather than their mana cost (CR 118.9): "you may

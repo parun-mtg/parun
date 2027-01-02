@@ -2276,10 +2276,12 @@ library
     Parun.Codec.TotalPowerActSpec
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
+    Parun.Codec.Tracker
     Parun.Codec.TrackerChange
     Parun.Codec.TrackerChangeSpec
     Parun.Codec.TrackerPlace
     Parun.Codec.TrackerPlaceSpec
+    Parun.Codec.TrackerSpec
     Parun.Codec.TrackerTrigger
     Parun.Codec.TrackerTriggerSpec
     Parun.Codec.Trait
@@ -4548,6 +4550,7 @@ library
     Parun.Types.TotalCap
     Parun.Types.TotalPowerAct
     Parun.Types.Toughness
+    Parun.Types.Tracker
     Parun.Types.TrackerChange
     Parun.Types.TrackerPlace
     Parun.Types.TrackerTrigger

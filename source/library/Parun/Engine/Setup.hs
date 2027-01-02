@@ -333,6 +333,7 @@ blankGame match order active =
             TurnRegisters.castPermissionsUsedThisTurn = mempty,
             TurnRegisters.rollModifiersUsedThisTurn = mempty,
             TurnRegisters.freeCastsUsedThisTurn = mempty,
+            TurnRegisters.playsAsCopyUsedThisTurn = mempty,
             TurnRegisters.instructionsTakenThisTurn = mempty,
             TurnRegisters.rollsThisTurn = mempty,
             TurnRegisters.notedThisTurn = mempty,

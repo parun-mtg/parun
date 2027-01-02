@@ -57,6 +57,7 @@ data UnlistedSubtype
   | Critter -- Critter, Behind the Camera
   | Cyborg -- Rules Lawyer
   | Deer -- Druid of the Sacred Beaker
+  | Designer -- Richard Garfield, Ph.D.
   | Die -- Pippa, Duchess of Dice's token
   | Donkey -- Grek the Ogre's token
   | Elves -- Elvish Impersonators
@@ -146,6 +147,7 @@ word subtype = case subtype of
   Critter -> Text.pack "Critter"
   Cyborg -> Text.pack "Cyborg"
   Deer -> Text.pack "Deer"
+  Designer -> Text.pack "Designer"
   Die -> Text.pack "Die"
   Donkey -> Text.pack "Donkey"
   Elves -> Text.pack "Elves"
@@ -234,6 +236,7 @@ cardTypes subtype = case subtype of
   Critter -> Set.fromList [CardType.Creature, CardType.Kindred]
   Cyborg -> Set.fromList [CardType.Creature, CardType.Kindred]
   Deer -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Designer -> Set.fromList [CardType.Creature, CardType.Kindred]
   Die -> Set.fromList [CardType.Creature, CardType.Kindred]
   Donkey -> Set.fromList [CardType.Creature, CardType.Kindred]
   Elves -> Set.fromList [CardType.Creature, CardType.Kindred]

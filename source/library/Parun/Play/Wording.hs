@@ -168,6 +168,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourceQuality as SourceQuality
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
@@ -183,6 +184,7 @@ import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TeamId as TeamId
+import qualified Parun.Types.Tracker as Tracker
 import qualified Parun.Types.TrackerChange as TrackerChange
 import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.Transformed as Transformed
@@ -1056,6 +1058,16 @@ recipientName naming view r = case r of
   -- Drawn from before it is anything's target (CR 406.4), so a prompt alone
   -- offers one, named by Parun.Play.Offer.targetName.
   Recipient.ToPile _ -> Text.pack "a face-down pile"
+  Recipient.ToTracker tracker -> trackerName naming tracker
+
+-- | A gameplay tracker, as a target or an offer names it.
+trackerName :: Naming.Naming -> Tracker.Tracker -> Text.Text
+trackerName naming tracker = case tracker of
+  Tracker.Sole (SoleDesignation.Crown Crown.Monarch) -> Text.pack "the monarchy"
+  Tracker.Sole (SoleDesignation.Crown Crown.HeadChef) -> Text.pack "the head chef"
+  Tracker.Sole SoleDesignation.Initiative -> Text.pack "the initiative"
+  Tracker.CitysBlessing pid -> Text.pack "the city's blessing of " <> player naming pid
+  Tracker.DayAndNight -> Text.pack "day and night"
 
 -- | CR 406.4: a pile of face-down exiled cards, by its number
 -- (ObjectView.faceDownPile).

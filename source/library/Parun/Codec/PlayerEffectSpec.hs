@@ -571,6 +571,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec s PlayerEffect.codec (PlayerEffect.MultiplyCommanderDamage 3) " {\"type\":\"MultiplyCommanderDamage\",\"value\":3} "
   Spec.it s "OneCommanderInCommandZone" $
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.OneCommanderInCommandZone " {\"type\":\"OneCommanderInCommandZone\"} "
+  Spec.it s "KeepsJumpStartSpells" $
+    CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.KeepsJumpStartSpells " {\"type\":\"KeepsJumpStartSpells\"} "
   Spec.it s "BargainsAnyPermanent" $
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.BargainsAnyPermanent " {\"type\":\"BargainsAnyPermanent\"} "
   -- Far Out.
@@ -780,7 +782,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And []) (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)) PlayedAs.SpellOfChoice))
+      (PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And []) (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)) PlayedAs.SpellOfChoice PermissionLimit.Unlimited))
       " {\"type\":\"PlayAsCopy\",\"value\":{\"cards\":{\"type\":\"And\",\"value\":[]},\"original\":{\"type\":\"HasSupertype\",\"value\":\"Basic\"},\"playedAs\":\"SpellOfChoice\"}} "
   -- CR 601.3 / Yawgmoth's Will, whose sentence names no quality of the spell and
   -- whose zone is the caster's own.

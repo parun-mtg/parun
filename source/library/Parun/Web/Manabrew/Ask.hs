@@ -359,11 +359,12 @@ objectIn :: R.Reply -> Maybe ObjectId.ObjectId
 objectIn reply = Foldable.asum [Offer.objectOf reply, Offer.recipientObject reply]
 
 -- | The id of what an object's or a recipient's reply names; empty for a pile
--- (CR 406.4).
+-- (CR 406.4) and a tracker.
 idOf :: R.Reply -> Text.Text
 idOf reply = Foldable.fold (Foldable.asum [fmap Wire.card (objectIn reply), fmap Wire.player (Offer.recipientPlayer reply)])
 
--- | A TargetRef to what a reply names; Nothing for a pile, which has no id.
+-- | A TargetRef to what a reply names; Nothing for a pile or a tracker, neither
+-- having an id.
 refTo :: Context -> R.Reply -> Maybe Value.Value
 refTo context reply =
   let onStack oid = Foldable.any ((== oid) . ObjectView.object) (PlayerView.stack (shownOf context))

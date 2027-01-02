@@ -106,7 +106,7 @@ codec =
             Right modifier
         | otherwise = Left (Text.pack "CostModifier: no card changes a keyword's cost other than by plain generic mana, for every object, reading no target or ordinal")
       plainGeneric change = case change of
-        CostChange.Type.Reduce reduction -> Foldable.all isGeneric (ManaCost.unwrap (AppliedReduction.amount reduction)) && AppliedReduction.atLeast reduction == 0 && Maybe.isNothing (AppliedReduction.reducesOnly reduction)
+        CostChange.Type.Reduce reduction -> Foldable.all isGeneric (ManaCost.unwrap (AppliedReduction.amount reduction)) && AppliedReduction.atLeast reduction == 0 && Maybe.isNothing (AppliedReduction.reducesOnly reduction) && Foldable.null (AppliedReduction.orElse reduction)
         CostChange.Type.Increase amount -> Foldable.all isGeneric (ManaCost.unwrap amount)
         CostChange.Type.Add _ -> False
         CostChange.Type.AtLeast _ -> False

@@ -52,19 +52,25 @@ spec s = Spec.describe s "Parun.Codec.CostChange" $ do
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) 0 Nothing))
+      (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) 0 Nothing []))
       " {\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}]}} "
+  Spec.it s "Reduce, by one of two amounts" $
+    CommonSpec.assertCodec
+      s
+      CostChange.codec
+      (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) 0 Nothing [ManaCost.MkManaCost [ManaSymbol.Generic 2]]))
+      " {\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}],\"orElse\":[[{\"type\":\"Generic\",\"value\":2}]]}} "
   Spec.it s "Reduce, Edgewalker's coloured mana only" $
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.White)]) 0 (Just (ManaFilter.NotOfType ManaType.Colorless))))
+      (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.White)]) 0 (Just (ManaFilter.NotOfType ManaType.Colorless)) []))
       " {\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"White\"}}],\"reducesOnly\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colorless\"}}}} "
   Spec.it s "Reduce, Heartstone's floor" $
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) 1 Nothing))
+      (CostChange.Type.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) 1 Nothing []))
       " {\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}],\"atLeast\":1}} "
   -- A scale of Once writes no key.
   Spec.it s "Add, Brutal Suppression's" $
@@ -83,19 +89,19 @@ spec s = Spec.describe s "Parun.Codec.CostChange" $ do
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayLife (CostAmount.Fixed 2)] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)]) 0 (Just (ManaFilter.OfType (ManaType.Colored Color.Blue))))) Nothing Nothing))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayLife (CostAmount.Fixed 2)] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Blue)]) 0 (Just (ManaFilter.OfType (ManaType.Colored Color.Blue))) [])) Nothing Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayLife\",\"value\":{\"type\":\"Fixed\",\"value\":2}}],\"optional\":{\"amount\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],\"reducesOnly\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}}}} "
   Spec.it s "Add, Chorus of the Conclave's optional mana with its entry counters" $
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced manaPaid))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing)) (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot manaPaid))) Nothing))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced manaPaid))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing [])) (Just (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.InSlot manaPaid))) Nothing))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayManaCostOf\",\"value\":{\"type\":\"Amount\",\"value\":{\"type\":\"Announced\",\"value\":\"manaPaid\"}}}],\"optional\":{\"amount\":[]},\"entersWith\":[{\"count\":{\"type\":\"InSlot\",\"value\":\"manaPaid\"},\"kind\":{\"type\":\"PlusOnePlusOne\"}}]}} "
   Spec.it s "Add, Jace's Bloomburrow's optional mana with its delayed ability" $
     CommonSpec.assertCodec
       s
       CostChange.codec
-      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Fixed 3))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing)) Nothing (Just (AbilityName.MkAbilityName (Text.pack "bite")))))
+      (CostChange.Type.Add (CostAddition.MkCostAddition [CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Fixed 3))] CostScale.Once (Just (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost []) 0 Nothing [])) Nothing (Just (AbilityName.MkAbilityName (Text.pack "bite")))))
       " {\"type\":\"Add\",\"value\":{\"components\":[{\"type\":\"PayManaCostOf\",\"value\":{\"type\":\"Amount\",\"value\":{\"type\":\"Fixed\",\"value\":3}}}],\"optional\":{\"amount\":[]},\"arms\":\"bite\"}} "
   Spec.it s "rejects a delayed ability on an owed addition" $
     Spec.assertBool

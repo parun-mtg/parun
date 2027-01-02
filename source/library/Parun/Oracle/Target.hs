@@ -387,6 +387,7 @@ measure m = case m of
   Measure.TotalKeywordValue _ -> []
   Measure.CastOrdinal -> []
   Measure.NameWords -> []
+  Measure.ReleaseCount -> []
   Measure.CollectorNumber -> [Text.pack "collector number"]
 
 -- | What a name or pronoun owns: "its", "Spark's".

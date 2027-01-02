@@ -3509,6 +3509,7 @@ keywordPayloadFilters :: Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
 keywordPayloadFilters keyword = case keyword of
   Keyword.Cycling (Cycling.MkCycling cost mFilter) -> costFilters cost <> Maybe.maybeToList mFilter
   Keyword.Flashback cost -> costFilters cost
+  Keyword.Flashforward cost -> costFilters cost
   -- CR 702.138a: the escape cost, flashback's shape -- its "exile N other cards
   -- from your graveyard" component carries the Filter that names them.
   Keyword.Escape cost -> costFilters cost
@@ -3771,6 +3772,7 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.107a's payload is a COST, and a cost's Filters are its components'.
   Keyword.LevelUp x -> costFilters (LevelUp.cost x)
   Keyword.Unearth cost -> costFilters cost
+  Keyword.Fossilize cost -> costFilters cost
   Keyword.Embalm cost -> costFilters cost
   Keyword.Eternalize cost -> costFilters cost
   Keyword.Outlast cost -> costFilters cost
@@ -4587,6 +4589,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Flashback -> []
     CostKeyword.Scavenge -> []
     CostKeyword.Unearth -> []
+    CostKeyword.Fossilize _ -> []
     CostKeyword.Embalm -> []
     CostKeyword.Encore _ -> []
     CostKeyword.Equip -> []
@@ -5024,6 +5027,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> []
   PlayerEffect.OneCommanderInCommandZone -> []
   PlayerEffect.BargainsAnyPermanent -> []
+  PlayerEffect.KeepsJumpStartSpells -> []
   PlayerEffect.MayChooseOneOrMoreModes -> []
   PlayerEffect.SacrificesInterchangeably {} -> []
   PlayerEffect.MaximumLifeTotal _ -> []
@@ -5139,7 +5143,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.CantPlayLands f -> [f]
   -- CR 305.1 / 601.3's play-as-copy permission: the played card's qualities, and the
   -- reference card's, read against the printed card (CR 400.11).
-  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f original _) -> [f, original]
+  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f original _ _) -> [f, original]
   -- CR 601.3's zone permission, narrowed by the card's own qualities exactly as
   -- the timing permission beside it is (Yawgmoth's Will's is `And []`, Garruk's
   -- Horde's "creature spells"). WHOSE zone rides beside the Filter and is no
