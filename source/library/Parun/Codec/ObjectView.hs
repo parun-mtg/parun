@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Codec.AbilityView as AbilityView
+import qualified Parun.Codec.Acquisition as Acquisition
 import qualified Parun.Codec.AffectedBy as AffectedBy
 import qualified Parun.Codec.AwaitedEvent as AwaitedEvent
 import qualified Parun.Codec.CardName as CardName
@@ -77,6 +78,7 @@ codec =
       <*> Fields.defaulted "onAdventure" False Common.boolean ObjectView.onAdventure
       <*> Fields.defaulted "ventureRoom" Nothing (Common.maybe RoomIndex.codec) ObjectView.ventureRoom
       <*> Fields.contramap ObjectView.chosen ObjectChoices.fields
+      <*> Fields.defaulted "chosenCardNames" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec CardName.codec)) ObjectView.chosenCardNames
       <*> Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
       <*> Fields.defaulted "affectedBy" Seq.empty (Common.seq AffectedBy.codec) ObjectView.affectedBy
       <*> Fields.defaulted "awaiting" Nothing (Common.maybe AwaitedEvent.codec) ObjectView.awaiting

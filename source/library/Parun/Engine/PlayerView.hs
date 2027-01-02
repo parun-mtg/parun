@@ -395,6 +395,7 @@ asLastSeen owner oid c =
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,
+      ObjectView.chosenCardNames = Map.empty,
       ObjectView.links = Seq.empty,
       ObjectView.affectedBy = Seq.empty,
       ObjectView.awaiting = Nothing,
@@ -550,6 +551,7 @@ objectView viewpoint gs oid = do
               ObjectChoices.printed = chosen Chosen.Printed,
               ObjectChoices.card = chosen Chosen.Card
             },
+        ObjectView.chosenCardNames = Map.mapMaybe (\card -> fmap (Engine.Card.lookupName . Printing.card) (Game.printingOf card gs)) (chosen Chosen.Card),
         ObjectView.links = objectLinks gs oid,
         ObjectView.affectedBy = if shown then affectedBy viewpoint gs gathered (projected, decided) oid else Seq.empty,
         ObjectView.awaiting = awaitedEvent gs oid,
