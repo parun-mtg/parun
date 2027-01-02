@@ -2263,6 +2263,27 @@ spellCostAdjustments targets pid oid gs =
         (\source wanted -> perTargetCount peers targets pid source gs wanted)
         (perEachCount pid oid gs)
 
+-- | CR 601.2f: the mana each player's effects add to what `pid` pays to cast
+-- `oid`, the keyword's cost it is cast for included, before any reduction.
+-- Arguments as spellCostAdjustments'.
+spellTaxes :: Set.Set Recipient.Recipient -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+spellTaxes targets pid oid gs =
+  let peers = Projection.fullView gs
+      castFor = Keyword.familyOf =<< Object.castUsing =<< Game.lookupObject oid gs
+   in taxesOf
+        (spellCostRows pid oid gs <> foldMap (\family -> keywordCostRows (applying pid) family pid oid gs) castFor)
+        (\source wanted -> perTargetCount peers targets pid source gs wanted)
+        (perEachCount pid oid gs)
+
+-- The mana modifierAdjustments' increases come to, by the player each row's
+-- "you" names (CR 109.5). A row no player controls taxes nobody.
+taxesOf :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+taxesOf rows counted each = Map.fromListWith (+) $ do
+  row@(source, _) <- rows
+  Just who <- [RowSource.controller source]
+  let added = CostAdjustments.increases (modifierAdjustments [row] counted each)
+  pure (who, Integer.toNaturalSaturating (Foldable.sum (fmap Quantity.manaCostValue added)))
+
 -- CR 118.7 / 116.2: the cost increases, reductions and additional components
 -- that apply to `pid` paying the cost of this special action with `oid`: the
 -- Room whose door is unlocked, or the card being plotted. A special action has
@@ -2295,17 +2316,15 @@ keywordCostAdjustments family pid = keywordCostAdjustmentsGiven (applying pid) f
 -- list: activationCostAdjustmentsGiven's contract.
 keywordCostAdjustmentsGiven :: (GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]) -> KeywordFamily.KeywordFamily -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 keywordCostAdjustmentsGiven effects family pid oid gs =
-  let reaches source modifier =
-        CostModifier.subject modifier == CostSubject.KeywordCosts family
-          && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
-   in modifierAdjustments
-        ( do
-            (source, PlayerEffect.ModifyCost modifier) <- effects gs
-            Monad.guard (reaches source modifier)
-            pure (source, modifier)
-        )
-        (\_ _ -> 0)
-        (perEachCount pid oid gs)
+  modifierAdjustments (keywordCostRows effects family pid oid gs) (\_ _ -> 0) (perEachCount pid oid gs)
+
+-- The ModifyCost rows that reach the cost `family`'s keyword offers.
+keywordCostRows :: (GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]) -> KeywordFamily.KeywordFamily -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, CostModifier.CostModifier)]
+keywordCostRows effects family pid oid gs = do
+  (source, PlayerEffect.ModifyCost modifier) <- effects gs
+  Monad.guard (CostModifier.subject modifier == CostSubject.KeywordCosts family)
+  Monad.guard (matchesObjectFor pid source (CostModifier.matching modifier) oid gs)
+  pure (source, modifier)
 
 -- CR 601.2f: those adjustments as a change to the cost `keyword` offers, for a
 -- payment pricing it within a cost holding `beside` generic mana of its own.
@@ -2723,17 +2742,11 @@ alternativeKeywordRows effects pid srcId stamp gs =
 activationCostAdjustments :: Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationCostAdjustments targets facts pid srcId gs = activationCostAdjustmentsGiven (applying pid gs) pid targets facts srcId gs
 
--- The same gather given the effect list the CALLER has already taken:
--- `applying` walks everything in play and does not depend on which permanent's
--- ability is being adjusted, so a loop over permanents hoists it.
---
--- IT MUST BE `applying pid gs`'s OWN ANSWER for the same pid and the same
--- board; nothing in the type says so. The per-object half it lacks,
--- ownActivationRows, is added here.
-activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-activationCostAdjustmentsGiven effects pid targets facts srcId gs =
-  let peers = Projection.fullView gs
-      -- CR 602.1b: an instruction of the source's own ability misses one another
+-- CR 602.2b / 601.2f: the ModifyCost rows that reach `pid` activating this
+-- ability of `srcId`, given activationCostAdjustmentsGiven's effect list.
+activationCostRows :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, CostModifier.CostModifier)]
+activationCostRows effects pid facts srcId gs =
+  let -- CR 602.1b: an instruction of the source's own ability misses one another
       -- object lent it, whatever name or keyword they share; the lent one's
       -- comes under the lender's name (Projection.lentCostRows;
       -- agatha-s-soul-cauldron-lends-a-drain-its-holder-s-own-drain-does-not-cheapen).
@@ -2754,13 +2767,35 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
         CostSubject.Spells -> False
         CostSubject.SpecialActions _ -> False
         CostSubject.KeywordCosts _ -> False
+   in do
+        (source, PlayerEffect.ModifyCost modifier) <- effects <> ownActivationRows pid srcId gs
+        Monad.guard (reaches source modifier)
+        pure (source, modifier)
+
+-- | spellTaxes for an activation (CR 602.2b), arguments as
+-- activationCostAdjustments'.
+activationTaxes :: Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+activationTaxes targets facts pid srcId gs =
+  let peers = Projection.fullView gs
+      effects = applying pid gs
+   in taxesOf
+        (activationCostRows effects pid facts srcId gs <> foldMap (\family -> keywordCostRows (const effects) family pid srcId gs) (Keyword.familyOf =<< AbilityFacts.keyword facts))
+        (\source perTarget -> perTargetCount peers targets pid source gs perTarget)
+        (perEachCount pid srcId gs)
+
+-- The same gather given the effect list the CALLER has already taken:
+-- `applying` walks everything in play and does not depend on which permanent's
+-- ability is being adjusted, so a loop over permanents hoists it.
+--
+-- IT MUST BE `applying pid gs`'s OWN ANSWER for the same pid and the same
+-- board; nothing in the type says so. The per-object half it lacks,
+-- ownActivationRows, is added here.
+activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationCostAdjustmentsGiven effects pid targets facts srcId gs =
+  let peers = Projection.fullView gs
       gathered =
         modifierAdjustments
-          ( do
-              (source, PlayerEffect.ModifyCost modifier) <- effects <> ownActivationRows pid srcId gs
-              Monad.guard (reaches source modifier)
-              pure (source, modifier)
-          )
+          (activationCostRows effects pid facts srcId gs)
           -- CR 601.2c's chosen targets, players included: Dwarven Mauler's "equip
           -- abilities you activate THAT TARGET THIS CREATURE", High Troller's
           -- "targeted". None on an empty set.

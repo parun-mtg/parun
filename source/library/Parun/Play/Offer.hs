@@ -695,7 +695,7 @@ entryName naming view entry
     not (Text.null shape) =
       shape
   | Just event <- decoded Codec.GameEvent.codec entry =
-      Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event naming Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
+      Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event naming Nothing view (LoggedEvent.logged (EventGroup.MkEventGroup 0) event))
   | Just reached <- Protocol.field "appliesTo" entry >>= Protocol.arrayOf =
       let source = Maybe.fromMaybe (foldMap (objectName view) (Protocol.field "source" entry)) (Protocol.field "name" entry >>= textOf)
        in source <> (if Foldable.null reached then Text.empty else Text.pack ", on " <> Text.intercalate (Text.pack " and ") (fmap (\x -> if Maybe.isJust (objectOf x) then listedName naming view x else playerName naming x) reached))

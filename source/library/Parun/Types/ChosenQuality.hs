@@ -46,4 +46,6 @@ data ChosenQuality keyword
     CardName (Filter.Filter keyword)
   | -- | CR 607.2d: a keyword ability an object the Filter matches has, its payload with it (ObjectChoices.keyword).
     Keyword (Filter.Filter keyword)
+  | -- | CR 607.2d: a watermark some printing in the table has (ObjectChoices.watermark).
+    Watermark
   deriving (Eq, Ord, Show)

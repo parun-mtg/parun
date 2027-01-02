@@ -706,7 +706,7 @@ spec s registry = Spec.describe s "Shortcut" $ do
     Spec.assertEqWith s "each token sacrificed" (fmap made asked, fmap made taken) (Just 1, Just 5)
 
   Spec.it s "CR 807.4b what a game logged since a moment is read in order, a turn that ended beside another's included" $ do
-    let logged groups = Seq.fromList (fmap (\n -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = GameEvent.GameBegan}) groups)
+    let logged groups = Seq.fromList (fmap (\n -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = GameEvent.GameBegan, LoggedEvent.audience = Nothing}) groups)
         gs = Setup.emptyGame S.bothPlayers
         ended = PastTurn.MkPastTurn {PastTurn.activePlayers = [S.bob], PastTurn.events = logged [0, 2, 4], PastTurn.draws = Map.empty}
         now = gs {GameState.history = (GameState.history gs) {History.pastTurns = Seq.singleton ended}, GameState.turn = (GameState.turn gs) {TurnRegisters.events = logged [1, 3, 5]}}

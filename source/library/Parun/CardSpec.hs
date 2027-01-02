@@ -1029,6 +1029,7 @@ objectRefPositions =
         ("earthbend", Effect.Earthbend (Earthbend.MkEarthbend (Quantity.Type.Literal 1) (plantedRef "eb")), [plantedRef "eb"]),
         ("airbend", Effect.Airbend (plantedRef "ab"), [plantedRef "ab"]),
         ("assimilate", Effect.Assimilate (plantedRef "as"), [plantedRef "as"]),
+        ("resolve-spell", Effect.ResolveSpell (plantedRef "rs"), [plantedRef "rs"]),
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
         ("goad", Effect.Goad (plantedRef "go") Nothing, [plantedRef "go"]),
         ("choose-sides", Effect.ChooseSides (plantedRef "cs"), [plantedRef "cs"]),
@@ -4866,6 +4867,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.PlayerFacesDilemma _ -> []
         TriggerCondition.PlayerCommitsCrime _ -> []
         TriggerCondition.PlayerExpends _ -> []
+        TriggerCondition.CostAnswered _ -> []
         TriggerCondition.PlayerRollsResult _ -> []
         TriggerCondition.Visit -> []
         TriggerCondition.ChaosEnsues -> []
@@ -5939,6 +5941,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
+  ChosenQuality.Watermark -> []
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).
@@ -6113,6 +6116,7 @@ effectFilters effect = case effect of
   -- Rule 701.65a states no count, so the exiled objects' own Filters are all of it.
   Effect.Airbend ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Assimilate ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.ResolveSpell ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.TemptWithTheRing -> []
   Effect.OpenAttraction -> []
   Effect.RollToVisit -> []

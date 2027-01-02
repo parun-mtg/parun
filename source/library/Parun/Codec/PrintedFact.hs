@@ -17,7 +17,8 @@ codec =
     [ Arm.payload "InSet" Common.text PrintedFact.InSet (\x -> case x of PrintedFact.InSet y -> Just y; _ -> Nothing),
       Arm.payload "AtRarity" Rarity.codec PrintedFact.AtRarity (\x -> case x of PrintedFact.AtRarity y -> Just y; _ -> Nothing),
       Arm.payload "Bordered" PrintingBorder.codec PrintedFact.Bordered (\x -> case x of PrintedFact.Bordered y -> Just y; _ -> Nothing),
-      Arm.payload "Marked" PrintingMark.codec PrintedFact.Marked (\x -> case x of PrintedFact.Marked y -> Just y; _ -> Nothing)
+      Arm.payload "Marked" PrintingMark.codec PrintedFact.Marked (\x -> case x of PrintedFact.Marked y -> Just y; _ -> Nothing),
+      Arm.optionalPayload "Watermarked" Common.text PrintedFact.Watermarked (\x -> case x of PrintedFact.Watermarked y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: PrintedFact.PrintedFact -> String
@@ -26,3 +27,4 @@ tagOf x = case x of
   PrintedFact.AtRarity {} -> "AtRarity"
   PrintedFact.Bordered {} -> "Bordered"
   PrintedFact.Marked {} -> "Marked"
+  PrintedFact.Watermarked {} -> "Watermarked"
