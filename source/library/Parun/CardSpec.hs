@@ -4990,6 +4990,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> []
   PlayerEffect.OneCommanderInCommandZone -> []
   PlayerEffect.BargainsAnyPermanent -> []
+  PlayerEffect.SacrificesInterchangeably {} -> []
   PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
   -- CR 500.5 carries a ManaFilter, not a Filter: the set it names is MANA, and
@@ -7378,22 +7379,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 604.3 / 604.3a: a static ability is flagged characteristic-defining,
   -- which the projection applies first in its layer (CR 613.3), exactly when
   -- it has the rule's shape: it defines only its own subtypes (criteria 1 and
-  -- 3), unconditionally (criterion 5), and functions in every zone (CR 604.3).
+  -- 3), or its names, which Omnipresent Impostor's ruling (2024-11-08) adds to
+  -- them, unconditionally (criterion 5), and functions in every zone (CR 604.3).
   -- Both ways, so an unflagged "is also a ..." cannot fall back to timestamps.
   Spec.it s "CR 604.3a a static ability is characteristic-defining exactly when it has the rule's shape" $ do
     ps <- S.allPrintings s corpus
     let flagged = filter StaticAbility.characteristicDefining . Face.staticAbilities
-        definesSubtype m = case m of
+        definesItsOwn m = case m of
           Modification.CreatureSubtype {} -> True
           Modification.LandSubtype {} -> True
           Modification.Subtype {} -> True
           Modification.AddEverySubtype _ -> True
+          Modification.AddNamesMatching _ -> True
           _ -> False
         shaped sa =
           StaticAbility.affected sa == Affected.MatchingAnywhere Filter.Type.IsSource
             && Maybe.isNothing (StaticAbility.condition sa)
             && StaticAbility.functionsFrom sa == Set.fromList [minBound .. maxBound]
-            && Foldable.all definesSubtype (StaticAbility.modifications sa)
+            && Foldable.all definesItsOwn (StaticAbility.modifications sa)
         mismatched sa = StaticAbility.characteristicDefining sa /= shaped sa
         offenders = filter (anyFace (Foldable.any mismatched . Face.staticAbilities) . Printing.card) ps
         abilities = Foldable.concatMap (overFaces flagged . Printing.card) ps
