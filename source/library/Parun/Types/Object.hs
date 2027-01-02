@@ -50,6 +50,7 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.Zone as Zone
 
 data Object = MkObject
@@ -183,6 +184,10 @@ data Object = MkObject
     --
     -- (data/scenarios/copy/cr-607-5-vesuvan-doppelganger-recopying-a-centaur-sees-none-of-its-stored-results.json)
     storedResults :: Map.Map Acquisition.Acquisition (Map.Map StoredResult.StoredResult Natural.Natural),
+    -- | The marks on the tracker printed on it, by the marking ability's acquisition (CR 607.5).
+    --
+    -- (data/scenarios/bucket-list-copied-by-mirage-mirror-starts-with-an-empty-list-each-time.json)
+    tracker :: Map.Map Acquisition.Acquisition (Map.Map (TrackerPlace.TrackerPlace Natural.Natural) Natural.Natural),
     -- | The die this permanent is and the result it shows (Pippa, Duchess of Dice).
     die :: Maybe (ShownDie.ShownDie Natural.Natural),
     -- | CR 607.5: the acquisition of its copy binding's abilities, Own for those it entered with.
@@ -351,6 +356,7 @@ new o s z t =
       designationValues = Map.empty,
       sides = Map.empty,
       storedResults = Map.empty,
+      tracker = Map.empty,
       die = Nothing,
       acquisition = Acquisition.Own,
       paidCosts = Map.empty,

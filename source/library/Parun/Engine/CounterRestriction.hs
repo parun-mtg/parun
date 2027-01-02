@@ -34,7 +34,6 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -97,4 +96,4 @@ removable :: GameState.GameState -> ObjectId.ObjectId -> Map.Map (CounterKind.Co
 removable gs oid =
   Map.filterWithKey
     (\kind n -> n > 0 && not (prohibited CounterAct.Remove oid kind gs))
-    (foldMap Object.counters (Game.lookupObject oid gs))
+    (Projection.countersOn oid gs)

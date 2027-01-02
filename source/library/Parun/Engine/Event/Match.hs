@@ -78,6 +78,7 @@ import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CausingEntry as CausingEntry
+import qualified Parun.Types.ChaosCause as ChaosCause
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -2346,7 +2347,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- that object's chaos ability alone (The Fertile Lands of Saulvinia's
         -- ruling).
         TriggerCondition.ChaosEnsues -> case event of
-          GameEvent.ChaosEnsued on -> maybe True (== bearer) on
+          -- The planar die never reaches a permanent with a plane's abilities
+          -- (Polis the Planeshifter's text).
+          GameEvent.ChaosEnsued ChaosCause.PlanarDie -> Set.notMember bearer (GameState.battlefield gs)
+          GameEvent.ChaosEnsued (ChaosCause.Instruction on) -> maybe True (== bearer) on
           _ -> False
         -- A new game, a restart (CR 728.1) or a subgame (CR 730.2) began.
         TriggerCondition.GameBegins -> case event of

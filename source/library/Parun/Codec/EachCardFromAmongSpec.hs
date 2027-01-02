@@ -12,7 +12,7 @@ import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.EachCardFromAmong" $ do
   -- Mulch's "all land cards revealed this way": the slot names the group an
   -- earlier clause bound, and the Filter says which of its members are taken --
@@ -24,7 +24,14 @@ spec s = Spec.describe s "Parun.Codec.EachCardFromAmong" $ do
       EachCardFromAmong.codec
       ( EachCardFromAmong.MkEachCardFromAmong
           { EachCardFromAmong.slot = SlotName.MkSlotName (Text.pack "revealed"),
-            EachCardFromAmong.filter = Filter.HasCardType CardType.Land
+            EachCardFromAmong.filter = Filter.HasCardType CardType.Land,
+            EachCardFromAmong.first = False
           }
       )
       " {\"slot\":\"revealed\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
+  Spec.it s "MkEachCardFromAmong, the first alone" $
+    CommonSpec.assertCodec
+      s
+      EachCardFromAmong.codec
+      (EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = SlotName.MkSlotName (Text.pack "order"), EachCardFromAmong.filter = Filter.HasCardType CardType.Land, EachCardFromAmong.first = True})
+      " {\"slot\":\"order\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"first\":true} "

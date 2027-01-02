@@ -285,7 +285,7 @@ exiled =
 suspending :: Grammar Effect
 suspending =
   let lacking = Filter.Not (Filter.HasKeywordFamily KeywordFamily.Suspend)
-      make slot = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword (Keyword.Suspend Nothing), ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot lacking), ModifyTarget.each = Nothing}
+      make slot = Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = Modification.GainKeyword (Keyword.Suspend Nothing), ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot lacking False), ModifyTarget.each = Nothing}
       match e = case e of
         Effect.ModifyTarget m | ObjectRef.EachCardFromAmong c <- ModifyTarget.ref m -> Just (EachCardFromAmong.slot c)
         _ -> Nothing

@@ -15,8 +15,8 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 --   event only.
 -- - `payer`: every player who paid (who did not, for a declined CR 702.24a
 --   cumulative upkeep), CR 701.44a's controller of a permanent that explored,
---   CR 702.184a's controller of the station ability, or the relation the payer
---   must hold.
+--   CR 702.184a's controller of the station ability, who mutated or augmented it,
+--   or the relation the payer must hold.
 -- - `linked`: the CR 701.43d paragraph an exert was made through, by the name
 --   Parun.Types.Exert gives its linked triggers (CR 607.2h).
 data PermanentActed revealed spent payer linked permanent = MkPermanentActed

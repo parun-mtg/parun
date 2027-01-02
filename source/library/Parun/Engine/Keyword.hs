@@ -209,6 +209,7 @@ import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -310,6 +311,7 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
+import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
@@ -1062,7 +1064,7 @@ expansionOf keyword = case keyword of
         -- 702.34a.
         KeywordExpansion.replacements = const []
       }
-  Keyword.Companion _ -> mempty
+  Keyword.Companion {} -> mempty
   Keyword.Foretell _ ->
     mempty
       { -- CR 702.143a grants the card in a hand CR 116.2h's special action and
@@ -2393,7 +2395,7 @@ numberOf keyword = case keyword of
   Keyword.Afterlife n -> Just n
   Keyword.Tribute n -> Just n
   Keyword.Renown n -> Just n
-  Keyword.Companion _ -> Nothing
+  Keyword.Companion {} -> Nothing
   Keyword.Equip _ -> Nothing
   Keyword.Fortify _ -> Nothing
   Keyword.AuraSwap _ -> Nothing
@@ -4846,7 +4848,7 @@ functionsOnBattlefield keyword = case keyword of
   -- which functions outside the game (CR 702.139a), and HiddenAgenda and
   -- DoubleAgenda, as its card is put into the command zone (CR 702.106a / 702.106f).
   Keyword.ChooseABackground -> False
-  Keyword.Companion _ -> False
+  Keyword.Companion {} -> False
   Keyword.DoctorsCompanion -> False
   Keyword.HiddenAgenda -> False
   Keyword.DoubleAgenda -> False
@@ -5053,7 +5055,7 @@ withoutQualities gone quality = case quality of
 -- silently answer Nothing.
 familyOf :: Keyword.Keyword -> Maybe KeywordFamily.KeywordFamily
 familyOf keyword = case keyword of
-  Keyword.Companion _ -> Just KeywordFamily.Companion
+  Keyword.Companion {} -> Just KeywordFamily.Companion
   -- CR 702.6a's "equip abilities" drops the cost (Parun.ActivateSpec's "Equip"
   -- group).
   Keyword.Equip _ -> Just KeywordFamily.Equip
@@ -6832,6 +6834,73 @@ vanillaCreatureToken token =
     (toInteger (VanillaCreatureToken.power token))
     (toInteger (VanillaCreatureToken.toughness token))
 
+-- | CR 701.47a's token.
+--
+-- CR 111.4 supplies the name, the subtypes plus the word "Token".
+-- Parun.Engine.Projection.Rewrite.rewriteEffect has already swapped the subtype
+-- by the time this is called, so a text-changed amass (CR 612.2a) names the
+-- token for the NEW word. A Nothing from creatureTypeWord means card data wrote
+-- a subtype of another family, which no printing does; the name is then "Army
+-- Token" rather than this being partial.
+--
+-- The 0\/0 survives an amass of one or more because the counters land before
+-- any state-based action is checked (CR 704.3).
+armyToken :: Subtype.Subtype -> Color.Color -> Card.Card
+armyToken subtype color =
+  creatureToken
+    (Text.unwords (Maybe.maybeToList (Subtype.creatureTypeWord subtype) <> [Text.pack "Army", Text.pack "Token"]))
+    [subtype, Subtype.Listed ListedSubtype.Army]
+    (Set.singleton color)
+    0
+    0
+
+-- | CR 701.70a's token.
+soldierToken :: Card.Card
+soldierToken = creatureToken (Text.pack "Human Soldier Token") [Subtype.Listed ListedSubtype.Human, Subtype.Listed ListedSubtype.Soldier] (Set.singleton Color.White) 1 1
+
+-- | CR 701.71a's token. CR 111.4 names it "Jace Token", and blue is a
+-- colorIndicator (CR 202.2e).
+--
+-- The 0 loyalty is CR 306.5b's printed number, so the token enters with no
+-- loyalty counters; empower Jace's own counters land in the same instruction,
+-- before CR 704.5i is checked (CR 704.3).
+jaceToken :: Card.Card
+jaceToken =
+  let card =
+        tokenCard
+          (Text.pack "Jace Token")
+          (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Planeswalker) [Subtype.Listed ListedSubtype.Jace])
+          (Set.singleton Color.Blue)
+          Nothing
+          [ loyaltyAbility 1 (Effect.Surveil (Surveil.MkSurveil you (Quantity.Literal 1) Nothing)),
+            loyaltyAbility 3 (Effect.Draw (Draw.MkDraw you (Quantity.Literal 1) Nothing Nothing Nothing Nothing False))
+          ]
+      you = PlayerRef.Relative PlayerRelation.You
+   in card {Card.faces = fmap (\face -> face {Face.loyalty = Just (Loyalty.Literal 0)}) (Card.faces card)}
+
+-- CR 606.4's "[−N]:" loyalty ability over one effect, an ability the rule
+-- defines the token with (CR 111.3) rather than one a keyword grants.
+loyaltyAbility :: Natural.Type.Natural -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+loyaltyAbility n effect =
+  ActivatedAbility.MkActivatedAbility
+    { ActivatedAbility.costChoices = [],
+      ActivatedAbility.cost =
+        Cost.MkCost
+          { Cost.mana = Just (ManaCost.MkManaCost []),
+            Cost.components = [CostComponent.RemoveLoyaltyFromThis (CostAmount.Fixed n)]
+          },
+      ActivatedAbility.modal = Mint.oneMode (Seq.singleton effect),
+      ActivatedAbility.maximumX = [],
+      ActivatedAbility.definedX = Nothing,
+      ActivatedAbility.restrictions = [],
+      ActivatedAbility.activator = Activator.Related PlayerRelation.You,
+      ActivatedAbility.condition = Nothing,
+      ActivatedAbility.name = Nothing,
+      ActivatedAbility.keyword = Nothing,
+      ActivatedAbility.copyability = Copyability.Copyable,
+      ActivatedAbility.chosenPlayer = Nothing
+    }
+
 -- | CR 111.10b's Food.
 foodToken :: Card.Card
 foodToken =
@@ -7522,7 +7591,7 @@ cascade =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match)),
+            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match False)),
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
@@ -7601,7 +7670,7 @@ ripple n =
       offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
-            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source))),
+            { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source) False)),
               OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,

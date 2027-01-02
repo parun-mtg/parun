@@ -258,6 +258,7 @@ withoutAnnouncement before entry between closed =
         refusedEntries <- one (Scratch.refusedEntries . GameState.scratch)
         enteringCounters <- mapOfMapsOfMaps (Scratch.enteringCounters . GameState.scratch)
         copyExceptionCounters <- mapOfMaps (Scratch.copyExceptionCounters . GameState.scratch)
+        owedLoyalty <- seqOf (Scratch.owedLoyalty . GameState.scratch)
         playerEffects <- listOf (StoredEffects.playerEffects . GameState.stored)
         blockRequirements <- listOf (StoredEffects.blockRequirements . GameState.stored)
         attackRequirements <- listOf (StoredEffects.attackRequirements . GameState.stored)
@@ -496,6 +497,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.refusedEntries = refusedEntries,
                     Scratch.enteringCounters = enteringCounters,
                     Scratch.copyExceptionCounters = copyExceptionCounters,
+                    Scratch.owedLoyalty = owedLoyalty,
                     Scratch.keptFaceDown = keptFaceDown,
                     Scratch.announcedTops = announcedTops,
                     Scratch.actionTops = actionTops,
@@ -709,6 +711,7 @@ objectWith before entry between closed =
         chosenObjects <- field (ObjectChoices.objects . Object.chosen)
         chosenKeyword <- field (ObjectChoices.keyword . Object.chosen)
         chosenPrinted <- field (ObjectChoices.printed . Object.chosen)
+        chosenCard <- field (ObjectChoices.card . Object.chosen)
         timestamp <- field Object.timestamp
         face <- field Object.face
         turnedOverAt <- field Object.turnedOverAt
@@ -730,6 +733,7 @@ objectWith before entry between closed =
         designationValues <- field Object.designationValues
         sides <- field Object.sides
         storedResults <- field Object.storedResults
+        tracker <- field Object.tracker
         die <- field Object.die
         acquisition <- field Object.acquisition
         paidCosts <- field Object.paidCosts
@@ -802,7 +806,8 @@ objectWith before entry between closed =
                     ObjectChoices.numberBy = chosenNumberBy,
                     ObjectChoices.objects = chosenObjects,
                     ObjectChoices.keyword = chosenKeyword,
-                    ObjectChoices.printed = chosenPrinted
+                    ObjectChoices.printed = chosenPrinted,
+                    ObjectChoices.card = chosenCard
                   },
               Object.timestamp = timestamp,
               Object.face = face,
@@ -825,6 +830,7 @@ objectWith before entry between closed =
               Object.designationValues = designationValues,
               Object.sides = sides,
               Object.storedResults = storedResults,
+              Object.tracker = tracker,
               Object.die = die,
               Object.acquisition = acquisition,
               Object.paidCosts = paidCosts,

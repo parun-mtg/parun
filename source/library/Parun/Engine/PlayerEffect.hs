@@ -3255,9 +3255,15 @@ outsideGrants pid gs =
   do
     (source, effect) <- applying pid gs
     Just grant <- [castFromGrantOf effect]
-    Monad.guard (CastFromZone.outsideTheGame grant)
+    Monad.guard (opensOutside gs grant)
     Just sid <- [RowSource.object source]
     pure sid
+
+-- CR 400.11 / 903.11: does this permission open cards outside the game? In a
+-- Commander game, only one that specifically says so:
+-- docs/decisions/whether-playtest-wish-reaches-into-a-commander-game.md
+opensOutside :: GameState.GameState -> CastFromZone.CastFromZone -> Bool
+opensOutside gs grant = CastFromZone.outsideTheGame grant && (CastFromZone.intoCommanderGames grant || not (Commander.isCommanderGame gs))
 
 -- CR 601.3e: mayCastFrom on the card as printed or as an announcement could
 -- make it (announcedReadings), for a gate asked before the candidate is chosen.
@@ -3388,7 +3394,7 @@ castPermissionsFrom variable pid origin oid gs =
         -- Parun.Engine.Event.Outside.offerOutside stands in for it, owned by `from`'s
         -- player, or by the holder where it names no zone (CR 400.11a).
         CastOrigin.OutsideTheGame ->
-          CastFromZone.outsideTheGame grant
+          opensOutside gs grant
             && Map.member oid (GameState.outsideFinds gs)
             && maybe False (\obj -> Foldable.elem (Object.owner obj) (outsideOwners (CastFromZone.from grant))) (Game.lookupObject oid gs)
       outsideOwners = maybe [pid] (\inZone -> zoneOwners pid (InZone.player inZone) gs)

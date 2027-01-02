@@ -602,6 +602,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.ChosenSubtypes -> False
   Quantity.Type.ChosenNumber {} -> False
   Quantity.Type.NotedNumber _ -> False
+  Quantity.Type.Tracked _ -> False
   Quantity.Type.ManaSpent _ -> False
   Quantity.Type.WasToken -> False
   Quantity.Type.WasAttacking _ -> False
@@ -1931,6 +1932,7 @@ effectObjectRefs effect =
         Effect.Venture {} -> []
         Effect.ExileHandThenDraw -> []
         Effect.Note {} -> []
+        Effect.MarkTracker {} -> []
         Effect.PlayerSacrifices {} -> []
         Effect.Vote {} -> []
         Effect.Bid {} -> []
@@ -2095,9 +2097,10 @@ effectObjectRefs effect =
         Effect.BindPlayers {} -> []
         -- Each question here has a gameplay scenario; Truth or Tale's pile
         -- choice, Hew the Entwood's "any number", Juggle the Performance's
-        -- random cards of a library and Barce, Friend Finder's "one of your
-        -- commanders" are four.
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary, ChosenAmong], BindObjects.objects payload)]
+        -- random cards of a library, Barce, Friend Finder's "one of your
+        -- commanders" and The Waffle Restaurant's "any number of Foods" are
+        -- five.
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary, ChosenAmong, PermanentsUpTo], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         -- The scenario
         -- sajis-torrent-taps-a-random-number-of-creatures-its-caster-picks
@@ -5419,7 +5422,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (named general > 0) "the real The Convincing General names them"
     Spec.assertBool s (offends general {Face.gameStartActions = [], Face.openingHandActions = Face.gameStartActions general}) "an opening-hand action naming them is rejected"
   -- CR 307.5: Parun.Engine.Action.sorcerySpeedGrants reads a sorcery-timed
-  -- special action off a face-up plane alone.
+  -- special action off a face-up plane, or a permanent with a plane's abilities.
   Spec.it s "only a plane grants a sorcery-timed special action" $ do
     ps <- S.allPrintings s corpus
     let grants c =

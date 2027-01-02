@@ -61,6 +61,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
 import qualified Parun.Types.StepOfSeats as StepOfSeats
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.UntapScope as UntapScope
 import qualified Parun.Types.While as While
 import qualified Parun.Types.WhileLimit as WhileLimit
@@ -275,6 +276,9 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
     Spec.assertEqWith s "its loyalty once" (filter (Text.isInfixOf (Text.pack "loyalty")) (spoken walker)) [Text.pack "loyalty 5"]
     let sheet = Web.Card.status False naming Map.empty fought attacker
     Spec.assertEqWith s "the sheet" (filter (\w -> Foldable.notElem (Text.pack w) sheet) ["Attacking Jace", "Targeted by Shock", "Monstrous"]) []
+  Spec.it s "a tracker is one mark, naming its places in order" $ do
+    let tracked = ObjectViewSpec.hidden {ObjectView.tracker = Map.fromList [(TrackerPlace.Worded (Text.pack "instant"), 1), (TrackerPlace.Numbered 7, 1), (TrackerPlace.Numbered 0, 2)]}
+    Spec.assertEqWith s "the label, and the sheet's line" (Web.Card.marked (Naming.MkNaming Map.empty) tracked) [("Tracker: 0 \215\&2, 7, instant", "Marked on its printed tracker: 0 \215\&2, 7, instant")]
 
   Spec.describe s "artName" $ do
     let quiet = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []}

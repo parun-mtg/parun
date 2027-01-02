@@ -50,6 +50,7 @@ import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.ExileLink as ExileLink
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -63,6 +64,7 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -344,11 +346,33 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     picked <- Game.chooseAmong (\decider who -> Prompt.ChooseKeyword decider who oid) chooser (Set.toAscList offered)
     Foldable.for_ picked $ \keyword -> State.modify' (Game.recordChoice Chosen.Keyword acquisition (const (Just keyword)) oid)
     pure (fmap AnnouncedChoice.MkKeyword (Maybe.maybeToList picked))
+  -- CR 108.1: chosen by nobody, so nobody is asked; a reference admitting
+  -- nothing leaves the last choice (CR 609.3). The last card chosen can be
+  -- drawn again
+  -- (docs/decisions/whether-a-new-plane-for-polis-the-planeshifter-can-be-the-one-it-has.md).
+  ChosenQuality.RandomCard cards -> do
+    names <- Game.ask (Prompt.ReferenceCards cards Nothing Nothing)
+    drawn <- Game.drawAmong Prompt.RandomCard (ListUtils.nubOrd names)
+    found <- maybe (pure Nothing) (admittedReferenceCard cards Nothing) drawn
+    Foldable.for_ found $ \printingId -> State.modify' (Game.recordChoice Chosen.Card acquisition (const (Just printingId)) oid)
+    pure (fmap AnnouncedChoice.MkName (Maybe.maybeToList (drawn <* found)))
   ChosenQuality.Printed printed -> do
     known <- Game.ask (Prompt.ReferencePrinted printed)
     picked <- Game.chooseAmong (\decider who -> Prompt.ChooseWord decider who oid) chooser (Map.keys known)
     Foldable.for_ (picked >>= flip Map.lookup known) $ \value -> State.modify' (Game.recordChoice Chosen.Printed acquisition (Just . Map.insert printed value . Maybe.fromMaybe Map.empty) oid)
     pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList picked))
+
+-- | CR 108.1: the reference card of this name, interned, provided the filter
+-- admits it.
+admittedReferenceCard :: Filter.Type.Filter Keyword.Type.Keyword -> Maybe Integer -> CardName.CardName -> Game.Type.Game (Maybe PrintingId.PrintingId)
+admittedReferenceCard predicate amount answer = do
+  found <- Game.lookUpCard answer
+  g <- State.get
+  pure $ do
+    printingId <- found
+    card <- Game.cardOfPrinting printingId g
+    Monad.guard (Projection.referenceAdmits (Game.teams g) amount predicate card)
+    Just printingId
 
 -- The subtypes `choice` cannot pick for `oid` under `acquisition`:
 -- docs/decisions/illusionary-terrains-two-basic-land-types-differ.md.
@@ -395,6 +419,7 @@ secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.CardName _ -> []
   ChosenQuality.Keyword _ -> []
   ChosenQuality.Printed _ -> []
+  ChosenQuality.RandomCard _ -> []
 
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
 -- above where Nothing) for `oid`, less those in `except`: Nothing where none is
@@ -526,3 +551,4 @@ restoreQuality quality acquisition oid before = case quality of
   ChosenQuality.CardName _ -> Game.restoreChoice Chosen.Names acquisition oid before
   ChosenQuality.Keyword _ -> Game.restoreChoice Chosen.Keyword acquisition oid before
   ChosenQuality.Printed _ -> Game.restoreChoice Chosen.Printed acquisition oid before
+  ChosenQuality.RandomCard _ -> Game.restoreChoice Chosen.Card acquisition oid before
