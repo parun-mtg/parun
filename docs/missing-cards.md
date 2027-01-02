@@ -587,11 +587,6 @@ section 6 says what is out of scope and why.
 | Tainted Monkey | UNH | Impossible | Whether letters spell a word, which the players settle |  |
 | Take the High Ground | UNK | Impossible | A point scored for a team at one 2023 event |  |
 | T.A.P.P.E.R. | UNF | Impossible | Its art |  |
-| Taught by Bruce Tarl | UNK | Not yet | Commander enchantment, an Aura that stays attached to a commander through every face-up zone and can be cast on one in the command zone | #16731 |
-| Taught by Narset | UNK | Not yet | Commander enchantment, an Aura that stays attached to a commander through every face-up zone and can be cast on one in the command zone | #16731 |
-| Taught by Serra | UNK | Not yet | Commander enchantment, an Aura that stays attached to a commander through every face-up zone and can be cast on one in the command zone | #16731 |
-| Taught by Surrak | UNK | Not yet | Commander enchantment, an Aura that stays attached to a commander through every face-up zone and can be cast on one in the command zone | #16731 |
-| Taught by Vito | UNK | Not yet | Commander enchantment, an Aura that stays attached to a commander through every face-up zone and can be cast on one in the command zone | #16731 |
 | Tax Taker | MB2 | Not yet | A trigger on a tax paid, and its amount | #16691 |
 | Tchotchke Elemental | UNF | Not yet | Knickknack counters; the items on them never matter |  |
 | Teacher's Pet | UST | Not yet | Augment: a card combined with a host | #16624 |

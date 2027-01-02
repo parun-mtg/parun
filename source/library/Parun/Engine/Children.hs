@@ -2378,6 +2378,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Deworded -> pure keyword_
   Keyword.Nimble -> pure keyword_
   Keyword.Thoughtweft -> pure keyword_
+  Keyword.CommanderEnchantment -> pure keyword_
   Keyword.LivingMetal -> pure keyword_
   Keyword.MoreThanMeetsTheEye cost -> fmap Keyword.MoreThanMeetsTheEye (keywordCost c cost)
   Keyword.Protection (Protection.MkProtection quality spares) -> fmap Keyword.Protection (Protection.MkProtection <$> keywordFilter c quality <*> traverse (keywordFilter c) spares)

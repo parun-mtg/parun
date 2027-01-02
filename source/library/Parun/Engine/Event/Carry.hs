@@ -4,6 +4,7 @@
 -- counters, watches, perpetual changes, and the order a melded pair's cards go into a zone.
 module Parun.Engine.Event.Carry where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -12,11 +13,14 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Affected as Affected
@@ -29,12 +33,14 @@ import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Links as Links
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -200,6 +206,39 @@ rewatch oldId newId row = case ActiveReplacement.effect row of
 perpetuate :: ObjectId.ObjectId -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 perpetuate oldId newIds = State.modify' (perpetuated oldId (Set.fromList (Foldable.toList newIds)))
 
+-- Commander enchantment (Taught by Serra), an exception to CR 400.7 its reminder
+-- text states: each Aura with it on `oldId` is on the commander among
+-- `arrivals`. Nothing became attached or unattached (CR 701.3d), so no event and
+-- no new timestamp. An arrival in a hidden zone or face down is not followed, and
+-- CR 704.5m takes the Aura.
+-- docs/decisions/which-moves-commander-enchantment-follows.md
+--
+-- Two commanders of one melded or merged permanent leave as two arrivals, and
+-- the Aura's controller says which keeps it (CR 303.4d).
+keepEnchanted :: ObjectId.ObjectId -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
+keepEnchanted oldId arrivals = do
+  gs <- State.get
+  let hosts = filter (\oid -> Commander.isFaceUpCommander oid gs) (Foldable.toList arrivals)
+  Monad.unless (Foldable.null hosts) . Foldable.for_ (commanderEnchantments oldId gs) $ \aura ->
+    Foldable.for_ (Projection.controllerOf aura gs) $ \chooser -> do
+      chosen <- Attach.chooseHost chooser aura hosts
+      Foldable.for_ chosen (State.modify' . reseat aura)
+
+-- The Auras with Commander enchantment attached to `host`.
+commanderEnchantments :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+commanderEnchantments host gs = Set.filter (\aura -> Projection.hasKeyword Keyword.CommanderEnchantment aura gs) (Game.attachments host gs)
+
+-- keepEnchanted for a commander home from a subgame (CR 730.5c), which took it
+-- out of the command zone or, by a wish, another (CR 730.4a).
+keptHome :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+keptHome oldId arrivals gs = case filter (\oid -> Commander.isFaceUpCommander oid gs) (Set.toList arrivals) of
+  [] -> gs
+  host : _ -> Foldable.foldr (\aura -> reseat aura host) gs (commanderEnchantments oldId gs)
+
+-- `aura` attached to `host`, written and nothing more.
+reseat :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+reseat aura host gs = gs {GameState.objects = Map.adjust (\obj -> obj {Object.attachedTo = Just (Recipient.ToObject host)}) aura (GameState.objects gs)}
+
 -- perpetuate's rewrite on a bare state, for a new object minted without a zone
 -- change or come home from a subgame.
 perpetuated :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -245,8 +284,8 @@ unname oid eff = case ContinuousEffect.affected eff of
 -- CR 614.6 / 616.1e: a card's entry a redirect took, unmade for the card alone,
 -- so what the entry loop applied before the redirect stands: `newId` is gone,
 -- and `oid` is back where `unentered` held it, with what the move re-keyed to
--- `newId` (carryOver, perpetuate) re-keyed back. A stored effect made inside
--- the loop names `newId` no more.
+-- `newId` (carryOver, perpetuate, keepEnchanted) re-keyed back. A stored effect
+-- made inside the loop names `newId` no more.
 -- (hallowed-moonlight-exiles-a-wood-elemental-card-after-it-sacrifices,
 -- hallowed-moonlight-exiles-a-card-that-enters-as-a-copy-of-a-creature)
 unenter :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -255,7 +294,7 @@ unenter unentered oid newId gs =
       unanchor eff
         | ContinuousEffect.timestamp eff < Bookkeeping.nextTimestamp (GameState.bookkeeping unentered) = Just (reanchor newId (Set.singleton oid) eff)
         | otherwise = unname newId eff
-      deleted = Game.deleteObject newId gs
+      deleted = Foldable.foldr (\aura -> reseat aura oid) (Game.deleteObject newId gs) (Game.attachments newId gs)
       placed = maybe deleted (\origin -> Game.returnToOrigin oid origin deleted) (Game.entryOriginOf oid unentered)
       stacked = case List.elemIndex oid (TurnRegisters.stack (GameState.turn unentered)) of
         Just index -> let (above, below) = List.splitAt index (TurnRegisters.stack (GameState.turn placed)) in above <> (oid : below)

@@ -109,6 +109,8 @@ data Keyword
     Nimble
   | -- | Thoughtweft (Brigid, Who's Seen Some Stuff): has each keyword ability printed on its controller's other creatures with thoughtweft.
     Thoughtweft
+  | -- | Commander enchantment (Taught by Serra): an Aura that stays on a commander between face-up zones.
+    CommanderEnchantment
   | Vigilance -- 702.20
   | -- | 702.21a: ward [cost]; CR 702.21b's X rides the payload's second field.
     Ward (Ward.Ward Keyword)
