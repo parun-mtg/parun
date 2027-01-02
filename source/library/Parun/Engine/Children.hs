@@ -2457,6 +2457,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Multikicker cost -> fmap Keyword.Multikicker (keywordCost c cost)
   Keyword.StickerKicker cost -> fmap Keyword.StickerKicker (keywordCost c cost)
   Keyword.Flashback cost -> fmap Keyword.Flashback (keywordCost c cost)
+  Keyword.Flashforward cost -> fmap Keyword.Flashforward (keywordCost c cost)
   Keyword.Fear -> pure keyword_
   Keyword.Morph (Morph.MkMorph cost variant) -> fmap (\paid -> Keyword.Morph (Morph.MkMorph paid variant)) (keywordCost c cost)
   Keyword.Amplify _natural -> pure keyword_
@@ -2503,6 +2504,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Devour (Devour.MkDevour quality count) -> fmap (\narrowed -> Keyword.Devour (Devour.MkDevour narrowed count)) (traverse (keywordFilter c) quality)
   Keyword.Exalted -> pure keyword_
   Keyword.Unearth cost -> fmap Keyword.Unearth (keywordCost c cost)
+  Keyword.Fossilize cost -> fmap Keyword.Fossilize (keywordCost c cost)
   Keyword.Cascade -> pure keyword_
   Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp (LevelUp.MkLevelUp cost splitSecond) -> fmap (\x -> Keyword.LevelUp (LevelUp.MkLevelUp x splitSecond)) (keywordCost c cost)
@@ -2904,6 +2906,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> pure effect
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
+  PlayerEffect.KeepsJumpStartSpells -> pure effect
   PlayerEffect.MayChooseOneOrMoreModes -> pure effect
   PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
@@ -2970,7 +2973,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_
-  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs)
+  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs limit) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs <*> pure limit)
   PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly intoCommanderGames) ->
     fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours <*> pure spendOnly <*> pure intoCommanderGames)
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
@@ -4533,6 +4536,7 @@ costKeywordChildren visit costKeyword = case costKeyword of
   CostKeyword.Flashback -> pure costKeyword
   CostKeyword.Scavenge -> pure costKeyword
   CostKeyword.Unearth -> pure costKeyword
+  CostKeyword.Fossilize _ -> pure costKeyword
   CostKeyword.Embalm -> pure costKeyword
   CostKeyword.Encore _ -> pure costKeyword
   CostKeyword.Equip -> pure costKeyword

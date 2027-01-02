@@ -248,6 +248,7 @@ isActivateOf oid action = case action of
   Action.Type.Unlock _ _ -> False
   Action.Type.DiscardFromHand _ -> False
   Action.Type.Perform _ -> False
+  Action.Type.CastAsAnother _ _ -> False
   Action.Type.Motivate _ -> False
   Action.Type.SuperHaste _ -> False
   Action.Type.TurnConspiracyFaceUp _ -> False
@@ -275,6 +276,7 @@ isPlay action = case action of
   Action.Type.Unlock _ _ -> False
   Action.Type.DiscardFromHand _ -> False
   Action.Type.Perform _ -> False
+  Action.Type.CastAsAnother _ _ -> False
   Action.Type.Motivate _ -> False
   Action.Type.SuperHaste _ -> False
   Action.Type.TurnConspiracyFaceUp _ -> False

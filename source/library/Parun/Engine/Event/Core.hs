@@ -3955,6 +3955,10 @@ changeZoneWithCause settle seat relocation = do
                 -- 707.10g; data/scenarios/ertais-meddling's face-down and
                 -- Delver of Secrets cases).
                 _ | resolvedOnto -> (Object.newIncarnation obj) {Object.bindings = Binding.keptCopy (Binding.copyOf (Object.bindings obj)) (Object.bindings obj)}
+                -- CR 707.2 / 603.6a: it enters as the land it was played as, so
+                -- its own enters abilities trigger
+                -- (richard-garfield-ph-d-plays-a-card-as-a-land-with-a-mana-cost).
+                _ | carrying == CarryOver.PlayedAsCopy && dest == Zone.Battlefield -> (Object.newIncarnation obj) {Object.bindings = Binding.copyStamps (Object.bindings obj)}
                 _ -> Object.newIncarnation obj
               -- CR 400.7: Object.newIncarnation forgets. Set here is what this
               -- move decides, so no reader sees the object without it.
@@ -4027,7 +4031,7 @@ changeZoneWithCause settle seat relocation = do
                     Object.castFromPileOf = carriedPile,
                     Object.castBy = carriedBy,
                     -- CR 305.1: who played it as a land (`under`, CR 110.2).
-                    Object.landPlayedBy = if carrying == CarryOver.Played && dest == Zone.Battlefield then under else Nothing,
+                    Object.landPlayedBy = if Foldable.elem carrying [CarryOver.Played, CarryOver.PlayedAsCopy] && dest == Zone.Battlefield then under else Nothing,
                     -- CR 400.7d: the choices a permanent spell's costs made (CR
                     -- 702.174b, CostComponent.ChooseQuality), and those its
                     -- cast was handed (OfferCast.handingChoices). An entry

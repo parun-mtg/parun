@@ -11,4 +11,9 @@ data PermanentPartner
     ExiledCards
   | -- | CR 115.2 clause (a)'s other zone, CR 408.1's command zone: the commanders in it (ToObject).
     Commanders
+  | -- | The command zone's objects (ToObject) and the designations in play (ToTracker).
+    --
+    -- The slot's Filter narrows the objects alone: a designation has nothing for
+    -- one to read.
+    Trackers
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -156,6 +156,7 @@ playedObject :: Action.Action -> Maybe ObjectId.ObjectId
 playedObject action = case action of
   Action.Play oid _ -> Just oid
   Action.Cast oid _ _ -> Just oid
+  Action.CastAsAnother oid _ -> Just oid
   _ -> Nothing
 
 legalActions :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action]
@@ -196,6 +197,9 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- an action and the engine never asks which one. CR 702.37d adds one more
       -- per half with morph.
       spells = fmap (\(oid, name, facing) -> Action.Cast oid name facing) (Cast.castableSpellsGiven (Snapshot.printedPlayerRows snapshot) rows (Cast.sharedBoard grants pcs castSupply gs) pid gs)
+      -- CR 201.4 / 601.3: one action per card and permission to play it as another
+      -- card, the name asked once it is taken (Cast.castAsAnother).
+      spellsNamed = fmap (\(oid, src, _, _) -> Action.CastAsAnother oid src) (Cast.namedCopyOffers rows pid gs)
       -- CR 116.2b / 702.37e: ungated by phase or by an empty stack. One action
       -- per procedure (CR 701.40c): a manifested morph card may be turned face
       -- up by either rule's.
@@ -295,7 +299,7 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- so no offer can be taken forever (data/scenarios/mana's "CR 605.3a the
       -- menu carries one activation per untapped source").
       manaAbilityActivations = fmap Action.ActivateManaAbility manaSources
-      groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, performances, motivations, superHastes, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
+      groups = [lands, spells, spellsNamed, turnUps, unlocks, discards, ignores, endings, laterPayments, performances, motivations, superHastes, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
       -- The same groups, cheapest first: only their emptiness is read.
       probed = lands : manaAbilityActivations : groups
    in (Action.Pass : Foldable.concat groups, not (Foldable.all Foldable.null probed))

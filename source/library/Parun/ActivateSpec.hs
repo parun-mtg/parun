@@ -1366,6 +1366,7 @@ activationsIn =
         A.Unlock _ _ -> False
         A.DiscardFromHand _ -> False
         A.Perform _ -> False
+        A.CastAsAnother _ _ -> False
         A.Motivate _ -> False
         A.SuperHaste _ -> False
         A.TurnConspiracyFaceUp _ -> False

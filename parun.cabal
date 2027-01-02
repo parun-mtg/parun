@@ -2282,8 +2282,10 @@ library
     Parun.Codec.TotalPowerActSpec
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
+    Parun.Codec.Tracker
     Parun.Codec.TrackerPlace
     Parun.Codec.TrackerPlaceSpec
+    Parun.Codec.TrackerSpec
     Parun.Codec.Trait
     Parun.Codec.TraitSpec
     Parun.Codec.Transformed
@@ -4553,6 +4555,7 @@ library
     Parun.Types.TotalCap
     Parun.Types.TotalPowerAct
     Parun.Types.Toughness
+    Parun.Types.Tracker
     Parun.Types.TrackerPlace
     Parun.Types.Trait
     Parun.Types.Transformed

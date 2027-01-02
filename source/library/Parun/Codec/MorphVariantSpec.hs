@@ -22,3 +22,9 @@ spec s = Spec.describe s "Parun.Codec.MorphVariant" $ do
       MorphVariant.codec
       MorphVariant.Mega
       " \"Mega\" "
+  Spec.it s "Spell (Spellmorph Raise Dead)" $
+    CommonSpec.assertCodec
+      s
+      MorphVariant.codec
+      MorphVariant.Spell
+      " \"Spell\" "

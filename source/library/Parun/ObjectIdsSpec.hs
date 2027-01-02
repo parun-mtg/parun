@@ -236,6 +236,7 @@ actions =
     Action.EndEffect o1 o2,
     Action.MakeLaterPayment o1 (Timestamp.MkTimestamp 9),
     Action.Perform o1,
+    Action.CastAsAnother o1 o2,
     Action.Motivate o1,
     Action.SuperHaste o1,
     Action.RerollShownDie o1 o2
