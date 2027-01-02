@@ -1376,7 +1376,11 @@ namesText names
   | Set.size names > nameLimit = Text.pack (show (Set.size names) <> " names")
   | otherwise = Text.intercalate (Text.pack " // ") (fmap CardName.unwrap (Set.toList names))
 
--- | An object the log or a snapshot recalls, by namesText; CR 708.2a: a
--- face-down object has no name.
+-- | An object by its characteristics, by namesText; CR 708.2a: a face-down
+-- object has no name.
 snapshotName :: ProjectedCharacteristics.ProjectedCharacteristics -> Text.Text
-snapshotName c = if Set.null (ProjectedCharacteristics.names c) then Text.pack "a face-down card" else namesText (ProjectedCharacteristics.names c)
+snapshotName c
+  | not (Set.null (ProjectedCharacteristics.names c)) = namesText (ProjectedCharacteristics.names c)
+  -- A Room with both doors locked has neither half's name (CR 709.5).
+  | Just whole <- ProjectedCharacteristics.halves c = Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) (Foldable.toList (Card.faces whole))) <> Text.pack " (locked)"
+  | otherwise = Text.pack "a face-down card"
