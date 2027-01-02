@@ -23,3 +23,4 @@ codec =
       <*> Fields.defaulted "marks" Set.empty (Common.set PrintingMark.codec) PrintingFacts.marks
       <*> Fields.defaulted "originally" Set.empty (Common.set Common.text) PrintingFacts.originally
       <*> Fields.defaulted "releases" 0 Common.natural PrintingFacts.releases
+      <*> Fields.defaulted "year" Nothing (Common.maybe Common.natural) PrintingFacts.year

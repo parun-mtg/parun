@@ -9,6 +9,7 @@
 module Parun.RegistrySpec where
 
 import qualified Control.Exception as Exception
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Char8 as ByteString.Char8
 import qualified Data.Foldable as Foldable
@@ -48,6 +49,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingFacts as PrintingFacts
@@ -55,6 +57,7 @@ import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Rarity as Rarity
+import qualified Parun.Types.SetEntry as SetEntry
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Web.CardIndex as CardIndex
@@ -513,13 +516,23 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       answers <- traverse picked [Just "ECL", Just "LEA", Just "ECX", Nothing]
       Spec.assertEq s answers [["Ashling, Rekindled", "Spell Snare"], ["Lightning Bolt"], [], ["Ashling, Rekindled", "Lightning Bolt", "Spell Snare"]]
 
-  Spec.it s "the watermarks a choice offers are those the table's printings have, each once" $ do
+  Spec.it s "the watermarks a choice offers are those the table's printings have, each once, and the sets are all it knows, by name" $ do
     let marked number watermark = (Text.pack number, (PrintingEntry.plain (Text.pack "Forest") Rarity.MkCommon) {PrintingEntry.watermark = fmap Text.pack watermark})
         table = Map.fromList [(Text.pack "GK1", Map.fromList [marked "76" (Just "golgari"), marked "127" (Just "selesnya")]), (Text.pack "RAV", Map.fromList [marked "1" (Just "golgari"), marked "2" Nothing])]
         registry :: Registry.Registry IO
-        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table}) (Registry.registryOver "" [])
-    offered <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceWatermarks}
-    Spec.assertEq s offered (fmap Text.pack ["golgari", "selesnya"])
+        sets = Map.fromList [(Text.pack "RAV", SetEntry.MkSetEntry (Text.pack "Ravnica: City of Guilds") (Text.pack "2005-10-07") (Text.pack "expansion") False), (Text.pack "UNH", SetEntry.MkSetEntry (Text.pack "Unhinged") (Text.pack "2004-11-19") (Text.pack "funny") False)]
+        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table, PrintingTable.sets = sets}) (Registry.registryOver "" [])
+        offered quality = Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferencePrinted quality}
+        known = Map.fromList . fmap (Bifunctor.bimap Text.pack Text.pack)
+    watermarks <- offered PrintedQuality.Watermark
+    Spec.assertEqWith s "watermarks" watermarks (known [("golgari", "golgari"), ("selesnya", "selesnya")])
+    chosen <- offered PrintedQuality.Set
+    Spec.assertEqWith s "sets" chosen (known [("Ravnica: City of Guilds", "RAV"), ("Unhinged", "UNH")])
+
+  -- A name two sets had would offer but one of them.
+  Spec.it s "no two sets of the shipped table have one name" $ do
+    shipped <- Registry.loadPrintings (Registry.printingsPath dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
+    Spec.assertEq s (Map.size (PrintingTable.choosable PrintedQuality.Set shipped)) (Map.size (PrintingTable.sets shipped))
 
   -- Swamp's file fails if parsed whole, so an answer read no more of the pool
   -- than its characteristics and the cards holding the name.
@@ -568,8 +581,8 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   Spec.it s "a registry over bundles decodes each set's printings apart" $ do
     let record key json = ByteString.Char8.pack key <> ByteString.singleton 0 <> ByteString.Char8.pack json <> ByteString.singleton 0
         printings = record "LEA" "{\"161\":{\"card\":\"Lightning Bolt\"}}" <> record "M10" "{oh no"
-        firsts = record "Lightning Bolt" "{\"set\":\"LEA\",\"number\":\"161\",\"others\":[\"M10\",\"PRM\"]}"
-        sets = record "LEA" "{\"name\":\"Limited Edition Alpha\",\"released\":\"1993-08-05\",\"type\":\"core\"}" <> record "M10" "{\"name\":\"Magic 2010\",\"released\":\"2009-07-17\",\"type\":\"core\"}" <> record "PRM" "{\"name\":\"Magic Online Promos\",\"released\":\"2002-06-24\",\"type\":\"promo\",\"digital\":true}"
+        firsts = record "Lightning Bolt" "{\"set\":\"LEA\",\"number\":\"161\",\"others\":[\"A25\",\"PRM\"]}"
+        sets = record "LEA" "{\"name\":\"Limited Edition Alpha\",\"released\":\"1993-08-05\",\"type\":\"core\"}" <> record "A25" "{\"name\":\"Masters 25\",\"released\":\"2018-03-16\",\"type\":\"masters\"}" <> record "M10" "{oh no" <> record "PRM" "{\"name\":\"Magic Online Promos\",\"released\":\"2002-06-24\",\"type\":\"promo\",\"digital\":true}"
         at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
         bolt = PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon
     S.withCorpusDir "bundled" [] $ \root -> do
@@ -584,6 +597,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       Spec.assertEqWith s "the set it was first in, and its releases" (fmap (\f -> (PrintingFacts.originally f, PrintingFacts.releases f)) facts) (Just (Set.singleton (Text.pack "LEA"), 2))
       Spec.assertEqWith s "no such set" (Registry.printingAt registry (at "M11" "149")) Nothing
       Spec.assertEqWith s "a set that does not decode" (Registry.printingAt registry (at "M10" "146")) Nothing
+      Spec.assertEqWith s "the sets that decode" (fmap SetEntry.year (PrintingTable.sets (Registry.printings registry))) (Map.fromList [(Text.pack "A25", Just 2018), (Text.pack "LEA", Just 1993), (Text.pack "PRM", Just 2002)])
 
   Spec.it s "loadBundles over slices answers what loadRoot does over the same files" $ do
     piker <- S.pikerJson dataRoot

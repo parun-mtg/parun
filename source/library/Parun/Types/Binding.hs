@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Mana as Mana
@@ -74,10 +75,12 @@ data Binding = MkBinding
     -- | CR 122.6 / 603.2: the counters a counter trigger's event moved, under thoseKinds.
     --
     -- Also one of the kind an Effect.ChooseCounterKind had chosen (CR 608.2d).
-    kinds :: Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
+    kinds :: Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural),
+    -- | CR 201.4 / 608.2c: the card names an Effect.ChooseCardName chose, under its @bound@ slot.
+    names :: Maybe (Set.Set CardName.CardName)
   }
   deriving (Eq, Ord, Show)
 
 -- | The empty binding: no choice of any kind. The unit for merging.
 empty :: Binding
-empty = MkBinding {targets = Nothing, amount = Nothing, modes = Nothing, copy = Nothing, objects = Nothing, sticker = Nothing, votes = Nothing, division = Nothing, perMember = Nothing, mana = Nothing, kinds = Nothing}
+empty = MkBinding {targets = Nothing, amount = Nothing, modes = Nothing, copy = Nothing, objects = Nothing, sticker = Nothing, votes = Nothing, division = Nothing, perMember = Nothing, mana = Nothing, kinds = Nothing, names = Nothing}

@@ -1,0 +1,86 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Gen, Confider of Ages",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 29
+              }
+            ],
+            "label": "gen",
+            "printing": {
+              "number": "20230801",
+              "set": "UNK"
+            },
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "printing": {
+              "number": "140",
+              "set": "M10"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "CR 603.4 / 104.2b: Gen, Confider of Ages wins the game for its controller as it attacks with power 30",
+  "final": [
+    {
+      "View": {
+        "is": {
+          "won": "alice"
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "Its one other permanent with a printing gives it the last of its power.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$gen"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

@@ -86,6 +86,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProducedType as ProducedType
@@ -522,12 +523,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasChosenCardType ChoiceOrdinal.First)
       " {\"type\":\"HasChosenCardType\"} "
-  Spec.it s "HasChosenWatermark" $
+  Spec.it s "HasChosenPrinted" $
     CommonSpec.assertCodec
       s
       codec
-      Filter.HasChosenWatermark
-      " {\"type\":\"HasChosenWatermark\"} "
+      (Filter.HasChosenPrinted PrintedQuality.Set)
+      " {\"type\":\"HasChosenPrinted\",\"value\":\"Set\"} "
   Spec.it s "HasChosenCardType Third" $
     CommonSpec.assertCodec
       s

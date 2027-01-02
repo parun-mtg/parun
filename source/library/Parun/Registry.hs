@@ -16,6 +16,7 @@
 -- below.
 module Parun.Registry where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
@@ -56,6 +57,7 @@ import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Rarity as Rarity
+import qualified Parun.Types.SetEntry as SetEntry
 import qualified Parun.Types.StickerSheet as StickerSheet
 
 -- Nothing says only that no card has that name, and the caller supplied the
@@ -200,7 +202,8 @@ printedAs registry card identity entry =
                   PrintingFacts.watermark = PrintingEntry.watermark entry,
                   PrintingFacts.marks = PrintingEntry.marks entry,
                   PrintingFacts.originally = PrintingTable.originallyAmong (printings registry) within,
-                  PrintingFacts.releases = Natural.length (PrintingTable.releasesAmong (printings registry) within)
+                  PrintingFacts.releases = Natural.length (PrintingTable.releasesAmong (printings registry) within),
+                  PrintingFacts.year = Applicative.asum [PrintingEntry.year entry, Map.lookup (PrintingIdentity.set identity) (PrintingTable.sets (printings registry)) >>= SetEntry.year]
                 }
     }
 

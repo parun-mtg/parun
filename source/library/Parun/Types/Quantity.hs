@@ -99,6 +99,8 @@ data Quantity
     LettersOnNameStickers Text.Text
   | -- | CR 201.1: how many of these letters, either case, or of the source's chosen one, are in its names.
     LettersInName (Maybe Text.Text)
+  | -- | How many cards and tokens of that printed name the object is made of (CR 731.2); made of one, 1.
+    ComponentsNamed CardName.CardName
   | -- | CR 123.6: how many name stickers passing the test are on the object.
     NameStickers NameStickerTest.NameStickerTest
   | -- | CR 123.8a: the printed power on the object's P/T stickers, summed.

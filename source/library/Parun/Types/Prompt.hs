@@ -90,6 +90,7 @@ import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
@@ -178,8 +179,8 @@ data Prompt r where
   -- (CR 612.7), since the projection that reads the answer cannot ask, and by a
   -- random card name (CR 201.4).
   ReferenceNames :: NameReading.NameReading -> Filter.Filter Keyword.Keyword -> Prompt [CardName.CardName]
-  -- | Every watermark a printing in the reference's table has, in order, one to be chosen.
-  ReferenceWatermarks :: Prompt [Text.Text]
+  -- | Every watermark or set in the reference's printing table, each by the word it is chosen by.
+  ReferencePrinted :: PrintedQuality.PrintedQuality -> Prompt (Map.Map Text.Text Text.Text)
   -- | CR 706.4: which of a roll's results the roller uses, an index in roll order.
   --
   -- Or, by the Bool, which die is ignored (CR 706.6).

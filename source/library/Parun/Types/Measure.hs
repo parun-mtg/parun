@@ -56,6 +56,8 @@ data Measure
     NameWords
   | -- | How many releases its card was printed in (PrintingFacts.releases), no characteristic (CR 109.3).
     ReleaseCount
+  | -- | Its printing's collector number, no characteristic (CR 109.3); none for one with no digit.
+    CollectorNumber
   deriving (Eq, Ord, Show)
 
 -- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
@@ -84,6 +86,7 @@ every =
     ActivatedAbilityCount,
     CastOrdinal,
     NameWords,
-    ReleaseCount
+    ReleaseCount,
+    CollectorNumber
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]

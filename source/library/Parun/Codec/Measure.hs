@@ -38,7 +38,8 @@ arms =
     Arm.payload "TotalKeywordValue" KeywordFamily.codec Measure.TotalKeywordValue (\x -> case x of Measure.TotalKeywordValue y -> Just y; _ -> Nothing),
     Arm.nullary "CastOrdinal" Measure.CastOrdinal,
     Arm.nullary "NameWords" Measure.NameWords,
-    Arm.nullary "ReleaseCount" Measure.ReleaseCount
+    Arm.nullary "ReleaseCount" Measure.ReleaseCount,
+    Arm.nullary "CollectorNumber" Measure.CollectorNumber
   ]
 
 tagOf :: Measure.Measure -> String
@@ -68,3 +69,4 @@ tagOf x = case x of
   Measure.CastOrdinal -> "CastOrdinal"
   Measure.NameWords -> "NameWords"
   Measure.ReleaseCount -> "ReleaseCount"
+  Measure.CollectorNumber -> "CollectorNumber"
