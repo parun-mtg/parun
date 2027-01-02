@@ -335,6 +335,7 @@ import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RiderObligation as RiderObligation
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -2209,6 +2210,7 @@ damageRewriteRecipients rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> []
   DamageRewrite.TurnFaceUp -> []
   DamageRewrite.AlsoToSourceController -> []
+  DamageRewrite.AddDieRoll _ -> []
   DamageRewrite.HealSourceFirst -> []
 
 -- What one object on the stack refers to (CR 113.7).
@@ -2753,6 +2755,14 @@ causeOf resolution gs =
           Cause.kind = Foldable.asum [onStackKind (Resolution.resolving resolution) gs, riding]
         }
 
+-- CR 706.1: what a die an instruction of this resolution rolls is rolled for.
+-- Nothing where `resolving` is not on the stack: a mana ability's (CR 605.3b), or
+-- a static ability's replacement effect.
+rollCauseOf :: Resolution.Resolution -> GameState.GameState -> Maybe RollCause.RollCause
+rollCauseOf resolution gs =
+  let resolving = Resolution.resolving resolution
+   in RollCause.Resolving resolving <$ onStackKind resolving gs
+
 -- `gs` as the resolution's instructions see it, for a question asked ahead of
 -- one: Parun.Engine.Cost.withoutForbiddenPayments then takes out of a CR 118.12
 -- cost what this resolution can't cause (CR 101.2; Tamiyo, Collector of Tales'
@@ -2795,6 +2805,22 @@ mayBePickedFor act resolution oid gs = case act of
   PickedAct.AttachSource -> anyMoves Attach.attachmentFor [Resolution.source resolution] [Recipient.ToObject oid] gs
   PickedAct.PutCounter kind -> takesAnyOf gs [kind] oid
   PickedAct.PutOntoBattlefield -> canEnter resolution EntryRiders.defaultValue oid gs
+
+-- CR 701.21a: a ref naming what to sacrifice, each choice in it taking what
+-- PlayerEffect.sacrificeFilterForEach adds. Everything else it names is named
+-- outright and stands.
+sacrificing :: GameState.GameState -> ObjectRef.ObjectRef -> ObjectRef.ObjectRef
+sacrificing gs ref = case ref of
+  ObjectRef.ChosenPermanents choice -> ObjectRef.ChosenPermanents (choiceToSacrifice gs choice)
+  ObjectRef.AllOf refs -> ObjectRef.AllOf (fmap (sacrificing gs) refs)
+  _ -> ref
+
+choiceToSacrifice :: GameState.GameState -> ChosenPermanents.ChosenPermanents -> ChosenPermanents.ChosenPermanents
+choiceToSacrifice gs choice = choice {ChosenPermanents.filter = PlayerEffect.sacrificeFilterForEach gs (ChosenPermanents.filter choice)}
+
+-- The choice a ChoosePermanents makes, widened where its pick is sacrificed.
+choiceFor :: Maybe PickedAct.PickedAct -> GameState.GameState -> ChosenPermanents.ChosenPermanents -> ChosenPermanents.ChosenPermanents
+choiceFor act gs = if act == Just (PickedAct.Caused CausedAct.Sacrifice) then choiceToSacrifice gs else id
 
 -- CR 608.2d: the candidates a pick for the act may offer.
 offeredFor :: Maybe PickedAct.PickedAct -> Resolution.Resolution -> Members
@@ -3863,7 +3889,7 @@ effectIsImpossible asked resolution gs effect =
         -- birthing-ritual-offers-no-sacrifice).
         Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref sacrificer _ _) ->
           let can oid = sacrificeable sacrificer resolution oid gs
-           in choosesFromNone can ref || noneNamed can ref
+           in choosesFromNone can (sacrificing gs ref) || noneNamed can ref
         -- CR 701.3b: an attach to a fixed destination where no move would do
         -- anything: the Equipment destroyed or animated in response
         -- (CR 301.5c), or already on that host
@@ -3991,6 +4017,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.BecomeStartingPlayer {} -> False
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
@@ -4220,7 +4247,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.ChooseDamageSource choice -> Foldable.null (damageSourceCandidates context gs (ChooseDamageSource.filter choice))
         -- "Choose a creature" over an empty board is impossible and "up to"
         -- never is.
-        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBePickedFor x resolution oid gs) act) (ObjectRef.ChosenPermanents choice)
+        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBePickedFor x resolution oid gs) act) (ObjectRef.ChosenPermanents (choiceFor act gs choice))
         Effect.RollDie {} -> False
         Effect.FlipCoin {} -> False
         Effect.Guess guess -> case Guess.subject guess of
@@ -4709,7 +4736,8 @@ recordRoll controller sides throwers results = do
   -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
   Foldable.for_ (zip throwers results) $ \(ThrownDie.MkThrownDie thrower naturals _, result) -> do
     nth <- State.gets (Game.nextDie thrower)
-    let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth}
+    cause <- State.gets (Scratch.rollCause . GameState.scratch)
+    let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth, DieResult.cause = cause}
     State.modify' (Event.recordEvent (GameEvent.DieResultSettled settled))
     Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (naturalResult sides))
     -- CR 611.2a: before anything else happens (Drop Tower's ruling).
@@ -4731,12 +4759,15 @@ rolledDice by results =
 
 -- | CR 706.2b: the natural result of a roll by `by` that a reroll replaced.
 replacedResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
-replacedResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.ReplacedResult, DieResult.nth = Nothing}
+replacedResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.ReplacedResult, DieResult.nth = Nothing, DieResult.cause = Nothing}
 
 -- | CR 706.2: the natural result of one roll by `by` of a die with `sides`
 -- sides.
+--
+-- Unprinted: a natural result's trigger reading what the die was rolled for,
+-- which would need the cause here.
 naturalResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
-naturalResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing}
+naturalResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing, DieResult.cause = Nothing}
 
 -- | CR 614.12a: `act` run with every materialized-but-not-entered permanent out
 -- of the battlefield index, put back on the way out, so a cost paid inside a

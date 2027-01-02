@@ -75,7 +75,16 @@ blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
 keepsCounters :: ObjectId.ObjectId -> GameState.GameState -> Bool
 keepsCounters oid gs =
   not (maybe False Object.exiledFaceDown (Game.lookupObject oid gs))
-    && Foldable.any (\(_, waiver, _, _) -> waiver == RuleWaiver.CounterLoss) (grantedBy [oid] [oid] gs)
+    && waivesForItself RuleWaiver.CounterLoss oid gs
+
+-- CR 701.23a: may this card's owner, searching the library it is in, find it
+-- whatever the search asks for (Omnipresent Impostor)? keepsCounters' shape,
+-- and its lint's.
+foundInAnySearch :: ObjectId.ObjectId -> GameState.GameState -> Bool
+foundInAnySearch = waivesForItself RuleWaiver.SearchedQuality
+
+waivesForItself :: RuleWaiver.RuleWaiver -> ObjectId.ObjectId -> GameState.GameState -> Bool
+waivesForItself wanted oid gs = Foldable.any (\(_, waiver, _, _) -> waiver == wanted) (grantedBy [oid] [oid] gs)
 
 -- Every (candidate, waiver, reach, attackers) row in force. A stored row names
 -- neither a reach nor an attackers filter: Parun.Types.WaiveRule carries no

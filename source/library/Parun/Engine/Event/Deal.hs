@@ -47,9 +47,9 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- `earlier` is the batch's tally so far, and the answer extends it: CR
 -- 702.64b's ceiling and CR 615.10's floor span one source's damage to one
 -- recipient across the batch (Replacement.Tally).
-applyReplacementsReporting :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> ProposedEvent.ProposedEvent -> Game.Type.Game ([Replacement.DamageThread], [Replacement.DamageThread], Replacement.Tally)
-applyReplacementsReporting asOf batch allowances spent earlier event = do
-  let scope = LoopScope.MkLoopScope {LoopScope.settle = Settle.none, LoopScope.asOf = asOf, LoopScope.batch = batch, LoopScope.diverting = Nothing, LoopScope.allowances = allowances}
+applyReplacementsReporting :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> ProposedEvent.ProposedEvent -> Game.Type.Game ([Replacement.DamageThread], [Replacement.DamageThread], Replacement.Tally)
+applyReplacementsReporting settle asOf batch allowances spent earlier event = do
+  let scope = LoopScope.MkLoopScope {LoopScope.settle = settle, LoopScope.asOf = asOf, LoopScope.batch = batch, LoopScope.diverting = Nothing, LoopScope.allowances = allowances}
   outcome <- Core.loop scope (LoopProgress.starting spent) {LoopProgress.prevented = earlier} event
   let progress = LoopOutcome.progress outcome
       (added, dealt) = Either.partitionEithers (LoopOutcome.residue outcome)
@@ -59,9 +59,9 @@ applyReplacementsReporting asOf batch allowances spent earlier event = do
 -- or more is CR 614.9's counted redirection having moved part of it. The second
 -- answer is what comes back unsettled (`DamageThread`), the third `earlier`
 -- extended.
-resolveDamage :: Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> DamageEvent.DamageEvent -> Game.Type.Game ([Replacement.DamageThread], [Replacement.DamageThread], Replacement.Tally)
-resolveDamage allowances spent earlier de =
-  applyReplacementsReporting Nothing Set.empty allowances spent earlier (ProposedEvent.WouldDealDamage de)
+resolveDamage :: Settle.Settle -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> DamageEvent.DamageEvent -> Game.Type.Game ([Replacement.DamageThread], [Replacement.DamageThread], Replacement.Tally)
+resolveDamage settle allowances spent earlier de =
+  applyReplacementsReporting settle Nothing Set.empty allowances spent earlier (ProposedEvent.WouldDealDamage de)
 
 -- CR 608.2f / 510.2: settle a whole batch of simultaneous damage events, and
 -- answer the survivors.
@@ -84,10 +84,12 @@ resolveDamage allowances spent earlier de =
 --   too, one per batch.
 -- - CR 700.1's event: what a row runs in the damage's place is queued for the
 --   batch and not for each event.
-resolveDamageBatch :: [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [Prevention.Prevention])
-resolveDamageBatch events = do
+--
+-- `settle` is the CR 706 road for a die a row rolls (DamageRewrite.AddDieRoll).
+resolveDamageBatch :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [Prevention.Prevention])
+resolveDamageBatch settle events = do
   before <- State.get
-  (dealt, (prevented, _, insteads, _)) <- settleThreads Nothing mempty [] (fmap (\de -> (de, Set.empty)) events)
+  (dealt, (prevented, _, insteads, _)) <- settleThreads settle Nothing mempty [] (fmap (\de -> (de, Set.empty)) events)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored gs) <> Seq.fromList (Replacement.joinInsteads insteads)}})
   Replacement.spendPrevented prevented
   Foldable.for_ (Replacement.shieldsApplied prevented) $ \oid -> do
@@ -117,8 +119,8 @@ resolveDamageBatch events = do
 --
 -- `done` is the damage earlier rounds settled. Once nothing waits, what of it a
 -- countdown still has points for settles again (`reopened`).
-settleThreads :: Maybe [PlayerId.PlayerId] -> Replacement.Tally -> [Replacement.DamageThread] -> [Replacement.DamageThread] -> Game.Type.Game ([DamageEvent.DamageEvent], Replacement.Tally)
-settleThreads named earlier0 done threads = do
+settleThreads :: Settle.Settle -> Maybe [PlayerId.PlayerId] -> Replacement.Tally -> [Replacement.DamageThread] -> [Replacement.DamageThread] -> Game.Type.Game ([DamageEvent.DamageEvent], Replacement.Tally)
+settleThreads settle named earlier0 done threads = do
   earlier <- Replacement.drawCeilings earlier0 threads
   gs0 <- State.gets Game.eventBoard
   chosen <- case named of
@@ -131,7 +133,7 @@ settleThreads named earlier0 done threads = do
   let order = Maybe.fromMaybe (Game.apnapOrder gs) chosen
       first = Damage.settlesFirst order earlier gs threads
       step (dealt0, added0, prevented0) ((de, spent), allowance) = do
-        (survivors, added, prevented1) <- resolveDamage allowance spent prevented0 de
+        (survivors, added, prevented1) <- resolveDamage settle allowance spent prevented0 de
         pure (dealt0 <> survivors, added0 <> added, prevented1)
   ((dealt, added, prevented), later) <- Replacement.orderBatch order earlier first (Damage.settlingSeat order earlier gs threads) step ([], [], earlier) threads
   settled <- State.gets Game.eventBoard
@@ -142,8 +144,8 @@ settleThreads named earlier0 done threads = do
     then
       if Foldable.null open
         then pure (fmap fst allDone, prevented)
-        else settleThreads chosen prevented closed open
-    else settleThreads chosen prevented allDone waiting
+        else settleThreads settle chosen prevented closed open
+    else settleThreads settle chosen prevented allDone waiting
 
 -- CR 615.7 / 616.1f: settled damage, on the Right where a countdown a division
 -- kept from it, or gave only part of it, still has points, another row having

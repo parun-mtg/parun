@@ -24,6 +24,12 @@ codec =
             <$> Fields.required "matching" filterCodec (\(x, _, _) -> x)
             <*> Fields.defaulted "onlyNth" Nothing (Common.maybe TurnOrdinal.codec) (\(_, x, _) -> x)
             <*> Fields.defaulted "amount" Nothing (Common.maybe Quantity.codec) (\(_, _, x) -> x)
+      shared =
+        Fields.object $
+          (,,)
+            <$> Fields.required "attachment" filterCodec (\(x, _, _) -> x)
+            <*> Fields.required "host" filterCodec (\(_, x, _) -> x)
+            <*> Fields.required "others" filterCodec (\(_, _, x) -> x)
    in Arm.tagged
         tagOf
         [ Arm.payload "TheseObjects" (Common.set ObjectId.codec) Affected.TheseObjects (\x -> case x of Affected.TheseObjects y -> Just y; _ -> Nothing),
@@ -32,7 +38,8 @@ codec =
           Arm.payload "MatchingOffBattlefield" offBattlefield (\(x, y, z) -> Affected.MatchingOffBattlefield x y z) (\w -> case w of Affected.MatchingOffBattlefield x y z -> Just (x, y, z); _ -> Nothing),
           Arm.nullary "Attached" Affected.Attached,
           Arm.payload "AttachedPlayerControls" filterCodec Affected.AttachedPlayerControls (\x -> case x of Affected.AttachedPlayerControls y -> Just y; _ -> Nothing),
-          Arm.payload "PlayedThisWay" Duration.codec Affected.PlayedThisWay (\x -> case x of Affected.PlayedThisWay y -> Just y; _ -> Nothing)
+          Arm.payload "PlayedThisWay" Duration.codec Affected.PlayedThisWay (\x -> case x of Affected.PlayedThisWay y -> Just y; _ -> Nothing),
+          Arm.payload "SharedByHost" shared (\(x, y, z) -> Affected.SharedByHost x y z) (\w -> case w of Affected.SharedByHost x y z -> Just (x, y, z); _ -> Nothing)
         ]
 
 tagOf :: Affected.Affected -> String
@@ -44,3 +51,4 @@ tagOf x = case x of
   Affected.Attached {} -> "Attached"
   Affected.AttachedPlayerControls {} -> "AttachedPlayerControls"
   Affected.PlayedThisWay {} -> "PlayedThisWay"
+  Affected.SharedByHost {} -> "SharedByHost"

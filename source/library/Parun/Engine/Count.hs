@@ -202,7 +202,11 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               -- live again under its id, and counts once.
               recalled = Map.unions (fmap (Maybe.fromMaybe Map.empty . departedHoldings viewOf context gs zone) (Set.toList (Set.union (Set.fromList pids) (Filter.namedHolders context predicate))))
               fromDeparted = fmap ((,) Nothing) (Maybe.mapMaybe (keep predicate context . Just) (Map.elems (Map.withoutKeys recalled (Set.fromList (Maybe.mapMaybe fst kept)))))
-          pure (aggregate quantityOf (Filter.evaluatedView context) aggregation (kept <> fromDeparted))
+          pure
+            ( case aggregation of
+                Aggregation.Members | zone == Zone.Battlefield -> Foldable.sum (fmap (creaturesCounted predicate . snd) (kept <> fromDeparted))
+                _ -> aggregate quantityOf (Filter.evaluatedView context) aggregation (kept <> fromDeparted)
+            )
         -- CR 608.2i: the event log. Views of the object that moved come from
         -- each event's stored snapshot, never from a live object. Only the
         -- CardArrived shape reads the arriving object, through the reader
@@ -710,6 +714,32 @@ snapshotOverLive viewOf gs snapshot =
 truth :: Bool -> Filter.Type.Filter keyword
 truth b = if b then Filter.Type.And [] else Filter.Type.Not (Filter.Type.And [])
 
+-- How many creatures a permanent a count's filter admits comes to
+-- (Parun.Types.Face.countsAsCreatures): one, but where the count is of
+-- creatures.
+creaturesCounted :: Filter.Type.Filter Keyword.Type.Keyword -> Filter.View -> Integer
+creaturesCounted predicate view = case Filter.countsAsCreatures view of
+  Just n | countsCreatures predicate -> toInteger n
+  _ -> 1
+
+-- Is a count of the permanents this filter admits one of creatures: does it
+-- demand a creature, and is it not of an attack or a block
+-- (docs/decisions/what-counts-five-kids-in-a-trenchcoat-as-five.md)?
+countsCreatures :: Filter.Type.Filter Keyword.Type.Keyword -> Bool
+countsCreatures predicate =
+  let demanded f = case f of
+        Filter.Type.And fs -> Foldable.concatMap demanded fs
+        _ -> [f]
+      ofCombat f = case f of
+        Filter.Type.IsAttacking _ -> True
+        Filter.Type.IsAttackingPlayer _ -> True
+        Filter.Type.IsAttackingPlaneswalker _ -> True
+        Filter.Type.IsAttackingBattle _ _ -> True
+        Filter.Type.IsBlocking _ -> True
+        _ -> False
+      conjuncts = demanded predicate
+   in Foldable.elem (Filter.Type.HasCardType CardType.Creature) conjuncts && not (Foldable.any ofCombat conjuncts)
+
 -- CR 110.2: how many permanents that player controls match the filter.
 --
 -- Control is read off the projected view (CR 613) rather than off
@@ -722,11 +752,11 @@ truth b = if b then Filter.Type.And [] else Filter.Type.Not (Filter.Type.And [])
 -- A departed player's are the permanents they had (departedHoldings).
 controlledMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
 controlledMatching viewOf context gs inner pid =
-  let matching oid = maybe False theirs (viewOf oid)
-      theirs view = Filter.controller view == Just pid && Filter.matches context view inner
+  let theirs view = Filter.controller view == Just pid && Filter.matches context view inner
+      counted = Foldable.sum . fmap (creaturesCounted inner) . Prelude.filter theirs
    in case departedHoldings viewOf context gs Zone.Battlefield pid of
-        Just held -> toInteger (Map.size (Map.filter theirs held))
-        Nothing -> toInteger (Foldable.length (Prelude.filter matching (Set.toList (GameState.battlefield gs))))
+        Just held -> counted (Map.elems held)
+        Nothing -> counted (Maybe.mapMaybe viewOf (Set.toList (GameState.battlefield gs)))
 
 -- CR 303.4b / 301.5a: the permanents attached TO player `candidate`. The
 -- attachment is stored on the attached permanent, hence the sweep.
@@ -2184,6 +2214,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
     { -- CR 201.1: the object's names AT THE EVENT.
       Filter.names = PC.names snapshot,
       Filter.countsAsNamedFor = PC.countsAsNamedFor snapshot,
+      Filter.countsAsCreatures = PC.countsAsCreatures snapshot,
       Filter.cardTypes = PC.cardTypes snapshot,
       -- CR 205.4a
       -- (data/scenarios/count/cr-700-6-a-legendary-spell-cast-this-turn-is-historic-and.json).
@@ -2339,6 +2370,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.combined = False,
       -- Likewise.
       Filter.printing = Nothing,
+      Filter.textMarks = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this
       -- comes from the caller, off CR 608.2h's record for a move and empty for
@@ -2565,6 +2597,7 @@ overlaySnapshot deploy zone home lapsed snapshot live =
    in live
         { Filter.names = Filter.names sampled,
           Filter.countsAsNamedFor = Filter.countsAsNamedFor sampled,
+          Filter.countsAsCreatures = Filter.countsAsCreatures sampled,
           Filter.cardTypes = Filter.cardTypes sampled,
           Filter.supertypes = Filter.supertypes sampled,
           Filter.colors = Filter.colors sampled,

@@ -60,8 +60,10 @@
                       {
                         "type": "Goad",
                         "value": {
-                          "type": "InSlot",
-                          "value": "target"
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
                         }
                       }
                     ]

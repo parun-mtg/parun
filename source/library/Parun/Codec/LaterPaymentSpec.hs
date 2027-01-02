@@ -17,6 +17,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Uses as Uses
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.LaterPayment" $ do
@@ -29,7 +30,8 @@ spec s = Spec.describe s "Parun.Codec.LaterPayment" $ do
         { LaterPayment.duration = Duration.UntilEndOfTurn,
           LaterPayment.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []},
           LaterPayment.payer = PlayerRef.Relative PlayerRelation.You,
-          LaterPayment.effects = Seq.singleton (Text.pack "shield")
+          LaterPayment.effects = Seq.singleton (Text.pack "shield"),
+          LaterPayment.uses = Uses.Unlimited
         }
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"effects\":[\"shield\"]} "
   -- Frogkin Kidnapper's "its owner may pay {3}".
@@ -41,6 +43,20 @@ spec s = Spec.describe s "Parun.Codec.LaterPayment" $ do
         { LaterPayment.duration = Duration.UntilEndOfTurn,
           LaterPayment.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []},
           LaterPayment.payer = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "owner")),
-          LaterPayment.effects = Seq.singleton (Text.pack "shield")
+          LaterPayment.effects = Seq.singleton (Text.pack "shield"),
+          LaterPayment.uses = Uses.Unlimited
         }
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"payer\":{\"type\":\"InSlot\",\"value\":\"owner\"},\"effects\":[\"shield\"]} "
+  -- Keyword.SuperHaste's debt, paid once.
+  Spec.it s "one payment" $
+    CommonSpec.assertCodec
+      s
+      (LaterPayment.codec Common.text)
+      LaterPayment.MkLaterPayment
+        { LaterPayment.duration = Duration.DuringYourNextTurn,
+          LaterPayment.cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.components = []},
+          LaterPayment.payer = PlayerRef.Relative PlayerRelation.You,
+          LaterPayment.effects = Seq.empty,
+          LaterPayment.uses = Uses.Once
+        }
+      " {\"duration\":{\"type\":\"DuringYourNextTurn\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"effects\":[],\"uses\":\"Once\"} "

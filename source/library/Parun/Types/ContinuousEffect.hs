@@ -27,7 +27,7 @@ data ContinuousEffect card = MkContinuousEffect
     expiry :: Expiry.Expiry,
     modification :: Modification.Modification (GrantedAbility.GrantedAbility card),
     affected :: Affected.Affected,
-    -- | CR 612.5: the text box an exchange puts on each object, as the effect began; else Nothing.
+    -- | CR 612.5: the text box a move of them puts on each object, as the effect began; else Nothing.
     textBoxes :: Maybe (Map.Map ObjectId.ObjectId TextBox.TextBox)
   }
   deriving (Eq, Ord, Show)

@@ -183,6 +183,7 @@ withoutAnnouncement before entry between closed =
         payingOnResolution <- one (Scratch.payingOnResolution . GameState.scratch)
         causing <- one (Scratch.causing . GameState.scratch)
         payingFor <- one (Scratch.payingFor . GameState.scratch)
+        rollCause <- one (Scratch.rollCause . GameState.scratch)
         filedKnown <- mapOf (Snapshots.lastKnown . GameState.snapshots)
         departedHoldings <- mapOf (Snapshots.departedHoldings . GameState.snapshots)
         stackArchive <- mapOf (Snapshots.stackArchive . GameState.snapshots)
@@ -304,6 +305,7 @@ withoutAnnouncement before entry between closed =
         drawingFromBottom <- newest (Bookkeeping.drawingFromBottom . GameState.bookkeeping)
         loopGroups <- mapOf (Bookkeeping.loopGroups . GameState.bookkeeping)
         turnOrderReversedByStatic <- one (Bookkeeping.turnOrderReversedByStatic . GameState.bookkeeping)
+        librariesTurnedOver <- one (Bookkeeping.librariesTurnedOver . GameState.bookkeeping)
         landsPlayed <- mapOf GameState.landsPlayed
         landPlaysGivenUp <- mapOf GameState.landPlaysGivenUp
         cardsPlayed <- mapOf (Links.cardsPlayed . GameState.links)
@@ -465,6 +467,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.owedDraws = owedDraws,
                     Scratch.payingOnResolution = payingOnResolution,
                     Scratch.causing = causing,
+                    Scratch.rollCause = rollCause,
                     Scratch.payingFor = payingFor,
                     Scratch.removing = removing,
                     Scratch.contested = contested,
@@ -526,7 +529,8 @@ withoutAnnouncement before entry between closed =
                     Bookkeeping.fellShort = fellShort,
                     Bookkeeping.drawingFromBottom = drawingFromBottom,
                     Bookkeeping.loopGroups = loopGroups,
-                    Bookkeeping.turnOrderReversedByStatic = turnOrderReversedByStatic
+                    Bookkeeping.turnOrderReversedByStatic = turnOrderReversedByStatic,
+                    Bookkeeping.librariesTurnedOver = librariesTurnedOver
                   },
               GameState.snapshots =
                 Snapshots.MkSnapshots
