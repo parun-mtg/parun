@@ -1,0 +1,102 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Gen, Confider of Ages",
+            "label": "gen",
+            "printing": {
+              "number": "20230801",
+              "set": "UNK"
+            }
+          },
+          {
+            "card": "Goblin Piker",
+            "printing": {
+              "number": "140",
+              "set": "M10"
+            }
+          },
+          {
+            "card": "Runeclaw Bear",
+            "printing": {
+              "number": "203",
+              "set": "M10"
+            }
+          },
+          {
+            "card": "Serra Angel",
+            "printing": {
+              "number": "132",
+              "set": "JMP"
+            }
+          },
+          {
+            "card": "Ornithopter",
+            "printing": {
+              "number": "M15-223",
+              "set": "PLST"
+            }
+          },
+          {
+            "card": "Hill Giant"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "printing": {
+              "number": "140",
+              "set": "UNH"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Gen, Confider of Ages gets +1/+1 for each different year of release among its controller's other nontoken permanents",
+  "note": "Alice's Goblin Piker and Runeclaw Bear are both of 2009, her Serra Angel of 2020, and her Ornithopter is a 2019 printing in The List, a set of 2020. Her Hill Giant has no printing, Gen itself is of 2023, and bob's Forest of 2004 is not hers.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$gen",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -27,4 +27,4 @@
   permanent has left by
   `Parun.PrintingSpec`'s "CR 608.2h a permanent that has left is still the
   printing it was, and a face-down one still none".
-- **Issue**: #16822, #16824, #16833.
+- **Issue**: #16822, #16824, #16833, #16879.

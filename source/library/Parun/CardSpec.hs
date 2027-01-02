@@ -373,6 +373,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GateX as GateX
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -504,6 +505,7 @@ import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -1065,7 +1067,7 @@ objectRefPositions =
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
-        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaCost (plantedRef "cl")))), [plantedRef "cl"]),
+        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaCost (plantedRef "cl"))) Nothing), [plantedRef "cl"]),
         ("change-commander", Effect.ChangeCommander (ChangeCommander.MkChangeCommander (plantedRef "pc") CommanderChange.Joins), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
@@ -1161,7 +1163,7 @@ playerRefPositions =
         ("discard-any-number", Effect.Discard (Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard (plantedPlayer "da") (AnyNumberMatching.MkAnyNumberMatching (Filter.Type.And []) Nothing) Nothing)), [plantedPlayer "da"]),
         ("player-sacrifices", Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices (plantedPlayer "ps") Nothing (Filter.Type.And []) [] one Nothing Nothing CardSelection.ByChoice), [plantedPlayer "ps"]),
         ("flip-coin", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCount.Coins one, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fc"), FlipCoin.misses = Nothing, FlipCoin.flipper = plantedPlayer "fc", FlipCoin.each = Nothing}, [plantedPlayer "fc"]),
-        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing), [plantedPlayer "cn"]),
+        ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing Nothing), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq")) Nothing), [plantedPlayer "cq"]),
         ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat) Nothing), [plantedPlayer "cqe"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (LoopOrder.StartingWith (plantedPlayer "fe-start") Nothing)), [plantedPlayer "fe-start"]),
@@ -2756,9 +2758,9 @@ modalActivated modes =
 -- declaration one and the binding one -- by being added here and nowhere else.
 reservedSlots :: Set.Set SlotName.SlotName
 reservedSlots =
-  -- Binding.optionalCostPaid for each index a face could print; Primitive
-  -- Justice prints the most, two.
-  Set.fromList (fmap Binding.optionalCostPaid [0 .. 3])
+  -- Binding.optionalCostPaid for each index a face could print; Cleaver Blow
+  -- prints the most, six.
+  Set.fromList (fmap Binding.optionalCostPaid [0 .. 5])
     -- Likewise Binding.additionalCostChosen.
     <> Set.fromList (fmap Binding.additionalCostChosen [0 .. 3])
     <> Set.fromList
@@ -2861,6 +2863,7 @@ reservedSlots =
         Binding.combatDamager,
         Binding.combatDamagers,
         Binding.damagedPlayers,
+        Binding.counterTakers,
         Binding.votedWithYou,
         Binding.votedOtherwise,
         Binding.mentoredCreature,
@@ -3882,6 +3885,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Persist -> []
   Keyword.Undying -> []
   Keyword.Soulbond -> []
+  Keyword.Battlebond -> []
   -- CR 702.63a names no quality: the time counters and the upkeep are written
   -- into the replacement effect and the two abilities Parun.Engine.Keyword mints,
   -- not into the keyword.
@@ -4071,6 +4075,7 @@ costComponentFilters component = case component of
   CostComponent.RevealSecretChoice -> []
   CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
+  CostComponent.GiveFromOutsideTheGame f -> [f]
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []
@@ -4434,6 +4439,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn _ kind -> foldMap counterKindFilters kind
   Quantity.Type.LettersOnNameStickers _ -> []
   Quantity.Type.LettersInName _ -> []
+  Quantity.Type.ComponentsNamed _ -> []
   Quantity.Type.NameStickers _ -> []
   Quantity.Type.PowerOfStickers -> []
   Quantity.Type.ToughnessOfStickers -> []
@@ -4645,7 +4651,7 @@ modificationFilters amounts modification = case modification of
   Modification.HasExiledTextBoxes -> []
   -- CR 612.7's filter is card text like GainEnchant's slot, and is swept.
   Modification.AddNamesMatching f -> unframed [f]
-  Modification.SetName _ -> []
+  Modification.SetName {} -> []
   Modification.InsertNameWords _ -> []
   -- Nothing HERE, GainAbility's answer: grantedModifications hands the extra
   -- text to the outer granted-ability sweeps.
@@ -4654,6 +4660,8 @@ modificationFilters amounts modification = case modification of
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
   Modification.IncreaseCost _ -> []
+  Modification.SetManaCost _ -> []
+  Modification.SetManaValue _ -> []
   Modification.LoyaltyIsToughness -> []
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
@@ -5240,6 +5248,8 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   -- Effect.AttachTarget's destination is, so the same Framing. The one arm of
   -- this walk that is framed.
   EntryRewrite.EntersAttachedTo f -> [(EntryAttachDestination, f)]
+  -- Matched under Replacement.hostsOnEntry's context, which binds no slot.
+  EntryRewrite.MergeInto f -> unframed [f]
   -- CR 707.5's eligible set -- Clone's "any creature", Copy Enchantment's "any
   -- enchantment" -- is a criterion over permanents on the battlefield, so it
   -- belongs in this walk; asCopyFilters says what else the payload holds.
@@ -5940,7 +5950,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
-  ChosenQuality.Watermark -> []
+  ChosenQuality.Printed _ -> []
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).
@@ -6090,7 +6100,7 @@ effectFilters effect = case effect of
   -- Parun.Interpreter.legalCardName matches it against a printed FACE. An
   -- `among` slot also matches it against cards in the game, but a filter a
   -- printed face can answer those can too, so this frame is the stricter.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ restriction _ _ _ likeness) -> outsideTheGameFramed [restriction] <> frame SourceHostFramed (foldMap (objectRefFilters . NameLikeness.objectOf) likeness)
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ restriction _ _ _ likeness _) -> outsideTheGameFramed [restriction] <> frame SourceHostFramed (foldMap (objectRefFilters . NameLikeness.objectOf) likeness)
   Effect.ChooseQuality choice -> chosenQualityFilters (ChooseQuality.quality choice)
   -- THE one wish-framed position. CR 400.11c's filter is matched against a
   -- PRINTED FACE (Parun.Engine.Projection.View.viewOfCard) rather than against an
@@ -6227,6 +6237,8 @@ effectFilters effect = case effect of
   Effect.LoseGame {} -> []
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
+  Effect.AddCompanions {} -> []
+  Effect.GiveFromOutsideTheGame given -> outsideTheGameFramed [GiveFromOutsideTheGame.filter given]
   Effect.BecomeStartingPlayer {} -> []
   Effect.RemoveCommanderDamage x -> frame SourceHostFramed (objectRefFilters (RemoveCommanderDamage.commanders x))
   Effect.RemoveFromGame x -> case x of
@@ -6382,7 +6394,7 @@ effectFilters effect = case effect of
   Effect.Goad ref _ -> frame SourceHostFramed (objectRefFilters ref)
   Effect.TriggerAbilityOf payload -> frame SourceHostFramed (objectRefFilters (TriggerAbilityOf.ref payload))
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Pair x -> frame SourceHostFramed (objectRefFilters (Pair.partner x))
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChangeCommander x -> frame SourceHostFramed (objectRefFilters (ChangeCommander.objects x))
@@ -6437,7 +6449,7 @@ effectFilters effect = case effect of
   Effect.SetHalfLocked halves -> frame SourceHostFramed (objectRefFilters (SetHalfLocked.ref halves))
   Effect.CounterAndMark _ -> []
   Effect.Specialize into -> frame SourceHostFramed (objectRefFilters (SpecializeInto.ref into))
-  Effect.Combine (Combine.MkCombine card host _) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
+  Effect.Combine (Combine.MkCombine card host _ _) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
   Effect.BecomeProtector _ -> []
   Effect.Mentor _ -> []
   Effect.Exploit -> []
@@ -7697,6 +7709,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (stripsHandAbilities (reaching (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Land)))) "lands in every zone losing all abilities is rejected"
     Spec.assertBool s (not (stripsHandAbilities (reaching (Affected.Matching (Filter.Type.And []))))) "permanents losing all abilities is accepted"
     Spec.assertBool s (stripsHandAbilities landSubtype) "CR 305.7 a land type set in every zone is rejected"
+  -- Game.splicedKeywords and Game.splicedModes hand a spell only the keywords and
+  -- the spell abilities of a card spliced onto it. A delayed ability belongs to
+  -- the spell ability arming it.
+  Spec.it s "CR 702.47c no card writes splice beside an ability no spell gains" $ do
+    let splices = Foldable.any ((== Just KeywordFamily.Splice) . KeywordEngine.familyOf) . Map.keys . Face.keywords
+        abilities face =
+          Foldable.length (Face.staticAbilities face)
+            + Foldable.length (Face.activatedAbilities face)
+            + Foldable.length (Face.triggeredAbilities face)
+            + Foldable.length (Face.replacementEffects face)
+            + Foldable.length (Face.playerAbilities face)
+            + Foldable.length (Face.lentKeywords face)
+            + Foldable.length (Face.characteristicPT face)
+        offends face = splices face && abilities face /= 0
+        offenders = fmap fst (filter (Foldable.any (offends . surveyedFace) . snd) pool)
+    Spec.assertEqWith s "no card with splice has another ability" (fmap (S.nameOf . Printing.card) offenders) []
+    elemental <- S.printingOf s registry "Lifening Elemental"
+    jailer <- S.printingOf s registry "Yixlid Jailer"
+    let lifening = S.combinedFace elemental
+    Spec.assertBool s (not (offends lifening)) "Lifening Elemental is accepted"
+    Spec.assertBool s (offends lifening {Face.staticAbilities = Face.staticAbilities (S.combinedFace jailer)}) "and rejected with Yixlid Jailer's static ability"
   -- Parun.Types.FlipCoin's `each` gives each object or player one coin by one
   -- flipper; several coins an owner, or several flippers save where each flips
   -- their own (Goblin Assassin), would leave unsaid which coin is the owner's.

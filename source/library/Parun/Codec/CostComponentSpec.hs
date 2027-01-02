@@ -394,6 +394,14 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.AddMana (ManaType.Colored Color.Red))
       " {\"type\":\"AddMana\",\"value\":{\"type\":\"Colored\",\"value\":\"Red\"}} "
+  -- Collector Protector's "Give an opponent a nonland card you own from outside
+  -- the game".
+  Spec.it s "GiveFromOutsideTheGame" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.GiveFromOutsideTheGame (Filter.Not (Filter.HasCardType CardType.Land)))
+      " {\"type\":\"GiveFromOutsideTheGame\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
   -- Herald of Leshrac's "Gain control of a land you don't control".
   Spec.it s "GainControl" $
     CommonSpec.assertCodec

@@ -2999,6 +2999,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "Cancel withdraws" cancel (Just (Question.Web.MkAnswer withdrawal))
     Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Cancel</button>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)))) "no Cancel without a withdrawal"
 
+  Spec.it s "CR 118.8b a printed optional cost is asked about by its place on the card" $ do
+    let request = asking (Text.pack "ChooseKicker") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "printed", R.Number 2), (Text.pack "least", R.Number 0), (Text.pack "greatest", R.Number 1)])
+    Spec.assertBool s (Text.isInfixOf (Text.pack "How many times do you pay optional cost 3 for object 9?") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "the third"
+
   Spec.it s "a player offered as a target is labelled with their life total" $ do
     let bob = R.Array [R.Text (Text.pack "Player"), R.Text (Text.pack "1")]
         request = asking (Text.pack "ChooseTargets") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "slots", R.Array [R.Array [R.Text (Text.pack "target"), R.Array [R.Number 1, R.Array [bob]]]])])

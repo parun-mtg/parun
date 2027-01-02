@@ -106,6 +106,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
@@ -122,6 +123,7 @@ import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.MeldKind as MeldKind
 import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Mode as Mode
@@ -627,6 +629,7 @@ blankScratch =
       Scratch.enteredFrom = Map.empty,
       Scratch.enteringPutters = Map.empty,
       Scratch.putting = Nothing,
+      Scratch.merging = Map.empty,
       Scratch.enteringPending = Map.empty,
       Scratch.enteringSince = Nothing,
       Scratch.deferredLots = Nothing,
@@ -1296,7 +1299,7 @@ rekeyChoices from to =
    in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
-everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Watermark
+everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Printed
 
 choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
 choicesIn field = case field of
@@ -1310,7 +1313,7 @@ choicesIn field = case field of
   Chosen.NumberBy -> ObjectChoices.numberBy
   Chosen.Objects -> ObjectChoices.objects
   Chosen.Keyword -> ObjectChoices.keyword
-  Chosen.Watermark -> ObjectChoices.watermark
+  Chosen.Printed -> ObjectChoices.printed
 
 overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
 overChoicesIn field f o = case field of
@@ -1324,7 +1327,7 @@ overChoicesIn field f o = case field of
   Chosen.NumberBy -> o {ObjectChoices.numberBy = f (ObjectChoices.numberBy o)}
   Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
   Chosen.Keyword -> o {ObjectChoices.keyword = f (ObjectChoices.keyword o)}
-  Chosen.Watermark -> o {ObjectChoices.watermark = f (ObjectChoices.watermark o)}
+  Chosen.Printed -> o {ObjectChoices.printed = f (ObjectChoices.printed o)}
 
 -- CR 509.1g.
 isBlocking :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -1799,9 +1802,23 @@ cardComponentsOf component = case component of
   MergeComponent.OfCard _ -> Seq.singleton component
   MergeComponent.OfToken _ _ -> Seq.singleton component
 
--- CR 701.42a's two cards as components of their own.
+-- CR 701.42a's two cards as components of their own, and a card with the one
+-- that became its back face likewise.
 meldCardComponents :: MeldSource.MeldSource -> Seq.Seq MergeComponent.MergeComponent
-meldCardComponents meld = fmap MergeComponent.OfCard (Seq.fromList (NonEmpty.toList (MeldSource.components meld)))
+meldCardComponents meld =
+  let first NonEmpty.:| rest = MeldSource.components meld
+      front = case MeldSource.kind meld of
+        MeldKind.Melded -> MergeComponent.OfCard first
+        MeldKind.CardBacked -> MergeComponent.OfCard first
+        MeldKind.TokenBacked -> MergeComponent.OfToken (ComponentCard.printing first) (ComponentCard.identity first)
+   in front <| Seq.fromList (fmap MergeComponent.OfCard rest)
+
+-- Did a card become this permanent's back face (Combine, NightboundBack)? It is
+-- then a double-faced permanent (Werewhat's ruling) and no melded one.
+sourceIsBacked :: Source.Source -> Bool
+sourceIsBacked source = case source of
+  Source.OfMeld meld -> MeldSource.kind meld /= MeldKind.Melded
+  _ -> False
 
 -- The printing one component's characteristics are read off: the card or token
 -- itself, or a melded component's combined back face (CR 713.5c). The MELD arm is
@@ -2150,10 +2167,14 @@ mergeComponentsOf source = case source of
   Source.OfSpellCopy _ -> Seq.empty
   Source.OfInherentTrigger _ -> Seq.empty
 
--- `componentsOf` NARROWED to a melded permanent (CR 202.3c).
+-- `componentsOf` NARROWED to a melded permanent (CR 202.3c), which one whose
+-- back face a card became is not: it has its front face's mana value (CR 202.3b)
+-- and turns over.
 meldComponentsOf :: Source.Source -> Seq.Seq PrintingId.PrintingId
 meldComponentsOf source = case source of
-  Source.OfMeld meld -> Seq.fromList (fmap ComponentCard.printing (NonEmpty.toList (MeldSource.components meld)))
+  Source.OfMeld meld
+    | MeldSource.kind meld == MeldKind.Melded -> Seq.fromList (fmap ComponentCard.printing (NonEmpty.toList (MeldSource.components meld)))
+    | otherwise -> Seq.empty
   -- Empty even when the topmost component is a MELDED one: CR 731.2a's copiable
   -- effect carries that component's mana value onto the permanent at the merge
   -- (Parun.Engine.Binding.setMergeCopy).
@@ -2174,12 +2195,15 @@ meldComponentsOf source = case source of
 -- paired with the view it is judged by (Card.referenceViews).
 --
 -- A token, an emblem and a copy are no card (CR 108.2) and are left out. A
--- melded permanent brings its combined back face too (CR 713.1a).
+-- melded permanent brings its combined back face too (CR 713.1a); the card made
+-- of a card and its new back face is no card of the reference.
 referenceFaces :: GameState.GameState -> Map.Map CardName.CardName (Face.Face Card.Type.Card)
 referenceFaces gs =
   let ofSource source = case source of
         Source.OfCard pid -> Seq.singleton pid
-        Source.OfMeld meld -> MeldSource.result meld <| cardPrintings source
+        Source.OfMeld meld
+          | sourceIsBacked source -> cardPrintings source
+          | otherwise -> MeldSource.result meld <| cardPrintings source
         Source.OfMerge _ -> cardPrintings source
         Source.OfToken _ -> Seq.empty
         Source.OfAbility _ -> Seq.empty
@@ -2191,7 +2215,7 @@ referenceFaces gs =
       cardPrintings source = foldMap cardPrinting (componentsOf source)
       cardPrinting component = case component of
         MergeComponent.OfCard card -> Seq.singleton (ComponentCard.printing card)
-        MergeComponent.OfMeld meld -> Seq.fromList (fmap ComponentCard.printing (NonEmpty.toList (MeldSource.components meld)))
+        MergeComponent.OfMeld meld -> foldMap cardPrinting (meldCardComponents meld)
         MergeComponent.OfToken _ _ -> Seq.empty
       pids =
         Set.unions
@@ -2207,7 +2231,7 @@ frontFaceOfPrinting gs pid = maybe Seq.empty (Seq.singleton . Card.frontFace . P
 
 -- CR 702.47c: the rules text each card spliced onto a spell gave it, as mode
 -- instances after the spell's own (CR 702.47b), numbered in the order its
--- controller chose. The ONE reader of Object.spliced's TEXT, so the
+-- controller chose. The one reader of the spell text Object.spliced adds, so the
 -- announcement's targets, CR 608.2b's re-check and the resolution see the same
 -- text.
 --
@@ -2220,6 +2244,22 @@ splicedModes obj gs =
             every = Seq.fromList (fmap ModeIndex.MkModeIndex (List.genericTake (Modal.modeCount modal) [0 ..]))
          in fmap (\(mi, mode) -> (mi {ModeInstance.splice = k}, mode)) (Card.chosenModes every face)
    in Foldable.concat (zipWith spliceOf [1 ..] (Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
+
+-- CR 702.47c: the keywords each card spliced onto a spell gave it, every
+-- instance counting. Splice itself is left out: it functions only in a hand (CR
+-- 702.47a).
+--
+-- Unprinted: a card with splice and an ability that is neither a keyword nor a
+-- spell ability, which the spell would gain as well; Parun.CardSpec's "CR
+-- 702.47c no card writes splice beside an ability no spell gains" keeps it out
+-- of card data.
+splicedKeywords :: Object.Object -> GameState.GameState -> Map.Map Keyword.Keyword Natural.Type.Natural
+splicedKeywords obj gs =
+  let isSplice keyword = case keyword of
+        Keyword.Splice _ -> True
+        _ -> False
+      handed face = Map.filterWithKey (\keyword _ -> not (isSplice keyword)) (Face.keywords face)
+   in Map.unionsWith (+) (fmap handed (Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
 
 -- CR 702.47a / 608.2h: the names of the cards spliced onto the spell this id
 -- names, live or as it last existed, so a countered spell still answers. Each
@@ -2749,13 +2789,14 @@ turnedObject object gs
 
 -- The face one component of a merged permanent would turn to (CR 731.2i), off
 -- its printed card. Nothing for a melded component (CR 713.1c) -- a regression
--- fence, since no printed combined face is double-faced -- and for a face-down
+-- fence, since no printed combined face is double-faced, and one a card became
+-- the back face of does turn -- and for a face-down
 -- one under a face-up topmost one (CR 712.12a, 731.2e;
 -- data/scenarios/mutate/cr-712-12a-moonmist-does-not-turn-a-face-down-component-of-a-face-up-pile-cr-701.json).
 componentTurnsTo :: ShownComponent.ShownComponent -> GameState.GameState -> Maybe CardName.CardName
 componentTurnsTo shown gs = case ShownComponent.component shown of
   _ | Facing.isFaceDown (ShownComponent.facing shown) -> Nothing
-  MergeComponent.OfMeld _ -> Nothing
+  MergeComponent.OfMeld meld | MeldSource.kind meld == MeldKind.Melded -> Nothing
   component -> cardOfSource gs (Just (sourceOfComponent component)) >>= Card.turnedOver (ShownComponent.face shown)
 
 -- The face this object shows, by name, for a merged permanent its topmost
@@ -2778,7 +2819,7 @@ frontFaceQuestion :: Object.Object -> GameState.GameState -> Maybe (Maybe CardNa
 frontFaceQuestion object gs = case Object.source object of
   Source.OfMerge components ->
     let doubleFaced shown = case ShownComponent.component shown of
-          MergeComponent.OfMeld _ -> Nothing
+          MergeComponent.OfMeld meld | MeldSource.kind meld == MeldKind.Melded -> Nothing
           component -> fmap ((,) (ShownComponent.face shown)) (Monad.mfilter Card.isDoubleFaced (cardOfSource gs (Just (sourceOfComponent component))))
      in Maybe.listToMaybe (Maybe.mapMaybe doubleFaced (NonEmpty.toList components))
   source -> fmap ((,) (Object.face object)) (cardOfSource gs (Just source))
@@ -2811,13 +2852,15 @@ isFrontFaceUp oid gs = case lookupObject oid gs of
     _ -> True
 
 -- CR 701.27h: a "transformed permanent", back face up on the battlefield and
--- represented by one card. Parun.Engine.Projection.View's Filter.transformed
+-- represented by one card, or by one and the card that became its back face
+-- (Werewhat's ruling: "a transforming double-faced card").
+-- Parun.Engine.Projection.View's Filter.transformed
 -- says what proves each conjunct.
 isTransformedPermanent :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isTransformedPermanent oid gs =
   Set.member oid (GameState.battlefield gs)
     && not (isFrontFaceUp oid gs)
-    && maybe True (Seq.null . componentsOf . Object.source) (lookupObject oid gs)
+    && maybe True ((\source -> sourceIsBacked source || Seq.null (componentsOf source)) . Object.source) (lookupObject oid gs)
 
 -- CR 712.11a: did this permanent, just arrived, "enter transformed"? `chosen` is
 -- the face it brought without being told to enter transformed: a modal
@@ -3115,7 +3158,7 @@ sourceIsCard :: Source.Source -> Bool
 sourceIsCard source = case source of
   Source.OfMerge _ -> not (sourceIsToken source)
   Source.OfCard _ -> True
-  Source.OfMeld _ -> True
+  Source.OfMeld _ -> not (sourceIsToken source)
   _ -> False
 
 -- CR 108.2: the object made to be represented by @source@. CR 108.3's identity
@@ -3137,7 +3180,7 @@ sourceIsToken source = case source of
   Source.OfToken _ -> True
   Source.OfCard _ -> False
   -- CR 108.2 / 108.2b / 701.42b.
-  Source.OfMeld _ -> False
+  Source.OfMeld meld -> MeldSource.kind meld == MeldKind.TokenBacked
   -- CR 731.2d: the topmost component alone decides (CR 731.2a). Object.source
   -- and not the merge's copiable record: token-ness is no copiable value (CR
   -- 707.2, 111.1) but a fact about what REPRESENTS the permanent.
@@ -3158,7 +3201,7 @@ componentIsToken component = case component of
   MergeComponent.OfToken _ _ -> True
   MergeComponent.OfCard _ -> False
   -- CR 108.2b / 701.42b.
-  MergeComponent.OfMeld _ -> False
+  MergeComponent.OfMeld meld -> MeldSource.kind meld == MeldKind.TokenBacked
 
 -- CR 108.2: the card one component of `componentsOf` is. Nothing for a token, and
 -- for a melded component, which `componentsOf` has already expanded into its
@@ -3169,14 +3212,26 @@ cardOfComponent component = case component of
   MergeComponent.OfMeld _ -> Nothing
   MergeComponent.OfToken _ _ -> Nothing
 
--- A merged permanent with each of its components rewritten, or dropped; one left
--- with none is as it was.
+-- A merged or melded permanent, or one whose back face a card became, with each
+-- of its components rewritten, or dropped; one left with none is as it was.
 withComponents :: (MergeComponent.MergeComponent -> Maybe MergeComponent.MergeComponent) -> Object.Object -> Object.Object
 withComponents rewrite obj = case Object.source obj of
   Source.OfMerge components
     | Just kept <- NonEmpty.nonEmpty (Maybe.mapMaybe (\shown -> fmap (\component -> shown {ShownComponent.component = component}) (rewrite (ShownComponent.component shown))) (NonEmpty.toList components)) ->
         obj {Object.source = Source.OfMerge kept}
+  Source.OfMeld meld
+    | Just kept <- NonEmpty.nonEmpty (Maybe.mapMaybe (fmap componentAsCard . rewrite) (Foldable.toList (meldCardComponents meld))) ->
+        obj {Object.source = Source.OfMeld meld {MeldSource.components = kept}}
   _ -> obj
+
+-- One of `meldCardComponents` as MeldSource.components holds it, a token there
+-- told from a card by the MeldKind.
+componentAsCard :: MergeComponent.MergeComponent -> ComponentCard.ComponentCard
+componentAsCard component = case component of
+  MergeComponent.OfCard card -> card
+  MergeComponent.OfToken pid identity -> ComponentCard.MkComponentCard {ComponentCard.printing = pid, ComponentCard.identity = identity, ComponentCard.duplicate = Nothing, ComponentCard.owner = Nothing}
+  -- Unreachable: meldCardComponents lists no melded component.
+  MergeComponent.OfMeld meld -> NonEmpty.head (MeldSource.components meld)
 
 -- CR 108.3: whose zone a component goes to, `owner` being the permanent's.
 ownerOfComponent :: PlayerId.PlayerId -> MergeComponent.MergeComponent -> PlayerId.PlayerId
@@ -3221,7 +3276,7 @@ componentCardOf object pid =
 -- Monster Masher's ruling, 2018-01-19).
 sourceIsCombined :: Source.Source -> Bool
 sourceIsCombined source = case source of
-  Source.OfMeld _ -> True
+  Source.OfMeld _ -> not (sourceIsBacked source)
   Source.OfMerge _ -> True
   Source.OfCard _ -> False
   Source.OfToken _ -> False
@@ -4227,11 +4282,13 @@ remintedFrom gs =
 -- 2015-06-22;
 -- ereboss-titan-does-not-return-when-an-opponent-leaves-with-a-creature-card-in-their-graveyard).
 -- A card an effect brought into a subgame always did (CR 730.4a), and so did one
--- that became part of a permanent (CR 731.2b).
+-- that became part of a permanent (CR 731.2b) or that an effect put outside the
+-- game.
 leftItsZone :: LeftTheGame.LeftTheGame -> Bool
 leftItsZone l = case LeftTheGame.cause l of
   GameExit.OwnerLeft -> LeftTheGame.from l == Zone.Battlefield
   GameExit.IntoSubgame -> True
+  GameExit.PutOutside -> True
   GameExit.IntoPermanent -> True
 
 -- CR 400.7: the event group this turn in which this id stopped existing: the
@@ -4697,10 +4754,11 @@ lifeChangedAmong direction events admits =
 -- PlayerAction.RollDice is a CountedAct only for a numbered die (CR 901.9d), so
 -- it is not here (Parun.Engine.Event.Binding.eventBindingSlotsSometimes).
 countedActions :: Set.Set PlayerAction.PlayerAction
-countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom, PlayerAction.Seek]
+countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.CollectEvidence, PlayerAction.Conjure, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom, PlayerAction.Seek]
 
--- | Those whose event names the cards too (CountedAct.cards), which a trigger
--- watching one binds under Binding.became.
+-- | Those whose event names the cards as they arrived (CountedAct.cards), which a
+-- trigger watching one binds under Binding.became. CollectEvidence's are named as
+-- they left, so they are not here.
 cardedActions :: Set.Set PlayerAction.PlayerAction
 cardedActions = Set.fromList [PlayerAction.Conjure, PlayerAction.Seek]
 

@@ -16,6 +16,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 
 -- | CR 607.2d: the choices made for one object, each keyed by the acquisition
 -- of the choosing ability (CR 607.5): a linked pair a copy effect brings never
@@ -50,8 +51,8 @@ data ObjectChoices = MkObjectChoices
     objects :: !(Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId)),
     -- | CR 607.2d: the keyword last chosen, payload and all.
     keyword :: !(Map.Map Acquisition.Acquisition Keyword.Keyword),
-    -- | CR 607.2d: the watermark last chosen, as PrintingEntry.watermark names it.
-    watermark :: !(Map.Map Acquisition.Acquisition Text.Text)
+    -- | CR 607.2d: the watermark and the set last chosen, as Parun.Types.PrintedQuality says each is written.
+    printed :: !(Map.Map Acquisition.Acquisition (Map.Map PrintedQuality.PrintedQuality Text.Text))
   }
   deriving (Eq, Ord, Show)
 
@@ -69,5 +70,5 @@ empty =
       numberBy = Map.empty,
       objects = Map.empty,
       keyword = Map.empty,
-      watermark = Map.empty
+      printed = Map.empty
     }

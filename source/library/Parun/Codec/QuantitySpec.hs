@@ -148,6 +148,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Tallied TurnTally.AttractionsVisited (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"AttractionsVisitedThisTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  Spec.it s "ComponentsNamed (S.N.O.T.)" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.ComponentsNamed (CardName.MkCardName (Text.pack "S.N.O.T.")))
+      " {\"type\":\"ComponentsNamed\",\"value\":\"S.N.O.T.\"} "
   Spec.it s "LettersInName counts one letter" $
     CommonSpec.assertCodec
       s
@@ -1210,6 +1216,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Recorded PlayerRecord.RingTemptations (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"RingTemptations\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  -- The Keeper of Kaldra's "the first time this ability has resolved this game".
+  Spec.it s "CompanionsAdded" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Recorded PlayerRecord.CompanionsAdded (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"CompanionsAdded\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "CommanderColors" $
     CommonSpec.assertCodec
       s

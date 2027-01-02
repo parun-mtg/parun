@@ -467,7 +467,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               appliedOn proposed (pricedOn proposed)
                 <> do
                   (prototype, board) <- Cost.prototypedBoards here oid proposed
-                  fmap (Cost.asPrototyped prototype) (appliedOn board (Cost.prototypedFace prototype (pricedOn board)))
+                  fmap (Cost.asPrototyped prototype) (appliedOn board (Projection.statedCost here (Cost.prototypedFace prototype (pricedOn board))))
             -- CR 708.4: a cast proposed face down is priced by the face-down
             -- state's face, which carries no additional costs (CR 708.2a).
             --
@@ -803,6 +803,8 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.LoseGame payload -> Zones.loseGame resolution payload
   Effect.WinGame payload -> Zones.winGame resolution payload
   Effect.ResetCommanderTax payload -> Zones.resetCommanderTax resolution payload
+  Effect.AddCompanions names -> Objects.addCompanions resolution names
+  Effect.GiveFromOutsideTheGame given -> Objects.giveFromOutsideTheGame resolution given
   Effect.BecomeStartingPlayer payload -> Damage.becomeStartingPlayer resolution payload
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
   Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload

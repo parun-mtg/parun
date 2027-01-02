@@ -63,6 +63,8 @@ data Scratch = MkScratch
     enteringPutters :: !(Map.Map ObjectId.ObjectId PlayerId.PlayerId),
     -- | CR 110.2a: who is putting an object onto the battlefield under somebody else's control.
     putting :: !(Maybe PlayerId.PlayerId),
+    -- | EntryRewrite.MergeInto: the permanent each running entry loop's subject joins in place of entering.
+    merging :: !(Map.Map ObjectId.ObjectId ObjectId.ObjectId),
     -- | CR 400.7d: the spell each entering permanent is becoming, read before the move is logged.
     enteringSpells :: !(Map.Map ObjectId.ObjectId ObjectId.ObjectId),
     -- | CR 614.12 / 608.2f: the zone each member moved so far in the scope left, entered or not.

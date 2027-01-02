@@ -43,6 +43,7 @@ import qualified Parun.Engine.Seating as Seating
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -207,6 +208,7 @@ gameWith settings order =
               Player.dungeons = Set.empty,
               -- CR 400.11a: createDeck's to fill.
               Player.outsideTheGame = Map.empty,
+              Player.givenOutside = Map.empty,
               -- CR 123.2: createDeck's to fill.
               Player.stickerSheets = Seq.empty,
               Player.chosenStickerSheets = Set.empty,
@@ -222,9 +224,7 @@ gameWith settings order =
               -- CR 905.1d: settled as the game begins ('notePools').
               Player.leftCardsOut = False,
               -- CR 103.2b: the reveal round runs in newGame.
-              Player.companion = Nothing,
-              -- CR 116.2g.
-              Player.companionTaken = False,
+              Player.companions = Seq.empty,
               Player.graveyardOrder = GraveyardOrder.Indifferent,
               -- The Unstable FAQ: "at the start of the game, put a CRANK!
               -- counter on Sprocket 3".
@@ -1081,13 +1081,13 @@ resetPlayers settings seats stated lifeModifier players =
               -- game, which the restart (CR 728.2) does not reach.
               Player.completedDungeons = 0,
               Player.completedDungeonNames = Set.empty,
-              -- CR 116.2g counts "this game".
-              Player.companionTaken = False,
+              -- CR 108.3b: counted this game.
+              Player.givenOutside = Map.empty,
               -- The Unstable FAQ: "at the start of the game, put a CRANK!
               -- counter on Sprocket 3".
               Player.crankCounter = Designation.Sprocket3,
               -- CR 103.2b: startGameFromCards puts the reveal round again.
-              Player.companion = Nothing,
+              Player.companions = Seq.empty,
               -- CR 103.2d: the new game draws again. Player.stickerSheets is
               -- NOT reset, for Player.dungeons' reason.
               --
@@ -1523,12 +1523,12 @@ funnelBack finalSub parent =
       -- the parent's would leave that card in the library and still outside the
       -- game at once.
       --
-      -- Only that field and Player.commander, an attribute of the card
+      -- Only that field, Player.givenOutside beside it and Player.commander, an attribute of the card
       -- (docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md),
-      -- by CR 730.1b. Event.spendFromPool and Removal.removeNamed are the pool's
-      -- only writers once a game is under way, so what the subgame hands back
-      -- differs from the parent's by exactly the cards it spent or removed from
-      -- the match, and `conspiraciesBack` refunds chooseConspiracies'.
+      -- by CR 730.1b. What the subgame hands back differs from the parent's by the
+      -- cards it spent, gave away (Event.giveOutside), put out there
+      -- (Event.putOutside) or removed from the match (Removal.removeNamed), and
+      -- `conspiraciesBack` refunds chooseConspiracies'.
       --
       -- A player who DEPARTED inside the subgame keeps the parent's pool
       -- instead, less what survived it (below): CR 800.4a's departure took
@@ -1549,6 +1549,9 @@ funnelBack finalSub parent =
       -- Pooling a maindeck card here would make it fetchable by a later
       -- MAIN-GAME wish and corrupt CR 100.4a's combined deck-and-sideboard
       -- accounting.
+      --
+      -- What the departed player gave or was given out there stands (CR 108.3b):
+      -- `ungiven` is their pool as it would be without it, for `spendKept`.
       carriedPools = Map.mapWithKey carryPool (GameState.players parent)
       -- CR 400.11a / 730.5: a card this player brought in from their pool
       -- during the subgame (minted above the parent's id supply, so with a
@@ -1574,11 +1577,17 @@ funnelBack finalSub parent =
         Nothing -> player
         Just inSub -> case Player.status inSub of
           Status.Departed _ ->
-            -- What the subgame took out of the match stays out of it.
-            let taken printingId = Map.findWithDefault 0 printingId (Removal.takenSince parent finalSub pid)
-                kept printingId n = Natural.minusSaturating (spendKept pid (Player.outsideTheGame inSub) printingId n) (taken printingId)
-             in player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.filter (> 0) (Map.mapWithKey kept (Player.outsideTheGame player))}
-          Status.Playing -> player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
+            let given = Player.givenOutside inSub
+                adjusted sign = Map.filter (> 0) . Map.map Integer.toNaturalSaturating . Map.unionWith (+) (fmap (* sign) given) . fmap toInteger
+                ungiven = adjusted (-1) (Player.outsideTheGame inSub)
+                -- What the subgame took out of the match stays out of it, a
+                -- card given there among it.
+                taken printingId = Map.findWithDefault 0 printingId (Removal.takenSince parent finalSub pid)
+                untaken = Map.filter (> 0) . Map.mapWithKey (\printingId n -> Natural.minusSaturating n (taken printingId))
+             in player {Player.commander = Player.commander inSub, Player.givenOutside = givenBack inSub player, Player.outsideTheGame = untaken (adjusted 1 (Map.mapWithKey (spendKept pid ungiven) (Player.outsideTheGame player)))}
+          Status.Playing -> player {Player.commander = Player.commander inSub, Player.givenOutside = givenBack inSub player, Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
+      -- A game enclosing the parent counts the subgame's gifts too.
+      givenBack inSub player = Map.unionWith (+) (Player.givenOutside inSub) (Player.givenOutside player)
       -- CR 730.5 / 400.11a: a conspiracy this player put into the subgame's
       -- command zone from their sideboard goes back to it. Only the sideboard can
       -- have put one there: CR 730.2 moves no main-game conspiracy in, and CR

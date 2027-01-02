@@ -19,6 +19,7 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.ExileLink as ExileLink
@@ -1198,6 +1199,12 @@ combatDamagers = SlotName.MkSlotName (Text.pack "thoseDamagers")
 damagedPlayers :: SlotName.SlotName
 damagedPlayers = SlotName.MkSlotName (Text.pack "thoseDamagedPlayers")
 
+-- CR 120.3h / 122.1: the players who took a CounterMotion.TakenOff trigger's
+-- counters off, themselves or through damage. SEVERAL where their damage was
+-- dealt at once (CR 510.2), read as `damagedPlayers` is.
+counterTakers :: SlotName.SlotName
+counterTakers = SlotName.MkSlotName (Text.pack "thoseWhoTookCounters")
+
 -- CR 603.2 / 701.38a: the opponents who voted for a choice a finished vote
 -- trigger's controller voted for. SEVERAL players or none, read as
 -- `damagedPlayers` is.
@@ -1415,6 +1422,9 @@ setCombatDamagers oids = Map.insert combatDamagers (toObjects oids)
 setDamagedPlayers :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDamagedPlayers pids = Map.insert damagedPlayers (toPlayers pids)
 
+setCounterTakers :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setCounterTakers pids = Map.insert counterTakers (toPlayers pids)
+
 setVotedWithYou :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setVotedWithYou pids = Map.insert votedWithYou (toPlayers pids)
 
@@ -1515,6 +1525,9 @@ setThoseKinds = Map.insert thoseKinds . toKinds
 
 toKinds :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural -> Binding.Binding
 toKinds ks = Binding.empty {Binding.kinds = Just ks}
+
+toNames :: Set.Set CardName.CardName -> Binding.Binding
+toNames ns = Binding.empty {Binding.names = Just ns}
 
 kindsOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
 kindsOf slot = Binding.kinds <=< Map.lookup slot
@@ -1855,7 +1868,8 @@ mergeBinding a b =
       Binding.division = Foldable.asum [Binding.division a, Binding.division b],
       Binding.perMember = Foldable.asum [Binding.perMember a, Binding.perMember b],
       Binding.mana = Foldable.asum [Binding.mana a, Binding.mana b],
-      Binding.kinds = Foldable.asum [Binding.kinds a, Binding.kinds b]
+      Binding.kinds = Foldable.asum [Binding.kinds a, Binding.kinds b],
+      Binding.names = Foldable.asum [Binding.names a, Binding.names b]
     }
 
 -- CR 400.7h: `recipient` with a naming of `old` renamed to `new`, keeping its
@@ -1889,5 +1903,6 @@ renameObject old new binding =
           Binding.division = fmap (Map.mapKeys renameRecipient) (Binding.division binding),
           Binding.perMember = fmap (Map.mapKeys renameRecipient) (Binding.perMember binding),
           Binding.mana = Binding.mana binding,
-          Binding.kinds = Binding.kinds binding
+          Binding.kinds = Binding.kinds binding,
+          Binding.names = Binding.names binding
         }

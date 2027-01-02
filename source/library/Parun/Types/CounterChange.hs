@@ -2,6 +2,7 @@
 
 module Parun.Types.CounterChange where
 
+import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
@@ -20,6 +21,8 @@ data CounterChange = MkCounterChange
     after :: Natural.Natural,
     snapshot :: ObjectSnapshot.ObjectSnapshot,
     -- | Who removed them; Nothing for damage (CR 120.3c, 120.3h) and SBAs (CR 704.5q, 704.5r).
-    remover :: Maybe PlayerId.PlayerId
+    remover :: Maybe PlayerId.PlayerId,
+    -- | CR 120.3c / 120.3h: who controlled the sources whose damage removed them.
+    damagers :: Set.Set PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)
