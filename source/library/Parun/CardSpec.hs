@@ -3622,6 +3622,8 @@ keywordPayloadFilters keyword = case keyword of
   -- the damage event, not the keyword.
   Keyword.Lifelink -> []
   Keyword.Tantrum -> []
+  Keyword.Nimble -> []
+  Keyword.Thoughtweft -> []
   Keyword.LivingMetal -> []
   -- CR 702.16a's "[quality]", which every protection ability states, and CR
   -- 702.16n's exception, which Spectra Ward and White Ward state.
@@ -4514,6 +4516,8 @@ modificationFilters amounts modification = case modification of
   Modification.GainAbilitiesOfSource _ -> []
   -- The ability it names is swept where it is written.
   Modification.GainThisAbility -> []
+  -- The choice it reads is swept where it is written.
+  Modification.GainChosenKeyword -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -5826,6 +5830,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Letter {} -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
+  ChosenQuality.Keyword holders -> unframed [holders]
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).

@@ -2337,6 +2337,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Landwalk filter_ -> fmap Keyword.Landwalk (keywordFilter c filter_)
   Keyword.Lifelink -> pure keyword_
   Keyword.Tantrum -> pure keyword_
+  Keyword.Nimble -> pure keyword_
+  Keyword.Thoughtweft -> pure keyword_
   Keyword.LivingMetal -> pure keyword_
   Keyword.MoreThanMeetsTheEye cost -> fmap Keyword.MoreThanMeetsTheEye (keywordCost c cost)
   Keyword.Protection (Protection.MkProtection quality spares) -> fmap Keyword.Protection (Protection.MkProtection <$> keywordFilter c quality <*> traverse (keywordFilter c) spares)
@@ -3114,6 +3116,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Letter {} -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
+  ChosenQuality.Keyword holders -> ChosenQuality.Keyword <$> onCards holders
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption -> f EntryOption.EntryOption
@@ -4393,6 +4396,7 @@ modificationChildren c modification = case modification of
   Modification.GainAbility ability -> Modification.GainAbility <$> modificationAbility c ability
   Modification.GainAbilitiesOfSource keywords -> Modification.GainAbilitiesOfSource . Set.fromList <$> traverse (modificationStampedKeyword c) (Set.toList keywords)
   Modification.GainThisAbility -> pure Modification.GainThisAbility
+  Modification.GainChosenKeyword -> pure Modification.GainChosenKeyword
   Modification.GainKeywordsAmong designator from among ->
     (\d -> Modification.GainKeywordsAmong d from) <$> modificationDesignator c designator <*> modificationFilter c among
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from cards triggered only loyalty restrictions) ->

@@ -112,6 +112,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseRevealOnEntry _ _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) chosen
   Prompt.ChooseManaType _ _ _ types -> Foldable.elem chosen types
   Prompt.ChooseCardType _ _ _ types -> Foldable.elem chosen types
+  Prompt.ChooseKeyword _ _ _ keywords -> Foldable.elem chosen keywords
   Prompt.ChooseCombatDamageMeasure _ _ _ measures -> Foldable.elem chosen (fmap fst measures)
   Prompt.ChooseColor _ _ _ colors -> Foldable.elem chosen colors
   Prompt.ChooseDesignation _ _ _ sectors -> Foldable.elem chosen sectors

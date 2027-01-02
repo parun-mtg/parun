@@ -1809,6 +1809,7 @@ writesColors quality = case quality of
   ChosenQuality.Letter {} -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
+  ChosenQuality.Keyword _ -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
 writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1822,6 +1823,7 @@ writesSubtype quality = case quality of
   ChosenQuality.Letter {} -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
+  ChosenQuality.Keyword _ -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
 writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1835,6 +1837,7 @@ writesCardType quality = case quality of
   ChosenQuality.Letter {} -> False
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
+  ChosenQuality.Keyword _ -> False
 
 -- Whether a choice of this quality answers NameHasChosenLetter,
 -- writesColors' twin. A number is a letter's position only where Letter wrote it.
@@ -1849,6 +1852,7 @@ writesLetter quality = case quality of
   ChosenQuality.Letter {} -> True
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
+  ChosenQuality.Keyword _ -> False
 
 -- CR 607.2d's chosen letter in the source-framed positions, where
 -- Filter.Context.sourceChosenNumbers is filled.
@@ -2956,8 +2960,8 @@ timesPaidOffends surveyed =
       linked = do
         keyword <- Foldable.toList (Face.keywordSet card)
         Just family <- [Keyword.Engine.familyOf keyword]
-        Monad.guard (Keyword.Engine.designates (KeywordDesignator.Printed family) keyword)
-        pure (designator (KeywordDesignator.Printed family))
+        Monad.guard (Keyword.Engine.designates (KeywordDesignator.Printed (Just family)) keyword)
+        pure (designator (KeywordDesignator.Printed (Just family)))
       isPrinted = not . Foldable.null . taggedValues (Text.pack "Printed")
    in CardSpec.surveyedAtoms timesPaidTag surveyed /= 0
         && (Foldable.any (\x -> Foldable.notElem x printed) (timesPaidKeywords encoded) || Foldable.any (\x -> Foldable.notElem x linked) (filter isPrinted (timesPaidDesignators encoded)))

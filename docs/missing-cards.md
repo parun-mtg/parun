@@ -93,7 +93,6 @@ section 6 says what is out of scope and why.
 | Bosom Buddy | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Boulder Jockey | MB2 | Not yet | {D}, paid by giving up a land play, on casting and in a trigger | #16673 |
 | Bow of the Hunter | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Brigid, Who's Seen Some Stuff | MB2 | Not yet | Thoughtweft, all printed keywords of other creatures you control with thoughtweft | #16673 |
 | "Brims" Barone, Midway Mobster | UNF | Impossible | What a player says, does, knows or is |  |
 | Bringer of Green Zenith's Twilight | UNK | Not yet | An alternative cost that fixes X at 5, so that the spell's mana value reads it too | #16705 |
 | Bronze Calendar | UGL, UND | Impossible | What a player says, does, knows or is |  |
@@ -300,7 +299,6 @@ section 6 says what is out of scope and why.
 | Heart of a Duelist | MB2 | Not yet | Drawing from any place in your library | #16673 |
 | Hela, Mistress of Darkness // Dark Tutor | MDD | Not yet | Its release: the set is not out yet |  |
 | Hela's Arcanum | MDD | Not yet | Its release: the set is not out yet |  |
-| Heroes of Bloomburrow | HHO | Not yet | A keyword chosen from those an animal creature on the battlefield has, then granted by a static ability | #16646 |
 | Heroes of Kamigawa | PH22 | Impossible | Opens a Kamigawa booster pack into a booster pile |  |
 | Hero's Uncle | UNK | Impossible | Whether a card shows two characters teamed up |  |
 | High Noon At Thunder Junction | OUNK | Impossible | What a player says, does, knows or is |  |
@@ -453,7 +451,6 @@ section 6 says what is out of scope and why.
 | Occupation of Kulrath | UNK | Not yet | The battle type Control Point, a battle its controller protects, which returns under the control of the opponent who defeats it | #16727 |
 | Occupation of Llanowar | UNK | Not yet | The battle type Control Point, a battle its controller protects, which returns under the control of the opponent who defeats it | #16727 |
 | Octo Opus | UNF | Impossible | A physical act or object (a token folded in half) |  |
-| Oddric, Lunar Marquis | MB2 | Not yet | Creatures gain the activated ability "Sacrifice this creature: Add {C}" if one of yours has it | #16691 |
 | Ol' Buzzbark | ULST, UST | Impossible | A physical act or object |  |
 | Old Guard | UND, UST | Not yet | Whether a creature's own printing has reminder text | #16626 |
 | Old-Fashioned Vampire | UST | Impossible | The players' surroundings or belongings (whether it is dark outdoors) |  |

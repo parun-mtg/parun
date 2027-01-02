@@ -276,6 +276,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseBolster _ _ _ candidates -> Generator.pick candidates
   Prompt.ChooseCardInGraveyard _ _ _ candidates _ -> Generator.pick candidates
   Prompt.ChooseCardType _ _ _ types -> Generator.pick types
+  Prompt.ChooseKeyword _ _ _ keywords -> Generator.pick keywords
   Prompt.ChooseCoinResult _ _ faces _ _ -> Generator.pick faces
   Prompt.ChooseConjuredCard _ _ candidates -> Generator.pick candidates
   Prompt.ChooseCounterKind _ _ _ kinds -> Generator.pick kinds

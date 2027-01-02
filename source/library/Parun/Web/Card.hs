@@ -479,6 +479,7 @@ chosen naming view o =
             )
           <> each ObjectChoices.colorless (const [("Colorless", "Chosen: colorless")])
           <> each ObjectChoices.cardType (\ts -> let w = joined (fmap (Text.unpack . Oracle.Filter.cardTypeWord) (NonEmpty.toList ts)) in [(w, "Chosen card type: " <> w)])
+          <> each ObjectChoices.keyword (foldMap (\w -> [(Text.unpack w, "Chosen keyword: " <> Text.unpack w)]) . Maybe.listToMaybe . Oracle.Keyword.printed (Text.pack "this creature"))
           <> each ObjectChoices.names named
           <> each ObjectChoices.players (fmap (uncurry picked) . Map.toList)
           <> each ObjectChoices.number (\ns -> let w = joined (fmap show (NonEmpty.toList ns)) in [(w, "Chosen number: " <> w)])

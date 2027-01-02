@@ -1528,6 +1528,13 @@ skulkAllowsGiven pcs blocker attacker gs =
       -- since a restriction that cannot be evaluated forbids nothing.
       _ -> True
 
+-- Nimble (Brigid, Who's Seen Some Stuff), by its reminder text; power as
+-- skulkAllowsGiven reads it.
+nimbleAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+nimbleAllowsGiven pcs blocker attacker gs =
+  not (Projection.hasKeywordGiven pcs Keyword.Nimble attacker gs)
+    || Foldable.all (< 3) (Projection.powerGiven pcs blocker gs)
+
 -- CR 702.14c. The BLOCKER is not an argument: landwalk abilities don't cancel
 -- one another (CR 702.14d).
 --
@@ -1629,6 +1636,7 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.proje
     && shadowAllowsGiven pcs (Map.findWithDefault Set.empty (blocker, attacker) unshadowed) blocker attacker gs
     && horsemanshipAllowsGiven pcs blocker attacker gs
     && skulkAllowsGiven pcs blocker attacker gs
+    && nimbleAllowsGiven pcs blocker attacker gs
     && landwalkAllowsGiven board (Map.findWithDefault Set.empty (blocker, attacker) unwalked) attacker
     && not (Set.member (blocker, attacker) barred)
 

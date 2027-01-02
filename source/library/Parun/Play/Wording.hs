@@ -801,6 +801,7 @@ event naming reader view logged =
         AnnouncedChoice.MkColorless -> Text.pack "colorless"
         AnnouncedChoice.MkSubtype subtype -> Subtype.subtypeWord subtype
         AnnouncedChoice.MkCardType cardType -> Oracle.Filter.cardType Oracle.Filter.Singular cardType
+        AnnouncedChoice.MkKeyword keyword -> foldMap Text.toLower (Maybe.listToMaybe (Oracle.Keyword.printed (Text.pack "this creature") keyword))
         AnnouncedChoice.MkCounterKind kind -> counterName kind <> Text.pack " counters"
         AnnouncedChoice.MkNumber n -> Text.pack (show n)
         AnnouncedChoice.MkParity parity -> lower parity

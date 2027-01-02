@@ -1166,7 +1166,7 @@ paid =
                 ]
             asked_ s = Grammar.choice (foldMap (pure . asking) (Syntax.Scope.substitute s))
          in Grammar.mentioning " cost was" Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (asked_ s) s t, Grammar.render = \s c -> Grammar.render (asked_ s) s c}
-      kicked = times (KeywordDesignator.Printed KeywordFamily.Kicker)
+      kicked = times (KeywordDesignator.Printed (Just KeywordFamily.Kicker))
       uncastFromHand = Comparing.compares (Quantity.WasCastFrom (youCast (Just Zone.Hand))) Comparison.Exactly 0
       inHand = Filter.WasCastFrom (Just Zone.Hand)
       ownPile = Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)
@@ -1186,7 +1186,7 @@ paid =
           (\c -> case c of Condition.All [Condition.Compares (Compares.MkCompares (Quantity.CastUsing (KeywordDesignator.OfFamily k)) _ _), _] -> Just k; _ -> Nothing)
           (Grammar.before "its " (Grammar.closed other " cost was paid this turn"))
       other = Grammar.spelled (Foldable.concatMap (\k -> fmap (\w -> (Text.toLower w, k)) (Oracle.Keyword.family k)) [KeywordFamily.Emerge, KeywordFamily.Freerunning, KeywordFamily.Madness, KeywordFamily.Mayhem, KeywordFamily.Prowl, KeywordFamily.Sneak, KeywordFamily.Spectacle, KeywordFamily.Surge])
-      gifted = times (KeywordDesignator.Printed KeywordFamily.Gift)
+      gifted = times (KeywordDesignator.Printed (Just KeywordFamily.Gift))
    in Grammar.choice
         [ free,
           was " was kicked" (Comparing.least 1 kicked),
@@ -1398,7 +1398,7 @@ fixed q = case q of
 ofSpell :: Condition.Condition -> Bool
 ofSpell c = case c of
   Condition.Compares (Compares.MkCompares q _ _) -> case q of
-    Quantity.TimesPaid designator -> designator /= KeywordDesignator.Printed KeywordFamily.Gift
+    Quantity.TimesPaid designator -> designator /= KeywordDesignator.Printed (Just KeywordFamily.Gift)
     Quantity.ManaSpent _ -> True
     Quantity.WasBound _ -> True
     Quantity.Count n | Scope.InZone z <- Count.Type.scope n -> InZone.zone z == Zone.Stack

@@ -26,6 +26,7 @@ codec =
       Arm.nullary "Colorless" AnnouncedChoice.MkColorless,
       Arm.payload "Subtype" Subtype.codec AnnouncedChoice.MkSubtype (\x -> case x of AnnouncedChoice.MkSubtype y -> Just y; _ -> Nothing),
       Arm.payload "CardType" CardType.codec AnnouncedChoice.MkCardType (\x -> case x of AnnouncedChoice.MkCardType y -> Just y; _ -> Nothing),
+      Arm.payload "Keyword" Keyword.codec AnnouncedChoice.MkKeyword (\x -> case x of AnnouncedChoice.MkKeyword y -> Just y; _ -> Nothing),
       Arm.payload "CounterKind" (CounterKind.codec Keyword.codec) AnnouncedChoice.MkCounterKind (\x -> case x of AnnouncedChoice.MkCounterKind y -> Just y; _ -> Nothing),
       Arm.payload "Number" Common.natural AnnouncedChoice.MkNumber (\x -> case x of AnnouncedChoice.MkNumber y -> Just y; _ -> Nothing),
       Arm.payload "Parity" Parity.codec AnnouncedChoice.MkParity (\x -> case x of AnnouncedChoice.MkParity y -> Just y; _ -> Nothing),
@@ -43,6 +44,7 @@ tagOf x = case x of
   AnnouncedChoice.MkColorless -> "Colorless"
   AnnouncedChoice.MkSubtype {} -> "Subtype"
   AnnouncedChoice.MkCardType {} -> "CardType"
+  AnnouncedChoice.MkKeyword {} -> "Keyword"
   AnnouncedChoice.MkCounterKind {} -> "CounterKind"
   AnnouncedChoice.MkNumber {} -> "Number"
   AnnouncedChoice.MkParity {} -> "Parity"

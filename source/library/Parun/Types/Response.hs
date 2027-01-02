@@ -319,6 +319,8 @@ data Response
     ChoseManaType ManaType.ManaType
   | -- | CR 205.2a: the card type a player chose.
     ChoseCardType CardType.CardType
+  | -- | CR 607.2d: the keyword ability a player chose.
+    ChoseKeyword Keyword.Keyword
   | -- | CR 201.4 / 614.1c: the card name a player chose as an object entered.
     ChoseCardName CardName.CardName
   | -- | CR 111.4: the name a player made up for a token, as they gave it.
