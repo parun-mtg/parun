@@ -106,6 +106,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
@@ -2207,7 +2208,7 @@ frontFaceOfPrinting gs pid = maybe Seq.empty (Seq.singleton . Card.frontFace . P
 
 -- CR 702.47c: the rules text each card spliced onto a spell gave it, as mode
 -- instances after the spell's own (CR 702.47b), numbered in the order its
--- controller chose. The ONE reader of Object.spliced's TEXT, so the
+-- controller chose. The one reader of the spell text Object.spliced adds, so the
 -- announcement's targets, CR 608.2b's re-check and the resolution see the same
 -- text.
 --
@@ -2220,6 +2221,22 @@ splicedModes obj gs =
             every = Seq.fromList (fmap ModeIndex.MkModeIndex (List.genericTake (Modal.modeCount modal) [0 ..]))
          in fmap (\(mi, mode) -> (mi {ModeInstance.splice = k}, mode)) (Card.chosenModes every face)
    in Foldable.concat (zipWith spliceOf [1 ..] (Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
+
+-- CR 702.47c: the keywords each card spliced onto a spell gave it, every
+-- instance counting. Splice itself is left out: it functions only in a hand (CR
+-- 702.47a).
+--
+-- Unprinted: a card with splice and an ability that is neither a keyword nor a
+-- spell ability, which the spell would gain as well; Parun.CardSpec's "CR
+-- 702.47c no card writes splice beside an ability no spell gains" keeps it out
+-- of card data.
+splicedKeywords :: Object.Object -> GameState.GameState -> Map.Map Keyword.Keyword Natural.Type.Natural
+splicedKeywords obj gs =
+  let isSplice keyword = case keyword of
+        Keyword.Splice _ -> True
+        _ -> False
+      handed face = Map.filterWithKey (\keyword _ -> not (isSplice keyword)) (Face.keywords face)
+   in Map.unionsWith (+) (fmap handed (Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
 
 -- CR 702.47a / 608.2h: the names of the cards spliced onto the spell this id
 -- names, live or as it last existed, so a countered spell still answers. Each

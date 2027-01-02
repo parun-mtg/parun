@@ -113,7 +113,6 @@ section 6 says what is out of scope and why.
 | Clamilton Estate | OUNK | Impossible | Printed lines of text |  |
 | Clay Pigeon | UGL | Impossible | A physical act or object |  |
 | Clear, Fair Magic | UNK | Not yet | Targets that are no permanent: an emblem, a dungeon, the monarchy | #16691 |
-| Cleaver Blow | MB2 | Not yet | Multicleave, any of six bracketed passages removed | #16673 |
 | Clever Combo | UST | Not yet | Whether a card has augment | #16624 |
 | Cloak of the Philosopher | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Clocknapper | ULST, UST | Not yet | One phase of another player's turn taken as your own | #16689 |
@@ -292,7 +291,6 @@ section 6 says what is out of scope and why.
 | Leech Medic | UNK | Impossible | A token card put into a hand, as Bone Rattler and Gunk Slug want |  |
 | Letter Bomb | UNH | Impossible | A physical act or object (a signature on the card) |  |
 | Lexivore | UGL | Impossible | Printed lines of text |  |
-| Lifening Elemental | MB2 | Not yet | Splice from a creature card, adding its keyword to the spell | #16673 |
 | Little Girl | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | LobbyCon | OUNK | Impossible | What a player says, does, knows or is |  |
 | Log Flume | UNF | Not yet | Creatures "in a log" until end of turn | #16718 |

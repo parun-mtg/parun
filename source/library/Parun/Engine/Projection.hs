@@ -5293,6 +5293,7 @@ filterReads f = case f of
   -- An IDENTITY, IsObject's reason.
   Filter.Type.IsBound _ -> Set.empty
   Filter.Type.IsTarget -> Set.empty
+  Filter.Type.AmountBound _ -> Set.empty
   -- Never in a layer effect's filter (CR 603.4's lint).
   Filter.Type.CouldBeTargetedBy _ -> Set.empty
   -- The CANDIDATE's controller: the bound object's, or its HOST's under
@@ -5648,6 +5649,7 @@ filterReadsPeers f = case f of
   Filter.Type.TargetsPlayer _ -> False
   Filter.Type.IsBound _ -> False
   Filter.Type.IsTarget -> False
+  Filter.Type.AmountBound _ -> False
   Filter.Type.CouldBeTargetedBy _ -> False
   -- The bound object's controller, and under Hop.Host its HOST's, arrive on the
   -- Context.
@@ -7071,7 +7073,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             Just k -> Map.findWithDefault False k decided2
                           inOrder = effectUnits (List.sortOn (\c -> (gOrder c, gTimestamp c)) (filter applies reached))
                        in (Foldable.foldl' (applyUnit bounded (const Nothing) oid) seeded inOrder, (decided2, walked))
-            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (stampPrinted (Foldable.foldl' applyLayer (View.withAnnouncedX oid gs (seedOf oid gs), (Map.empty, Nothing)) throughDefining)) setting)) fromModify
+            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (stampPrinted (Foldable.foldl' applyLayer (View.withSplicedKeywords oid gs (View.withAnnouncedX oid gs (seedOf oid gs)), (Map.empty, Nothing)) throughDefining)) setting)) fromModify
          in (finish oid gs folded, decisions)
    in forObject
 

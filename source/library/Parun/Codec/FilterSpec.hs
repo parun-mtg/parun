@@ -419,6 +419,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.IsBound (SlotName.MkSlotName (Text.pack "looked")))
       " {\"type\":\"IsBound\",\"value\":\"looked\"} "
+  Spec.it s "AmountBound" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.AmountBound (SlotName.MkSlotName (Text.pack "thatOptionalCost1")))
+      " {\"type\":\"AmountBound\",\"value\":\"thatOptionalCost1\"} "
   Spec.it s "CouldProduceTypeOf" $
     CommonSpec.assertCodec
       s

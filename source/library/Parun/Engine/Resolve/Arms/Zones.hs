@@ -1545,9 +1545,12 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
       -- write drewFromEmpty.
       --
       -- Every amount is read off the same pre-effect `gs`, so a seat drawing
-      -- first cannot change what a later seat draws.
+      -- first cannot change what a later seat draws. Summed, as gainLife's are,
+      -- for a seat named twice:
+      -- data/scenarios/cleaver-blow-paid-three-times-destroys-your-own-black-four-drop.json
       instructed =
-        Map.fromList
+        Map.fromListWith
+          (+)
           ( do
               pid <- named
               Just n <- [Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity]

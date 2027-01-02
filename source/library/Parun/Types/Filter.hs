@@ -176,6 +176,8 @@ data Filter keyword
     -- In a damage recipient's qualifier, a target of the damage's source as it
     -- dealt it.
     IsTarget
+  | -- | CR 601.2b: the number bound at this slot is one or more, whatever the candidate.
+    AmountBound SlotName.SlotName
   | -- | CR 115.1 / 707.10e: the slot's spell or ability could have it as its every target.
     CouldBeTargetedBy SlotName.SlotName
   | -- | CR 110.2: its controller relates thus to the slot's player, or its object's controller.
