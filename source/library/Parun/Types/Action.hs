@@ -63,12 +63,14 @@ data Action
     -- One payment ends every effect that resolution stored; two offers from one
     -- source can coexist (Nafs Asp's ruling, 2004-10-04).
     EndEffect ObjectId.ObjectId ObjectId.ObjectId
-  | -- | CR 116.2c: pay this source's Parun.Types.LaterPayment of this identity; nothing ends.
+  | -- | CR 116.2c: pay this source's Parun.Types.LaterPayment of this identity; no effect ends.
     MakeLaterPayment ObjectId.ObjectId Timestamp.Timestamp
   | -- | CR 307.5: take the sorcery-timed special action this object grants; no printing grants two.
     PerformAsASorcery ObjectId.ObjectId
   | -- | Keyword.Motivate: pay this creature's motivate cost, once for each player.
     Motivate ObjectId.ObjectId
+  | -- | Keyword.SuperHaste: put this card from your hand onto the battlefield tapped and attacking.
+    SuperHaste ObjectId.ObjectId
   | -- | CR 116.2c / 605.3a: at priority, pay this much life to add one mana of this type.
     PayLifeForMana Natural.Natural ManaType.ManaType
   | -- | CR 116.2i / 901.9: roll the planar die, for {1} per time you have done so this turn.

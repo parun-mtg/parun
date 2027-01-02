@@ -136,6 +136,10 @@ data Face card = MkFace
     --
     -- Read off the projection, since a layer-6 wipe empties it.
     countsAsNamedFor :: Set.Set CardName.CardName,
+    -- | CR 113.3d: how many creatures it is to what counts creatures (Five Kids in a Trenchcoat); Nothing is one.
+    --
+    -- Read off the projection, as countsAsNamedFor is.
+    countsAsCreatures :: Maybe Natural.Natural,
     -- | CR 702: each keyword with its number of instances, which trigger separately (CR 702.85c).
     --
     -- An absent keyword is an absent key, never zero. The closed half must read
@@ -306,7 +310,7 @@ data Face card = MkFace
     openingHandActions :: [HandAction.HandAction card],
     -- | CR 902.7 / 315.5a / 103.3: a vanguard's, conspiracy's or commander's are taken unasked, a deck card's offered.
     --
-    -- The offer is Parun.Engine.Mulligan.deckActions' (Buried Ogre); a
+    -- The offer is Parun.Engine.Mulligan.deckActions' (Buried Ogre, Rift); a
     -- commander's states "if this creature is your commander" as its condition.
     --
     -- Unprinted: a HandAction condition on a vanguard's or conspiracy's, which

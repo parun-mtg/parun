@@ -31,6 +31,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.Snapshot as Snapshot
+import qualified Parun.Engine.SuperHaste as SuperHaste
 import qualified Parun.Engine.Suspend as Suspend
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
@@ -242,7 +243,9 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       sorcerySpeedActions = fmap Action.PerformAsASorcery (sorcerySpeedGrants pid gs)
       -- Lazier Goblin's ruling: sorcery timing, asked inside Motivate.canMotivate.
       motivations = fmap Action.Motivate (Motivate.motivatable pid gs)
-      -- CR 116.2c again: one action per stored offer, repeatable.
+      -- Super haste: the declare attackers step, asked inside SuperHaste.canEnter.
+      superHastes = fmap Action.SuperHaste (SuperHaste.enterable offBoard pid gs)
+      -- CR 116.2c again: one action per stored offer, repeatable unless Uses.Once.
       laterPayments = fmap (uncurry Action.MakeLaterPayment) (LaterPayment.payable pid gs)
       -- CR 116.2c again, with the timing restriction that rule leaves room for:
       -- Channel's "any time you could activate a mana ability" is CR 605.3a's
@@ -315,7 +318,7 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- so no offer can be taken forever (data/scenarios/mana's "CR 605.3a the
       -- menu carries one activation per untapped source").
       manaAbilityActivations = fmap Action.ActivateManaAbility manaSources
-      groups = [lands, spells, spellsNamed, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, motivations, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
+      groups = [lands, spells, spellsNamed, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, motivations, superHastes, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
       -- The same groups, cheapest first: only their emptiness is read.
       probed = lands : manaAbilityActivations : groups
    in (Action.Pass : Foldable.concat groups, not (Foldable.all Foldable.null probed))

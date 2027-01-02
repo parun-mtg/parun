@@ -31,7 +31,8 @@ codec =
       Arm.nullary "UntappedBlocker" RuleWaiver.UntappedBlocker,
       Arm.optionalPayload "BlockLimit" Common.natural RuleWaiver.BlockLimit (\x -> case x of RuleWaiver.BlockLimit y -> Just y; _ -> Nothing),
       Arm.nullary "AttackTap" RuleWaiver.AttackTap,
-      Arm.nullary "CounterLoss" RuleWaiver.CounterLoss
+      Arm.nullary "CounterLoss" RuleWaiver.CounterLoss,
+      Arm.nullary "SearchedQuality" RuleWaiver.SearchedQuality
     ]
 
 tagOf :: RuleWaiver.RuleWaiver -> String
@@ -47,6 +48,7 @@ tagOf waiver = case waiver of
   RuleWaiver.BlockLimit {} -> "BlockLimit"
   RuleWaiver.AttackTap -> "AttackTap"
   RuleWaiver.CounterLoss -> "CounterLoss"
+  RuleWaiver.SearchedQuality -> "SearchedQuality"
 
 -- | One value of every waiver, in declaration order, ShadowEvasion,
 -- LandwalkEvasion and BlockLimit in both shapes: the list Enum would derive,
@@ -66,5 +68,6 @@ values =
     RuleWaiver.BlockLimit Nothing,
     RuleWaiver.BlockLimit (Just 1),
     RuleWaiver.AttackTap,
-    RuleWaiver.CounterLoss
+    RuleWaiver.CounterLoss,
+    RuleWaiver.SearchedQuality
   ]

@@ -1,0 +1,79 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Changeling"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        }
+      ],
+      "name": "Omnipresent Impostor",
+      "oracleText": "Changeling\nOmnipresent Impostor has all card names.\nAs you search your library for one or more cards, you may choose Omnipresent Impostor as one of those cards. (For example, if you search for two land cards, you may find Omnipresent Impostor and a land card.)",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "rulePermissions": [
+        {
+          "affected": {
+            "type": "MatchingAnywhere",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "waives": "SearchedQuality"
+        }
+      ],
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingAnywhere",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "characteristicDefining": true,
+          "functionsFrom": [
+            "Library",
+            "Hand",
+            "Graveyard",
+            "Battlefield",
+            "Stack",
+            "Exile",
+            "Command",
+            "Ante"
+          ],
+          "modifications": [
+            {
+              "type": "AddNamesMatching",
+              "value": {
+                "type": "And",
+                "value": []
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "typeLine": {
+        "subtypes": [
+          "Shapeshifter"
+        ],
+        "supertypes": [
+          "Basic"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

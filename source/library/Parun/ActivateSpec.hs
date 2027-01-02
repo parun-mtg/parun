@@ -1366,6 +1366,7 @@ activationsIn =
         A.PerformAsASorcery _ -> False
         A.CastAsAnother _ _ -> False
         A.Motivate _ -> False
+        A.SuperHaste _ -> False
         A.TurnConspiracyFaceUp _ -> False
         A.Plot {} -> False
         A.Foretell _ -> False

@@ -59,8 +59,10 @@
                       {
                         "type": "Goad",
                         "value": {
-                          "type": "InSlot",
-                          "value": "returned"
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "returned"
+                          }
                         }
                       },
                       {

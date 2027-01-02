@@ -1048,7 +1048,7 @@ applyDamage settle events = Event.holdingDraws settle $ do
 -- record has to name what the player actually gained.
 processDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [(PlayerId.PlayerId, Natural.Type.Natural)])
 processDamage settle events = do
-  (resolved, prevented) <- Event.resolveDamageBatch events
+  (resolved, prevented) <- Event.resolveDamageBatch settle events
   -- The state the whole batch is read against: recipients are classified off it
   -- (Projection.damagedCardTypes), the commander tally is asked of it, and `counterResults`
   -- reads each source's controller out of it. CR 510.2's simultaneity, which no

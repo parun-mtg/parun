@@ -70,6 +70,7 @@ action f chosen = case chosen of
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
   Action.CastAsAnother oid src -> Action.CastAsAnother <$> f oid <*> f src
   Action.Motivate oid -> Action.Motivate <$> f oid
+  Action.SuperHaste oid -> Action.SuperHaste <$> f oid
   Action.PayLifeForMana _ _ -> pure chosen
   Action.RollPlanarDie -> pure chosen
   Action.RepeatPass -> pure chosen

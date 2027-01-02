@@ -171,6 +171,7 @@ import qualified Parun.Codec.WaiveRule as WaiveRule
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Crown as Crown.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Untap as Untap.Type
@@ -190,6 +191,11 @@ codec cardCodec abilityCodec =
       forEachNumberCodec = ForEachNumber.codec (codec cardCodec abilityCodec)
       repeatCodec = Repeat.codec (codec cardCodec abilityCodec)
       repeatIfCodec = RepeatIf.codec (codec cardCodec abilityCodec)
+      goad =
+        Fields.object $
+          (,)
+            <$> Fields.required "ref" ObjectRef.codec fst
+            <*> Fields.defaulted "goaded" Nothing (Common.maybe SlotName.codec) snd
    in Arm.tagged
         tagOf
         [ Arm.payload "DealDamage" DealDamage.codec Effect.DealDamage (\x -> case x of Effect.DealDamage y -> Just y; _ -> Nothing),
@@ -281,6 +287,7 @@ codec cardCodec abilityCodec =
           Arm.payload "LoseGame" PlayerRef.codec Effect.LoseGame (\x -> case x of Effect.LoseGame y -> Just y; _ -> Nothing),
           Arm.payload "WinGame" PlayerRef.codec Effect.WinGame (\x -> case x of Effect.WinGame y -> Just y; _ -> Nothing),
           Arm.payload "ResetCommanderTax" PlayerRef.codec Effect.ResetCommanderTax (\x -> case x of Effect.ResetCommanderTax y -> Just y; _ -> Nothing),
+          Arm.payload "BecomeStartingPlayer" PlayerRef.codec Effect.BecomeStartingPlayer (\x -> case x of Effect.BecomeStartingPlayer y -> Just y; _ -> Nothing),
           Arm.payload "RemoveCommanderDamage" RemoveCommanderDamage.codec Effect.RemoveCommanderDamage (\x -> case x of Effect.RemoveCommanderDamage y -> Just y; _ -> Nothing),
           Arm.payload "RemoveFromGame" RemoveFromGame.codec Effect.RemoveFromGame (\x -> case x of Effect.RemoveFromGame y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
@@ -326,7 +333,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Earthbend" Earthbend.codec Effect.Earthbend (\x -> case x of Effect.Earthbend y -> Just y; _ -> Nothing),
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
-          Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
+          Arm.payload "Goad" goad (uncurry Effect.Goad) (\x -> case x of Effect.Goad y z -> Just (y, z); _ -> Nothing),
           Arm.payload "TriggerAbilityOf" TriggerAbilityOf.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
           Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
@@ -503,6 +510,7 @@ tagOf x = case x of
   Effect.LoseGame {} -> "LoseGame"
   Effect.WinGame {} -> "WinGame"
   Effect.ResetCommanderTax {} -> "ResetCommanderTax"
+  Effect.BecomeStartingPlayer {} -> "BecomeStartingPlayer"
   Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.RemoveFromGame {} -> "RemoveFromGame"
   Effect.DrawGame {} -> "DrawGame"

@@ -193,6 +193,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KeywordTally as KeywordTally
+import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
@@ -1192,6 +1193,8 @@ expansionOf keyword = case keyword of
      in mempty {KeywordExpansion.combatRestrictions = [CombatRestriction.CantAttack unpaid, CombatRestriction.CantBlock unpaid]}
   -- A price alone, which Parun.Engine.EndEffect reads.
   Keyword.Ransom _ -> mempty
+  -- Its special action is Parun.Engine.SuperHaste's.
+  Keyword.SuperHaste -> mempty
   Keyword.Craft spec ->
     mempty
       { -- CR 702.167a states an ACTIVATED ability and no triggered one, so
@@ -2548,6 +2551,7 @@ numberOf keyword = case keyword of
   Keyword.Assist -> Nothing
   Keyword.Exhaust -> Nothing
   Keyword.Spark -> Nothing
+  Keyword.SuperHaste -> Nothing
   Keyword.Boast -> Nothing
   Keyword.Forecast -> Nothing
   Keyword.PowerUp -> Nothing
@@ -4815,6 +4819,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Ninjutsu _ -> False
   Keyword.Ustujnin _ -> False
   Keyword.Plot _ -> False
+  Keyword.SuperHaste -> False
   Keyword.ReverseMiracle _ -> False
   Keyword.Scrycast _ -> False
   Keyword.Recover _ -> False
@@ -5241,6 +5246,7 @@ familyOf keyword = case keyword of
   Keyword.Assist -> Nothing
   Keyword.Exhaust -> Nothing
   Keyword.Spark -> Nothing
+  Keyword.SuperHaste -> Nothing
   Keyword.Boast -> Nothing
   Keyword.Forecast -> Nothing
   Keyword.PowerUp -> Nothing
@@ -6080,6 +6086,66 @@ decayed =
             }
    in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)) (Seq.singleton effect)
 
+-- Keyword.SuperHaste's "put this card from your hand onto the battlefield tapped
+-- and attacking": no specification, so CR 508.4's choice is offered whole.
+superHasteEntry :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+superHasteEntry =
+  Effect.MoveToZone
+    MoveToZone.MkMoveToZone
+      { MoveToZone.ref = ObjectRef.InSlot Binding.triggerSource,
+        MoveToZone.zone = Zone.Battlefield,
+        MoveToZone.riders = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just EntryAttack.Chosen},
+        MoveToZone.slot = Just superHasteSlot,
+        MoveToZone.origin = Just Zone.Hand,
+        MoveToZone.placement = LibraryPlacement.defaultValue,
+        MoveToZone.duration = Nothing,
+        MoveToZone.piling = Piling.Unpiled
+      }
+
+-- The permanent superHasteEntry made, which the debt is filed under: a new
+-- object for each use (CR 400.7), so two debts are never confused.
+superHasteSlot :: SlotName.SlotName
+superHasteSlot = SlotName.MkSlotName (Text.pack "super haste")
+
+-- "If you do, you lose the game at the beginning of your next turn's end step
+-- unless you pay this card's mana cost during that turn", for the mana cost the
+-- card had in the hand: an offer of one payment (CR 116.2c) and the delayed
+-- trigger asking whether it still stands. {X} is 0 (CR 107.3g), so it is
+-- dropped, and no mana cost is unpayable (CR 118.6).
+superHasteDebt :: Maybe ManaCost.ManaCost -> Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
+superHasteDebt manaCost =
+  let withoutX = ManaCost.MkManaCost . filter (/= ManaSymbol.Variable) . ManaCost.unwrap
+   in Seq.fromList
+        [ Effect.LaterPayment
+            LaterPayment.MkLaterPayment
+              { LaterPayment.duration = Duration.DuringYourNextTurn,
+                LaterPayment.cost = Cost.MkCost {Cost.mana = fmap withoutX manaCost, Cost.components = []},
+                LaterPayment.payer = PlayerRef.Relative PlayerRelation.You,
+                LaterPayment.effects = Seq.empty,
+                LaterPayment.uses = Uses.Once
+              },
+          Effect.ArmDelayedTrigger
+            ArmDelayedTrigger.MkArmDelayedTrigger
+              { ArmDelayedTrigger.name = superHasteLossName,
+                ArmDelayedTrigger.onset = Onset.FromNextTurnOf (Just (PlayerRef.Relative PlayerRelation.You)),
+                ArmDelayedTrigger.duration = Nothing,
+                ArmDelayedTrigger.ability = Nothing,
+                ArmDelayedTrigger.boon = Nothing
+              }
+        ]
+
+superHasteLossName :: AbilityName.AbilityName
+superHasteLossName = AbilityName.MkAbilityName (Text.pack "super haste")
+
+-- The intervening "if" (CR 603.4) is asked again on resolution, so a payment
+-- made in response to the trigger counts, its turn not being over.
+superHasteLoss :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+superHasteLoss =
+  Mint.triggerIf
+    (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
+    (Condition.Compares (Compares.MkCompares Quantity.LaterPaymentsOffered Comparison.AtLeast (Quantity.Literal 1)))
+    (Seq.singleton (Effect.LoseGame (PlayerRef.Relative PlayerRelation.You)))
+
 -- CR 603.7: the delayed triggered abilities the RULEBOOK declares, for rule
 -- 702's keywords and rule 701's keyword actions, keyed by the name its own
 -- arming opcode names. That opcode falls back to this map when the name is on
@@ -6093,7 +6159,7 @@ decayed =
 -- Parun.AbilitySlotLintSpec closes the other direction, so no card's
 -- declaration can shadow a row here.
 mintedDelayedAbilities :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
-mintedDelayedAbilities = Map.fromList [(epicCopyName, epicCopy), (paradigmCopyName, paradigmCopy), (decayedSacrificeName, decayedSacrifice), (unearthExileName, unearthExile), (Earthbend.returnName, Earthbend.returnAbility), (dashReturnName, dashReturn), (blitzSacrificeName, blitzSacrifice), (myriadExileName, myriadExile), (encoreSacrificeName, encoreSacrifice), (mobilizeSacrificeName, mobilizeSacrifice), (warpExileName, warpExile)]
+mintedDelayedAbilities = Map.fromList [(epicCopyName, epicCopy), (paradigmCopyName, paradigmCopy), (decayedSacrificeName, decayedSacrifice), (unearthExileName, unearthExile), (Earthbend.returnName, Earthbend.returnAbility), (dashReturnName, dashReturn), (blitzSacrificeName, blitzSacrifice), (myriadExileName, myriadExile), (encoreSacrificeName, encoreSacrifice), (mobilizeSacrificeName, mobilizeSacrifice), (warpExileName, warpExile), (superHasteLossName, superHasteLoss)]
 
 -- The lookup the rules core does, which never learns which keyword declared an
 -- ability under this name.
@@ -6844,6 +6910,7 @@ tokenCard name typeLine colors stats abilities =
               Face.pregameExile = Nothing,
               Face.draftAbilities = [],
               Face.countsAsNamedFor = Set.empty,
+              Face.countsAsCreatures = Nothing,
               Face.keywords = Map.empty,
               Face.colorIndicator = colors,
               Face.characteristicPT = Nothing,

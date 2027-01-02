@@ -238,6 +238,7 @@ actions =
     Action.PerformAsASorcery o1,
     Action.CastAsAnother o1 o2,
     Action.Motivate o1,
+    Action.SuperHaste o1,
     Action.RerollShownDie o1 o2
   ]
 
