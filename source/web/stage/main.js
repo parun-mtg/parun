@@ -229,7 +229,9 @@ async function match() {
   });
   engine.postMessage({ play: { names: ["You", against.name], decks: [lists[mine.path], lists[against.path]], known: decks.map((deck) => lists[deck.path]), level, control: false } });
   try {
-    await ending(await ended);
+    const result = await ended;
+    // The engine stops at a concession, its winner not worked out (CR 104.2a).
+    await ending(conceding ? { winner: foe } : result);
   } catch (problem) {
     console.error(problem);
     finish("The stage went dark", String(problem.message));
@@ -324,4 +326,4 @@ function controls() {
 }
 if (query.has("play")) match();
 // For a look around from the browser's console.
-globalThis.parunStage = { stage, table, fx, THREE };
+globalThis.parunStage = { stage, table, fx, hud, prompts, options, THREE };

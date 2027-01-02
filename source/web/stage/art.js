@@ -27,50 +27,65 @@ function arrived(name, source, artist) {
 }
 const frontOf = (name) => name.split(" // ")[0];
 
-// Asks for these cards' art, each name once, in the batches Scryfall takes.
-export async function prefetch(names) {
-  const wanted = [...new Set(names.map(frontOf))].filter((name) => !entry(name).asked);
-  for (const name of wanted) entry(name).asked = true;
-  if (painted) return;
-  for (let at = 0; at < wanted.length; at += 75) {
-    try {
-      const response = await fetch(`${api}/cards/collection`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ identifiers: wanted.slice(at, at + 75).map((name) => ({ name })) }),
-      });
-      if (!response.ok) throw new Error(`Scryfall: ${response.status}`);
-      for (const card of (await response.json()).data) {
-        const front = card.image_uris ? card : card.card_faces?.[0];
-        if (front?.image_uris) arrived(frontOf(card.name), front.image_uris.art_crop, front.artist ?? card.artist);
+// Every request goes one at a time, spaced as Scryfall asks, and is tried again
+// if refused: it throttles whoever asks too fast.
+let line = Promise.resolve();
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function ask(path, options) {
+  const asked = line.then(async () => {
+    for (let again = 0; ; again++) {
+      await pause(120 + again * 2500);
+      try {
+        const response = await fetch(api + path, { ...options, headers: { ...options?.headers, Accept: "application/json" } });
+        if (response.ok) return (await response.json()).data;
+        if (response.status === 404) return [];
+        throw new Error(`Scryfall: ${response.status}`);
+      } catch (problem) {
+        if (again === 3) {
+          console.warn(problem);
+          return [];
+        }
       }
-    } catch (problem) {
-      console.warn(problem);
-      return;
     }
-    await new Promise((resolve) => setTimeout(resolve, 120));
+  });
+  line = asked;
+  return asked;
+}
+
+// Asks for these cards' art, each name once, with any others asked for in the
+// same breath, in the batches Scryfall takes.
+let wanted = [];
+export function prefetch(names) {
+  if (painted) return;
+  const waiting = wanted.length > 0;
+  for (const name of new Set(names.map(frontOf))) {
+    if (entry(name).asked) continue;
+    entry(name).asked = true;
+    wanted.push(name);
+  }
+  if (!waiting && wanted.length > 0) setTimeout(collect, 30);
+}
+async function collect() {
+  const names = wanted;
+  wanted = [];
+  for (let at = 0; at < names.length; at += 75) {
+    const body = JSON.stringify({ identifiers: names.slice(at, at + 75).map((name) => ({ name })) });
+    for (const card of await ask("/cards/collection", { method: "POST", headers: { "Content-Type": "application/json" }, body })) {
+      const front = card.image_uris ? card : card.card_faces?.[0];
+      if (front?.image_uris) arrived(frontOf(card.name), front.image_uris.art_crop, front.artist ?? card.artist);
+    }
   }
 }
 
-// A token is in no deck list, so its art is asked for as it is first seen, one
-// request at a time.
-let tokens = Promise.resolve();
-function askToken(name) {
+// A token is in no deck list, so its art is asked for as it is first seen.
+async function askToken(name) {
   const at = entry(name);
   if (at.asked || painted) return;
   at.asked = true;
-  tokens = tokens.then(async () => {
-    try {
-      // CR 111.4: the engine's name for it ends in "Token", Scryfall's does not.
-      const query = encodeURIComponent(`!"${name.replace(/ Token$/, "")}" is:token`);
-      const response = await fetch(`${api}/cards/search?q=${query}&unique=art`, { headers: { Accept: "application/json" } });
-      const card = response.ok && (await response.json()).data.find((found) => found.image_uris);
-      if (card) arrived(name, card.image_uris.art_crop, card.artist);
-    } catch (problem) {
-      console.warn(problem);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 150));
-  });
+  // CR 111.4: the engine's name for it ends in "Token", Scryfall's does not.
+  const query = encodeURIComponent(`!"${name.replace(/ Token$/, "")}" is:token`);
+  const card = (await ask(`/cards/search?q=${query}&unique=art`)).find((found) => found.image_uris);
+  if (card) arrived(name, card.image_uris.art_crop, card.artist);
 }
 
 // A card's art now, and `changed` called once better comes.
