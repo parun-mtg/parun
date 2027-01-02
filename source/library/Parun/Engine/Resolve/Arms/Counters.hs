@@ -617,9 +617,12 @@ chooseQuality resolution choice = do
         Monad.when (ChooseQuality.secret choice) . Foldable.for_ chosen $ \secret ->
           Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice chooser (Resolution.source resolution) secret) (Event.secretsOffered quality acquisition (Resolution.source resolution) gs)
 
--- CR 400.11c: the resolving controller brings in a card they own (CR 109.5).
-fromOutsideTheGame :: ObjectId.ObjectId -> PlayerId.PlayerId -> FromOutsideTheGame.FromOutsideTheGame -> Game.Type.Game ()
-fromOutsideTheGame source controller payload = Event.bringInto payload source controller
+-- CR 400.11c: the resolving controller brings in cards they own (CR 109.5), bound
+-- for a later clause where the payload names a slot.
+fromOutsideTheGame :: Resolution.Resolution -> FromOutsideTheGame.FromOutsideTheGame Keyword.Keyword -> Game.Type.Game ()
+fromOutsideTheGame resolution payload =
+  Common.bindObjects (Resolution.resolving resolution) (FromOutsideTheGame.slot payload)
+    =<< Event.bringInto payload (Resolution.source resolution) (Resolution.controller resolution)
 
 -- CR 608.2n: "Exile Burning Wish". finishSpell's move afterwards finds nothing,
 -- CR 400.7 having minted a fresh incarnation in exile.

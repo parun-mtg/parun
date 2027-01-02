@@ -152,7 +152,6 @@ section 6 says what is out of scope and why.
 | Fascist Art Director | UNH | Not yet | A card's artist | #16625 |
 | Fat Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Fear of Going 0-2 Drop | UNK | Impossible | A player's record in an event |  |
-| Fear of the Unknown | UNK | Not yet | A playtest card from outside the game, exiled, then castable | #16714 |
 | Fear of Unsleeved Decks | UNK | Impossible | A physical act or object (whether the deck is sleeved) |  |
 | Feldon's Candy Cane | HHO | Impossible | What a player says, does, knows or is |  |
 | Fifth Stage of Magic Design | UNK | Impossible | People outside the game |  |
@@ -191,7 +190,6 @@ section 6 says what is out of scope and why.
 | Granny's Payback | PAL04, UNH | Impossible | What a player says, does, knows or is |  |
 | Graveyard Busybody | ULST, UST | Not yet | Flavor text, and every graveyard being also yours | #16689 |
 | Greater Morphling | UNH | Not yet | A card's artist and expansion symbol, and changing both | #16625 |
-| Greatest Show in the Multiverse | UNF | Not yet | A card's artist | #16625 |
 | Grimlock, Dinobot Leader // Grimlock, Ferocious King | H17 | Impossible | A physical act or object (a toy) |  |
 | Grown from the Stump | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Guess Who it Is! | UNK | Impossible | What a player says, does, knows or is |  |
@@ -475,7 +473,6 @@ section 6 says what is out of scope and why.
 | The Pro Tour | OUNK | Impossible | A card drafted from a booster pack |  |
 | The Protector | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Provider | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Rebellious Intelligence | UNK | Not yet | A random card from outside the game | #16731 |
 | The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
 | The Salubrious Philosopher | UNK | Not yet | Cards sorted by what they do: mana base, removal or win condition | #16731 |
 | The Savant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

@@ -97,6 +97,7 @@ import qualified Parun.Codec.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Codec.Guess as Guess
 import qualified Parun.Codec.InitiativeTarget as InitiativeTarget
 import qualified Parun.Codec.JoinAttack as JoinAttack
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.LaterPayment as LaterPayment
 import qualified Parun.Codec.LifeExchange as LifeExchange
 import qualified Parun.Codec.LifeLoss as LifeLoss
@@ -218,7 +219,7 @@ codec cardCodec abilityCodec =
           Arm.payload "RerollStoredResults" SlotName.codec Effect.RerollStoredResults (\x -> case x of Effect.RerollStoredResults y -> Just y; _ -> Nothing),
           Arm.payload "ChooseCardName" ChooseCardName.codec Effect.ChooseCardName (\x -> case x of Effect.ChooseCardName y -> Just y; _ -> Nothing),
           Arm.payload "ChooseQuality" ChooseQuality.codec Effect.ChooseQuality (\x -> case x of Effect.ChooseQuality y -> Just y; _ -> Nothing),
-          Arm.payload "FromOutsideTheGame" FromOutsideTheGame.codec Effect.FromOutsideTheGame (\x -> case x of Effect.FromOutsideTheGame y -> Just y; _ -> Nothing),
+          Arm.payload "FromOutsideTheGame" (FromOutsideTheGame.codec Keyword.codec) Effect.FromOutsideTheGame (\x -> case x of Effect.FromOutsideTheGame y -> Just y; _ -> Nothing),
           Arm.nullary "ExileThisSpell" Effect.ExileThisSpell,
           Arm.payload "Bolster" Bolster.codec Effect.Bolster (\x -> case x of Effect.Bolster y -> Just y; _ -> Nothing),
           Arm.payload "Adapt" Quantity.codec Effect.Adapt (\x -> case x of Effect.Adapt y -> Just y; _ -> Nothing),
