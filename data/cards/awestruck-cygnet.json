@@ -66,8 +66,11 @@
             {
               "type": "SetName",
               "value": {
-                "type": "Printed",
-                "value": "Radiant Swan"
+                "mode": "Replace",
+                "name": {
+                  "type": "Printed",
+                  "value": "Radiant Swan"
+                }
               }
             }
           ]

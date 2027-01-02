@@ -148,6 +148,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Earthbend _ -> Set.empty
         Effect.Airbend _ -> Set.empty
         Effect.Assimilate _ -> Set.empty
+        Effect.ResolveSpell _ -> Set.empty
         Effect.TemptWithTheRing -> Set.empty
         Effect.OpenAttraction -> Set.empty
         Effect.RollToVisit -> Set.empty
@@ -216,6 +217,8 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.LoseGame {} -> Set.empty
         Effect.WinGame {} -> Set.empty
         Effect.ResetCommanderTax {} -> Set.empty
+        Effect.AddCompanions {} -> Set.empty
+        Effect.GiveFromOutsideTheGame {} -> Set.empty
         Effect.BecomeStartingPlayer {} -> Set.empty
         Effect.RemoveCommanderDamage {} -> Set.empty
         Effect.RemoveFromGame {} -> Set.empty

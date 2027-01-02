@@ -224,6 +224,7 @@ costMovesLibraryCard component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
   CostComponent.DiscardCards {} -> False
@@ -328,6 +329,7 @@ costFills component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Nothing
@@ -430,6 +432,7 @@ manaProduced effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -497,6 +500,8 @@ manaProduced effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
@@ -666,6 +671,7 @@ playerChoice effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -733,6 +739,8 @@ playerChoice effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
@@ -911,6 +919,7 @@ settles effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -983,6 +992,8 @@ settles effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
@@ -1216,6 +1227,7 @@ movesLibraryCard effect = case effect of
   Effect.Earthbend _ -> False
   Effect.Airbend _ -> False
   Effect.Assimilate _ -> False
+  Effect.ResolveSpell _ -> False
   Effect.TemptWithTheRing -> False
   Effect.OpenAttraction -> False
   Effect.RollToVisit -> False
@@ -1279,6 +1291,8 @@ movesLibraryCard effect = case effect of
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
+  Effect.AddCompanions {} -> False
+  Effect.GiveFromOutsideTheGame {} -> False
   Effect.BecomeStartingPlayer {} -> False
   Effect.RemoveCommanderDamage {} -> False
   Effect.RemoveFromGame {} -> False

@@ -35,6 +35,7 @@ import qualified Parun.Codec.BindObjects as BindObjects
 import qualified Parun.Codec.BindPlayers as BindPlayers
 import qualified Parun.Codec.Blight as Blight
 import qualified Parun.Codec.Bolster as Bolster
+import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.ChangeCommander as ChangeCommander
 import qualified Parun.Codec.ChangeTargets as ChangeTargets
@@ -89,6 +90,7 @@ import qualified Parun.Codec.ForbidAttack as ForbidAttack
 import qualified Parun.Codec.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Codec.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Codec.GainControl as GainControl
+import qualified Parun.Codec.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Codec.GrantCopyCast as GrantCopyCast
 import qualified Parun.Codec.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Codec.GrantPlayFromExile as GrantPlayFromExile
@@ -115,6 +117,7 @@ import qualified Parun.Codec.NoteKind as NoteKind
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.OfferCast as OfferCast
 import qualified Parun.Codec.OfferNamedCopy as OfferNamedCopy
+import qualified Parun.Codec.Pair as Pair
 import qualified Parun.Codec.PayAny as PayAny
 import qualified Parun.Codec.PermanentActed as PermanentActed
 import qualified Parun.Codec.Phase as Phase
@@ -335,10 +338,11 @@ codec cardCodec abilityCodec =
           Arm.payload "Earthbend" Earthbend.codec Effect.Earthbend (\x -> case x of Effect.Earthbend y -> Just y; _ -> Nothing),
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
+          Arm.payload "ResolveSpell" ObjectRef.codec Effect.ResolveSpell (\x -> case x of Effect.ResolveSpell y -> Just y; _ -> Nothing),
           Arm.payload "Goad" goad (uncurry Effect.Goad) (\x -> case x of Effect.Goad y z -> Just (y, z); _ -> Nothing),
           Arm.payload "TriggerAbilityOf" TriggerAbilityOf.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
-          Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
+          Arm.payload "Pair" Pair.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
           Arm.payload "ReturnDuringNextUntap" ObjectRef.codec Effect.ReturnDuringNextUntap (\x -> case x of Effect.ReturnDuringNextUntap y -> Just y; _ -> Nothing),
           Arm.payload "Transform" ObjectRef.codec Effect.Transform (\x -> case x of Effect.Transform y -> Just y; _ -> Nothing),
@@ -398,6 +402,8 @@ codec cardCodec abilityCodec =
           Arm.payload "ShuffleIntoLibrary" ShuffleIntoLibrary.codec Effect.ShuffleIntoLibrary (\x -> case x of Effect.ShuffleIntoLibrary y -> Just y; _ -> Nothing),
           Arm.payload "Ante" Ante.codec Effect.Ante (\x -> case x of Effect.Ante y -> Just y; _ -> Nothing),
           Arm.payload "PutSticker" PutSticker.codec Effect.PutSticker (\x -> case x of Effect.PutSticker y -> Just y; _ -> Nothing),
+          Arm.payload "GiveFromOutsideTheGame" GiveFromOutsideTheGame.codec Effect.GiveFromOutsideTheGame (\x -> case x of Effect.GiveFromOutsideTheGame y -> Just y; _ -> Nothing),
+          Arm.payload "AddCompanions" (Common.nonEmpty CardName.codec) Effect.AddCompanions (\x -> case x of Effect.AddCompanions y -> Just y; _ -> Nothing),
           Arm.payload "SetOwner" SetOwner.codec Effect.SetOwner (\x -> case x of Effect.SetOwner y -> Just y; _ -> Nothing),
           Arm.payload "ExchangeOwnership" ExchangeOwnership.codec Effect.ExchangeOwnership (\x -> case x of Effect.ExchangeOwnership y -> Just y; _ -> Nothing),
           Arm.payload "Shuffle" PlayerRef.codec Effect.Shuffle (\x -> case x of Effect.Shuffle y -> Just y; _ -> Nothing),
@@ -513,6 +519,8 @@ tagOf x = case x of
   Effect.LoseGame {} -> "LoseGame"
   Effect.WinGame {} -> "WinGame"
   Effect.ResetCommanderTax {} -> "ResetCommanderTax"
+  Effect.AddCompanions {} -> "AddCompanions"
+  Effect.GiveFromOutsideTheGame {} -> "GiveFromOutsideTheGame"
   Effect.BecomeStartingPlayer {} -> "BecomeStartingPlayer"
   Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.RemoveFromGame {} -> "RemoveFromGame"
@@ -558,6 +566,7 @@ tagOf x = case x of
   Effect.Earthbend {} -> "Earthbend"
   Effect.Airbend {} -> "Airbend"
   Effect.Assimilate {} -> "Assimilate"
+  Effect.ResolveSpell {} -> "ResolveSpell"
   Effect.Goad {} -> "Goad"
   Effect.TriggerAbilityOf {} -> "TriggerAbilityOf"
   Effect.ChooseSides {} -> "ChooseSides"

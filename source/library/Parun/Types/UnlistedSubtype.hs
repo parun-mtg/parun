@@ -14,6 +14,8 @@ data UnlistedSubtype
   | Nail -- The Countess of Counterspells' token
   | Note -- Saheeli, Poet's Muse's token
   | Scrap -- The Crafter's token
+  | -- The battle types.
+    ControlPoint -- Occupation of Kulrath
   | -- The enchantment types.
     Quest -- Map to Lorthos's Temple
   | Realm -- Immersturm Battlefield
@@ -103,6 +105,7 @@ word subtype = case subtype of
   Nail -> Text.pack "Nail"
   Note -> Text.pack "Note"
   Scrap -> Text.pack "Scrap"
+  ControlPoint -> Text.pack "Control Point"
   Quest -> Text.pack "Quest"
   Realm -> Text.pack "Realm"
   Barnyard -> Text.pack "Barnyard"
@@ -186,6 +189,7 @@ cardTypes subtype = case subtype of
   Nail -> Set.singleton CardType.Artifact
   Note -> Set.singleton CardType.Artifact
   Scrap -> Set.singleton CardType.Artifact
+  ControlPoint -> Set.singleton CardType.Battle
   Quest -> Set.singleton CardType.Enchantment
   Realm -> Set.singleton CardType.Enchantment
   Barnyard -> Set.singleton CardType.Land
