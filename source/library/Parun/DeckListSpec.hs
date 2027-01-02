@@ -11,6 +11,7 @@ import Control.Monad ((>=>))
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -24,20 +25,28 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.StickerSheets as StickerSheets
 import qualified Parun.Support as S
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DraftNote as DraftNote
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingTable as PrintingTable
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Toughness as Toughness
 
 -- A registry over Goblin Piker and Wax // Wane, which between them are a name
 -- with no halves and CR 709.4a's name with two, two preparation cards
@@ -62,7 +71,7 @@ withPool dataRoot label action =
         spires <- S.committedJson dataRoot "cryptic-spires.json"
         piper <- S.committedJson dataRoot "the-prismatic-piper.json"
         spdr <- S.committedJson dataRoot "sp-dr-piloted-by-peni.json"
-        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json", "animus-of-predation.json"]
+        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json", "animus-of-predation.json", "unknown-event-shores.json", "common-curve-filler.json", "built-bear.json"]
         S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry >=> action . withData bySlug)
 
 -- Two Bumper Cars printings and a Goblin Piker, as data/printings.json holds
@@ -571,9 +580,70 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
           DeckList.ChoiceMissing 11 (named "The Prismatic Piper") DeckList.CommanderColor
         ]
 
+  -- One card circles one colour (Unknown Event Shores), and an annotation
+  -- holds as many as its card says.
+  Spec.it s "CR 207.5 Unknown Event Shores circles one colour, never two"
+    . withPool dataRoot "one-circled"
+    $ \registry -> do
+      deck <- deckOf s "one-circled" registry "1 Unknown Event Shores {circled: u}\n"
+      Spec.assertEqWith s "blue" (fmap Printing.circled (Map.keys (Deck.cards deck))) [Set.singleton Color.Blue]
+      problems <- problemsOf s "two-circled" registry "1 Unknown Event Shores {circled: W U}\n"
+      Spec.assertEqWith s "two refused" problems [DeckList.BadAnnotation 1 (Text.pack "circled: W U")]
+
+  Spec.it s "a number chosen for Common Curve Filler is its mana cost, power and toughness, and a rendered list writes it back"
+    . withPool dataRoot "numbered"
+    $ \registry -> do
+      deck <- deckOf s "numbered" registry "1 Common Curve Filler {options: 4}\n2 Common Curve Filler {options: 7}\n"
+      Spec.assertEqWith s "each its own" (List.sort (fmap (Bifunctor.first stats) (Map.toList (Deck.cards deck)))) [((Just [ManaSymbol.Generic 4], Just 4, Just 4), 1), ((Just [ManaSymbol.Generic 7], Just 7, Just 7), 2)]
+      let text = DeckList.render registry Nothing deck
+      Spec.assertEqWith s "one line each" text (Text.pack "1 Common Curve Filler {options: 4}\n2 Common Curve Filler {options: 7}\n")
+      again <- deckOf s "numbered-again" registry (Text.unpack text)
+      Spec.assertEqWith s "the same deck" again deck
+
+  -- Built Bear's rulings: 0 or 1 points leave {1}{G}, 2 or 3 make it {2}{G}, 4
+  -- or 5 {3}{G}; +1/+1 makes it 3/3, and +0/+2 beside it 3/5.
+  Spec.it s "Built Bear's circled options change its printed cost and size, as its rulings count the points"
+    . withPool dataRoot "legacy"
+    $ \registry -> do
+      let green n = Just [ManaSymbol.Generic n, ManaSymbol.OfType (ManaType.Colored Color.Green)]
+          built note = do
+            deck <- deckOf s "legacy" registry ("1 Built Bear" <> note <> "\n")
+            Spec.assertEqWith s ("written back" <> note) (DeckList.render registry Nothing deck) (Text.pack ("1 Built Bear" <> note <> "\n"))
+            pure (fmap stats (Map.keys (Deck.cards deck)))
+          is note expected = built note >>= \found -> Spec.assertEqWith s ("Built Bear" <> note) found [expected]
+      is "" (green 1, Just 2, Just 2)
+      is " {options: ward}" (green 1, Just 2, Just 2)
+      is " {options: mana}" (green 2, Just 2, Just 2)
+      is " {options: +1/+1}" (green 2, Just 3, Just 3)
+      is " {options: draw}" (green 3, Just 2, Just 2)
+      is " {options: draw flash}" (green 3, Just 2, Just 2)
+      is " {options: +0/+2 +1/+1}" (green 4, Just 3, Just 5)
+      problems <- problemsOf s "bad-legacy" registry "1 Built Bear {options: flying}\n1 Built Bear {options: ward ward}\n1 Goblin Piker {options: ward}\n1 Common Curve Filler\n1 Common Curve Filler {options: 3 4}\n1 Common Curve Filler {options: 10}\n"
+      let named = CardName.MkCardName . Text.pack
+      Spec.assertEqWith
+        s
+        "each line"
+        problems
+        [ DeckList.BadAnnotation 1 (Text.pack "options: flying"),
+          DeckList.BadAnnotation 2 (Text.pack "options: ward ward"),
+          DeckList.ChoiceNotMade 3 (named "Goblin Piker") DeckList.DeckOptions,
+          DeckList.ChoiceMissing 4 (named "Common Curve Filler") DeckList.DeckOptions,
+          DeckList.BadAnnotation 5 (Text.pack "options: 3 4"),
+          DeckList.BadAnnotation 6 (Text.pack "options: 10")
+        ]
+
   -- A printing suffix comes before the annotation, as an export writes it.
   Spec.it s "an annotation follows a printing suffix"
     . withPool dataRoot "suffix-annotation"
     $ \registry -> do
       problems <- problemsOf s "suffix-annotation" registry "1 Goblin Piker (M10) 146 {circled: W U}\n"
       Spec.assertEqWith s "the suffix read, the annotation refused" problems [DeckList.ChoiceNotMade 1 (CardName.MkCardName (Text.pack "Goblin Piker")) DeckList.CircledColors]
+
+-- A printing's mana cost, power and toughness, as printed.
+stats :: Printing.Printing -> (Maybe [ManaSymbol.ManaSymbol], Maybe Integer, Maybe Integer)
+stats printing =
+  let face = NonEmpty.head (Card.faces (Printing.card printing))
+      literal quantity = case quantity of
+        Quantity.Literal n -> Just n
+        _ -> Nothing
+   in (fmap ManaCost.unwrap (Face.manaCost face), Face.power face >>= literal . Power.unwrap, Face.toughness face >>= literal . Toughness.unwrap)

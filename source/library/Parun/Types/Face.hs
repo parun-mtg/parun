@@ -36,6 +36,7 @@ import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DeckLimit as DeckLimit
+import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Defense as Defense
 import qualified Parun.Types.DraftAbility as DraftAbility
@@ -114,8 +115,10 @@ data Face card = MkFace
     startingHandSize :: Maybe StartingHandSize.StartingHandSize,
     -- | CR 407.3: whether this card is removed from its deck when not playing for ante.
     anteOnly :: Bool,
-    -- | CR 207.5: whether its player circles two of its colours as they create their deck.
-    circlesTwo :: Bool,
+    -- | CR 207.5: how many colours its player circles on it as they create their deck.
+    circles :: Natural.Natural,
+    -- | The options its player chooses among as they build their deck (Parun.Engine.DeckOption).
+    deckOptions :: Maybe (DeckOptions.DeckOptions card),
     -- | CR 100.2a: how many cards of this name a deck may hold, where the card says.
     deckLimit :: Maybe DeckLimit.DeckLimit,
     -- | CR 903.5e / 315.5a: the deck-construction rules this commander or conspiracy changes.

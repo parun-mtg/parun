@@ -41,6 +41,7 @@ import qualified Parun.Codec.CounterLimit as CounterLimit
 import qualified Parun.Codec.CounterRestriction as CounterRestriction
 import qualified Parun.Codec.Counterability as Counterability
 import qualified Parun.Codec.DeckLimit as DeckLimit
+import qualified Parun.Codec.DeckOptions as DeckOptions
 import qualified Parun.Codec.DeckRule as DeckRule
 import qualified Parun.Codec.Defense as Defense
 import qualified Parun.Codec.DraftAbility as DraftAbility
@@ -139,8 +140,9 @@ codec cardCodec =
       <*> Fields.defaulted "startingHandSize" Nothing (Common.maybe StartingHandSize.codec) Face.startingHandSize
       -- CR 407.3: False is the absence of the ante reminder.
       <*> Fields.defaulted "anteOnly" False Common.boolean Face.anteOnly
-      -- CR 207.5: False is the absence of an instruction to circle two colours.
-      <*> Fields.defaulted "circlesTwo" False Common.boolean Face.circlesTwo
+      -- CR 207.5: 0 is the absence of an instruction to circle colours.
+      <*> Fields.defaulted "circles" 0 Common.natural Face.circles
+      <*> Fields.defaulted "deckOptions" Nothing (Common.maybe (DeckOptions.codec cardCodec)) Face.deckOptions
       -- CR 100.2a: Nothing is the absence of an "A deck can have" line.
       <*> Fields.defaulted "deckLimit" Nothing (Common.maybe DeckLimit.codec) Face.deckLimit
       -- CR 903.5e: empty is the absence of a commander's deck-construction rule.

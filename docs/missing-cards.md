@@ -100,7 +100,6 @@ section 6 says what is out of scope and why.
 | Bronze Calendar | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Brushstroke Paintermage | UNH | Not yet | A card's artist, and changing it | #16625 |
 | Bucket List | CMB1, CMB2 | Not yet | Counters on a tracker list, no object, one for each of five card types | #16663 |
-| Built Bear | MB2 | Not yet | Legacy, options circled in deck building that change the card's own text and mana cost | #16673 |
 | Bureaucracy | UGL | Impossible | What a player says, does, knows or is |  |
 | Burning Cinder Fury of Crimson Chaos Fire | UGL | Not yet | "if that player didn't tap any nonland permanents that turn" | #16669 |
 | Bursting Beebles | UNH | Not yet | A card's artist | #16625 |
@@ -148,7 +147,6 @@ section 6 says what is out of scope and why.
 | Command From the Shadows | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Command the Chaff | CMB1, CMB2 | Not yet | Looking at an opponent's sideboard and casting a card from it | #16663 |
 | Common Courtesy | UGL, UND | Impossible | What a player says, does, knows or is |  |
-| Common Curve Filler | UNK | Not yet | A name or a number chosen in deck building and written on the card | #16705 |
 | Compleated Clone Shell | UNK | Not yet | Four random cards of the sideboard looked at, one exiled face down | #16705 |
 | Consuming Rage | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Convention Maro | PF24 | Not yet | Artists, watermarks and a card's orientation | #16625 |
@@ -823,7 +821,6 @@ section 6 says what is out of scope and why.
 | Unicycling Automaton | UNK | Not yet | Backup from a hand onto a card in a hand | #16731 |
 | Unified Lunge | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Unknown Event | OUNK | Impossible | Opening a booster pack |  |
-| Unknown Event Shores | UNK | Not yet | One color circled in deck building | #16705 |
 | Unquenchable Fury (challenge deck) | TBTH | Not yet | A challenge deck that plays itself, and a name another card has, which `Parun.Registry` refuses | #16379 |
 | Unstickerify | UNK | Impossible | A physical act or object (the card under a playtest sticker) |  |
 | Urza, Academy Headmaster | UST | Impossible | The players' surroundings or belongings (abilities on a website) |  |

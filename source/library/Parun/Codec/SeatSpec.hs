@@ -108,6 +108,7 @@ card name =
       Placement.Type.protector = Nothing,
       Placement.Type.lights = Set.empty,
       Placement.Type.circled = Set.empty,
+      Placement.Type.options = Set.empty,
       Placement.Type.exiledWith = Nothing,
       Placement.Type.designations = Set.empty,
       Placement.Type.stickers = []

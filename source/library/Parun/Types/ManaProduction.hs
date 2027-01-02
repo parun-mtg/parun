@@ -37,7 +37,7 @@ data ManaProduction
     ProducedByTapped
   | -- | CR 903.4 / 702.124c: a colour in the player's commanders' identity, if any (CR 903.4f).
     InCommanderIdentity
-  | -- | CR 207.5: one mana of either colour circled on the source as its deck was built.
+  | -- | CR 207.5: one mana of a colour circled on the source as its deck was built.
     Circled
   | -- | CR 905.2b: a colour the producing player noted during the draft for cards of this name.
     DraftNoted CardName.CardName

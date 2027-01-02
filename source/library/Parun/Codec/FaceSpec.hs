@@ -183,7 +183,8 @@ baseFace =
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
-      Face.circlesTwo = False,
+      Face.circles = 0,
+      Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
@@ -257,7 +258,8 @@ minimalFace =
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
       Face.anteOnly = False,
-      Face.circlesTwo = False,
+      Face.circles = 0,
+      Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
@@ -775,9 +777,9 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
     Spec.assertEq s (Face.anteOnly <$> decodeFace v) (Right True)
   -- CR 207.5: Cryptic Spires' "circle two of the colors below", carried as a
   -- flag.
-  Spec.it s "a card instructing two colours circled decodes its flag" $ do
-    v <- CommonSpec.assertJson s " {\"name\":\"Cryptic Spires\",\"typeLine\":{\"types\":[\"Land\"]},\"circlesTwo\":true} "
-    Spec.assertEq s (Face.circlesTwo <$> decodeFace v) (Right True)
+  Spec.it s "a card instructing two colours circled decodes their number" $ do
+    v <- CommonSpec.assertJson s " {\"name\":\"Cryptic Spires\",\"typeLine\":{\"types\":[\"Land\"]},\"circles\":2} "
+    Spec.assertEq s (Face.circles <$> decodeFace v) (Right 2)
   -- CR 113.6b: Pardic Firecat's "count it as a card named Flame Burst", carried
   -- as the name.
   Spec.it s "a card counting as a named Burst in a graveyard decodes the name" $ do

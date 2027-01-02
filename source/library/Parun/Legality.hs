@@ -28,6 +28,7 @@ import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Conspiracy as Conspiracy
+import qualified Parun.Engine.DeckOption as DeckOption
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PregameExile as PregameExile.Engine
@@ -116,14 +117,14 @@ rules table settings format cardPool =
                  )
               <> [anteCards settings]
               <> (if draft then [] else [conspiracies, stickerSheets])
-              <> [circledColors, supplementary family settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted family)]
+              <> [deckChoices, supplementary family settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted family)]
    in case Format.rules format of
         -- CR 100.2a / 100.4a.
-        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) Deck.cards, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, circledColors, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
+        RuleFamily.Constructed -> [atLeast Nothing (RuleFamily.Engine.minimumDeckSize RuleFamily.Constructed) Deck.cards, copiesAtMost Nothing restricted (Just 4) bothSections] <> foldMap (pure . sideboardAtMost) (RuleFamily.Engine.maximumSideboard RuleFamily.Constructed) <> foldMap (pure . inPool) standing <> [anteCards settings, conspiracies, stickerSheets, deckChoices, supplementary RuleFamily.Constructed settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Constructed)]
         -- CR 100.2b: no copy limit beyond the product's own, but a card's own
         -- "up to N" still caps the deck: Nazgûl's ruling of 2023-06-16 keeps a
         -- tenth in the sideboard.
-        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) Deck.cards, prohibitedByConspiracy, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing Deck.cards] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, circledColors, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
+        RuleFamily.Limited -> [atLeastReduced (RuleFamily.Engine.minimumDeckSize RuleFamily.Limited) Deck.cards, prohibitedByConspiracy, conspiraciesInDeck, copiesAtMost Nothing restricted Nothing Deck.cards] <> foldMap (pure . inPool) standing <> foldMap (pure . fromPool) cardPool <> [anteCards settings, deckChoices, supplementary RuleFamily.Limited settings, vanguardCard, exiledBeforeGame (RuleFamily.Engine.drafted RuleFamily.Limited)]
         -- CR 903.5.
         RuleFamily.Commander -> commander RuleFamily.Commander
         -- CR 903.12a: Commander's rules, with CR 903.12c's commander, CR
@@ -520,20 +521,21 @@ conspiracies deck = Set.toList (Set.fromList (fmap Violation.ConspiracyCard (con
 conspiracyNames :: Map.Map Printing.Printing Natural.Natural -> [CardName.CardName]
 conspiracyNames = fmap Face.name . filter Conspiracy.isConspiracyFace . fmap (Card.combined . Printing.card) . Map.keys
 
--- CR 207.5: two colours circled on each copy of a card that instructs it,
--- in deck, sideboard and commanders, and none on any other card. Each name and
--- count once.
-circledColors :: Deck.Deck -> [Violation.Violation]
-circledColors deck =
+-- CR 207.5: the colours circled on each copy of a card that instructs it, in
+-- deck, sideboard and commanders, and none on any other card; and likewise the
+-- options chosen. Each name and choice once.
+deckChoices :: Deck.Deck -> [Violation.Violation]
+deckChoices deck =
   Set.toList $
     Set.fromList
       ( do
           printing <- Map.keys (bothSections deck) <> Map.keys (Deck.commander deck)
           let face = Card.combined (Printing.card printing)
               circled = Int.toNaturalSaturating (Set.size (Printing.circled printing))
-              instructed = if Face.circlesTwo face then 2 else 0 :: Natural.Natural
-          Monad.guard (circled /= instructed)
-          pure (Violation.MiscircledCard (Face.name face) circled instructed)
+              instructed = Face.circles face
+              chosen = Printing.options printing
+          (Monad.guard (circled /= instructed) *> [Violation.MiscircledCard (Face.name face) circled instructed])
+            <> (Monad.guard (not (DeckOption.admits (Printing.card printing) chosen)) *> [Violation.MischosenCard (Face.name face) chosen])
       )
 
 -- CR 123.2a: a constructed player who brings sticker sheets brings at least
@@ -607,6 +609,7 @@ namedCard violation = case violation of
   Violation.NoLegalityData written -> Just written
   Violation.AnteCard written -> Just written
   Violation.MiscircledCard written _ _ -> Just written
+  Violation.MischosenCard written _ -> Just written
   Violation.ConspiracyCard written -> Just written
   Violation.ConspiracyInDeck written -> Just written
   Violation.NoCommander -> Nothing
@@ -653,6 +656,9 @@ explain violation =
         Violation.ConspiracyCard written -> spelled written <> " is a conspiracy card in constructed play"
         Violation.ConspiracyInDeck written -> spelled written <> " is a conspiracy card, which no deck may hold"
         Violation.MiscircledCard written circled instructed -> spelled written <> " circles " <> show circled <> " colours, not " <> show instructed
+        Violation.MischosenCard written chosen
+          | Set.null chosen -> spelled written <> " has nothing chosen for it, and needs one option"
+          | otherwise -> spelled written <> " does not let its player choose " <> Text.unpack (Text.intercalate (Text.pack ", ") (Set.toList chosen))
         Violation.NoCommander -> "no commander"
         Violation.IllegalCommander written -> spelled written <> " cannot be this deck's commander"
         Violation.OutsideColorIdentity written -> spelled written <> " is outside the commander's colour identity"

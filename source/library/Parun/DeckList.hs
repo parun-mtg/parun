@@ -23,25 +23,23 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Card as EngineCard
+import qualified Parun.Engine.DeckOption as DeckOption.Engine
 import qualified Parun.Engine.DraftNote as DraftNote.Engine
-import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
-import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Registry as Registry
-import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DeckOption as DeckOption
+import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.ManaAddition as ManaAddition
-import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -80,8 +78,8 @@ data Problem
     VanguardRepeated Natural.Natural CardName.CardName
   | -- | CR 123.2: a name in the Stickers section that no sticker sheet has.
     NoSuchStickerSheet Natural.Natural Text.Text
-  | -- | A braced annotation naming no choice, or not the colours its choice
-    -- takes (`choiceOf`).
+  | -- | A braced annotation naming no choice (`choiceOf`), or not what the
+    -- line's card lets its player choose (`annotate`).
     BadAnnotation Natural.Natural Text.Text
   | -- | An annotation recording a choice the line's card makes none of there.
     ChoiceNotMade Natural.Natural CardName.CardName Choice
@@ -101,6 +99,8 @@ data Choice
     CircledColors
   | -- | CR 903.4b: Printing.chosenColor.
     CommanderColor
+  | -- | Printing.options.
+    DeckOptions
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | The word an annotation names a choice by.
@@ -108,35 +108,73 @@ keyword :: Choice -> Text.Text
 keyword choice = Text.pack $ case choice of
   CircledColors -> "circled"
   CommanderColor -> "color"
+  DeckOptions -> "options"
 
--- | How many colours a choice takes: CR 207.5's two, CR 903.4b's one.
-colorCount :: Choice -> Int
-colorCount choice = case choice of
-  CircledColors -> 2
-  CommanderColor -> 1
+-- | One thing chosen.
+data Value
+  = Color Color.Color
+  | -- | DeckOption.name.
+    Option Text.Text
+  deriving (Eq, Ord, Show)
 
--- | The colours a printing records for a choice.
-chosenFor :: Choice -> Printing.Printing -> Set.Set Color.Color
+-- | The word an annotation records a value by: a colour's mana symbol letter
+-- (CR 107.4a), or an option's name.
+valueWord :: Value -> Text.Text
+valueWord value = case value of
+  Color color -> colorLetter color
+  Option name -> name
+
+-- | The colours among values.
+colorsIn :: Set.Set Value -> Set.Set Color.Color
+colorsIn chosen =
+  Set.fromList
+    ( do
+        Color color <- Set.toList chosen
+        pure color
+    )
+
+-- | What a card lets its player choose, and how much of it.
+data Offer = MkOffer
+  { -- | Each value with the points it costs, in printed order.
+    offering :: [(Value, Natural.Natural)],
+    fewest :: Int,
+    atMost :: Int
+  }
+  deriving (Eq, Show)
+
+-- | The values a printing records for a choice.
+chosenFor :: Choice -> Printing.Printing -> Set.Set Value
 chosenFor choice printing = case choice of
-  CircledColors -> Printing.circled printing
-  CommanderColor -> foldMap Set.singleton (Printing.chosenColor printing)
+  CircledColors -> Set.map Color (Printing.circled printing)
+  CommanderColor -> foldMap (Set.singleton . Color) (Printing.chosenColor printing)
+  DeckOptions -> Set.map Option (Printing.options printing)
 
--- | A printing recording these colours for a choice.
-choose :: Choice -> Set.Set Color.Color -> Printing.Printing -> Printing.Printing
-choose choice colors printing = case choice of
-  CircledColors -> printing {Printing.circled = colors}
-  CommanderColor -> printing {Printing.chosenColor = Set.lookupMin colors}
+-- | A printing recording these values for a choice it records none for yet.
+choose :: Choice -> Set.Set Value -> Printing.Printing -> Printing.Printing
+choose choice chosen printing = case choice of
+  CircledColors -> printing {Printing.circled = colorsIn chosen}
+  CommanderColor -> printing {Printing.chosenColor = Set.lookupMin (colorsIn chosen)}
+  DeckOptions -> DeckOption.Engine.choose (Set.map valueWord chosen) printing
 
--- | Whether a card, read in a section, makes a choice as its deck is built:
--- CR 207.5's for a card adding mana of its circled colours, CR 903.4b's for a
--- commander whose colour-defining ability is the chosen colour.
-makes :: Section -> Choice -> Card.Card -> Bool
-makes within choice card =
+-- | What a card, read in a section, lets its player choose as its deck is
+-- built: CR 207.5's colours for a card that has them circled, CR 903.4b's for
+-- a commander whose colour-defining ability is the chosen colour, or its
+-- options.
+offerOf :: Section -> Choice -> Card.Card -> Maybe Offer
+offerOf within choice card =
   let faces = Card.faces card
-      circledMana = (== Just ManaProduction.Circled) . fmap ManaAddition.production . ManaAbility.manaProduced
+      colors count = Just (MkOffer (fmap (\color -> (Color color, 0)) [minBound .. maxBound]) count count)
    in case choice of
-        CircledColors -> Foldable.any (Foldable.any (Foldable.any circledMana . Modal.allEffects . ActivatedAbility.modal) . Face.activatedAbilities) faces
-        CommanderColor -> within == Commander && Foldable.any (Foldable.any CharacteristicColors.chosen . Face.characteristicColors) faces
+        CircledColors -> case Foldable.maximum (fmap Face.circles faces) of
+          0 -> Nothing
+          count -> colors (Natural.toIntSaturating count)
+        CommanderColor
+          | within == Commander && Foldable.any (Foldable.any CharacteristicColors.chosen . Face.characteristicColors) faces -> colors 1
+          | otherwise -> Nothing
+        DeckOptions -> do
+          offered <- DeckOption.Engine.offered card
+          let options = fmap (\option -> (Option (DeckOption.name option), DeckOption.points option)) (DeckOptions.options offered)
+          pure (if DeckOptions.exactlyOne offered then MkOffer options 1 1 else MkOffer options 0 (Foldable.length options))
 
 -- | A problem as a line a person can read, a name no card has followed by
 -- the name `near` offers for it ('nearest'), if any.
@@ -153,7 +191,7 @@ explain near problem =
         PrintingDisagrees n name set number -> at n <> Text.pack "the printing at " <> suffix (PrintingIdentity.MkPrintingIdentity set number) <> Text.pack " is not " <> CardName.unwrap name
         VanguardRepeated n name -> at n <> Text.pack "the list already brings a vanguard, so not " <> CardName.unwrap name
         NoSuchStickerSheet n name -> at n <> Text.pack "no sticker sheet is named " <> name
-        BadAnnotation n content -> at n <> Text.pack "not a choice and its colours: {" <> content <> Text.singleton '}'
+        BadAnnotation n content -> at n <> Text.pack "not a choice the card offers: {" <> content <> Text.singleton '}'
         BadNote n content -> at n <> Text.pack "not a draft note: {" <> content <> Text.singleton '}'
         ChoiceNotMade n name choice -> at n <> CardName.unwrap name <> Text.pack " makes no " <> keyword choice <> Text.pack " choice here"
         ChoiceMissing n name choice -> at n <> CardName.unwrap name <> Text.pack " needs its " <> keyword choice <> Text.pack " choice"
@@ -550,34 +588,45 @@ annotationsOf =
         _ -> (Text.stripEnd text, notes)
    in go []
 
--- The choice an annotation's inside names and the colours it records, each a
--- mana symbol's letter (CR 107.4a), as many as the choice takes.
-choiceOf :: Natural.Natural -> Text.Text -> Either Problem (Choice, Set.Set Color.Color)
+-- The choice an annotation's inside names and the values it records, each once.
+-- How many, and which options, is the card's to say (`annotate`).
+choiceOf :: Natural.Natural -> Text.Text -> Either Problem (Choice, Set.Set Value)
 choiceOf number note =
   let (named, rest) = Text.Extra.breakOn (Text.singleton ':') note
-      letters = Text.words (Text.toUpper (Text.drop 1 rest))
-      colorOf letter = case Text.unpack letter of
-        [c] | Just (ManaType.Colored color) <- ManaSymbolText.manaType c -> Just color
+      listed = Text.words (Text.drop 1 rest)
+      colorOf word = case Text.unpack (Text.toUpper word) of
+        [c] | Just (ManaType.Colored color) <- ManaSymbolText.manaType c -> Just (Color color)
         _ -> Nothing
-   in case (lookup (Text.toLower (Text.strip named)) (fmap (\choice -> (keyword choice, choice)) [minBound .. maxBound]), traverse colorOf letters) of
-        (Just choice, Just colors)
-          | not (Text.null rest),
-            Set.size (Set.fromList colors) == colorCount choice ->
-              Right (choice, Set.fromList colors)
-        _ -> Left (BadAnnotation number note)
+      valueOf choice = case choice of
+        CircledColors -> colorOf
+        CommanderColor -> colorOf
+        DeckOptions -> Just . Option . Text.toLower
+      read' = do
+        choice <- lookup (Text.toLower (Text.strip named)) (fmap (\choice -> (keyword choice, choice)) [minBound .. maxBound])
+        found <- traverse (valueOf choice) listed
+        let distinct = Set.fromList found
+        Monad.guard (not (Foldable.null found) && Set.size distinct == Foldable.length found)
+        pure (choice, distinct)
+   in maybe (Left (BadAnnotation number note)) Right read'
 
 -- A line's printing with the choices its annotations record. A card that makes
--- a choice as its deck is built is written with it, and one that makes none is
--- written with none.
+-- a choice as its deck is built is written with it, unless it may choose
+-- nothing, and one that makes none is written with none.
 annotate :: Natural.Natural -> Section -> CardName.CardName -> [Text.Text] -> Printing.Printing -> Either Problem Printing.Printing
 annotate number within name notes printing = do
-  made <- traverse (choiceOf number) notes
-  let given = Map.fromListWith (<>) (fmap (\(choice, colors) -> (choice, [colors])) made)
-      step p choice = case (Map.lookup choice given, makes within choice (Printing.card p)) of
-        (Nothing, False) -> Right p
-        (Nothing, True) -> Left (ChoiceMissing number name choice)
-        (Just [colors], True) -> Right (choose choice colors p)
-        (Just [_], False) -> Left (ChoiceNotMade number name choice)
+  made <- traverse (\note -> fmap ((,) note) (choiceOf number note)) notes
+  let given :: Map.Map Choice [(Text.Text, Set.Set Value)]
+      given = Map.fromListWith (<>) (fmap (\(note, (choice, chosen)) -> (choice, [(note, chosen)])) made)
+      fits offer chosen = Set.size chosen >= fewest offer && Set.size chosen <= atMost offer && Set.isSubsetOf chosen (Set.fromList (fmap fst (offering offer)))
+      step p choice = case (Map.lookup choice given, offerOf within choice (Printing.card printing)) of
+        (Nothing, Nothing) -> Right p
+        (Nothing, Just offer)
+          | fewest offer == 0 -> Right p
+          | otherwise -> Left (ChoiceMissing number name choice)
+        (Just [(note, chosen)], Just offer)
+          | fits offer chosen -> Right (choose choice chosen p)
+          | otherwise -> Left (BadAnnotation number note)
+        (Just [_], Nothing) -> Left (ChoiceNotMade number name choice)
         (Just _, _) -> Left (ChoiceRepeated number name choice)
   Foldable.foldlM step printing [minBound .. maxBound]
 
@@ -586,9 +635,13 @@ annotationsFor :: Printing.Printing -> [Text.Text]
 annotationsFor printing =
   do
     choice <- [minBound .. maxBound]
-    let colors = chosenFor choice printing
-    Monad.guard (not (Set.null colors))
-    pure (Text.singleton '{' <> keyword choice <> Text.pack ": " <> Text.unwords (fmap colorLetter (Set.toAscList colors)) <> Text.singleton '}')
+    let chosen = chosenFor choice printing
+    Monad.guard (not (Set.null chosen))
+    pure (annotationOf choice chosen)
+
+-- | The annotation recording these values for a choice, which `choiceOf` reads.
+annotationOf :: Choice -> Set.Set Value -> Text.Text
+annotationOf choice chosen = Text.singleton '{' <> keyword choice <> Text.pack ": " <> Text.unwords (fmap valueWord (Set.toAscList chosen)) <> Text.singleton '}'
 
 -- A line's count and the text after it.
 countOf :: Text.Text -> Maybe (Natural.Natural, Text.Text)

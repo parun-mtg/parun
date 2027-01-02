@@ -227,6 +227,7 @@ objectSetup name =
       Placement.protector = Nothing,
       Placement.lights = Set.empty,
       Placement.circled = Set.empty,
+      Placement.options = Set.empty,
       Placement.exiledWith = Nothing,
       Placement.designations = Set.empty,
       Placement.stickers = []

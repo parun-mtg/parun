@@ -4,6 +4,7 @@ module Parun.Types.Placement where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
@@ -43,6 +44,8 @@ data Placement = MkPlacement
     lights :: Set.Set Natural.Natural,
     -- | CR 207.5: the colours circled on its printing, a Cryptic Spires'.
     circled :: Set.Set Color.Color,
+    -- | The options chosen for it as its deck was built, a Built Bear's (Parun.Types.DeckOption.name).
+    options :: Set.Set Text.Text,
     -- | CR 607.2n: the name of the cards its owner exiled it with before the game, in exile only.
     exiledWith :: Maybe CardName.CardName,
     -- | The marks it carries on entering the scenario: a Contraption's sprocket (the Unstable FAQ).

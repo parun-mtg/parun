@@ -24,6 +24,7 @@ import qualified Parun.Codec.DealDamageSpec
 import qualified Parun.Codec.DealtDamageSpec
 import qualified Parun.Codec.DealtDamageToSpec
 import qualified Parun.Codec.DeckLimitSpec
+import qualified Parun.Codec.DeckOptionsSpec
 import qualified Parun.Codec.DeckRuleSpec
 import qualified Parun.Codec.DeclarationTriggerSpec
 import qualified Parun.Codec.DeclaredRoleSpec
@@ -169,6 +170,7 @@ spec s = do
   Parun.Codec.DaytimeSpec.spec s
   Parun.Codec.DealDamageSpec.spec s
   Parun.Codec.DeckLimitSpec.spec s
+  Parun.Codec.DeckOptionsSpec.spec s
   Parun.Codec.DraftBoosterSpec.spec s
   Parun.Codec.DeckRuleSpec.spec s
   Parun.Codec.DeclarationTriggerSpec.spec s

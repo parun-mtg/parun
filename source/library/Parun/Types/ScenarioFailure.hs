@@ -4,6 +4,7 @@ module Parun.Types.ScenarioFailure where
 
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
@@ -44,6 +45,8 @@ data ScenarioFailure
     MkUnannouncedSpell CardName.CardName
   | -- | A placement shows a face its card does not have (CR 712.6), card first.
     MkUnknownFace CardName.CardName CardName.CardName
+  | -- | A placement chooses options its card does not offer (Parun.Types.DeckOptions), card first.
+    MkUnknownOptions CardName.CardName (Set.Set Text.Text)
   | -- | A placement attached to a label naming nothing, or where CR 301.5 / 303.4 forbid it.
     MkIllegalAttachment Label.Label
   | -- | A token placed off the battlefield, where CR 111.7 says it would not exist.

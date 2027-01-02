@@ -3,6 +3,7 @@
 module Parun.Types.Printing where
 
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Color as Color
@@ -15,10 +16,15 @@ data Printing = MkPrinting
     -- Not a characteristic (CR 109.3): two printings of one Attraction light
     -- different numbers.
     lights :: Set.Set Natural.Natural,
-    -- | CR 207.5: the colours circled on this copy of Cryptic Spires, empty for every other card.
+    -- | CR 207.5: the colours circled on this copy of a card that says to circle some.
     --
     -- Printed rules text (CR 613.1), so a copy takes it.
     circled :: Set.Set Color.Color,
+    -- | The options chosen for this copy as its deck was built (Parun.Types.DeckOption.name).
+    --
+    -- No rule reads it: `card` already has what they add. It is what a deck
+    -- list writes back.
+    options :: Set.Set Text.Text,
     -- | CR 903.4b: the colour chosen for this copy as its deck's commander, Nothing for all others.
     --
     -- Not copiable (CR 607.5a), so Parun.Engine.Commander.chosenColorOf reads
@@ -35,4 +41,4 @@ data Printing = MkPrinting
 
 -- | A card made by name alone.
 ofCard :: Card.Card -> Printing
-ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, chosenColor = Nothing, identity = Nothing}
+ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, options = Set.empty, chosenColor = Nothing, identity = Nothing}

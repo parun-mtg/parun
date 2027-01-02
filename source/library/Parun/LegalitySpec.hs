@@ -19,6 +19,7 @@ import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Engine.DeckOption as DeckOption
 import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
 import qualified Parun.Registry as Registry
@@ -561,6 +562,25 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "none circled" none [Violation.MiscircledCard (nameOf "Cryptic Spires") 0 2]
     three <- circling [Color.White, Color.Blue, Color.Black]
     Spec.assertEqWith s "three circled" three [Violation.MiscircledCard (nameOf "Cryptic Spires") 3 2]
+
+  -- A Common Curve Filler's numbers make printings of their own but one name.
+  Spec.it s "CR 100.2a: Common Curve Fillers of different numbers count together, and one of none is refused" $ do
+    filler <- S.printingOf s registry "Common Curve Filler"
+    let constructed = Format.MkFormat RuleFamily.Constructed Nothing Set.empty
+        numbered n = DeckOption.choose (Set.singleton (Text.pack n)) filler
+        holding extra = do
+          deck <- deckOf s registry [("Mountain", 56)] []
+          pure (Legality.check LegalityTable.empty GameSettings.plain constructed Nothing deck {Deck.cards = Map.unionsWith (+) (Deck.cards deck : extra)})
+    four <- holding [Map.singleton (numbered "2") 3, Map.singleton (numbered "5") 1]
+    Spec.assertEqWith s "three and one" four []
+    five <- holding [Map.singleton (numbered "2") 3, Map.singleton (numbered "5") 2]
+    Spec.assertEqWith s "three and two" five [Violation.TooManyCopies Nothing (nameOf "Common Curve Filler") 5 4]
+    none <- holding [Map.singleton filler 4]
+    Spec.assertEqWith s "no number" none [Violation.MischosenCard (nameOf "Common Curve Filler") Set.empty]
+
+  Spec.it s "a Built Bear with nothing circled is legal" $ do
+    bare <- violations s registry RuleFamily.Constructed [("Mountain", 59), ("Built Bear", 1)] []
+    Spec.assertEqWith s "nothing circled" bare []
 
   Spec.it s "CR 207.5: a sideboard Mountain circling two colours is refused" $ do
     mountain <- S.printingOf s registry "Mountain"
