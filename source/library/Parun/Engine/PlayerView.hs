@@ -766,7 +766,7 @@ objectLinks gs oid =
       -- Of a permanent, phased out or not, to one that is not gone.
       standing x = Game.zoneOf x gs == Just Zone.Battlefield
       -- The sides of each permanent still on the battlefield (Problematic Volcano).
-      sides = [ObjectLink.SideOf side x | (x, side) <- Map.toList (foldMap Object.sides object), onBattlefield x]
+      sides = fmap (\(x, side) -> ObjectLink.SideOf side x) (filter (onBattlefield . fst) (Map.toList (foldMap Object.sides object)))
    in Seq.fromList . (<> sides) . (<> fmap ObjectLink.PhasedOutWith (filter standing (Set.toList (Map.findWithDefault Set.empty oid phasedOutWith)))) . Maybe.catMaybes $
         [ fmap ObjectLink.ExiledWith (Exile.exiledWith oid gs),
           -- CR 610.3 / 610.4: the object returns the moment the permanent
