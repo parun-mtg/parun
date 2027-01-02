@@ -1,0 +1,42 @@
+{
+  "description": "CR 101.1: Ormacar, Relic Wraith's Precious is a noncreature artifact, so beside Alibou, Ancient Witness neither is designated",
+  "final": [
+    {
+      "Count": {
+        "card": "Ormacar, Relic Wraith",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Alibou, Ancient Witness",
+        "count": 0,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Ormacar, Relic Wraith",
+        "Alibou, Ancient Witness"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

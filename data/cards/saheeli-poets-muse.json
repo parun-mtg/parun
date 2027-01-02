@@ -246,9 +246,10 @@
         {
           "type": "AlsoCommander",
           "value": {
-            "subtypes": [
-              "Huatli"
-            ]
+            "matching": {
+              "type": "HasSubtype",
+              "value": "Huatli"
+            }
           }
         }
       ],

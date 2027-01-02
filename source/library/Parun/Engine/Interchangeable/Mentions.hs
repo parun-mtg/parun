@@ -50,6 +50,7 @@ import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AimedPlayers as AimedPlayers
+import qualified Parun.Types.AlsoCommander as AlsoCommander
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
@@ -918,7 +919,7 @@ deckRuleNames asking x = case x of
   DeckRule.MinimumReducedBy _ -> mempty
   DeckRule.AnyNumberOf matching -> filterNames asking matching
   DeckRule.NoneMatching matching -> filterNames asking matching
-  DeckRule.AlsoCommander _ -> mempty
+  DeckRule.AlsoCommander also -> filterNames asking (AlsoCommander.matching also)
 
 keywordCostRestrictionNames :: (Monoid r) => Asking r -> KeywordCostRestriction.KeywordCostRestriction -> r
 keywordCostRestrictionNames asking = Const.getConst . Children.keywordCostRestrictionChildren (ruleVisitors asking)

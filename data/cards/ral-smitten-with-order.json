@@ -336,13 +336,31 @@
         {
           "type": "AlsoCommander",
           "value": {
-            "names": [
-              "Tomik, Devoted to Chaos",
-              "Tomik, Distinguished Advokist",
-              "Tomik, Izzet Sparkmage",
-              "Tomik, Orzhov Lawmage",
-              "Tomik, Wielder of Law"
-            ]
+            "matching": {
+              "type": "Or",
+              "value": [
+                {
+                  "type": "HasName",
+                  "value": "Tomik, Devoted to Chaos"
+                },
+                {
+                  "type": "HasName",
+                  "value": "Tomik, Distinguished Advokist"
+                },
+                {
+                  "type": "HasName",
+                  "value": "Tomik, Izzet Sparkmage"
+                },
+                {
+                  "type": "HasName",
+                  "value": "Tomik, Orzhov Lawmage"
+                },
+                {
+                  "type": "HasName",
+                  "value": "Tomik, Wielder of Law"
+                }
+              ]
+            }
           }
         }
       ],

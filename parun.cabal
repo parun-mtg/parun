@@ -2464,6 +2464,7 @@ library
     Parun.Engine.Combat
     Parun.Engine.CombatRestriction
     Parun.Engine.Commander
+    Parun.Engine.Commander.Designation
     Parun.Engine.Companion
     Parun.Engine.Condition
     Parun.Engine.Conspiracy
