@@ -431,7 +431,6 @@ section 6 says what is out of scope and why.
 | Necro-Impotence | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Need for Speed (Not the Odyssey One) | UNK | Not yet | Super haste, a creature put onto the battlefield attacking whose mana cost is owed by the end of your next turn | #16727 |
 | Nerf War | H17 | Impossible | A physical act or object |  |
-| Neural Network | UST | Not yet | A target's power compared with its own controller's graveyard; an `Operand` reads only "yours" (`Operand.Yours`) | #16689 |
 | New Magic Game Plus | UNK | Not yet | Lands and Equipment left on the battlefield as the game restarts | #16727 |
 | New Player's Journey | OUNK | Impossible | What a player says, does, knows or is |  |
 | Nightmare Moon // Princess Luna | PTG | Impossible | Its art |  |
@@ -474,7 +473,6 @@ section 6 says what is out of scope and why.
 | Phoenix Heart | PCEL | Impossible | What a player says, does, knows or is |  |
 | Phone a Friend | UNF | Impossible | People outside the game |  |
 | Photo Op | UNF | Impossible | People outside the game |  |
-| Phyrexian Incubator | UNK | Not yet | A search for cards by their back faces | #16727 |
 | Phyrexian Librarian | UNH | Impossible | A physical act or object |  |
 | Phyrexian Seedling | MB2 | Not yet | Proliferatelink, a proliferation as part of the damage's results, its choices made before lethal damage is checked | #16691 |
 | Pick Your Poison (playtest) | CMB1, CMB2 | Not yet | A name another card has, which `Parun.Registry` refuses |  |
@@ -670,7 +668,6 @@ section 6 says what is out of scope and why.
 | The Convincing General | UNK | Not yet | Two creature types treated as one, everywhere | #16731 |
 | The Cosplayzer | UNK | Not yet | An ability copied the first time each turn it is activated or triggers, and a name with its first letter changed | #16731 |
 | The Countering Runner | UNK | Not yet | Psychic damage, which causes no loss of life and loses the game at 20 | #16731 |
-| The Curve Keeper | UNK | Not yet | The longest run of consecutive mana values among permanents | #16731 |
 | The Darkhold | MDD | Not yet | Its release: the set is not out yet |  |
 | The Destined | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Disciple of Nissa | UNK | Not yet | X different cards of the reference copied at random | #16731 |
@@ -696,7 +693,6 @@ section 6 says what is out of scope and why.
 | The Horizon Seeker | UNK | Not yet | How many differently named keywords and ability words are among some objects | #16731 |
 | The Hunter | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Inspector Inspector | UNK | Not yet | Entering as a copy of a card of the reference | #16731 |
-| The Judge of Height | UNK | Not yet | A count of creatures by the sum of toughness and mana value | #16731 |
 | The Kami Knight | UNK | Not yet | Whatever an Equipment gives its wearer, given to others too, and creatures that can't be goaded | #16731 |
 | The Keeper of Kaldra | UNK | Not yet | Three companions gained during the game | #16731 |
 | The Kinnan Hirer | UNK | Not yet | An ability of another permanent activated by an effect | #16731 |
@@ -831,7 +827,6 @@ section 6 says what is out of scope and why.
 | Xeketh, Revenist Faithful | NAC | Not yet | Its release: the set is not out yet |  |
 | Xenagos's Scorn | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Xenagos's Strike | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Xerex Squire | UNK | Not yet | A square root, rounded up | #16731 |
 | Yawgmoth's Day Planner | MB2 | Not yet | Mana that only an ability which cost you life may have made | #16691 |
 | Yeah Nah // Nah Yeah | UNK | Not yet | A spell that resolves at once, out of turn, and a copy for each player by a vote | #16731 |
 | Yet Another Aether Vortex | ULST, UND, UNH | Impossible | The top cards of libraries, also on the battlefield |  |

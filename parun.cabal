@@ -2077,6 +2077,8 @@ library
     Parun.Codec.SpentOnSpec
     Parun.Codec.Splice
     Parun.Codec.SpliceSpec
+    Parun.Codec.SquareRoot
+    Parun.Codec.SquareRootSpec
     Parun.Codec.StackedAbility
     Parun.Codec.StackedAbilitySpec
     Parun.Codec.StackObjectKind
@@ -3236,6 +3238,7 @@ library
     Parun.Types.CardName
     Parun.Types.CardSelection
     Parun.Types.CardsFromHand
+    Parun.Types.CardSide
     Parun.Types.CardTally
     Parun.Types.CardType
     Parun.Types.CardTypeOffer
@@ -4303,6 +4306,7 @@ library
     Parun.Types.SpendTrigger
     Parun.Types.SpentOn
     Parun.Types.Splice
+    Parun.Types.SquareRoot
     Parun.Types.StackedAbility
     Parun.Types.StackObjectKind
     Parun.Types.StackPlacement

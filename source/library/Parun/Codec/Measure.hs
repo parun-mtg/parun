@@ -17,6 +17,7 @@ arms =
   [ Arm.nullary "Power" Measure.Power,
     Arm.nullary "Toughness" Measure.Toughness,
     Arm.nullary "TotalPowerAndToughness" Measure.TotalPowerAndToughness,
+    Arm.nullary "TotalToughnessAndManaValue" Measure.TotalToughnessAndManaValue,
     Arm.nullary "BasePower" Measure.BasePower,
     Arm.nullary "BaseToughness" Measure.BaseToughness,
     Arm.nullary "PrintedPower" Measure.PrintedPower,
@@ -44,6 +45,7 @@ tagOf x = case x of
   Measure.Power -> "Power"
   Measure.Toughness -> "Toughness"
   Measure.TotalPowerAndToughness -> "TotalPowerAndToughness"
+  Measure.TotalToughnessAndManaValue -> "TotalToughnessAndManaValue"
   Measure.BasePower -> "BasePower"
   Measure.BaseToughness -> "BaseToughness"
   Measure.PrintedPower -> "PrintedPower"
