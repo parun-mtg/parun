@@ -19,6 +19,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Defender as Defender
@@ -676,6 +677,7 @@ data Pools = MkPools
     playersAndPlaneswalkersPool :: Set.Set Recipient.Recipient,
     exilePool :: Set.Set Recipient.Recipient,
     antePool :: Set.Set Recipient.Recipient,
+    commanderPool :: Set.Set Recipient.Recipient,
     -- Not a pool of recipients: the CR 101.2 targeting prohibitions in force,
     -- beside the CR 601.2c requirements TargetRestriction.stops passes over.
     -- Lazy, so a slot that asks none gathers nothing.
@@ -711,6 +713,7 @@ poolsOf b@(Snapshot.MkSnapshot {Snapshot.state = gs}) =
             Set.union (playerRecipients gs) (planeswalkerRecipientsGiven pcs gs),
           exilePool = exileRecipients gs,
           antePool = anteRecipients gs,
+          commanderPool = commanderRecipients gs,
           targetRestrictionRows = TargetRestriction.rows gs,
           crimeless = Set.fromList (filter (\pid -> PlayerEffect.prohibitsCrimes pid gs) (Game.stillPlaying gs))
         }
@@ -751,6 +754,7 @@ basePoolGiven pools context bindings pool =
         Pool.PermanentsAnd partner -> Set.union (permanentPool pools) $ case partner of
           PermanentPartner.Players -> playerPool pools
           PermanentPartner.ExiledCards -> exilePool pools
+          PermanentPartner.Commanders -> commanderPool pools
         Pool.CardsInGraveyard scope -> graveyardRecipients context bindings scope gs
         -- CR 406.1's whole zone, face-down cards included. CR 406.4's
         -- per-chooser narrowing is NOT taken here: a face-down card a player
@@ -908,6 +912,11 @@ exileRecipients gs = Set.fromList (fmap Recipient.ToObject (Game.cardsInExile gs
 -- 400.1), and public (CR 400.2), so no CR 406.4 pile narrows it.
 anteRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
 anteRecipients gs = Set.fromList (fmap Recipient.ToObject (Set.toList (GameState.ante gs)))
+
+-- CR 408.1 / 903.3: the commanders in the command zone, tagged ToObject,
+-- whoever owns each.
+commanderRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
+commanderRecipients gs = Set.fromList (fmap Recipient.ToObject (filter (\oid -> Commander.isCommander oid gs) (Set.toList (GameState.command gs))))
 
 -- CR 608.2b: a target that left the zone it was chosen in is illegal (CR
 -- 400.7), and legality is otherwise re-judged against the slot in the current

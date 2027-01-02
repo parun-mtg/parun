@@ -38,6 +38,7 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BlockProducer as BlockProducer
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CandidateId as CandidateId
@@ -185,7 +186,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.DamageDealt (DamageEvent.MkDamageEvent (ObjectId.MkObjectId 1) (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) 2 0 True False False 3 (Just (PlayerId.MkPlayerId 2)) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False))
+      (GameEvent.DamageDealt (DamageEvent.MkDamageEvent (ObjectId.MkObjectId 1) (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) 2 0 True False False 3 (Just (PlayerId.MkPlayerId 2)) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False))
       ( "{\"type\":\"DamageDealt\",\"value\":{\"source\":1,\"target\":{\"type\":\"ToPlayer\",\"value\":1},\"amount\":2,"
           <> "\"dealtByDeathtouch\":true,\"dealtByToxic\":3,\"dealtByLifelink\":2,\"kind\":\"Combat\"}}"
       )
@@ -396,16 +397,16 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.SpellCountered (Countering.MkCountering (ObjectId.MkObjectId 4) (ObjectId.MkObjectId 5) (PlayerId.MkPlayerId 1) Nothing))
-      " {\"type\":\"SpellCountered\",\"value\":{\"countered\":4,\"source\":5,\"controller\":1}} "
+      (GameEvent.SpellCountered (Countering.MkCountering (ObjectId.MkObjectId 4) (ObjectId.MkObjectId 5) (PlayerId.MkPlayerId 1) Nothing (PlayerId.MkPlayerId 3)))
+      " {\"type\":\"SpellCountered\",\"value\":{\"countered\":4,\"source\":5,\"controller\":1,\"holder\":3}} "
   -- CR 701.6a's other subject over the same payload, so the tag is the whole of
   -- the difference on the wire.
   Spec.it s "AbilityCountered" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.AbilityCountered (Countering.MkCountering (ObjectId.MkObjectId 4) (ObjectId.MkObjectId 5) (PlayerId.MkPlayerId 1) Nothing))
-      " {\"type\":\"AbilityCountered\",\"value\":{\"countered\":4,\"source\":5,\"controller\":1}} "
+      (GameEvent.AbilityCountered (Countering.MkCountering (ObjectId.MkObjectId 4) (ObjectId.MkObjectId 5) (PlayerId.MkPlayerId 1) Nothing (PlayerId.MkPlayerId 3)))
+      " {\"type\":\"AbilityCountered\",\"value\":{\"countered\":4,\"source\":5,\"controller\":1,\"holder\":3}} "
   Spec.it s "AbilityActivated" $
     CommonSpec.assertCodec
       s
@@ -870,11 +871,11 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.BecameUntapped (ObjectId.MkObjectId 8))
-      " {\"type\":\"BecameUntapped\",\"value\":8} "
+      (GameEvent.BecameUntapped (BecameUntapped.MkBecameUntapped (ObjectId.MkObjectId 8) (PlayerId.MkPlayerId 1)))
+      " {\"type\":\"BecameUntapped\",\"value\":{\"permanent\":8,\"untapper\":1}} "
     Spec.assertBool
       s
-      (Codec.encode GameEvent.codec (GameEvent.BecameUntapped (ObjectId.MkObjectId 8)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn (ObjectId.MkObjectId 8) Nothing Nothing [] Nothing)))
+      (Codec.encode GameEvent.codec (GameEvent.BecameUntapped (BecameUntapped.MkBecameUntapped (ObjectId.MkObjectId 8) (PlayerId.MkPlayerId 1))) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn (ObjectId.MkObjectId 8) Nothing Nothing [] Nothing)))
       "an untap and a phase-in of the same object encode differently"
   -- CR 106.12a. BecameTapped's permanent plus the mana that activation produced,
   -- which is what that rule's "of a specified type" narrowing reads -- and the

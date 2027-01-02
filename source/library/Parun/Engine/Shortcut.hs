@@ -138,6 +138,7 @@ checkable prompt answer = case prompt of
   Prompt.ArrangeGraveyardCards {} -> answer == GraveyardArrangement.AnyOrder
   Prompt.AllocateDamage {} -> False
   Prompt.AdjustDieRoll {} -> False
+  Prompt.SwapDieRoll {} -> False
   Prompt.ChooseClash {} -> False
   Prompt.ChooseReadAheadChapter {} -> False
   _ -> True
@@ -384,6 +385,7 @@ hides acted = case acted of
   PlayerAction.Proliferate -> False
   PlayerAction.ClaimPrize -> False
   PlayerAction.LoseUnspentMana -> False
+  PlayerAction.Donate -> False
   PlayerAction.TemptedByRing -> False
   PlayerAction.Blight -> False
   PlayerAction.Forage -> False

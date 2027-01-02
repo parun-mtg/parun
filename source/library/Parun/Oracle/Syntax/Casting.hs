@@ -388,7 +388,8 @@ opened zone f =
       CastFromZone.amount = Nothing,
       CastFromZone.creatureTypes = Set.empty,
       CastFromZone.outsideTheGame = False,
-      CastFromZone.asThoughYours = False
+      CastFromZone.asThoughYours = False,
+      CastFromZone.spendOnly = Nothing
     }
 
 -- | "Conjure a card of your choice from ~'s spellbook into your hand. You may cast

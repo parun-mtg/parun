@@ -107,6 +107,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Zone as Zone
 
 -- | A modal payload's text: its one mode, or the modes as a bulleted list after
@@ -983,7 +984,7 @@ objectsOf e = case e of
   Effect.MoveToZone m -> [MoveToZone.ref m]
   Effect.PutCounters p -> fmap PutCountersPart.ref (Foldable.toList (PutCounters.parts p))
   Effect.Tap t -> [Tap.ref t]
-  Effect.Untap r -> [r]
+  Effect.Untap t -> [Untap.ref t]
   Effect.GainControl g -> [GainControl.ref g]
   Effect.Sacrifice s -> [SacrificeEffect.ref s]
   Effect.DealDamage d -> maybe (fmap ObjectRef.InSlot (Maybe.maybeToList (DealDamage.dealer d))) pure (DealDamage.dealers d) <> fmap DamagePart.ref (Foldable.toList (DealDamage.parts d))
@@ -1536,7 +1537,7 @@ effect context e = case e of
   Effect.PutCountersFrom {} -> []
   Effect.PutCounterOfEachKind {} -> []
   Effect.Tap t -> Object.tapped context t
-  Effect.Untap r -> Object.untapped context r
+  Effect.Untap t -> Monad.guard (Maybe.isNothing (Untap.untapper t)) *> Object.untapped context (Untap.ref t)
   Effect.Detain {} -> []
   Effect.Goad {} -> []
   Effect.TriggerAbilityOf {} -> []

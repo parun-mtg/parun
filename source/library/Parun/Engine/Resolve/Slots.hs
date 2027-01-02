@@ -286,6 +286,7 @@ import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayToEnter as PayToEnter
@@ -367,6 +368,7 @@ import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -393,6 +395,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.UntilPaid as UntilPaid
@@ -403,6 +406,7 @@ import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.VotePlayers as VotePlayers
 import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -891,7 +895,7 @@ effectPlayerRefs effect = case effect of
   Effect.BindObjects {} -> []
   Effect.BindLeaders {} -> []
   Effect.Tap tap -> Maybe.maybeToList (Tap.tapper tap)
-  Effect.Untap {} -> []
+  Effect.Untap untap -> Maybe.maybeToList (Untap.untapper untap)
   Effect.Unattach {} -> []
   Effect.Host {} -> []
   Effect.Detain {} -> []
@@ -1022,7 +1026,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetOwner (SetOwner.MkSetOwner player _) -> [player]
   Effect.ExchangeOwnership {} -> []
   Effect.Shuffle ref -> [ref]
-  Effect.OfferCast (OfferCast.MkOfferCast _ _ caster _ _ _ _ _ _ _) -> [caster]
+  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
   Effect.GrantPlayFromExile x -> durationPlayerRefs (GrantPlayFromExile.duration x) <> [GrantPlayFromExile.player x]
@@ -1137,7 +1141,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- excess damage (CR 120.4a, 120.10). Its dealer stays one object, so
   -- Parun.AbilitySlotLintSpec's "every slot that may take more than one target
   -- is read where a set fits" refuses a plural dealer slot there.
-  Effect.DealDamage (DealDamage.MkDealDamage parts dealer sweep excess _ _ excessTally _) ->
+  Effect.DealDamage (DealDamage.MkDealDamage parts dealer sweep excess _ _ excessTally _ _) ->
     let amounts = joinSlots (fmap (quantitySlots . DamagePart.quantity) (Foldable.toList parts))
      in case dealer of
           Just slot | Maybe.isJust sweep -> Map.delete slot amounts
@@ -1156,6 +1160,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     let grants = case modification of
           Modification.GainCardAbilities lend | Projection.freezesLend (CardAbilities.from lend) -> filterSlotsOf (CardAbilities.cards lend)
           Modification.GainKeyword k -> foldMap filterSlotsOf (Keyword.slotBakedQuality k)
+          Modification.GainAbilitiesOfSource (SourceAbilities.SharedBy slot) -> oneSlot slot
           _ -> Map.empty
      in joinTwo (joinTwo (maybe id Map.delete each (joinSlots (fmap quantitySlots (Projection.quantitiesOf modification)))) (durationSlots duration)) grants
   Effect.ChangeText (ChangeText.MkChangeText _ _ slot duration) -> joinTwo (oneSlot slot) (durationSlots duration)
@@ -1541,8 +1546,8 @@ durationSlots duration = case duration of
   Duration.DuringThatCombatPhase _ -> Map.empty
   Duration.ForAsLongAs condition _ -> conditionSlots condition
   -- A Cost reads no slot: CR 116.2c's price is paid outside any resolution, so
-  -- there is no binding environment for it to name.
-  Duration.UntilPaid _ -> Map.empty
+  -- there is no binding environment for it to name. The event beside it may.
+  Duration.UntilPaid untilPaid -> foldMap (\event -> durationSlots (Duration.UntilEvent event WhileLimit.Unlimited)) (UntilPaid.orEvent untilPaid)
   Duration.UntilEndOfCombat -> Map.empty
   Duration.UntilEndOfCombatOnYourNextTurn -> Map.empty
   -- Expiry.WhenUsed reads the effect's own Filter, walked wherever that
@@ -2046,7 +2051,7 @@ triggerConditionSlots =
 -- Parun.Engine.Children: a classification.
 ownSlotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ownSlotsAreExhaustive effect = case effect of
-  Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> Foldable.all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
+  Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _ _) -> Foldable.all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
   Effect.Fight {} -> True
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification _ _) ->
     durationSlotsAreExhaustive duration
@@ -2363,7 +2368,7 @@ hasRead wanted =
       filterHasRead f = isX && Map.member Binding.variableX (filterSlotsOf f)
       classHasRead restricted = isX && Map.member Binding.variableX (matchingSlots restricted)
       effectOwnHasRead effect = case effect of
-        Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted . DamagePart.quantity) parts
+        Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted . DamagePart.quantity) parts
         Effect.Fight {} -> False
         Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> Foldable.any (Quantity.hasRead wanted) (Projection.quantitiesOf modification)
         Effect.ChangeText {} -> False
@@ -2640,7 +2645,7 @@ boundSlots effect = case effect of
   Effect.ChooseGroup choice -> Set.singleton (ChooseGroup.slot choice)
   -- CR 706.4: the result the roller used, the other result of the same
   -- instruction, and the players at one end of the results.
-  Effect.RollDie rollDie -> Set.singleton (RollDie.slot rollDie) <> foldMap Set.singleton (RollDie.other rollDie) <> foldMap (Set.singleton . RollExtreme.slot) (RollDie.extreme rollDie)
+  Effect.RollDie rollDie -> Set.singleton (RollDie.slot rollDie) <> foldMap Set.singleton (RollDie.other rollDie) <> foldMap Set.singleton (RollDie.natural rollDie) <> foldMap (Set.singleton . RollExtreme.slot) (RollDie.extreme rollDie)
   -- CR 705.2: the flips won (or heads), and those lost; where the coins belong
   -- to objects or players, those on either side.
   Effect.FlipCoin flipCoin -> Set.singleton (FlipCoin.slot flipCoin) <> foldMap Set.singleton (FlipCoin.misses flipCoin)
@@ -2676,7 +2681,7 @@ boundSlots effect = case effect of
   Effect.Connive {} -> Set.empty
   -- The damage actually dealt over every recipient (CR 120.4b), the objects it
   -- reached, and the excess (CR 120.10).
-  Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally _) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
+  Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally _ _) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
   -- CR 120.10's excess.
   Effect.Fight (Fight.MkFight _ _ _ mExcessTally _) -> foldMap Set.singleton mExcessTally
   Effect.ModifyTarget {} -> Set.empty
@@ -3734,6 +3739,7 @@ conjureHost conjure = case Conjure.destination conjure of
   ConjureDestination.Library _ -> Nothing
   ConjureDestination.Graveyard -> Nothing
   ConjureDestination.Exile _ -> Nothing
+  ConjureDestination.Command -> Nothing
   ConjureDestination.Battlefield entry -> ConjureEntry.attachedTo entry
 
 originalQuantities :: CopyOriginal.CopyOriginal card -> [Quantity.Type.Quantity]

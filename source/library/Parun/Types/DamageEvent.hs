@@ -77,6 +77,14 @@ data DamageEvent = MkDamageEvent
     -- | CR 510 vs CR 608: combat damage or not, set at deal time.
     kind :: DamageKind.DamageKind,
     -- | CR 615.12: this event's damage can't be prevented, by the effect dealing it.
-    unpreventable :: Bool
+    unpreventable :: Bool,
+    -- | Squirrellink's, on the source WHEN THIS DAMAGE WAS DEALT; it pays `dealtByController`.
+    dealtBySquirrellink :: Bool,
+    -- | Proliferatelink's, likewise.
+    dealtByProliferatelink :: Bool,
+    -- | Onionfect's, likewise.
+    dealtByOnionfect :: Bool,
+    -- | The effect dealing it says "psychic damage" (The Countering Runner).
+    psychic :: Bool
   }
   deriving (Eq, Ord, Show)

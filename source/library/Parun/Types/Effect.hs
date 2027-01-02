@@ -150,6 +150,7 @@ import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Undesignate as Undesignate
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.WaiveRule as WaiveRule
 
@@ -345,7 +346,7 @@ data Effect card ability
   | -- | CR 701.26a: tap the permanents the ObjectRef names.
     Tap Tap.Tap
   | -- | CR 701.26b: untap the permanents the ObjectRef names.
-    Untap ObjectRef.ObjectRef
+    Untap Untap.Untap
   | -- | CR 701.35a: detain the permanents the ObjectRef names.
     Detain ObjectRef.ObjectRef
   | -- | CR 701.15a: goad the permanents named, until this resolution's controller's next turn.

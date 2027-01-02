@@ -18,10 +18,10 @@ data BecomesTapState = MkBecomesTapState
     batching :: Batching.Batching,
     -- | CR 601.2h: the keyword whose cost the tap paid; Nothing for any tap. Read only with Tapped.
     paying :: Maybe KeywordFamily.KeywordFamily,
-    -- | CR 701.26a: how the tapper stands to the bearer's controller; Nothing for anyone.
+    -- | CR 701.26: how who tapped or untapped it stands to the bearer's controller; Nothing for anyone.
     --
-    -- Unprinted: a tapper beside TapState.Untapped or `paying`.
-    -- Parun.Codec.BecomesTapState refuses either.
+    -- Unprinted: a tapper beside `paying`. Parun.Codec.BecomesTapState refuses
+    -- it.
     tapper :: Maybe PlayerRelation.PlayerRelation,
     -- | CR 508.1f: why it was tapped; Nothing for any cause.
     --

@@ -170,6 +170,7 @@ zoneOfComponent component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.PayPlayerCounters _ _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing
@@ -189,7 +190,7 @@ zoneOfComponent component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing

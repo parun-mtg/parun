@@ -86,6 +86,7 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -399,7 +400,7 @@ ransomed =
       make ((who, f), cost) =
         let picks = (Picking.pick (HowMany.UpTo Nothing) (Noun.conjunction (Noun.conjuncts f <> [held who]))) {ChosenPermanents.chooser = PlayerRef.InSlot who}
             count = Quantity.BoundCount slot
-            c = paying (PayBranch.IfPaid Nothing) (PlayerRef.InSlot who, cost :| []) [Effect.Untap (ObjectRef.InSlot slot)]
+            c = paying (PayBranch.IfPaid Nothing) (PlayerRef.InSlot who, cost :| []) [Effect.Untap (Untap.plain (ObjectRef.InSlot slot))]
          in [ Sentence.clause Optionality.Mandatory Nothing [Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = picks, ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}],
               c {Clause.condition = Just (Comparing.least 1 count), Clause.payGate = fmap (\p -> p {PayGate.obligation = PayObligation.Mandatory, PayGate.perEach = Just count}) (Clause.payGate c)}
             ]

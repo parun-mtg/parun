@@ -2,6 +2,8 @@
 
 module Parun.Codec.Keyword where
 
+import qualified Control.Monad as Monad
+import qualified Data.Maybe as Maybe
 import qualified Parun.Codec.Backup as Backup
 import qualified Parun.Codec.BeamMeUp as BeamMeUp
 import qualified Parun.Codec.CardName as CardName
@@ -32,11 +34,13 @@ import qualified Parun.Codec.Reinforce as Reinforce
 import qualified Parun.Codec.Specialize as Specialize
 import qualified Parun.Codec.Splice as Splice
 import qualified Parun.Codec.Suspend as Suspend
+import qualified Parun.Codec.TapState as TapState
 import qualified Parun.Codec.Ward as Ward
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.TapState as TapState
 
 -- | Ties the codec knot that Parun.Codec.Filter's keyword parameter opens:
 -- 'codec' is defined partly as @Filter.codec codec@ and @Cost.codec codec@, a
@@ -64,8 +68,10 @@ codec =
       Arm.payload "Landwalk" (Filter.codec codec) Keyword.Landwalk (\x -> case x of Keyword.Landwalk y -> Just y; _ -> Nothing),
       Arm.nullary "Lifelink" Keyword.Lifelink,
       Arm.nullary "Tantrum" Keyword.Tantrum,
+      Arm.nullary "Deworded" Keyword.Deworded,
       Arm.nullary "Nimble" Keyword.Nimble,
       Arm.nullary "Thoughtweft" Keyword.Thoughtweft,
+      Arm.nullary "CommanderEnchantment" Keyword.CommanderEnchantment,
       Arm.nullary "LivingMetal" Keyword.LivingMetal,
       Arm.payload "MoreThanMeetsTheEye" (Cost.codec codec) Keyword.MoreThanMeetsTheEye (\x -> case x of Keyword.MoreThanMeetsTheEye y -> Just y; _ -> Nothing),
       Arm.payload "Protection" (Protection.codec codec) Keyword.Protection (\x -> case x of Keyword.Protection y -> Just y; _ -> Nothing),
@@ -171,6 +177,9 @@ codec =
       Arm.payload "Reinforce" (Reinforce.codec codec) Keyword.Reinforce (\x -> case x of Keyword.Reinforce y -> Just y; _ -> Nothing),
       Arm.nullary "Persist" Keyword.Persist,
       Arm.nullary "Infect" Keyword.Infect,
+      Arm.nullary "Squirrellink" Keyword.Squirrellink,
+      Arm.nullary "Proliferatelink" Keyword.Proliferatelink,
+      Arm.nullary "Onionfect" Keyword.Onionfect,
       Arm.nullary "Wither" Keyword.Wither,
       Arm.payload "Devour" (Devour.codec codec) Keyword.Devour (\x -> case x of Keyword.Devour y -> Just y; _ -> Nothing),
       Arm.nullary "Exalted" Keyword.Exalted,
@@ -239,6 +248,7 @@ codec =
       Arm.nullary "Assist" Keyword.Assist,
       Arm.nullary "Storied" Keyword.Storied,
       Arm.nullary "Exhaust" Keyword.Exhaust,
+      Arm.nullary "Spark" Keyword.Spark,
       Arm.nullary "Boast" Keyword.Boast,
       Arm.nullary "Forecast" Keyword.Forecast,
       Arm.nullary "PowerUp" Keyword.PowerUp,
@@ -250,6 +260,8 @@ codec =
       Arm.payload "Craft" (Craft.codec codec) Keyword.Craft (\x -> case x of Keyword.Craft y -> Just y; _ -> Nothing),
       Arm.payload "Specialize" (Specialize.codec codec) Keyword.Specialize (\x -> case x of Keyword.Specialize y -> Just y; _ -> Nothing),
       Arm.payload "Augment" (Cost.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
+      Arm.payload "Motivate" (Cost.codec codec) Keyword.Motivate (\x -> case x of Keyword.Motivate y -> Just y; _ -> Nothing),
+      Arm.payload "Ransom" (Cost.codec codec) Keyword.Ransom (\x -> case x of Keyword.Ransom y -> Just y; _ -> Nothing),
       Arm.nullary "Spree" Keyword.Spree,
       Arm.nullary "JobSelect" Keyword.JobSelect,
       Arm.nullary "Tiered" Keyword.Tiered,
@@ -262,7 +274,8 @@ codec =
       Arm.nullary "Epic" Keyword.Epic,
       Arm.nullary "Paradigm" Keyword.Paradigm,
       Arm.nullary "Cipher" Keyword.Cipher,
-      Arm.nullary "Convoke" Keyword.Convoke,
+      -- Ordinary convoke writes no value.
+      Arm.optionalPayload "Convoke" TapState.codec (Keyword.Convoke . Maybe.fromMaybe TapState.Tapped) (\x -> case x of Keyword.Convoke y -> Just (y <$ Monad.guard (y /= TapState.Tapped)); _ -> Nothing),
       Arm.nullary "Delve" Keyword.Delve,
       Arm.nullary "Undaunted" Keyword.Undaunted,
       Arm.nullary "Improvise" Keyword.Improvise,
@@ -300,8 +313,10 @@ tagOf x = case x of
   Keyword.Landwalk {} -> "Landwalk"
   Keyword.Lifelink {} -> "Lifelink"
   Keyword.Tantrum {} -> "Tantrum"
+  Keyword.Deworded {} -> "Deworded"
   Keyword.Nimble {} -> "Nimble"
   Keyword.Thoughtweft {} -> "Thoughtweft"
+  Keyword.CommanderEnchantment {} -> "CommanderEnchantment"
   Keyword.LivingMetal {} -> "LivingMetal"
   Keyword.MoreThanMeetsTheEye {} -> "MoreThanMeetsTheEye"
   Keyword.Protection {} -> "Protection"
@@ -390,6 +405,9 @@ tagOf x = case x of
   Keyword.Reinforce {} -> "Reinforce"
   Keyword.Persist {} -> "Persist"
   Keyword.Infect {} -> "Infect"
+  Keyword.Squirrellink {} -> "Squirrellink"
+  Keyword.Proliferatelink {} -> "Proliferatelink"
+  Keyword.Onionfect {} -> "Onionfect"
   Keyword.Wither {} -> "Wither"
   Keyword.Devour {} -> "Devour"
   Keyword.Exalted {} -> "Exalted"
@@ -458,6 +476,7 @@ tagOf x = case x of
   Keyword.Assist {} -> "Assist"
   Keyword.Storied {} -> "Storied"
   Keyword.Exhaust {} -> "Exhaust"
+  Keyword.Spark {} -> "Spark"
   Keyword.Boast {} -> "Boast"
   Keyword.Forecast {} -> "Forecast"
   Keyword.PowerUp {} -> "PowerUp"
@@ -469,6 +488,8 @@ tagOf x = case x of
   Keyword.Craft {} -> "Craft"
   Keyword.Specialize {} -> "Specialize"
   Keyword.Augment {} -> "Augment"
+  Keyword.Motivate {} -> "Motivate"
+  Keyword.Ransom {} -> "Ransom"
   Keyword.Spree {} -> "Spree"
   Keyword.JobSelect {} -> "JobSelect"
   Keyword.Tiered {} -> "Tiered"
