@@ -588,6 +588,7 @@ historyReads =
       Mentions.status = Set.empty,
       Mentions.ownStatus = Set.empty,
       Mentions.counter = const Set.empty,
+      Mentions.dice = mempty,
       Mentions.melded = id
     }
 

@@ -335,6 +335,7 @@ import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -863,6 +864,10 @@ effectPlayerRefs effect = case effect of
   Effect.AddCompanions {} -> []
   Effect.GiveFromOutsideTheGame {} -> []
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
+  Effect.RemoveFromGame x -> case x of
+    RemoveFromGame.Objects _ -> []
+    RemoveFromGame.ChosenName -> []
+    RemoveFromGame.FromSideboard ref _ -> [ref]
   Effect.DrawGame -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
@@ -1302,6 +1307,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.AddCompanions {} -> Map.empty
   Effect.GiveFromOutsideTheGame {} -> Map.empty
   Effect.RemoveCommanderDamage {} -> Map.empty
+  Effect.RemoveFromGame {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
@@ -2172,6 +2178,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.AddCompanions {} -> True
   Effect.GiveFromOutsideTheGame {} -> True
   Effect.RemoveCommanderDamage {} -> True
+  Effect.RemoveFromGame {} -> True
   Effect.DrawGame {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
@@ -2491,6 +2498,7 @@ hasRead wanted =
         Effect.AddCompanions {} -> False
         Effect.GiveFromOutsideTheGame {} -> False
         Effect.RemoveCommanderDamage {} -> False
+        Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
@@ -2811,6 +2819,7 @@ boundSlots effect = case effect of
   Effect.AddCompanions {} -> Set.empty
   Effect.GiveFromOutsideTheGame given -> Set.fromList [GiveFromOutsideTheGame.player given, GiveFromOutsideTheGame.slot given]
   Effect.RemoveCommanderDamage {} -> Set.empty
+  Effect.RemoveFromGame {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
@@ -4217,6 +4226,7 @@ foreseen effect = case effect of
   Effect.AddCompanions {} -> Nothing
   Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
+  Effect.RemoveFromGame {} -> Nothing
   Effect.ResetModes -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made

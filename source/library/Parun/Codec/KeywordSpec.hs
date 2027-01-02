@@ -12,6 +12,7 @@ import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
@@ -625,8 +626,8 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Augment (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []))
-      " {\"type\":\"Augment\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}} "
+      (Keyword.Augment (Augment.MkAugment (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) []) False))
+      " {\"type\":\"Augment\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}}} "
   Spec.it s "Motivate carries its cost" $
     CommonSpec.assertCodec
       s

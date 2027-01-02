@@ -1647,6 +1647,7 @@ effect context e = case e of
   Effect.AddCompanions {} -> []
   Effect.GiveFromOutsideTheGame {} -> []
   Effect.RemoveCommanderDamage {} -> []
+  Effect.RemoveFromGame {} -> []
   Effect.DrawGame {} -> []
   Effect.RedistributeLifeTotals {} -> []
   Effect.IncreaseSpeed {} -> []

@@ -37,6 +37,7 @@ import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Turn as Turn
@@ -1118,6 +1119,9 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         afterLeaving pid = pools (Setup.funnelBack (S.departs Departure.Type.Lost pid given) parent)
     Spec.assertEqWith s "alice, who gave it, departs" (afterLeaving S.alice) [1, 3, 2]
     Spec.assertEqWith s "bob, who was given it, departs" (afterLeaving S.bob) [1, 3, 2]
+    -- All three taken out of the match, alice's gift among them.
+    let removed = Foldable.foldl' (\gs _ -> Removal.takeFromSideboard S.bob printingId gs) given [1 :: Int, 2, 3]
+    Spec.assertEqWith s "bob departs with all three removed from the match" (pools (Setup.funnelBack (S.departs Departure.Type.Lost S.bob removed) parent)) [1, 0, 2]
 
   -- The road the pool arm above does NOT restore, pinned so that nobody reads its
   -- silence as an oversight: bob wished a MAIN-GAME card of his own into the

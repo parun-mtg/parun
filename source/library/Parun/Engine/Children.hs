@@ -77,6 +77,7 @@ import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.BearersTrigger as BearersTrigger
@@ -543,6 +544,7 @@ import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -1464,6 +1466,10 @@ effectChildren c effect = case effect of
   Effect.AddCompanions _ -> pure effect
   Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame filter_ recipient given) -> fmap Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame <$> onFilter c filter_ <*> onSlot c recipient <*> onSlot c given)
   Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) -> fmap Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage <$> onObjectRef c commanders <*> onPlayer c from)
+  Effect.RemoveFromGame removal -> fmap Effect.RemoveFromGame $ case removal of
+    RemoveFromGame.Objects ref -> fmap RemoveFromGame.Objects (onObjectRef c ref)
+    RemoveFromGame.ChosenName -> pure removal
+    RemoveFromGame.FromSideboard owner count -> fmap (\rewritten -> RemoveFromGame.FromSideboard rewritten count) (onPlayer c owner)
   Effect.DrawGame -> pure effect
   Effect.ReverseTurnOrder -> pure effect
   Effect.RedistributeLifeTotals -> pure effect
@@ -1645,7 +1651,7 @@ effectChildren c effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked every locked named) -> fmap (Effect.SetHalfLocked . SetHalfLocked.MkSetHalfLocked every locked) (onObjectRef c named)
   Effect.CounterAndMark (PermanentActed.MkPermanentActed action permanent () () () ()) -> fmap (\p -> Effect.CounterAndMark (PermanentActed.MkPermanentActed action p () () () ())) (onSlot c permanent)
   Effect.Specialize (SpecializeInto.MkSpecializeInto ref form) -> fmap (\rewritten -> Effect.Specialize (SpecializeInto.MkSpecializeInto rewritten form)) (onObjectRef c ref)
-  Effect.Combine (Combine.MkCombine card host) -> fmap Effect.Combine (Combine.MkCombine <$> onObjectRef c card <*> onObjectRef c host)
+  Effect.Combine (Combine.MkCombine card host origin) -> fmap Effect.Combine (Combine.MkCombine <$> onObjectRef c card <*> onObjectRef c host <*> pure origin)
   Effect.Mentor named -> fmap Effect.Mentor (onSlot c named)
   Effect.Firebend addition -> fmap Effect.Firebend (onManaAddition c addition)
   Effect.Exploit -> pure effect
@@ -2552,7 +2558,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Bargain -> pure keyword_
   Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials count orMore whichObjects oneEach sharing)) -> fmap Keyword.Craft (Craft.MkCraft <$> keywordCost c cost <*> (ExileMaterials.MkExileMaterials count orMore <$> keywordFilter c whichObjects <*> traverse (keywordFilter c) oneEach <*> pure sharing))
   Keyword.Specialize (Specialize.MkSpecialize cost forms condition fromGraveyard) -> fmap (\cost' -> Keyword.Specialize (Specialize.MkSpecialize cost' forms condition fromGraveyard)) (keywordCost c cost)
-  Keyword.Augment cost -> fmap Keyword.Augment (keywordCost c cost)
+  Keyword.Augment (Augment.MkAugment cost instantSpeed) -> fmap (\rewritten -> Keyword.Augment (Augment.MkAugment rewritten instantSpeed)) (keywordCost c cost)
   Keyword.Motivate cost -> fmap Keyword.Motivate (keywordCost c cost)
   Keyword.Ransom cost -> fmap Keyword.Ransom (keywordCost c cost)
   Keyword.Disguise cost -> fmap Keyword.Disguise (keywordCost c cost)
@@ -2915,6 +2921,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.TargetsAtRandom -> pure effect
+  PlayerEffect.HasSubtype subtype -> fmap PlayerEffect.HasSubtype (playerCreatureSubtype c subtype)
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost

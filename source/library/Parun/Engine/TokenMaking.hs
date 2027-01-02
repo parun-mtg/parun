@@ -257,6 +257,7 @@ createsToken effect = case effect of
   Effect.GiveFromOutsideTheGame {} -> False
   Effect.AddCompanions {} -> False
   Effect.RemoveCommanderDamage {} -> False
+  Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False
   Effect.RedistributeLifeTotals {} -> False
   Effect.IncreaseSpeed {} -> False

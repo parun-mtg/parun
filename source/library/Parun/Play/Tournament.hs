@@ -319,16 +319,16 @@ awaits round' game event = case current event of
   Nothing -> False
 
 -- | The event once this game of the player's, in this round, came out so,
--- `picked` the seat drawn to choose who played first, if one was, and played
--- with these lists; as it was where it does not wait on that game
--- ('awaits'). As the match ends the bots' matches of the round are drawn, and
--- the next round is paired.
-report :: Natural.Type.Natural -> Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Series.Outcome -> [Text.Text] -> Tournament -> Tournament
-report round' game picked outcome played event
+-- `picked` the seat drawn to choose who played first, if one was, the match
+-- going on from `started` (Series.started) and `played`, the lists last played;
+-- as it was where it does not wait on that game ('awaits'). As the match ends
+-- the bots' matches of the round are drawn, and the next round is paired.
+report :: Natural.Type.Natural -> Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Series.Outcome -> [Text.Text] -> [Text.Text] -> Tournament -> Tournament
+report round' game picked outcome started played event
   | not (awaits round' game event) = event
   | otherwise = case List.unsnoc (rounds event) of
       Just (before, yours : others) ->
-        let after = Series.after picked outcome (series yours)
+        let after = (Series.after picked outcome (series yours)) {Series.started = started}
             counted = yours {series = after, lists = played}
          in if Series.undecided after
               then event {rounds = before <> [counted : others]}

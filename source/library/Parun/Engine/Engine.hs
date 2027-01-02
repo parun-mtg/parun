@@ -81,6 +81,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Rad as Rad
 import qualified Parun.Engine.Referent as Referent
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -3232,6 +3233,7 @@ playSubgame = do
   State.modify' (Setup.applyCrossings finalSub)
   State.modify' (Setup.funnelBack finalSub)
   State.modify' (Setup.followHome counted)
+  State.modify' (Removal.afterSubgame counted)
   -- CR 730.5, for each player who was IN the subgame.
   seated <- State.gets Game.stillPlayingInOrder
   Foldable.for_ seated Event.shuffleLibrary

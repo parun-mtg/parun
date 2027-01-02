@@ -8,8 +8,10 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Play.Removed as Removed
 import qualified Parun.Play.Series as Series
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Web.Intermission as Intermission
@@ -30,6 +32,15 @@ spec s = Spec.describe s "Parun.Web.Intermission" $ do
 
   Spec.it s "asks a guest for the list they started the match with and last played" $
     Spec.assertEq s (Intermission.request guest fresh) [Link.MkSideboards match (Just (list "b", list "b2"))]
+
+  Spec.it s "CR 100.6a holds the next game to the lists less what was removed from the match, and a rematch to those it began with" $ do
+    let shocks n = Text.pack (show (n :: Int) <> " Shock\n")
+        playing = dealt {Link.seats = (list "Mine", shocks 3) :| [(list "Theirs", shocks 2)], Link.series = Just (Series.new [shocks 3, shocks 2])}
+        took = Removed.MkRemoved Set.empty (Map.singleton guest [Removed.MkTaken (Set.singleton (CardName.MkCardName (Text.pack "Shock"))) Nothing 1])
+        less = Intermission.without Set.singleton took playing
+    Spec.assertEqWith s "the guest's" (Intermission.listsOf guest less) (Just (shocks 1, shocks 1))
+    Spec.assertEqWith s "the host's" (Intermission.listsOf host less) (Just (shocks 3, shocks 3))
+    Spec.assertEqWith s "a rematch" (fmap snd (Link.seats (Link.afresh less))) (shocks 3 :| [shocks 2])
 
   Spec.it s "never starts on a list refused, and tells the guest why" $ do
     let refused = Intermission.done host (list "a3") fresh

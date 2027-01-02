@@ -793,6 +793,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.AddCompanions names -> Objects.addCompanions resolution names
   Effect.GiveFromOutsideTheGame given -> Objects.giveFromOutsideTheGame resolution given
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
+  Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
   Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload

@@ -101,6 +101,8 @@ import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
+import qualified Parun.Types.DieRollR as DieRollR
+import qualified Parun.Types.DieRollRewrite as DieRollRewrite
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Duration as Duration
@@ -128,6 +130,8 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructedAct as InstructedAct
+import qualified Parun.Types.InstructionR as InstructionR
+import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -146,6 +150,7 @@ import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.ObjectId as ObjectId
@@ -175,6 +180,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.RollModifier as RollModifier
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.Scope as Scope
@@ -250,6 +256,10 @@ data Asking r = MkAsking
     -- | A kind of counter the tree names, or an instruction or a keyword's entry
     -- it holds puts by its rules (CR 122.1).
     counter :: CounterKind.CounterKind Keyword.Keyword -> r,
+    -- | An instruction, a cost, a modifier or a replacement by which a player
+    -- rolls or rerolls a die (CR 706.1, 706.2b), the planar die and a roll to
+    -- visit included.
+    dice :: r,
     -- | What an inline card answers as a meld pair's combined back face (CR
     -- 713.1a), given what it answers as any inline card.
     melded :: r -> r
@@ -276,6 +286,7 @@ combinedBackFaces =
             status = mempty,
             ownStatus = mempty,
             counter = const mempty,
+            dice = mempty,
             melded = \(inline, backs) -> ([], inline <> backs)
           }
    in snd . foldMap (faceNames asking (\card -> ([card], []))) . Card.faces
@@ -300,6 +311,7 @@ readsPrevention =
             status = mempty,
             ownStatus = mempty,
             counter = const mempty,
+            dice = mempty,
             melded = id
           }
    in Monoid.getAny
@@ -333,6 +345,7 @@ readsSourceLinks =
       status = mempty,
       ownStatus = mempty,
       counter = const mempty,
+      dice = mempty,
       melded = id
     }
 
@@ -355,6 +368,7 @@ slotReads =
       status = mempty,
       ownStatus = mempty,
       counter = const mempty,
+      dice = mempty,
       melded = id
     }
 
@@ -377,6 +391,7 @@ countersNamed =
       status = Set.empty,
       ownStatus = Set.empty,
       counter = Set.singleton,
+      dice = mempty,
       melded = id
     }
 
@@ -390,6 +405,14 @@ readsExilePile = readsSourceLinks {sourceLinks = mempty, exilePile = Monoid.Any 
 -- source has ever exiled.
 readsExileTally :: Asking Monoid.Any
 readsExileTally = readsSourceLinks {sourceLinks = mempty, exileTally = Monoid.Any True}
+
+-- | CR 706.1: the question whose answer is whether a tree lets a player roll a
+-- die, or has one rolled, an ability it quotes included. Reading a result
+-- (CR 706.2) or moving one answers nothing. Parun.EffectLintSpec's "CR 706.1 a
+-- card lets a player roll a die exactly where its data rolls one" holds it to
+-- the pool.
+rollsDice :: Asking Monoid.Any
+rollsDice = readsSourceLinks {sourceLinks = mempty, dice = Monoid.Any True}
 
 -- | CR 609.7a: the question whose answer is whether an ability refers to what
 -- its source is attached to, by the attachment or by the slot it is bound
@@ -418,6 +441,7 @@ describesSpellTargets =
       status = mempty,
       ownStatus = mempty,
       counter = const [],
+      dice = mempty,
       melded = id
     }
 
@@ -454,6 +478,7 @@ readsDefendingPlayer =
             status = mempty,
             ownStatus = mempty,
             counter = const mempty,
+            dice = mempty,
             melded = id
           }
    in Monoid.getAny . Const.getConst . Children.modeChildren (modalVisitors asking (const mempty) (const mempty)) {Children.modalTargetSlot = const (Const.Const mempty)}
@@ -858,13 +883,15 @@ costComponentNames :: (Monoid r) => Asking r -> CostComponent.CostComponent Keyw
 costComponentNames asking component = paidManaNames asking component <> Const.getConst (Children.costComponentChildren (costVisitors asking) component)
 
 -- A component's own reference to what the source is attached to, "enchanted
--- creature's mana cost", or to the kind of counter it is paid in by its rules.
+-- creature's mana cost", or to the kind of counter it is paid in by its rules,
+-- or the die it rolls.
 paidManaNames :: (Monoid r) => Asking r -> CostComponent.CostComponent keyword -> r
 paidManaNames asking component = case component of
   CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> host asking
   CostComponent.AddLoyaltyToThis _ -> counter asking CounterKind.Loyalty
   CostComponent.RemoveLoyaltyFromThis _ -> counter asking CounterKind.Loyalty
   CostComponent.Blight _ -> counter asking CounterKind.MinusOneMinusOne
+  CostComponent.RollDie _ -> dice asking
   _ -> mempty
 
 costVisitors :: (Monoid r) => Asking r -> Children.CostChildren Keyword.Keyword (Const.Const r)
@@ -995,6 +1022,11 @@ effectNames asking onCard onAbility x =
         Effect.Explore _ -> counter asking CounterKind.PlusOnePlusOne
         Effect.Mentor _ -> counter asking CounterKind.PlusOnePlusOne
         Effect.TimeTravel -> counter asking CounterKind.Time
+        Effect.RollDie _ -> dice asking
+        Effect.RerollStoredResults _ -> dice asking
+        Effect.Rethrow -> dice asking
+        Effect.RollToVisit -> dice asking
+        Effect.RollPlanarDie -> dice asking
         _ -> mempty
    in own <> effectParts asking onCard onAbility x
 
@@ -1397,6 +1429,10 @@ playerEffectNames asking x =
   let own = case x of
         PlayerEffect.CastFrom grant | PermissionPool.InExiledPile _ <- CastFromZone.pool grant -> exilePile asking
         PlayerEffect.Shows grant | Shows.cards grant == ShownCards.ExiledWithSource -> exilePile asking
+        PlayerEffect.ModifyDieRoll modified -> case ModifiedRoll.modifier modified of
+          RollModifier.Reroll _ -> dice asking
+          RollModifier.Shift _ -> mempty
+          RollModifier.Swap _ -> mempty
         _ -> mempty
    in own <> playerEffectParts asking x
 
@@ -1610,7 +1646,18 @@ removalCountNames asking = Const.getConst . Children.removalCountChildren (count
 -- The history reads sit in the children (a draw-step exception, bloodthirst).
 replacementEffectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> (effect -> r) -> ReplacementEffect.ReplacementEffect card ability effect -> r
 replacementEffectNames asking onCard onAbility onEffect replacement =
-  entryCounters asking replacement <> Const.getConst (replacementParts asking onCard onAbility onEffect replacement)
+  entryCounters asking replacement <> addedRolls asking replacement <> Const.getConst (replacementParts asking onCard onAbility onEffect replacement)
+
+-- The dice a replacement has rolled beside the instruction's (CR 706.6), or in
+-- place of a coin. A coin flipped in place of a die is no roll.
+addedRolls :: (Monoid r) => Asking r -> ReplacementEffect.ReplacementEffect card ability effect -> r
+addedRolls asking replacement = case replacement of
+  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ rewrite) -> case rewrite of
+    DieRollRewrite.ExtraIgnoring _ -> dice asking
+    DieRollRewrite.EachTwice -> dice asking
+    DieRollRewrite.FlipCoinInstead -> mempty
+  ReplacementEffect.InstructionR replaced | InstructionR.rewrite replaced == InstructionRewrite.RollD20Instead -> dice asking
+  _ -> mempty
 
 -- The kinds of counter an entry puts on by its keyword's rules.
 entryCounters :: (Monoid r) => Asking r -> ReplacementEffect.ReplacementEffect card ability effect -> r
