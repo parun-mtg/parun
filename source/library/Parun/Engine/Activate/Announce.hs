@@ -36,6 +36,7 @@ import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Target as Target
+import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -515,6 +516,8 @@ activateAbilityOnce instead refused perform pid srcId ability = Event.announcing
                       -- The next activation draws anew.
                       State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.drawnTargets = Map.delete (drawKey srcId ability before) (Bookkeeping.drawnTargets (GameState.bookkeeping g))}})
                       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor bound activation)))
+                      -- CR 601.2f: what others' effects added to the cost.
+                      State.modify' (Event.recordTaxes pid (Natural.length (foldMap ManaPayment.units manaPayment)) (PlayerEffect.activationTaxes aimedAt facts pid srcId gs))
                       -- CR 106.6: the delayed abilities on the mana spent to
                       -- activate it trigger.
                       State.modify' (Cost.armSpentOnAbility pid (foldMap ManaPayment.units manaPayment) (Just abilId))

@@ -96,7 +96,7 @@ spec s registry =
       Spec.assertEqWith s "a lead in one world, a loss in the other" (standing rolling [0, 0] [-2, 5]) [0, 0]
       Spec.assertEqWith s "a land play's" (standing (Rollout.Acted (Action.Play Tree.unseenSlot Nothing)) [0, 0] [-2, 5]) [-2, 5]
       let choices :: NonEmpty.NonEmpty (Int, Action.Action)
-          choices = (0, Action.Pass) :| [(1, Action.PutCompanionIntoHand), (2, Action.RollPlanarDie)]
+          choices = (0, Action.Pass) :| [(1, Action.RepeatPass), (2, Action.RollPlanarDie)]
           scores :: Map.Map Int (Seq.Seq Integer)
           scores = Map.fromList [(0, Seq.fromList [0, 0]), (1, Seq.fromList [2, 9]), (2, Seq.fromList [3])]
       taken <- either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Contest.settling (convinced SearchMethod.Flat) Rollout.Acted scores choices) (S.seeded 1))
@@ -105,12 +105,12 @@ spec s registry =
     Spec.it s "the options leading after a budget's samples are played out further, the luckiest of them overtaken by the steadiest" $ do
       gs <- castingAtLife s registry [] [] [] 20
       let choices :: NonEmpty.NonEmpty Action.Action
-          choices = Action.Pass :| [Action.PutCompanionIntoHand, Action.RollPlanarDie]
-          -- A pass scores 0, the companion 9 then 0, the die 3.
+          choices = Action.Pass :| [Action.RepeatPass, Action.RollPlanarDie]
+          -- A pass scores 0, the repeated pass 9 then 0, the die 3.
           play _ tallies (index, _) = pure (Map.insertWith (flip (<>)) index (Seq.singleton (if index == 0 then 0 else if index == 2 then 3 else if Map.member index tallies then 0 else 9)) tallies)
           chosen finals = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Contest.contested PlayOptions.budget {SearchBudget.samples = 1, SearchBudget.finals = finals, SearchBudget.margin = 0} (pure False) (pure gs) play id Map.empty choices Rollout.Acted) (S.seeded 1))
       lucky <- chosen 0
-      Spec.assertEqWith s "after one sample" lucky Action.PutCompanionIntoHand
+      Spec.assertEqWith s "after one sample" lucky Action.RepeatPass
       steady <- chosen 4
       Spec.assertEqWith s "after four more" steady Action.RollPlanarDie
 

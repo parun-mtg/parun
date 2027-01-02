@@ -90,6 +90,9 @@ import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.Copies as Copies
+import qualified Parun.Types.CostAnswer as CostAnswer
+import qualified Parun.Types.CostAnswered as CostAnswered
+import qualified Parun.Types.CostAnsweredTrigger as CostAnsweredTrigger
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterHolder as CounterHolder
@@ -599,8 +602,10 @@ countersMoved gs you counterTrigger event =
           | wanted kind && ObjectSnapshot.zone snapshot == Zone.Battlefield && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Right oid, before, after)
         (CounterMotion.Put relation, GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced putter pid kind before after))
           | admitsPlayerKind (CounterTrigger.kind counterTrigger) kind && PlayerRelation.holds (Game.teams gs) relation you putter -> Just (Left pid, before, after)
-        (CounterMotion.Removed relation, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _ remover))
+        (CounterMotion.Removed relation, GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after _ remover _))
           | wanted kind && Foldable.all (\admitted -> maybe False (PlayerRelation.holds (Game.teams gs) admitted you) remover) relation -> Just (Right oid, before, after)
+        (CounterMotion.TakenOff relation, GameEvent.CountersRemoved change)
+          | wanted (CounterChange.kind change) && not (Set.null (Event.Binding.counterTakers gs you relation event)) -> Just (Right (CounterChange.object change), CounterChange.before change, CounterChange.after change)
         _ -> Nothing
 
 -- CR 110.1: whether counters removed came off a permanent. A placement is
@@ -1179,6 +1184,7 @@ anyTriggerReads event = case event of
   GameEvent.Instructed {} -> True
   GameEvent.CommittedCrime {} -> True
   GameEvent.Expended {} -> True
+  GameEvent.CostAnswered {} -> True
   GameEvent.DieResultSettled {} -> True
   GameEvent.RolledToVisit {} -> True
   GameEvent.PlanarDieRolled {} -> True
@@ -1748,6 +1754,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (CounterMotion.Put _, Just n, Right oid) -> Saga.chapterTriggers (Saga.readAheadRestricted (Projection.project oid atEvent) gs oid) before after n
                 (CounterMotion.Put _, Just n, Left _) -> before < n && n <= after
                 (CounterMotion.Removed _, Just n, _) -> after <= n && n < before
+                (CounterMotion.TakenOff _, Just n, _) -> after <= n && n < before
               -- An "if it's the first time ... this turn" (CR 603.4) asks about
               -- the triggering event, so it reads the same on resolution and is
               -- matched here (CR 603.2): an id names one object (CR 400.7), and
@@ -1770,7 +1777,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- CR 601.2i. The spell's controller is the event's caster (CR 601.2a).
         -- Read live off the stack: the cast is the last thing Cast.castSpell
         -- does, so nothing can have moved it before the scan.
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast subject scope fromZone ordinal comparison window copies while_ thisWay) ->
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast subject scope fromZone ordinal comparison window copies while_ thisWay additionalCost) ->
           let -- What a cast and a copy are both asked: whose turn, which phase,
               -- which spell -- the bearer, or one the Filter admits as its
               -- controller sees it -- and the state the cast happens in.
@@ -1795,7 +1802,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 ActingPermanent.Self -> Just 1
                 ActingPermanent.Matching f -> castOrdinal bearerContext f fromZone caster spell gs
            in case event of
-                GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ castFrom _ _ _ _ link _ permission _ _ _) -> case Game.lookupObject spell gs of
+                GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ castFrom _ _ _ _ link _ permission _ _ _ paidAdditional) -> case Game.lookupObject spell gs of
                   Nothing -> False
                   Just _ ->
                     -- OnlyCopies watches no cast, a cast copy (CR 707.12)
@@ -1804,6 +1811,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                       && admits link caster spell
                       -- CR 607.2h: cast under the bearer's own permission.
                       && (not thisWay || permission == Just bearer)
+                      -- CR 118.8: once for the cast, however many it paid.
+                      && (not additionalCost || paidAdditional)
                       -- CR 601.2a's zone, read off the event: CR 400.7 left the
                       -- stack incarnation with no memory of it.
                       && maybe True (\z -> castFrom == Just z) fromZone
@@ -1816,6 +1825,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 -- cast of the turn, so a zone or an ordinal never admits it.
                 GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy) ->
                   copies /= Copies.NoCopies
+                    && not additionalCost
                     && Maybe.isNothing fromZone
                     && Maybe.isNothing ordinal
                     && Maybe.isJust (Game.lookupObject copy gs)
@@ -2300,6 +2310,16 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
             Expended.before ev < n
               && Expended.after ev >= n
               && PlayerRelation.holds (Game.teams gs) relation you (Expended.player ev)
+          _ -> False
+        -- Both players read against CR 109.5's "you":
+        -- docs/decisions/what-a-tax-is-and-who-did-not-pay-the-1.md.
+        TriggerCondition.CostAnswered (CostAnsweredTrigger.MkCostAnsweredTrigger payer controller declined) -> case event of
+          GameEvent.CostAnswered ev ->
+            PlayerRelation.holds (Game.teams gs) payer you (CostAnswered.payer ev)
+              && PlayerRelation.holds (Game.teams gs) controller you (CostAnswered.controller ev)
+              && case CostAnswered.answer ev of
+                CostAnswer.Paid _ -> Maybe.isNothing declined
+                CostAnswer.Declined cost -> declined == Just cost
           _ -> False
         -- CR 706.2: per die, once however often it was rerolled (Resolute
         -- Veggiesaur's ruling). A roll to visit is a die roll (CR 701.52a), so

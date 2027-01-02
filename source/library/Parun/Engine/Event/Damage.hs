@@ -202,6 +202,7 @@ damageOf event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing

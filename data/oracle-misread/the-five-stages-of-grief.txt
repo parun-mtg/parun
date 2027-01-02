@@ -1,0 +1,1 @@
+Heads each chapter with its stage's name after the numeral ("II Anger"), so the grammar takes what follows for a line of its own and not a chapter's.

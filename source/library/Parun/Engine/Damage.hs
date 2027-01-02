@@ -1110,9 +1110,9 @@ processDamage settle events = do
       counterLossOf oid (cardType, kind) =
         ( oid,
           kind,
-          Foldable.sum
-            (fmap DamageEvent.amount (filter (\ev -> (permanentHit ev == Just oid) && not (DamageEvent.dealtByOnionfect ev) && Set.member cardType (damagedTypesOf ev)) survivors))
+          Foldable.sum (fmap DamageEvent.amount (lossesTo cardType oid))
         )
+      lossesTo cardType oid = filter (\ev -> (permanentHit ev == Just oid) && not (DamageEvent.dealtByOnionfect ev) && Set.member cardType (damagedTypesOf ev)) survivors
       -- One reading of "is this a creature", for CR 120.3e's mark and CR
       -- 120.3d's counters alike.
       damagedTypesOf = DamageEvent.recipientCardTypes
@@ -1190,17 +1190,20 @@ processDamage settle events = do
       -- removeCounters' floor.
       permanentHit ev = Recipient.objectOf (DamageEvent.target ev)
       countersOn = Projection.counterCount
-      removalOn kind before after oid =
+      -- CR 120.3h: each event's source's controller, by the card type that earned
+      -- the removal (`counterLossOf`'s own events).
+      takersOf cardType oid = Set.fromList (Maybe.mapMaybe (\ev -> Projection.controllerWithLastKnown (DamageEvent.source ev) board) (lossesTo cardType oid))
+      removalOn (cardType, kind) before after oid =
         let was = countersOn kind oid before
             now = countersOn kind oid after
          in case Projection.objectSnapshot oid before of
-              Just snapshot | was > now -> [GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind was now snapshot Nothing)]
+              Just snapshot | was > now -> [GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind was now snapshot Nothing (takersOf cardType oid))]
               _ -> []
       -- The `was > now` guard above already subsumes the card-type classification,
       -- so this folds both kinds over every hit permanent.
       removalsBetween before after =
         Foldable.concatMap
-          (\oid -> Foldable.concatMap (\kind -> removalOn kind before after oid) [CounterKind.Loyalty, CounterKind.Defense])
+          (\oid -> Foldable.concatMap (\result -> removalOn result before after oid) counterResultKinds)
           (ListUtils.nubOrd (Maybe.mapMaybe permanentHit survivors))
       -- CR 120.3b / 702.90b, CR 120.3d / 702.90c / 702.80a and CR 120.3g /
       -- 702.164c: the counters a damage event CAUSES, placed through CR 122.6's

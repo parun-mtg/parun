@@ -138,6 +138,7 @@ traverseAmount f component = case component of
   CostComponent.RevealSecretChoice -> pure component
   CostComponent.UnstoreResult _ -> pure component
   CostComponent.GiveUpLandPlay -> pure component
+  CostComponent.GiveFromOutsideTheGame _ -> pure component
 
 traverseCount :: (Applicative f) => (CostAmount.CostAmount -> f CostAmount.CostAmount) -> ObjectCount.ObjectCount -> f ObjectCount.ObjectCount
 traverseCount f count = case count of

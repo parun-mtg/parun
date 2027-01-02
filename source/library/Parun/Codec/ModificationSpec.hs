@@ -460,8 +460,8 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.SetName (NameSource.Printed (CardName.MkCardName (Text.pack "Legitimate Businessperson"))))
-      " {\"type\":\"SetName\",\"value\":{\"type\":\"Printed\",\"value\":\"Legitimate Businessperson\"}} "
+      (Modification.SetName ChangeMode.Replace (NameSource.Printed (CardName.MkCardName (Text.pack "Legitimate Businessperson"))))
+      " {\"type\":\"SetName\",\"value\":{\"mode\":\"Replace\",\"name\":{\"type\":\"Printed\",\"value\":\"Legitimate Businessperson\"}}} "
   Spec.it s "InsertNameWords carries the word and its position" $
     CommonSpec.assertCodec
       s

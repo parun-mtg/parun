@@ -42,7 +42,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing,
-            SpellCast.thisWay = False
+            SpellCast.thisWay = False,
+            SpellCast.additionalCost = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}} "
@@ -61,7 +62,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing,
-            SpellCast.thisWay = False
+            SpellCast.thisWay = False,
+            SpellCast.additionalCost = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}} "
@@ -80,7 +82,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing,
-            SpellCast.thisWay = False
+            SpellCast.thisWay = False,
+            SpellCast.additionalCost = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"zone\":\"Hand\"} "
@@ -99,7 +102,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing,
-            SpellCast.thisWay = False
+            SpellCast.thisWay = False,
+            SpellCast.additionalCost = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2} "
@@ -118,7 +122,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing,
-            SpellCast.thisWay = False
+            SpellCast.thisWay = False,
+            SpellCast.additionalCost = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"Opponent\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2,\"comparison\":\"AtLeast\"} "
@@ -126,6 +131,11 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
     Spec.assertBool
       s
       (Either.isLeft (Common.parse (Text.pack " {\"spell\":{\"type\":\"Self\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"comparison\":\"AtLeast\"} ") >>= Codec.decode SpellCast.codec))
+      "expected a decode failure"
+  Spec.it s "rejects an ordinal counting casts an additional cost was paid for" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Common.parse (Text.pack " {\"spell\":{\"type\":\"Self\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2,\"additionalCost\":true} ") >>= Codec.decode SpellCast.codec))
       "expected a decode failure"
   -- Zuko, Firebending Master's "during combat", elided when absent like the
   -- ordinal.
@@ -142,7 +152,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.phase = Just PhaseSelector.CombatPhase,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Nothing,
-            SpellCast.thisWay = False
+            SpellCast.thisWay = False,
+            SpellCast.additionalCost = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"phase\":{\"type\":\"CombatPhase\"}} "
@@ -160,7 +171,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.AlsoCopies,
             SpellCast.while = Nothing,
-            SpellCast.thisWay = False
+            SpellCast.thisWay = False,
+            SpellCast.additionalCost = False
           }
       )
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"copies\":\"AlsoCopies\"} "
@@ -178,7 +190,8 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
             SpellCast.phase = Nothing,
             SpellCast.copies = Copies.NoCopies,
             SpellCast.while = Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 0) Comparison.Exactly (Quantity.Literal 0))),
-            SpellCast.thisWay = False
+            SpellCast.thisWay = False,
+            SpellCast.additionalCost = False
           }
       )
       " {\"spell\":{\"type\":\"Self\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}}} "
@@ -189,3 +202,10 @@ spec s = Spec.describe s "Parun.Codec.SpellCast" $ do
       SpellCast.codec
       (SpellCast.matching (Filter.And [])) {SpellCast.thisWay = True}
       " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"thisWay\":true} "
+  -- Spare Changeling's "pay an additional cost while casting a spell" (CR 118.8).
+  Spec.it s "MkSpellCast, a window on an additional cost paid" $
+    CommonSpec.assertCodec
+      s
+      SpellCast.codec
+      (SpellCast.matching (Filter.And [])) {SpellCast.additionalCost = True}
+      " {\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"additionalCost\":true} "

@@ -2,13 +2,15 @@
 
 module Parun.Types.Pairing where
 
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
--- | CR 702.95b: one creature's half of a soulbond pairing -- which creature it is
--- paired with, and under whose control the pairing was made.
+-- | CR 702.95b: one permanent's half of a soulbond or battlebond pairing -- which
+-- permanent it is paired with, under whose control the pairing was made, and
+-- what ends it (CR 702.95e).
 
--- Stored on both creatures. Parun.Engine.Soulbond, the only writer, keeps the
+-- Stored on both permanents. Parun.Engine.Soulbond, the only writer, keeps the
 -- two rows in step.
 --
 -- `under` is no derived "both have the same controller": another player taking
@@ -16,6 +18,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- pairing.
 data Pairing = MkPairing
   { partner :: ObjectId.ObjectId,
-    under :: PlayerId.PlayerId
+    under :: PlayerId.PlayerId,
+    -- | The card type this one must keep: a battle for a battlebond's partner, else a creature.
+    cardType :: CardType.CardType
   }
   deriving (Eq, Ord, Show)

@@ -39,6 +39,7 @@ import qualified Parun.Codec.GameOutcomeSpec
 import qualified Parun.Codec.GameSettingsSpec
 import qualified Parun.Codec.GateXSpec
 import qualified Parun.Codec.GiftSpec
+import qualified Parun.Codec.GiveFromOutsideTheGameSpec
 import qualified Parun.Codec.GoalSpec
 import qualified Parun.Codec.GrantCopyCastSpec
 import qualified Parun.Codec.GrantLookAtExiledSpec
@@ -187,6 +188,7 @@ spec s = do
   Parun.Codec.ForEachSpec.spec s
   Parun.Codec.KeywordCostSpec.spec s
   Parun.Codec.FromOutsideTheGameSpec.spec s
+  Parun.Codec.GiveFromOutsideTheGameSpec.spec s
   Parun.Codec.FromReferenceSpec.spec s
   Parun.Codec.GainControlSpec.spec s
   Parun.Codec.GameEventSpec.spec s

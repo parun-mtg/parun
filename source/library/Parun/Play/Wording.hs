@@ -70,6 +70,8 @@ import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.Convoking as Convoking
+import qualified Parun.Types.CostAnswer as CostAnswer
+import qualified Parun.Types.CostAnswered as CostAnswered
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -765,6 +767,7 @@ kept =
         [] -> []
         logged : rest -> case LoggedEvent.event logged of
           GameEvent.Expended _ -> go searcher dealt rest
+          GameEvent.CostAnswered _ -> go searcher dealt rest
           GameEvent.CommittedCrime _ -> go searcher dealt rest
           GameEvent.Looked l | searcher == Just (Looked.player l) -> go searcher dealt rest
           GameEvent.Moved m
@@ -998,6 +1001,9 @@ event naming reader view logged =
                 InstructedAct.Guess -> Nothing
         GameEvent.CommittedCrime c -> said [acts naming reader (CommittedCrime.player c) "commits a crime with", name (CommittedCrime.object c)]
         GameEvent.Expended e -> said [acts naming reader (Expended.player e) "has spent", Text.pack (show (Expended.after e)), Text.pack "mana on spells this turn"]
+        GameEvent.CostAnswered a -> case CostAnswered.answer a of
+          CostAnswer.Paid n -> said [acts naming reader (CostAnswered.payer a) "has paid a tax of", Text.pack (show n), Text.pack "mana"]
+          CostAnswer.Declined _ -> said [acts naming reader (CostAnswered.payer a) "does not pay"]
         -- A roll is told by its result; its natural results beside it are not.
         GameEvent.DieResultSettled r -> case DieResult.reading r of
           RollReading.FinalResult -> said [acts naming reader (DieResult.roller r) "rolls", Text.pack (show (DieResult.result r))]
