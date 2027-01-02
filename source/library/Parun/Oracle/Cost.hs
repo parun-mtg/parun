@@ -459,6 +459,7 @@ playerCounterWord kind = Text.pack $ case kind of
   PlayerCounterKind.Contract -> "contract"
   PlayerCounterKind.Merch -> "merch"
   PlayerCounterKind.Spark -> "spark"
+  PlayerCounterKind.Token -> "token"
 
 -- | One object of a filter, named as a card: "land card", "Shrine card".
 singular :: (k -> [Text.Text]) -> Filter.Noun -> Filter.Type.Filter k -> [Text.Text]

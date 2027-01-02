@@ -59,6 +59,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -73,7 +74,7 @@ aangFront = CardName.MkCardName (Text.pack "Aang, at the Crossroads")
 -- wider filter, for the cases below that turn a permanent over without its own
 -- ability.
 transformEveryCreature :: Effect.Effect card ability
-transformEveryCreature = Effect.Transform (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature))
+transformEveryCreature = Effect.Transform (Transform.plain (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)))
 
 -- alice and bob, nothing on the battlefield: the base every case here builds on.
 emptyBoard :: GameState.GameState

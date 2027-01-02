@@ -258,6 +258,24 @@ spec s = Spec.describe s "Parun.Codec.KeywordFamily" $ do
       KeywordFamily.Firebending
       " \"Firebending\" "
 
+  Spec.it s "Flashforward" $
+    CommonSpec.assertCodec
+      s
+      KeywordFamily.codec
+      KeywordFamily.Flashforward
+      " \"Flashforward\" "
+  Spec.it s "Fossilize" $
+    CommonSpec.assertCodec
+      s
+      KeywordFamily.codec
+      KeywordFamily.Fossilize
+      " \"Fossilize\" "
+  Spec.it s "JumpStart" $
+    CommonSpec.assertCodec
+      s
+      KeywordFamily.codec
+      KeywordFamily.JumpStart
+      " \"JumpStart\" "
   Spec.it s "Unearth" $
     CommonSpec.assertCodec
       s

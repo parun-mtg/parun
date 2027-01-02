@@ -78,6 +78,7 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -331,7 +332,7 @@ spec s registry = Spec.describe s "Meld" $ do
 -- the opcode a card's "transform target permanent" reaches: the slot the effect
 -- reads is the one such a card's target would have bound.
 transforming :: [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
-transforming = turningOver Effect.Transform
+transforming = turningOver (Effect.Transform . Transform.plain)
 
 -- CR 701.28a's word for the same instruction, which that rule routes through
 -- rules 701.27a-g and 712.7 unchanged. A SEPARATE opcode reaching one

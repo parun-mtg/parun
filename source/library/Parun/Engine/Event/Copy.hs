@@ -350,4 +350,10 @@ liveCopiedToken oid gs =
 copiedTokenCard :: ObjectId.ObjectId -> GameState.GameState -> Maybe Card.Type.Card
 copiedTokenCard oid gs = case Game.sourceOfWithLastKnown oid gs of
   Just (Source.OfMerge (top :| _)) -> Card.singleFacedAt (ShownComponent.face top) <$> Game.cardOfWithLastKnown oid gs
+  -- A third side turns to nothing, so its copy has that side alone
+  -- (docs/decisions/what-a-tokens-third-side-is.md).
+  Just (Source.OfToken _)
+    | Just card <- Game.cardOfWithLastKnown oid gs,
+      Card.isThreeSided card ->
+        Just (Card.singleFacedAt (maybe (Object.face =<< Game.lookupObject oid gs) LastKnown.face (Game.lastKnownOf oid gs)) card)
   _ -> Game.cardOfWithLastKnown oid gs

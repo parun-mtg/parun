@@ -1020,7 +1020,7 @@ zoneMembers zone pid = ownedMembers zone (Just pid)
 
 -- The objects among every permanent and, beside them, a
 -- Parun.Types.PermanentPartner. A player is no object, so Players adds none, and
--- Parun.Codec.CountersFromPermanents refuses Commanders.
+-- Parun.Codec.CountersFromPermanents refuses Commanders and Trackers.
 permanentsAnd :: Maybe PermanentPartner.PermanentPartner -> GameState.GameState -> [ObjectId.ObjectId]
 permanentsAnd partner gs =
   ownedMembers Zone.Battlefield Nothing gs <> case partner of
@@ -1028,6 +1028,7 @@ permanentsAnd partner gs =
     Just PermanentPartner.ExiledCards -> ownedMembers Zone.Exile Nothing gs
     Just PermanentPartner.Players -> []
     Just PermanentPartner.Commanders -> []
+    Just PermanentPartner.Trackers -> []
 
 -- CR 602.2's off-battlefield candidates, whose owner activates them (CR 108.4a).
 activationZoneMembers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
@@ -2480,6 +2481,24 @@ turnFaceOver now oid gs = case turnsTo oid gs of
          in restampStickers oid stamped {GameState.objects = Map.insert oid turned {Object.turnedOverAt = Just now, Object.timestamp = ts} (GameState.objects stamped)}
     | otherwise -> (turnStoredCopies oid gs) {GameState.objects = Map.insert oid turned {Object.turnedOverAt = Just now} (GameState.objects gs)}
   Nothing -> gs
+
+-- This board with `side` the third side of the transformed token `oid`, which
+-- Card.nextFace turns it to. Nothing for a permanent that is no transformed
+-- token. One that shows a third side turns to nothing, so no caller gives it
+-- another (docs/decisions/what-a-tokens-third-side-is.md).
+--
+-- A token copy's own stamps are of the two faces it was created with, so they
+-- go and its card answers; a copy effect over it stays (CR 701.27c).
+withThirdSide :: Card.Type.Card -> ObjectId.ObjectId -> GameState.GameState -> Maybe GameState.GameState
+withThirdSide side oid gs = do
+  object <- lookupObject oid gs
+  pid <- case Object.source object of
+    Source.OfToken x -> Just x
+    _ -> Nothing
+  card <- cardOfPrinting pid gs
+  Monad.guard (isTransformedPermanent oid gs)
+  let (sided, interned) = intern (Printing.ofCard card {Card.Type.faces = Card.Type.faces card <> Card.Type.faces side}) gs
+  pure interned {GameState.objects = Map.insert oid object {Object.source = Source.OfToken sided, Object.bindings = Binding.withoutCreatedCopy (Object.bindings object)} (GameState.objects interned)}
 
 -- CR 613.7g: a merged permanent takes no new timestamp, CR 731.2i saying it is
 -- not double-faced (Parun.MutateSpec's "CR 731.2i each double-faced component

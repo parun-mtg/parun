@@ -42,6 +42,7 @@ import qualified Parun.Codec.PrintingId as Codec.PrintingId
 import qualified Parun.Codec.Reference as Codec.Reference
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.SlotName as Codec.SlotName
+import qualified Parun.Codec.SoleDesignation as Codec.SoleDesignation
 import qualified Parun.Codec.StickerRef as Codec.StickerRef
 import qualified Parun.Codec.StoredResult as Codec.StoredResult
 import qualified Parun.Codec.Subtype as Codec.Subtype
@@ -93,6 +94,7 @@ import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
+import qualified Parun.Types.Tracker as Tracker
 import qualified Parun.Types.XDecision as XDecision
 
 -- | An answer still waiting on the run to name its objects and players.
@@ -279,6 +281,9 @@ recipient =
               "Player" -> Recipient.ToPlayer <$> decode player x
               "Object" -> Recipient.ToObject <$> decode object x
               "Pile" -> Recipient.ToPile <$> decode (viaCodec Codec.PileDraw.codec) x
+              "Designation" -> Recipient.ToTracker . Tracker.Sole <$> decode (viaCodec Codec.SoleDesignation.codec) x
+              "CitysBlessing" -> Recipient.ToTracker . Tracker.CitysBlessing <$> decode player x
+              "DayAndNight" -> Done (Recipient.ToTracker Tracker.DayAndNight)
               other -> Failed (Text.pack ("no recipient kind " <> other))
           _ -> Failed (Text.pack "expected [kind, recipient]")
     )
@@ -289,6 +294,10 @@ recipient =
         Recipient.ToPlayer p -> tagged "Player" (encode player namer p)
         Recipient.ToObject o -> tagged "Object" (encode object namer o)
         Recipient.ToPile d -> tagged "Pile" (encode (viaCodec Codec.PileDraw.codec) namer d)
+        Recipient.ToTracker tracker -> case tracker of
+          Tracker.Sole designation -> tagged "Designation" (encode (viaCodec Codec.SoleDesignation.codec) namer designation)
+          Tracker.CitysBlessing p -> tagged "CitysBlessing" (encode player namer p)
+          Tracker.DayAndNight -> tagged "DayAndNight" R.Null
     )
 
 -- | A sticker (CR 123.3a) as Codec.StickerRef writes it, its owner a seat label.

@@ -57,6 +57,7 @@ data UnlistedSubtype
   | Critter -- Critter, Behind the Camera
   | Cyborg -- Rules Lawyer
   | Deer -- Druid of the Sacred Beaker
+  | Designer -- Richard Garfield, Ph.D.
   | Die -- Pippa, Duchess of Dice's token
   | Donkey -- Grek the Ogre's token
   | Elves -- Elvish Impersonators
@@ -81,6 +82,7 @@ data UnlistedSubtype
   | Teddy -- Gift Shop's token
   | Tree -- Maître Tree
   | Windmill -- Windmill Slam's token
+  | Zonian -- The Zonian Brawler
   | -- The planar types (Mojave Desert).
     Amsterdam
   | Atlanta
@@ -147,6 +149,7 @@ word subtype = case subtype of
   Critter -> Text.pack "Critter"
   Cyborg -> Text.pack "Cyborg"
   Deer -> Text.pack "Deer"
+  Designer -> Text.pack "Designer"
   Die -> Text.pack "Die"
   Donkey -> Text.pack "Donkey"
   Elves -> Text.pack "Elves"
@@ -171,6 +174,7 @@ word subtype = case subtype of
   Teddy -> Text.pack "Teddy"
   Tree -> Text.pack "Tree"
   Windmill -> Text.pack "Windmill"
+  Zonian -> Text.pack "Zonian"
   Amsterdam -> Text.pack "Amsterdam"
   Atlanta -> Text.pack "Atlanta"
   BlindEternities -> Text.pack "Blind Eternities"
@@ -236,6 +240,7 @@ cardTypes subtype = case subtype of
   Critter -> Set.fromList [CardType.Creature, CardType.Kindred]
   Cyborg -> Set.fromList [CardType.Creature, CardType.Kindred]
   Deer -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Designer -> Set.fromList [CardType.Creature, CardType.Kindred]
   Die -> Set.fromList [CardType.Creature, CardType.Kindred]
   Donkey -> Set.fromList [CardType.Creature, CardType.Kindred]
   Elves -> Set.fromList [CardType.Creature, CardType.Kindred]
@@ -260,6 +265,7 @@ cardTypes subtype = case subtype of
   Teddy -> Set.fromList [CardType.Creature, CardType.Kindred]
   Tree -> Set.fromList [CardType.Creature, CardType.Kindred]
   Windmill -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Zonian -> Set.fromList [CardType.Creature, CardType.Kindred]
   Amsterdam -> Set.singleton CardType.Plane
   Atlanta -> Set.singleton CardType.Plane
   BlindEternities -> Set.singleton CardType.Plane

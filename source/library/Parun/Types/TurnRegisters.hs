@@ -24,6 +24,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnOpening as TurnOpening
@@ -106,6 +107,8 @@ data TurnRegisters = MkTurnRegisters
     rollModifiersUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, ModifiedRoll.ModifiedRoll)),
     -- | CR 118.9: the once-each-turn free-cast grants used, keyed as castPermissionsUsedThisTurn.
     freeCastsUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, FreeCast.FreeCast)),
+    -- | CR 601.3: the once-each-turn play-as-copy permissions used, keyed as castPermissionsUsedThisTurn.
+    playsAsCopyUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, PlayAsCopy.PlayAsCopy)),
     -- | CR 603.2h: this turn's resolutions whose "Do this only once each turn" was taken.
     instructionsTakenThisTurn :: Seq.Seq AbilityTriggered.AbilityTriggered,
     -- | CR 706.1: each roll instruction an ability carried out this turn, in order, per roller.

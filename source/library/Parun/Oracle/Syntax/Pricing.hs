@@ -217,7 +217,7 @@ activation criteria =
                     CostModifier.countedAgainst = CountedAgainst.ChangeSource,
                     CostModifier.onlyNth = Nothing,
                     CostModifier.change = case d of
-                      CostDirection.Less -> CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
+                      CostDirection.Less -> CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing, AppliedReduction.orElse = []}
                       CostDirection.More -> CostChange.Increase k
                       -- 'direction' reads no words as this.
                       CostDirection.InsteadOfTax -> CostChange.Increase k
@@ -226,7 +226,7 @@ activation criteria =
       match a = case PlayerStaticAbility.effect a of
         PlayerEffect.ModifyCost m ->
           let changed = case CostModifier.change m of
-                CostChange.Reduce r -> Just (AppliedReduction.amount r, CostDirection.Less)
+                CostChange.Reduce r | Foldable.null (AppliedReduction.orElse r) -> Just (AppliedReduction.amount r, CostDirection.Less)
                 CostChange.Increase k -> Just (k, CostDirection.More)
                 _ -> Nothing
               gate = case (PlayerStaticAbility.condition a, CostModifier.whichTargets m) of
@@ -323,8 +323,8 @@ governing =
       each =
         Grammar.whereSaid [" as that spell in your graveyard", " they share with "] $
           Grammar.embed
-            (\((k, p), q) -> counting CountedAgainst.PaidFor (make (Nothing, (p, (CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}, Just q)))))
-            (\a -> case match (counting CountedAgainst.ChangeSource a) of Just (_, (p, (CostChange.Reduce r, Just q))) -> Just ((AppliedReduction.amount r, p), q); _ -> Nothing)
+            (\((k, p), q) -> counting CountedAgainst.PaidFor (make (Nothing, (p, (CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing, AppliedReduction.orElse = []}, Just q)))))
+            (\a -> case match (counting CountedAgainst.ChangeSource a) of Just (_, (p, (CostChange.Reduce r, Just q))) | Foldable.null (AppliedReduction.orElse r) -> Just ((AppliedReduction.amount r, p), q); _ -> Nothing)
             (Grammar.partial (\(p, (k, q)) -> Just ((k, p), q)) (\((k, p), q) -> Just (p, (k, q))) (Grammar.both spells (Grammar.before " cost " (Grammar.both (Grammar.after amount " less to cast for each ") ofEach))))
       counting whom a = case PlayerStaticAbility.effect a of
         PlayerEffect.ModifyCost m -> a {PlayerStaticAbility.effect = PlayerEffect.ModifyCost m {CostModifier.countedAgainst = whom}}
@@ -372,12 +372,12 @@ modified relation e = case e of
 change :: String -> Grammar (CostChange.CostChange, Maybe Quantity.Quantity)
 change act =
   let make (((k, d), q), (least, only)) = case d of
-        CostDirection.Less -> Just (CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = least, AppliedReduction.reducesOnly = only}, q)
+        CostDirection.Less -> Just (CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = least, AppliedReduction.reducesOnly = only, AppliedReduction.orElse = []}, q)
         CostDirection.More | least == 0 && Maybe.isNothing only -> Just (CostChange.Increase k, q)
         _ -> Nothing
       match (c, q) = case c of
         CostChange.Increase k -> Just (((k, CostDirection.More), q), (0, Nothing))
-        CostChange.Reduce r -> Just (((AppliedReduction.amount r, CostDirection.Less), q), (AppliedReduction.atLeast r, AppliedReduction.reducesOnly r))
+        CostChange.Reduce r | Foldable.null (AppliedReduction.orElse r) -> Just (((AppliedReduction.amount r, CostDirection.Less), q), (AppliedReduction.atLeast r, AppliedReduction.reducesOnly r))
         _ -> Nothing
       limit :: Grammar (Natural.Natural, Maybe ManaFilter.ManaFilter)
       limit =

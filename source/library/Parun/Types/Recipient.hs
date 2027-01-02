@@ -7,6 +7,7 @@ import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PileDraw as PileDraw
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Tracker as Tracker
 
 -- | CR 510.1: combat damage is assigned to a blocking creature, or to the player,
 -- planeswalker or battle being attacked. Ord because it is a Map key.
@@ -21,10 +22,12 @@ data Recipient
     ToObject ObjectId.ObjectId
   | -- | CR 406.4: a face-down pile, only OFFERED: a random card replaces it as the target.
     ToPile PileDraw.PileDraw
+  | -- | A gameplay tracker no object carries, which only PermanentPartner.Trackers offers.
+    ToTracker Tracker.Tracker
   deriving (Eq, Ord, Show)
 
--- | The object a recipient names; Nothing for a player (CR 115.1), and for a
--- pile, which names a set of cards (CR 406.4).
+-- | The object a recipient names; Nothing for a player (CR 115.1), for a pile,
+-- which names a set of cards (CR 406.4), and for a tracker.
 objectOf :: Recipient -> Maybe ObjectId.ObjectId
 objectOf r = case r of
   ToCreature oid -> Just oid
@@ -33,6 +36,7 @@ objectOf r = case r of
   ToObject oid -> Just oid
   ToPlayer _ -> Nothing
   ToPile _ -> Nothing
+  ToTracker _ -> Nothing
 
 -- | The player a recipient names. Exhaustive, so that a new arm breaks this
 -- build rather than answering Nothing by default.
@@ -44,17 +48,28 @@ playerOf r = case r of
   ToBattle _ -> Nothing
   ToObject _ -> Nothing
   ToPile _ -> Nothing
+  ToTracker _ -> Nothing
 
--- | Whether two recipients name the same player or object, whichever of
+-- | The tracker a recipient names.
+trackerOf :: Recipient -> Maybe Tracker.Tracker
+trackerOf r = case r of
+  ToTracker tracker -> Just tracker
+  ToCreature _ -> Nothing
+  ToPlaneswalker _ -> Nothing
+  ToBattle _ -> Nothing
+  ToPlayer _ -> Nothing
+  ToObject _ -> Nothing
+  ToPile _ -> Nothing
+
+-- | Whether two recipients name the same player, object or tracker, whichever of
 -- CR 115.4's pools tagged them. False for a pile, which names no one thing.
 sameReferent :: Recipient -> Recipient -> Bool
-sameReferent a b = case (objectOf a, playerOf a) of
-  (Just oid, _) -> objectOf b == Just oid
-  (_, Just pid) -> playerOf b == Just pid
-  (Nothing, Nothing) -> False
+sameReferent a b = case a of
+  ToPile _ -> False
+  _ -> referent a == referent b
 
--- | A recipient without the CR 115.4 pool that tagged it: one key per player or
--- object, for a Map or Set that sameReferent would have to walk.
+-- | A recipient without the CR 115.4 pool that tagged it: one key per player,
+-- object or tracker, for a Map or Set that sameReferent would have to walk.
 referent :: Recipient -> Recipient
 referent r = maybe r ToObject (objectOf r)
 

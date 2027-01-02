@@ -2276,16 +2276,20 @@ library
     Parun.Codec.TotalPowerActSpec
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
+    Parun.Codec.Tracker
     Parun.Codec.TrackerPlace
     Parun.Codec.TrackerPlaceSpec
+    Parun.Codec.TrackerSpec
     Parun.Codec.Trait
     Parun.Codec.TraitSpec
+    Parun.Codec.Transform
     Parun.Codec.Transformed
     Parun.Codec.TransformedSpec
     Parun.Codec.TransformR
     Parun.Codec.TransformRewrite
     Parun.Codec.TransformRewriteSpec
     Parun.Codec.TransformRSpec
+    Parun.Codec.TransformSpec
     Parun.Codec.TransformTrigger
     Parun.Codec.TransformTriggerSpec
     Parun.Codec.TriggerAbilityOf
@@ -2709,6 +2713,7 @@ library
     Parun.Engine.SplitSecond
     Parun.Engine.Stack
     Parun.Engine.Star
+    Parun.Engine.Station
     Parun.Engine.Sticker
     Parun.Engine.StickerSupply
     Parun.Engine.Stored
@@ -4544,8 +4549,10 @@ library
     Parun.Types.TotalCap
     Parun.Types.TotalPowerAct
     Parun.Types.Toughness
+    Parun.Types.Tracker
     Parun.Types.TrackerPlace
     Parun.Types.Trait
+    Parun.Types.Transform
     Parun.Types.Transformed
     Parun.Types.TransformR
     Parun.Types.TransformRewrite

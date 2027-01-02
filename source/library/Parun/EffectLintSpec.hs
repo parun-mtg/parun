@@ -436,6 +436,7 @@ import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -1457,6 +1458,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.KeepsJumpStartSpells -> False
   PlayerEffect.MayChooseOneOrMoreModes -> False
   PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
@@ -1551,6 +1553,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.KeepsJumpStartSpells -> False
   PlayerEffect.MayChooseOneOrMoreModes -> False
   PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
@@ -2127,7 +2130,7 @@ effectObjectRefs effect =
         Effect.MakeWarped ref -> read_ [ref]
         Effect.DoesNotUntapNext payload -> read_ [DoesNotUntapNext.ref payload]
         Effect.ReturnDuringNextUntap ref -> read_ [ref]
-        Effect.Transform ref -> [(permanentQuestions, ref)]
+        Effect.Transform payload -> [(permanentQuestions, Transform.ref payload)]
         -- The SAME gather, CR 701.28a routing a convert through CR 701.27a-g and
         -- Parun.Engine.Resolve applying both opcodes through one turnPermanentsOver.
         Effect.Convert ref -> [(permanentQuestions, ref)]
@@ -3531,7 +3534,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "a transform allows none of the four card-shaped chosen arms"
-      (inert (fmap Effect.Transform [inGraveyard, inHand, fromAmong, atRandom]))
+      (inert (fmap (Effect.Transform . Transform.plain) [inGraveyard, inHand, fromAmong, atRandom]))
       [True, True, True, True]
     -- "The battlefield questions are allowed everywhere": accepted under
     -- Transform, MoveToZone and Untap (Teferi, Hero of Dominaria), rejected under
@@ -3539,7 +3542,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the battlefield subset is allowed by transform, move and untap and by neither other site"
-      (inert [Effect.Transform anyNumber, moves anyNumber, Effect.Untap (Untap.plain anyNumber), reveals anyNumber, Effect.Tap (Tap.plain anyNumber)])
+      (inert [Effect.Transform (Transform.plain anyNumber), moves anyNumber, Effect.Untap (Untap.plain anyNumber), reveals anyNumber, Effect.Tap (Tap.plain anyNumber)])
       [False, False, False, True, True]
     -- The singular of the arm above -- Hanweir Battlements' "exile them, then
     -- meld them" -- at the same sites, plus Pair, which allows ONLY the singular
@@ -3547,7 +3550,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "one chosen permanent is allowed by transform, move and pair and by neither other site"
-      (inert [Effect.Transform onePermanent, moves onePermanent, pairing onePermanent, reveals onePermanent, Effect.Tap (Tap.plain onePermanent)])
+      (inert [Effect.Transform (Transform.plain onePermanent), moves onePermanent, pairing onePermanent, reveals onePermanent, Effect.Tap (Tap.plain onePermanent)])
       [False, False, False, True, True]
     Spec.assertBool s (not (Foldable.null (inertChoosers (pairing anyNumber)))) "a pair allows no plural choice"
     -- "Any number from among them" is tested under a reveal and a move.
@@ -3562,14 +3565,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- An exact count other than one: a move's test (Split the Party), a tap's
     -- (Saji's Torrent) and an untap's (Mist of Stagnation) reach it.
     let exactlyTwo = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Type.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move, a tap and an untap alone" (inert [moves exactlyTwo, Effect.Transform exactlyTwo, Effect.Tap (Tap.plain exactlyTwo), Effect.Untap (Untap.plain exactlyTwo)]) [False, True, False, False]
+    Spec.assertEqWith s "two exactly chosen permanents are allowed by a move, a tap and an untap alone" (inert [moves exactlyTwo, Effect.Transform (Transform.plain exactlyTwo), Effect.Tap (Tap.plain exactlyTwo), Effect.Untap (Untap.plain exactlyTwo)]) [False, True, False, False]
     -- A choice out of exile is not a battlefield question at any count, so the
     -- permanent opcodes refuse it and a move alone allows it.
     let exiled count = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) count Nothing Zone.Exile Set.empty CardSelection.ByChoice Set.empty)
     Spec.assertEqWith
       s
       "an exile choice is allowed by a move alone"
-      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (Untap.plain (exiled (HowMany.UpTo Nothing))), pairing (exiled HowMany.one)])
+      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (Transform.plain (exiled (HowMany.UpTo Nothing))), Effect.Untap (Untap.plain (exiled (HowMany.UpTo Nothing))), pairing (exiled HowMany.one)])
       [False, True, True, True]
     -- Hanweir Battlements' "exile them": the source beside one chosen
     -- permanent, fenced by its member's question, and refused outside a move, a
@@ -3577,12 +3580,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the source with one chosen permanent is allowed where one chosen permanent is"
-      (inert [Effect.Transform sourceAndOne, moves sourceAndOne, reveals sourceAndOne, Effect.Tap (Tap.plain sourceAndOne)])
+      (inert [Effect.Transform (Transform.plain sourceAndOne), moves sourceAndOne, reveals sourceAndOne, Effect.Tap (Tap.plain sourceAndOne)])
       [False, False, True, True]
     Spec.assertEqWith
       s
       "AllOf is refused outside a move, a play grant, a loop, a shuffle-in, a tap or an untap"
-      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap (Untap.plain sourceAndOne), Effect.Transform sourceAndOne, Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
+      (fmap strayAllOf [moves sourceAndOne, Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing sourceAndOne Nothing), Effect.Tap (Tap.plain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))), Effect.Untap (Untap.plain sourceAndOne), Effect.Transform (Transform.plain sourceAndOne), Effect.Detain (ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| []))])
       [False, False, False, False, True, True]
     -- A reveal's may be an AllOf (Psychotic Episode), but not one holding a
     -- from-among pick, which its shower would misread.
@@ -3646,7 +3649,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- about Transform.
     Spec.assertBool
       s
-      (Foldable.null (inertChoosers (Effect.Transform (ObjectRef.InSlot group))))
+      (Foldable.null (inertChoosers (Effect.Transform (Transform.plain (ObjectRef.InSlot group)))))
       "a ref that reads rather than asks is accepted under the same opcode"
     Spec.assertBool
       s
@@ -3681,7 +3684,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- ObjectRef carry the same predicate: the token's copy is cancelled and the
     -- ObjectRef's survives.
     let victim = Filter.Type.HasCardType CardType.Creature
-        reading = Effect.Transform (ObjectRef.EachMatching victim)
+        reading = Effect.Transform (Transform.plain (ObjectRef.EachMatching victim))
         oneEffectSpell effects =
           Mint.oneMode (Seq.fromList effects)
         token =
@@ -5315,22 +5318,25 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> []
     Spec.assertEqWith s "nor has a static replacement row" (Foldable.concatMap (CardSpec.overFaces (Foldable.concatMap (rowSlots . PrintedReplacement.effect) . Face.replacementEffects) . Printing.card) ps) []
   -- CR 205.1 gives a card at least one card type and CR 205.2c a token; an
-  -- EMBLEM is the one face with none (CR 114.3, 114.5).
+  -- EMBLEM is the one face with none (CR 114.3, 114.5), and Item Crate's four
+  -- items, whose text gives them a name and an ability alone (CR 111.3).
   --
   -- A lint rather than a codec rule, because the wire cannot tell the three
   -- apart: Parun.Codec.Face decodes an absent `typeLine` as the empty one for
   -- the emblem's sake. Parun.Codec.TypeLine still rejects a type line that is
   -- PRESENT and empty.
-  Spec.it s "CR 205.1 / 114.3 only an emblem's face has no card type" $ do
+  Spec.it s "CR 205.1 / 114.3 only an emblem's face and Item Crate's tokens have no card type" $ do
     ps <- S.allPrintings s corpus
     let typeless c = Set.null (TypeLine.types (Face.typeLine c))
+        items = fmap (CardName.MkCardName . Text.pack) ["Banana", "Shell", "Star", "Best Shell"]
+        mayLack kind face = kind == CardSpec.MintedEmblem || (kind == CardSpec.MintedToken && Foldable.elem (Face.name face) items && typeless face)
         offends card =
           let printed = NonEmpty.toList (Card.Type.faces card)
               minted = Foldable.concatMap CardSpec.mintedFacesTagged printed
            in Foldable.any typeless printed
-                || Foldable.any (\(kind, face) -> typeless face /= (kind == CardSpec.MintedEmblem)) minted
+                || Foldable.any (\(kind, face) -> typeless face /= mayLack kind face) minted
         offenders = filter (offends . Printing.card) ps
-    Spec.assertEqWith s "only an emblem is typeless" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "only an emblem or an item is typeless" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 306.5 / 306.5a: a planeswalker without a printed loyalty has nothing for
   -- CR 306.5b's intrinsic replacement to place and would be buried by CR 704.5i
   -- as it entered; a non-planeswalker with one carries a number no rule reads.

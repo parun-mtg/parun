@@ -105,6 +105,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -202,7 +203,7 @@ clue = card Layout.Normal (face CardType.Artifact (Subtype.Listed ListedSubtype.
 -- | What incubating creates (CR 701.53a, CR 111.10i).
 incubator :: Card.Card
 incubator =
-  let front = face CardType.Artifact (Subtype.Listed ListedSubtype.Incubator) [] [ability 2 [] [[Effect.Transform (ObjectRef.InSlot Target.selfSlot)]]]
+  let front = face CardType.Artifact (Subtype.Listed ListedSubtype.Incubator) [] [ability 2 [] [[Effect.Transform (Transform.plain (ObjectRef.InSlot Target.selfSlot))]]]
       line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature], TypeLine.subtypes = [Subtype.Listed ListedSubtype.Phyrexian]}
       back = Face.bare (CardName.MkCardName (Text.pack "Phyrexian Token")) Nothing Nothing Set.empty line (Just (Power.MkPower (Quantity.Literal 0))) (Just (Toughness.MkToughness (Quantity.Literal 0))) Map.empty
    in card Layout.Transforming (front :| [back])
