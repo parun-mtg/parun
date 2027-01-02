@@ -106964,6 +106964,7 @@
       "20230757": {"card":"Sagrada Familiar","rarity":"uncommon","marks":"p"},
       "20250605": {"card":"Save Point","rarity":"rare","marks":"p","year":2025},
       "20230256": {"card":"Sawtooth Avenger","rarity":"uncommon","marks":"rp"},
+      "20241011": {"card":"Second Stage of Magic Design","rarity":"rare","marks":"rp","year":2024},
       "20241018": {"card":"Seer of the Bright Side","rarity":"rare","marks":"p","year":2024},
       "20230558": {"card":"Segovian Sword","rarity":"uncommon","marks":"rp"},
       "20230538": {"card":"Shahrazad and Sindbad","rarity":"rare","marks":"p"},
@@ -107030,6 +107031,7 @@
       "20260540": {"card":"The Goblin Sparring Grounds","rarity":"rare","marks":"p","year":2026},
       "20240609": {"card":"The Great Juggernaut","rarity":"rare","marks":"p","year":2024},
       "20241020": {"card":"The Gunky Runner","rarity":"rare","marks":"rp","year":2024},
+      "20240622": {"card":"The Horizon Seeker","rarity":"mythic","marks":"frp","year":2024},
       "20260529": {"card":"The Ice Dancer","rarity":"rare","marks":"rp","year":2026},
       "20240615": {"card":"The Joiner of Cats","rarity":"rare","marks":"p","year":2024},
       "20241038": {"card":"The Judge of Height","rarity":"rare","marks":"rp","year":2024},
@@ -107560,6 +107562,7 @@
       "11": {"card":"Jackknight","rarity":"rare","border":"silver","watermark":"orderofthewidget","marks":"f"},
       "192": {"card":"Jamming Device","rarity":"uncommon","border":"borderless","watermark":"leagueofdastardlydoom"},
       "114": {"card":"Joyride Rigger","border":"silver","watermark":"goblinexplosioneers","marks":"fr"},
+      "37": {"card":"Kindly Cognician","rarity":"uncommon","border":"silver","watermark":"orderofthewidget","marks":"f"},
       "13": {"card":"Knight of the Widget","rarity":"uncommon","border":"silver","watermark":"orderofthewidget","marks":"f"},
       "151": {"card":"Krark's Other Thumb","rarity":"uncommon","border":"silver","watermark":"goblinexplosioneers","marks":"f"},
       "152": {"card":"Labro Bot","rarity":"uncommon","border":"silver"},
@@ -107646,7 +107649,8 @@
       "125": {"card":"Wild Crocodile","border":"silver"},
       "126": {"card":"Willing Test Subject","border":"silver","watermark":"crossbreedlabs"},
       "100": {"card":"Work a Double","border":"silver","watermark":"goblinexplosioneers","marks":"f"},
-      "101": {"card":"Wrench-Rigger","border":"silver","watermark":"goblinexplosioneers","marks":"fr"}
+      "101": {"card":"Wrench-Rigger","border":"silver","watermark":"goblinexplosioneers","marks":"fr"},
+      "52": {"card":"capital offense","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"}
     },
     "V09": {
       "1": {"card":"Balance","rarity":"mythic"},

@@ -4,6 +4,7 @@ module Parun.Types.ProjectedCharacteristics where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
@@ -356,6 +357,10 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     countsAsNamedFor :: Set.Set CardName.CardName,
     -- | CR 113.3d: Face.countsAsCreatures, copiable (CR 707.2); a layer-6 wipe empties it.
     countsAsCreatures :: Maybe Natural.Natural,
+    -- | CR 207.1 / 707.2: the text its text box holds, as Oracle writes it, copiable.
+    --
+    -- A layer-6 wipe leaves it: the abilities are lost and the words are not.
+    oracleText :: Text.Text,
     -- | CR 707.3 / 710.1b: a copy snapshot's reading once the copy is flipped; Nothing if no half.
     --
     -- A printed flip card's alternative half is its card's

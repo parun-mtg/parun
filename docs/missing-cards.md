@@ -82,7 +82,6 @@ section 6 says what is out of scope and why.
 | Bursting Beebles | UNH | Not yet | A card's artist | #16625 |
 | Byode, Inverse Sun | PH21 | Impossible | Which universe a card is from |  |
 | Calmwater Mentor | NAU | Not yet | Its release: the set is not out yet |  |
-| capital offense | UST | Not yet | The capital letters in a rules text | #16626 |
 | Captain (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Cardpecker | UNH | Impossible | What a player says, does, knows or is |  |
 | Carnival Barker | UNF | Impossible | People outside the game |  |
@@ -264,7 +263,6 @@ section 6 says what is out of scope and why.
 | Just Desserts | UST | Impossible | π damage; every amount is a finite whole number |  |
 | Keeper of the Sacred Word | UNH | Impossible | What a player says, does, knows or is |  |
 | Kill! Destroy! | UNH | Impossible | What a player says, does, knows or is |  |
-| Kindly Cognician | UST | Not yet | Whether a spell's rules text has a word | #16689 |
 | Kindslaver | ULST, UST | Impossible | People outside the game |  |
 | Knife and Death | UNF | Impossible | A physical act or object |  |
 | Knight of the Hokey Pokey | UGL, UND | Impossible | What a player says, does, knows or is |  |
@@ -403,7 +401,6 @@ section 6 says what is out of scope and why.
 | Scooch | UNF | Not yet | A spell cast in the middle of a die roll, targeting its result, by its ruling with priority inside whatever is resolving | #16726 |
 | Seasonal Sequels | HHO | Impossible | What a player says, does, knows or is |  |
 | Seasoned Weaponsmith | CMB1, CMB2 | Impossible | Tasty, a creature that can be attacked, with damage dealt both ways |  |
-| Second Stage of Magic Design | UNK | Not yet | Whether two objects share a keyword or an ability word | #16731 |
 | Secret Lair | OUNK | Impossible | Foils |  |
 | Selfie Preservation | UST | Impossible | Its art |  |
 | Seventh Stage of Magic Design | UNK | Impossible | Every spell, activated ability and triggered ability of yours doubled as a static rule, mana abilities included |  |
@@ -506,7 +503,6 @@ section 6 says what is out of scope and why.
 | The Grand Calcutron | ULST, UST | Impossible | A hand that is an ordered row of revealed cards |  |
 | The Harvester | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Herald of Numot | UNK | Impossible | A token card shuffled into a library, as Bone Rattler and Gunk Slug want |  |
-| The Horizon Seeker | UNK | Not yet | How many differently named keywords and ability words are among some objects | #16731 |
 | The Hunter | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Inspector Inspector | UNK | Not yet | Entering as a copy of a card of the reference | #16731 |
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |

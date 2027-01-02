@@ -2269,7 +2269,12 @@ splicedKeywords obj gs =
         Keyword.Splice _ -> True
         _ -> False
       handed face = Map.filterWithKey (\keyword _ -> not (isSplice keyword)) (Face.keywords face)
-   in Map.unionsWith (+) (fmap handed (Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
+   in Map.unionsWith (+) (fmap handed (splicedFaces obj gs))
+
+-- CR 702.47a: the front face of each card spliced onto a spell, in the order
+-- chosen (CR 702.47b).
+splicedFaces :: Object.Object -> GameState.GameState -> [Face.Face Card.Type.Card]
+splicedFaces obj gs = Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)
 
 -- CR 702.47a / 608.2h: the names of the cards spliced onto the spell this id
 -- names, live or as it last existed, so a countered spell still answers. Each

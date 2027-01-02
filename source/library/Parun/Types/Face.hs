@@ -81,7 +81,7 @@ import qualified Parun.Types.Vanguard as Vanguard
 
 data Face card = MkFace
   { name :: CardName.CardName,
-    -- | The face's Oracle text as MTGJSON gives it; nothing in the engine reads it.
+    -- | CR 207.1: the face's Oracle text as MTGJSON gives it, which the engine reads for its words alone.
     oracleText :: Maybe Text.Text,
     -- | Nothing, not a zero cost, for a card printing none, as most lands do (CR 202.1b).
     manaCost :: Maybe ManaCost.ManaCost,

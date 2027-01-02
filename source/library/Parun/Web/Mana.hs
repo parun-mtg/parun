@@ -13,7 +13,6 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Text as Text
 import qualified Numeric
 import qualified Parun.Extra.Text as Text.Extra
-import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -68,7 +67,7 @@ oracle reveal classes texts =
    in fmap (Element.el "p" classes [] . paragraph . NonEmpty.toList)
         . filter (Foldable.any (not . Text.null . Text.strip . snd))
         . NonEmpty.groupBy (\x y -> breaks x == breaks y)
-        . Normalise.reminders
+        . Text.Extra.reminders
         $ Text.intercalate (Text.singleton '\n') texts
 
 -- | What a reminder explains, and the reminder, hidden until it is revealed.
@@ -89,7 +88,7 @@ explained t =
       (lead, words') = Text.span (\c -> Char.isSpace c || c == '\x2022') sentence
    in (before <> lead, words')
 
--- | Whether a line, cut by 'Normalise.reminders', is a land's own mana ability
+-- | Whether a line, cut by 'Text.Extra.reminders', is a land's own mana ability
 -- in parentheses (CR 305.6): "({T}: Add {G}.)", or Dryad Arbor's "(This land
 -- ... has "{T}: Add {G}.")".
 ownMana :: (Foldable f) => f (Bool, Text.Text) -> Bool

@@ -56,6 +56,10 @@ data Measure
     NameWords
   | -- | Its printing's collector number, no characteristic (CR 109.3); none for one with no digit.
     CollectorNumber
+  | -- | CR 207.1: how many capital letters are in its rules text (RulesText.capitalLetters).
+    CapitalLetterCount
+  | -- | CR 207.2c / 701 / 702: how many keywords and ability words it has (Trait.NamedAbility).
+    NamedAbilityCount
   deriving (Eq, Ord, Show)
 
 -- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
@@ -84,6 +88,8 @@ every =
     ActivatedAbilityCount,
     CastOrdinal,
     NameWords,
-    CollectorNumber
+    CollectorNumber,
+    CapitalLetterCount,
+    NamedAbilityCount
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]

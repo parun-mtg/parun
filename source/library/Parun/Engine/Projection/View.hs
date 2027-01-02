@@ -48,6 +48,7 @@ import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Referent as Referent
+import qualified Parun.Engine.RulesText as RulesText
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Subtype as Subtype
@@ -55,6 +56,7 @@ import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilitySticker as AbilitySticker
@@ -191,6 +193,8 @@ viewOfCardLapsed lapsed face =
           Filter.names = Set.singleton (Face.name face),
           Filter.countsAsNamedFor = Face.countsAsNamedFor face,
           Filter.countsAsCreatures = Face.countsAsCreatures face,
+          Filter.rulesText = Text.Extra.withoutReminders (RulesText.ofFace face),
+          Filter.textNames = RulesText.namesIn (Set.singleton (Face.name face)) (RulesText.ofFace face),
           Filter.cardTypes = TypeLine.types typeLine,
           Filter.supertypes = TypeLine.supertypes typeLine,
           -- CR 604.3 / 702.114a: this view enters no CR 613 fold, so devoid is
@@ -521,6 +525,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.names = PC.names pc,
       Filter.countsAsNamedFor = PC.countsAsNamedFor pc,
       Filter.countsAsCreatures = PC.countsAsCreatures pc,
+      Filter.rulesText = Text.Extra.withoutReminders (PC.oracleText pc),
+      Filter.textNames = RulesText.textNames pc,
       Filter.cardTypes = PC.cardTypes pc,
       -- CR 205.4 / 613.1d: layer 4 writes supertypes too.
       Filter.supertypes = PC.supertypes pc,
@@ -2245,6 +2251,7 @@ noCharacteristics =
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.countsAsCreatures = Nothing,
+      PC.oracleText = Text.empty,
       PC.flipped = Nothing
     }
 
@@ -2277,13 +2284,23 @@ withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
           }
   _ -> pc
 
--- CR 702.47c: the keywords the cards spliced onto a spell print are the spell's
--- too. Applied where withAnnouncedX is, ahead of every layer, so a text change
--- and an ability loss reach them; a copy has its own Object.spliced (CR 707.10).
-withSplicedKeywords :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-withSplicedKeywords oid gs pc = case fmap (\object -> Game.splicedKeywords object gs) (Game.lookupObject oid gs) of
-  Just keywords | not (Map.null keywords) -> pc {PC.keywords = Map.unionWith (+) (PC.keywords pc) keywords}
+-- CR 702.47c: the rules text of the cards spliced onto a spell, its keywords
+-- and its words, is the spell's too. Applied where withAnnouncedX is, ahead of
+-- every layer, so a text change and an ability loss reach them; a copy has its
+-- own Object.spliced (CR 707.10).
+withSplicedText :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withSplicedText oid gs pc = case Game.lookupObject oid gs of
+  Just object
+    | faces@(_ : _) <- Game.splicedFaces object gs ->
+        pc
+          { PC.keywords = Map.unionWith (+) (PC.keywords pc) (Game.splicedKeywords object gs),
+            PC.oracleText = joinedText (PC.oracleText pc : fmap RulesText.ofFace faces)
+          }
   _ -> pc
+
+-- CR 207.1: several rules texts as one, a text to a line.
+joinedText :: [Text.Text] -> Text.Text
+joinedText = Text.intercalate (Text.singleton '\n') . filter (not . Text.null)
 
 -- CR 406.3a / 121.8: is this a card exiled face down, or one kept face down in
 -- the hand it was drawn into, which has no characteristics?
@@ -2476,6 +2493,7 @@ baseCharacteristics printed oid gs = case printed of
               -- CR 707.2: copiable.
               PC.countsAsNamedFor = Face.countsAsNamedFor face,
               PC.countsAsCreatures = Face.countsAsCreatures face,
+              PC.oracleText = RulesText.ofFace face,
               -- CR 707.3: stamped by Parun.Engine.Event.Copy.copiedSnapshot. A
               -- printed flip card's alternative half is its card's, read at
               -- Game.resolveFaceFor.
@@ -2635,6 +2653,7 @@ withMergedAbilities donor base =
           PC.countsAsNamedFor = Set.union (PC.countsAsNamedFor base) (PC.countsAsNamedFor donor),
           -- Base first is arbitrary: one card has such an ability.
           PC.countsAsCreatures = Foldable.asum [PC.countsAsCreatures base, PC.countsAsCreatures donor],
+          PC.oracleText = joinedText [PC.oracleText base, PC.oracleText donor],
           -- CR 702.140e / 118.8 / 118.9: a cost line in a component's rules
           -- text is one of its abilities too, so a duplicate of the merged
           -- permanent owes every component's (data/scenarios/conjure's "a

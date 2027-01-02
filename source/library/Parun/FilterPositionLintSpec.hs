@@ -812,6 +812,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
   Filter.Type.NameContains {} -> False
+  Filter.Type.TextHasWord {} -> False
   Filter.Type.NameAlliterates -> False
   Filter.Type.NameHasChosenLetter {} -> False
   Filter.Type.NameBeginsWithAny {} -> False
@@ -2152,6 +2153,7 @@ pooledAtom atom = case atom of
           Trait.NameInitial -> False
           Trait.Attacked -> False
           Trait.Watermark -> False
+          Trait.NamedAbility -> True
      in framedPool && pooledTrait
   _ -> False
 
@@ -3720,6 +3722,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Invasive Surgery", 1), -- its search's filter, against its countered target
         ("Secret Salvage", 1), -- its search's filter, against its exiled target
         ("Light-Paws, Emperor's Voice", 1), -- its search's filter, negated, at AnyPermanent
+        ("Second Stage of Magic Design", 2), -- its cast trigger's intervening if, negated, at AnyPermanent and AnyGraveyardCard
         ("Volo, Guide to Monsters", 2), -- its cast trigger's spell filter, negated, at AnyPermanent and AnyGraveyardCard
         ("Konda's Banner", 2), -- its two static abilities' affected sets, at AnyPermanent
         ("Heroic Defiance", 1), -- its static ability's affected set, at MostCommonPermanent

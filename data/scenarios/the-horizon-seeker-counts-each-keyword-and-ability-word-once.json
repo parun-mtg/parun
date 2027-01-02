@@ -1,0 +1,162 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "The Horizon Seeker",
+            "label": "seeker"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Wind Drake"
+          },
+          {
+            "card": "Steppe Lynx",
+            "label": "lynx"
+          },
+          {
+            "attached": "lynx",
+            "card": "Holy Strength"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Opt"
+          },
+          {
+            "card": "Think Twice"
+          },
+          {
+            "card": "Typhoid Rats"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Fervor",
+            "label": "fervor"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "RRR",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Goblin Chainwhirler"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Shatter"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 207.2c / 701 / 702: The Horizon Seeker counts horsemanship, flying, vigilance and landfall among your permanents and scry and flashback in your graveyard, then the haste Fervor gives",
+  "note": "Left out: enchant on Holy Strength, the deathtouch of a creature card, and everything bob has.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$seeker",
+          "power": 6,
+          "toughness": 6
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$fervor"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$seeker",
+          "power": 7,
+          "toughness": 7
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
