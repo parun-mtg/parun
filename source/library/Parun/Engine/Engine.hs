@@ -1202,7 +1202,7 @@ placeBorne srcId pending = do
       -- CR 603.3d: targets for the chosen mode(s) only. Offered, announced and
       -- judged against `seed`, so a slot's bound reads the X CR 107.3m inherits
       -- (data/scenarios/dune-drifter-returns-a-card-up-to-the-x-its-spell-announced.json).
-      let slots = Target.announcedSlots controller srcId gs (Modal.modesTargetSlots chosenModes modal)
+      let slots = Target.slotsToAnnounce controller srcId gs (Modal.modesTargetSlots chosenModes modal)
           sets = Target.legalSets StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) False seed srcId slots gs
           -- CR 603.3d: an answer whose slots read each other is judged WHOLE,
           -- as a cast's is (Target.selectionLegal); membership in `sets` alone
@@ -1231,7 +1231,7 @@ placeBorne srcId pending = do
           -- face-down pile here is shown to nobody. The rule orders a reveal
           -- only for casting and activating.
           attempt rejected = do
-            (chosen, _, seats) <- Target.chooseTargets (TriggeredAbility.name ability) controller abilId srcId seed inheritedX slots sets
+            (chosen, _, seats) <- Target.chooseTargets (Target.selectionAdmitted StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) seed srcId inheritedX slots sets gs) Map.empty (TriggeredAbility.name ability) controller abilId srcId seed inheritedX slots sets
             if Target.selectionLegal StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) seed srcId inheritedX slots sets chosen gs
               then pure (Just (chosen, seats))
               else
@@ -1247,7 +1247,7 @@ placeBorne srcId pending = do
           -- CR 603.3d / 601.2d: the division among the targets just fixed, of a
           -- total that may be the X CR 107.3m inherits
           -- (data/scenarios/broodlord-distributes-the-x-its-spell-announced-among-other-creatures.json).
-          announcedDivisions <- Target.announceDivision (TriggeredAbility.name ability) controller abilId srcId seed slots seats chosen
+          announcedDivisions <- Target.announceDivision Map.empty (TriggeredAbility.name ability) controller abilId srcId seed slots seats chosen
           case announcedDivisions of
             Nothing -> State.modify' (Game.cease abilId)
             Just divisions -> do

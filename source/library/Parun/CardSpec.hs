@@ -653,6 +653,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TargetRestriction as TargetRestriction
+import qualified Parun.Types.TargetSelection as TargetSelection
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TargetStance as TargetStance
 import qualified Parun.Types.TargetedSubject as TargetedSubject
@@ -5034,6 +5035,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BearersTrigger e -> [BearersTrigger.bearers e]
   PlayerEffect.ControlledWhileSearching -> []
   PlayerEffect.BlocksFromPiles -> []
+  PlayerEffect.TargetsAtRandom -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures _ -> []
@@ -8182,12 +8184,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Giant doctored to choose a second target proves the lint is not vacuous.
   Spec.it s "CR 601.2c no ability mixes a target drawn at random with a chosen one" $ do
     giant <- S.combinedFace <$> S.printingOf s registry "Scab-Clan Giant"
-    let selections modal = foldMap (Set.fromList . fmap TargetSlot.selection . Map.elems . Mode.targetSlots) (Modal.modes modal)
+    let selections modal = foldMap (Set.fromList . fmap (TargetSelection.drawn . TargetSlot.selection) . Map.elems . Mode.targetSlots) (Modal.modes modal)
         offending f = Foldable.any ((> 1) . Set.size . selections) (faceAndGrantedModals f)
-        beside slots = Map.union slots (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "second"))) (fmap (\slot -> slot {TargetSlot.selection = CardSelection.ByChoice}) slots))
+        beside slots = Map.union slots (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "second"))) (fmap (\slot -> slot {TargetSlot.selection = TargetSelection.ByChoice}) slots))
         doctored = giant {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.targetSlots = beside (Mode.targetSlots m)}) (Modal.modes (TriggeredAbility.modal a))}}) (Face.triggeredAbilities giant)}
         offenders = fmap fst (filter (anySurveyedOrMinted offending . snd) pool)
-    Spec.assertBool s (Foldable.any (Set.member CardSelection.AtRandom . selections) (faceAndGrantedModals giant) && not (offending giant)) "Scab-Clan Giant draws its one target at random, and is accepted"
+    Spec.assertBool s (Foldable.any (Set.member True . selections) (faceAndGrantedModals giant) && not (offending giant)) "Scab-Clan Giant draws its one target at random, and is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a second, chosen target"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 734.1 with CR 508.1g: a mana ability exerting an attacker exerted as it
