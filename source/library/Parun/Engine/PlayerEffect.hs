@@ -677,6 +677,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -822,6 +823,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -909,6 +911,7 @@ searchPortion pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -1010,6 +1013,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -1159,6 +1163,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -1273,6 +1278,7 @@ exemptsFrom action oid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -1397,26 +1403,43 @@ drawStepDraws pid gs =
 -- | CR 101.4: do static abilities reverse the turn order right now? The printed
 -- sentence names no player, so each row counts once however many seats it
 -- reaches, and reverses the order once more, an even number cancelling out.
-turnOrderReversedByStatic :: GameState.GameState -> Bool
-turnOrderReversedByStatic gs =
+turnOrderReversedByStatic :: [(PlayerId.PlayerId, [(RowSource.RowSource, PlayerEffect.PlayerEffect)])] -> Bool
+turnOrderReversedByStatic each =
   let sources =
         Set.fromList
           ( do
-              (_, rows) <- applyingEach gs
+              (_, rows) <- each
               (source, PlayerEffect.TurnOrderReversed) <- rows
               pure source
           )
    in odd (Set.size sources)
 
--- | CR 101.4 / 611.3a: 'turnOrderReversedByStatic', sampled into
--- Bookkeeping.turnOrderReversedByStatic for Parun.Engine.Turn.turnOrder, which
--- sits below the gather of static abilities. Nothing announces a static ability
--- starting or stopping to apply, so the settle before priority and each
--- instruction of a resolution (Parun.Engine.Resolve.Effect.applyEffectWith)
--- sample it.
-sampleTurnOrder :: GameState.GameState -> GameState.GameState
-sampleTurnOrder gs =
-  gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.turnOrderReversedByStatic = turnOrderReversedByStatic gs}}
+-- | CR 401.2: the players whose libraries static abilities hold turned over
+-- right now. Each row turns the library over once more, an even number
+-- cancelling out.
+librariesTurnedOver :: [(PlayerId.PlayerId, [(RowSource.RowSource, PlayerEffect.PlayerEffect)])] -> Set.Set PlayerId.PlayerId
+librariesTurnedOver each = Set.fromList (fmap fst (filter (odd . Foldable.length . filter ((== PlayerEffect.LibraryTurnedOver) . snd) . snd) each))
+
+-- | CR 101.4 / 401.2 / 611.3a: what static abilities say of the turn order and
+-- of which way up each library lies. 'turnOrderReversedByStatic' is sampled into
+-- Bookkeeping for Parun.Engine.Turn.turnOrder, which sits below the gather of
+-- static abilities, and a library whose owner joins or leaves
+-- 'librariesTurnedOver' is reversed where it lies
+-- (docs/decisions/what-turning-the-libraries-over-does.md). Nothing announces a
+-- static ability starting or stopping to apply, so the settle before priority
+-- and each instruction of a resolution
+-- (Parun.Engine.Resolve.Effect.applyEffectWith) sample them.
+sampleStatics :: GameState.GameState -> GameState.GameState
+sampleStatics gs =
+  let each = applyingEach gs
+      bookkeeping = GameState.bookkeeping gs
+      earlier = Bookkeeping.librariesTurnedOver bookkeeping
+      now = librariesTurnedOver each
+      turned = Set.union (Set.difference earlier now) (Set.difference now earlier)
+   in gs
+        { GameState.bookkeeping = bookkeeping {Bookkeeping.turnOrderReversedByStatic = turnOrderReversedByStatic each, Bookkeeping.librariesTurnedOver = now},
+          GameState.library = Foldable.foldr (Map.adjust Seq.reverse) (GameState.library gs) turned
+        }
 
 -- CR 701.32 / 904.9 / 101.2: may no scheme be set in motion right now? The
 -- printed sentence names no player, so it is gathered from every still-playing
@@ -1431,6 +1454,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -1541,6 +1565,7 @@ moveRules move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
@@ -1684,6 +1709,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
@@ -1801,6 +1827,7 @@ attackBans pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -1889,6 +1916,7 @@ combatCostsOver pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -2898,6 +2926,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
   PlayerEffect.DrawsFrom _ -> Nothing
   PlayerEffect.TurnOrderReversed -> Nothing
+  PlayerEffect.LibraryTurnedOver -> Nothing
   PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
   PlayerEffect.EntriesTrigger _ -> Nothing
   PlayerEffect.BearersTrigger _ -> Nothing
@@ -3166,6 +3195,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
   PlayerEffect.DrawsFrom _ -> Nothing
   PlayerEffect.TurnOrderReversed -> Nothing
+  PlayerEffect.LibraryTurnedOver -> Nothing
   PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
   PlayerEffect.EntriesTrigger _ -> Nothing
   PlayerEffect.BearersTrigger _ -> Nothing
@@ -3636,6 +3666,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -3724,6 +3755,7 @@ playLandPiles effects pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> []
         PlayerEffect.DrawsFrom _ -> []
         PlayerEffect.TurnOrderReversed -> []
+        PlayerEffect.LibraryTurnedOver -> []
         PlayerEffect.DrawsDuringDrawSteps _ -> []
         PlayerEffect.EntriesTrigger _ -> []
         PlayerEffect.BearersTrigger _ -> []
@@ -3851,6 +3883,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -3964,6 +3997,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -4066,6 +4100,7 @@ protectionCarriers gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4178,6 +4213,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4282,6 +4318,7 @@ votesAllowed pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4372,6 +4409,7 @@ offeredExtras pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -4463,6 +4501,7 @@ cascadeActions pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4553,6 +4592,7 @@ drawReveals pid nth gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4645,6 +4685,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4755,6 +4796,7 @@ maximumHandSize pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> current
         PlayerEffect.DrawsFrom _ -> current
         PlayerEffect.TurnOrderReversed -> current
+        PlayerEffect.LibraryTurnedOver -> current
         PlayerEffect.DrawsDuringDrawSteps _ -> current
         PlayerEffect.EntriesTrigger _ -> current
         PlayerEffect.BearersTrigger _ -> current
@@ -4871,6 +4913,7 @@ unspentManaRows pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -4965,6 +5008,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -5080,6 +5124,7 @@ forbids reaches pid live =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -5351,6 +5396,7 @@ precludes outcome pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -5449,6 +5495,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -5637,6 +5684,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> False
         PlayerEffect.DrawsFrom _ -> False
         PlayerEffect.TurnOrderReversed -> False
+        PlayerEffect.LibraryTurnedOver -> False
         PlayerEffect.DrawsDuringDrawSteps _ -> False
         PlayerEffect.EntriesTrigger _ -> False
         PlayerEffect.BearersTrigger _ -> False
@@ -5722,6 +5770,7 @@ targetingRestrictions =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -5827,6 +5876,7 @@ hexproofExemptions =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -5914,6 +5964,7 @@ unpreventable gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6010,6 +6061,7 @@ unredirectable gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6099,6 +6151,7 @@ damageAsThough gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6232,6 +6285,7 @@ statedFlips pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6326,6 +6380,7 @@ rollModifiers pid gs =
         PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
         PlayerEffect.DrawsFrom _ -> Nothing
         PlayerEffect.TurnOrderReversed -> Nothing
+        PlayerEffect.LibraryTurnedOver -> Nothing
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.EntriesTrigger _ -> Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
@@ -6516,6 +6571,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
   PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
+  PlayerEffect.LibraryTurnedOver -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger _ -> pure effect
   PlayerEffect.BearersTrigger _ -> pure effect
@@ -6633,6 +6689,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
   PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
+  PlayerEffect.LibraryTurnedOver -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger _ -> pure effect
   PlayerEffect.BearersTrigger _ -> pure effect

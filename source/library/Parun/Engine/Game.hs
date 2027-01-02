@@ -582,7 +582,8 @@ blankBookkeeping =
       Bookkeeping.fellShort = 0,
       Bookkeeping.drawingFromBottom = False,
       Bookkeeping.loopGroups = Map.empty,
-      Bookkeeping.turnOrderReversedByStatic = False
+      Bookkeeping.turnOrderReversedByStatic = False,
+      Bookkeeping.librariesTurnedOver = Set.empty
     }
 
 blankSnapshots :: Snapshots.Snapshots GameState.GameState

@@ -4000,6 +4000,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.BecomeStartingPlayer {} -> False
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False

@@ -694,9 +694,10 @@ applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ 
   runReplacementEffects runSubgame
   -- CR 608.2c: what this instruction ended or returned.
   Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
-  -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
-  -- battlefield, observed before the next one reads the turn order.
-  State.modify' PlayerEffect.sampleTurnOrder
+  -- CR 101.4 / 401.2 / 611.3a: a Topsy Turvy or a Welcome to Australia this
+  -- instruction put onto or took off the battlefield, observed before the next
+  -- one reads the turn order or a library.
+  State.modify' PlayerEffect.sampleStatics
   -- CR 401.6: a revealed top card this instruction covered, re-minted before
   -- the next one can uncover it.
   State.modify' Event.settleShown
@@ -795,6 +796,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.LoseGame payload -> Zones.loseGame resolution payload
   Effect.WinGame payload -> Zones.winGame resolution payload
   Effect.ResetCommanderTax payload -> Zones.resetCommanderTax resolution payload
+  Effect.BecomeStartingPlayer payload -> Damage.becomeStartingPlayer resolution payload
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
   Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
