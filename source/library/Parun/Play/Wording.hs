@@ -86,6 +86,7 @@ import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.Discarded as Discarded
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EndingStep as EndingStep
@@ -1145,6 +1146,7 @@ designation d = Text.pack $ case d of
   Designation.Sprocket1 -> "is assigned to sprocket 1"
   Designation.Sprocket2 -> "is assigned to sprocket 2"
   Designation.Sprocket3 -> "is assigned to sprocket 3"
+  Designation.SharedFeelings -> "shares its feelings"
 
 planarFace :: PlanarDieFace.PlanarDieFace -> Text.Text
 planarFace f = Text.pack $ case f of
@@ -1160,6 +1162,16 @@ sideDeck d = Text.pack $ case d of
   SideDeck.Contraption -> "Contraption deck"
   SideDeck.Planar -> "planar deck"
   SideDeck.Scheme -> "scheme deck"
+
+-- | CR 905.2b: a note a player made, a player in it named by @seat@.
+note :: (PlayerId.PlayerId -> Text.Text) -> DraftNote.DraftNote -> Text.Text
+note seat x = case x of
+  DraftNote.Number n -> Text.pack (show n)
+  DraftNote.Color color -> Text.pack (show color)
+  DraftNote.Name name -> CardName.unwrap name
+  DraftNote.CreatureType subtype -> Subtype.subtypeWord subtype
+  DraftNote.Player pid -> seat pid
+  DraftNote.Removed name _ -> CardName.unwrap name
 
 sticker :: StickerKind.StickerKind -> Text.Text
 sticker k = Text.pack $ case k of

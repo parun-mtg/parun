@@ -114,7 +114,6 @@ section 6 says what is out of scope and why.
 | Catch of the Day | MB2 | Not yet | A triggered ability picked as it enters that copies as part of the card (its ruling) | #16673 |
 | Censorship | UGL | Impossible | What a player says, does, knows or is |  |
 | Centrifuge | UNF | Not yet | Each player draws from the library of the player to their right, so a hand holds a card that is not its owner's (its rulings) | #16689 |
-| Champion of the Hareish | MB2 | Not yet | A buddy list, creature types a player keeps for the game | #16673 |
 | Chandra's Dragonmech | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Chaos Confetti | UGL | Impossible | A physical act or object |  |
 | Chaos Orb | 2ED, 30A, CED, CEI, LEA, LEB, O90P | Not yet | A flip that can miss, and the permanent it lands on | #250 |
@@ -498,7 +497,6 @@ section 6 says what is out of scope and why.
 | Polis the Planeshifter | UNK | Not yet | A random plane of the reference, whose abilities a permanent has, and its chaos ability run by an effect | #16727 |
 | Power Struggle | PAST | Not yet | A random target whose type depends on another random target | #16619 |
 | Prismatic Wardrobe | UGL | Impossible | What a player says, does, knows or is |  |
-| Problematic Volcano | CMB1, CMB2 | Not yet | Each creature on the left or right of one permanent, chosen by its controller, creatures entering later included, and a block restriction reading it | #16678 |
 | Proper Laboratory Attire | UST | Not yet | Protection from what lets a player roll a die, a classification of abilities | #16689 |
 | Proposal | PCEL | Impossible | What a player says, does, knows or is |  |
 | Punctuate | UNH | Not yet | The punctuation marks in a text box | #16682 |
@@ -705,8 +703,6 @@ section 6 says what is out of scope and why.
 | The Inspector Inspector | UNK | Not yet | Entering as a copy of a card of the reference | #16731 |
 | The Judge of Height | UNK | Not yet | A count of creatures by the sum of toughness and mana value | #16731 |
 | The Kami Knight | UNK | Not yet | Whatever an Equipment gives its wearer, given to others too, and creatures that can't be goaded | #16731 |
-| The Keeper of Dark Pacts | UNK | Not yet | A number doubled for the rest of the game by an ability of any object of the name | #16731 |
-| The Keeper of Favorite Cards | UNK | Not yet | A list of card names a player keeps for the rest of the game | #16731 |
 | The Keeper of Kaldra | UNK | Not yet | Three companions gained during the game | #16731 |
 | The Kinnan Hirer | UNK | Not yet | An ability of another permanent activated by an effect | #16731 |
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |
@@ -735,7 +731,6 @@ section 6 says what is out of scope and why.
 | The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
 | The Roaming Guild Pack | UNK | Not yet | A guild joined, and left for another | #16714 |
 | The Sabertooth Wizard | UNK | Not yet | A name beginning with a word | #16731 |
-| The Sad Creaturez | UNK | Not yet | A mark that a creature shared its feelings | #16731 |
 | The Salubrious Philosopher | UNK | Not yet | Cards sorted by what they do: mana base, removal or win condition | #16731 |
 | The Savant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |

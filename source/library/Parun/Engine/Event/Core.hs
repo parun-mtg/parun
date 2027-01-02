@@ -64,6 +64,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Shown as Shown
+import qualified Parun.Engine.Side as Side
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Throwing as Throwing
@@ -1438,6 +1439,13 @@ apply settle batch applied batchPrevented candidate event =
               OptionalDecision.Exercises -> Counters.addEnteringCounters Nothing oid CounterKind.PlusOnePlusOne 1
               OptionalDecision.Declines -> pure ()
             pure (Just event)
+      -- CR 614.1c: to one side of the row's source, as the permanent's own
+      -- controller chooses (Problematic Volcano).
+      EntryRewrite.ChooseSide -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        gs <- State.get
+        Foldable.for_ (Projection.controllerOf oid gs) $ \controller -> Side.choose (ReplacementCandidate.source candidate) controller oid
+        pure (Just event)
       -- CR 702.104a / 614.1c: tribute N. The controller chooses an opponent,
       -- who decides whether the counters go on. Where they can't be put,
       -- tribute wasn't paid and nobody is asked (CR 702.104b;

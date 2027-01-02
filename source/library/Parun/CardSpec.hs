@@ -387,6 +387,7 @@ import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
@@ -1002,6 +1003,7 @@ objectRefPositions =
         ("assimilate", Effect.Assimilate (plantedRef "as"), [plantedRef "as"]),
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
         ("goad", Effect.Goad (plantedRef "go"), [plantedRef "go"]),
+        ("choose-sides", Effect.ChooseSides (plantedRef "cs"), [plantedRef "cs"]),
         ("does-not-untap-next", Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (plantedRef "du") 1), [plantedRef "du"]),
         ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
         ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
@@ -4384,7 +4386,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.Recorded _ _ -> []
   Quantity.Type.CommanderColors _ -> []
   Quantity.Type.CompletedDungeon {} -> []
-  Quantity.Type.DraftNotes {} -> []
+  Quantity.Type.NoteTally {} -> []
   Quantity.Type.EnteredThisTurn -> []
   Quantity.Type.PlaneswalkedTo _ -> []
   Quantity.Type.EnteredFrom _ -> []
@@ -5176,6 +5178,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.UnderControlOf _ -> []
   EntryRewrite.Riot -> []
   EntryRewrite.Unleash -> []
+  EntryRewrite.ChooseSide -> []
   EntryRewrite.Sunburst -> []
   EntryRewrite.ModularSunburst -> []
   EntryRewrite.Bloodthirst _ -> []
@@ -6028,6 +6031,10 @@ effectFilters effect = case effect of
   Effect.ExileHandThenDraw -> []
   Effect.Note (NoteKind.Number quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Note NoteKind.ManaSpent -> []
+  Effect.Note (NoteKind.InGame _ note) -> case note of
+    KeptNote.Number quantity -> frame Unframed (quantityFilters quantity)
+    KeptNote.ChosenName -> []
+    KeptNote.CreatureTypeOf _ -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)
@@ -6255,6 +6262,7 @@ effectFilters effect = case effect of
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
   Effect.MakePlotted ref -> frame SourceHostFramed (objectRefFilters ref)

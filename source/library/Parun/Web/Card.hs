@@ -80,6 +80,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RoomIndex as RoomIndex
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.Subtype as Subtype
@@ -503,6 +504,7 @@ designationWord d = case d of
   Designation.Sprocket1 -> "Sprocket 1"
   Designation.Sprocket2 -> "Sprocket 2"
   Designation.Sprocket3 -> "Sprocket 3"
+  Designation.SharedFeelings -> "Shared its feelings"
 
 -- | What on the stack targets the object, by name (CR 601.2c, 602.2b, 603.3d).
 targetedBy :: PlayerView.PlayerView -> ObjectId.ObjectId -> [Text.Text]
@@ -531,6 +533,7 @@ linkEnd link = case link of
   ObjectLink.PairedWith oid -> oid
   ObjectLink.PreparedCopyOf oid -> oid
   ObjectLink.CreatedBy oid -> oid
+  ObjectLink.SideOf _ oid -> oid
 
 -- | How an object an effect set aside "until" an event comes back: a
 -- phased-out one phases in (CR 610.4), any other returns (CR 610.3).
@@ -563,6 +566,9 @@ dependentWords phased link other = case link of
   ObjectLink.PairedWith _ -> ("Paired", Text.pack "Paired with " <> other)
   ObjectLink.PreparedCopyOf _ -> ("Prepared copy", Text.pack "Prepared copy of " <> other)
   ObjectLink.CreatedBy _ -> ("Created", Text.pack "Created by " <> other)
+  ObjectLink.SideOf side _ -> case side of
+    SeatSide.Leftward -> ("Left", Text.pack "To the left of " <> other)
+    SeatSide.Rightward -> ("Right", Text.pack "To the right of " <> other)
 
 -- | A link's words on its other end, short for a tile and in full, naming
 -- every object carrying it, `phased` when they are phased out; none for a
@@ -581,6 +587,9 @@ holderWords phased link dependents =
         ObjectLink.PairedWith _ -> Nothing
         ObjectLink.PreparedCopyOf _ -> Just ("Prepared", Text.pack "Its prepared copy: " <> listed)
         ObjectLink.CreatedBy _ -> Just ("Created " <> count, Text.pack "Created by it: " <> listed)
+        ObjectLink.SideOf side _ -> Just $ case side of
+          SeatSide.Leftward -> ("Left " <> count, Text.pack "To its left: " <> listed)
+          SeatSide.Rightward -> ("Right " <> count, Text.pack "To its right: " <> listed)
 
 -- | The objects in the view carrying a link to `oid`, by relation, each with
 -- one of the links.
