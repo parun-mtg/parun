@@ -3,6 +3,8 @@
 module Parun.Types.SetEntry where
 
 import qualified Data.Text as Text
+import qualified Data.Text.Read as Read
+import qualified Numeric.Natural as Natural
 
 -- | One set of data/printings.json, as MTGJSON records it.
 data SetEntry = MkSetEntry
@@ -15,3 +17,7 @@ data SetEntry = MkSetEntry
     digital :: Bool
   }
   deriving (Eq, Show)
+
+-- | The year of `released`, Nothing where it doesn't begin with one.
+year :: SetEntry -> Maybe Natural.Natural
+year = either (const Nothing) (Just . fst) . Read.decimal . released

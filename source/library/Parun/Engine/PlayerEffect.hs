@@ -861,6 +861,21 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.Shows _ -> False
    in Foldable.any prohibits effects
 
+-- Both of a CantSearchLibraries row's scopes, read from the searcher `pid`.
+searchReached :: PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> CantSearchLibraries.CantSearchLibraries -> Bool
+searchReached pid owner causeController gs narrowing =
+  inScope owner pid gs (CantSearchLibraries.library narrowing)
+    && inScope causeController pid gs (CantSearchLibraries.cause narrowing)
+
+-- The prices on the search prohibitsSearching asks about, each with the object
+-- asking it.
+searchPrices :: PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> [(Maybe ObjectId.ObjectId, ManaCost.ManaCost)]
+searchPrices pid owner causeController gs = do
+  (source, PlayerEffect.CantSearchLibraries narrowing) <- applying pid gs
+  Monad.guard (searchReached pid owner causeController gs narrowing)
+  price <- Maybe.maybeToList (CantSearchLibraries.price narrowing)
+  pure (RowSource.object source, price)
+
 -- CR 614.1a, 701.23f: how many of a library's top cards `pid` searches instead
 -- of the library, or Nothing where no effect replaces the search. The LEAST of
 -- several: each replacement narrows what the one before left, so the order CR
@@ -960,13 +975,13 @@ searchPortion pid gs =
 -- narrowings are read from the PROHIBITED player, which is NOT CR 109.5's
 -- "you". See Parun.Types.CantSearchLibraries.
 --
--- A DISJUNCTION (CR 101.2).
+-- A DISJUNCTION (CR 101.2). A row with a price prohibits nothing here; it is
+-- searchPrices'.
 prohibitsSearching :: PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsSearching pid owner causeController gs =
   let prohibits effect = case effect of
         PlayerEffect.CantSearchLibraries narrowing ->
-          inScope owner pid gs (CantSearchLibraries.library narrowing)
-            && inScope causeController pid gs (CantSearchLibraries.cause narrowing)
+          Maybe.isNothing (CantSearchLibraries.price narrowing) && searchReached pid owner causeController gs narrowing
         -- CR 701.23f: a narrowed search is still a search (searchPortion).
         PlayerEffect.SearchesTopOfLibraries _ -> False
         -- CR 702.16 states no clause about searching.
@@ -2176,8 +2191,13 @@ reachableXs criterion variables base
 --
 -- Over all the MANA COST FACES (CR 202.3b), since CR 202.3c reads a melded
 -- permanent's cost off two cards.
+--
+-- None where an effect has set that cost, no set cost having an {X}
+-- (Modification.SetManaCost); an object printing none is never projected.
 variablesIn :: ObjectId.ObjectId -> GameState.GameState -> Integer
-variablesIn oid gs = Foldable.sum (fmap (maybe 0 Quantity.variablesOf . Face.manaCost) (Game.manaCostFacesOf oid gs))
+variablesIn oid gs =
+  let printed = Foldable.sum (fmap (maybe 0 Quantity.variablesOf . Face.manaCost) (Game.manaCostFacesOf oid gs))
+   in if printed > 0 && Maybe.isJust (PC.setManaCost (Projection.project oid gs)) then 0 else printed
 
 -- CR 601.2e: the legality check choiceCouldEscape's lenience defers to: a
 -- quality-bearing prohibition asked again at `manaValue`, X now announced.

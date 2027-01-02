@@ -2,6 +2,7 @@
 
 module Parun.Codec.CounterChange where
 
+import qualified Data.Set as Set
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ObjectId as ObjectId
@@ -23,3 +24,4 @@ codec =
       <*> Fields.required "after" Common.natural CounterChange.after
       <*> Fields.required "snapshot" ObjectSnapshot.codec CounterChange.snapshot
       <*> Fields.optional "remover" PlayerId.codec CounterChange.remover
+      <*> Fields.defaulted "damagers" Set.empty (Common.set PlayerId.codec) CounterChange.damagers

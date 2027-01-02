@@ -145,6 +145,7 @@ import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.MarkTracker as MarkTracker
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveMana as MoveMana
@@ -161,6 +162,7 @@ import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
+import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlaySubgame as PlaySubgame
@@ -911,7 +913,16 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                       SearchPlace.InZone zone <- Set.toList chosenPlaces
                       pure zone
                   )
-              searchedZones = if prohibited then Set.delete Zone.Library chosenZones else chosenZones
+          -- A price on the search, asked as it would begin; paying it moves no
+          -- library card (CR 605.1a). Unpaid, it is no search, as under a
+          -- prohibition. An instruction continuing a search begins none (CR
+          -- 701.23h):
+          -- docs/decisions/what-an-action-with-no-cost-costing-more-asks.md.
+          prices <- State.gets (PlayerEffect.searchPrices searcher owner (Resolution.controller resolution))
+          let begins = Set.member Zone.Library chosenZones && not prohibited && Maybe.isNothing continuing
+              asked = if begins then fmap (Bifunctor.first (Maybe.fromMaybe (Resolution.source resolution))) prices else []
+          unpaid <- not <$> Settle.payMana settle PayOffer.ToSearch searcher asked
+          let searchedZones = if prohibited || unpaid then Set.delete Zone.Library chosenZones else chosenZones
               -- CR 701.23h: a card the search already found answers for no
               -- later instruction of it, though it stays where it was
               -- (doubling-chant-finds-a-same-named-creature-card-for-each-creature)
@@ -1316,6 +1327,25 @@ noteFor resolution kind = do
       pure (if Map.null numbers then Nothing else Just (Noted.NotedNumbers latest (Map.unionWith (+) earlier numbers)))
     NoteKind.InGame card note -> Nothing <$ noteInGame resolution card note
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union (Resolution.source resolution) (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
+
+-- Marks a place on the source's tracker, under the acquisition the marking
+-- ability came with (CR 607.5), so a copy marks its own and not the original's
+-- (bucket-list-copied-by-mirage-mirror-starts-with-an-empty-list-each-time).
+-- Every ruling says the mark is on no object, so nothing that puts or removes
+-- counters is asked. A source that has left has no tracker to mark (CR 400.7),
+-- and an undetermined number marks nothing.
+markTracker :: Resolution.Resolution -> MarkTracker.MarkTracker Quantity.Type.Quantity -> Game.Type.Game ()
+markTracker resolution mark = do
+  gs <- State.get
+  let source = Resolution.source resolution
+      acquisition = Game.readingAcquisition (Resolution.resolving resolution) source gs source
+      viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      number = fmap Integer.toNaturalSaturating . Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) source
+      marked (MarkTracker.MkMarkTracker place value) o =
+        o {Object.tracker = Map.alter (Just . Map.filter (> 0) . Map.insert place value . Maybe.fromMaybe Map.empty) acquisition (Object.tracker o)}
+  Foldable.for_ (traverse number mark) $ \read_ ->
+    State.modify' (\g -> g {GameState.objects = Map.adjust (marked read_) source (GameState.objects g)})
 
 -- One more note on the controller's list (Player.gameNotes), or two colours in
 -- its place. Whatever writes the list does not take it along as it leaves

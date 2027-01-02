@@ -1,0 +1,221 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Azra Matchthrower",
+            "label": "azra",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain-1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain-2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Occupation of Kulrath",
+            "label": "kulrath"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "ia"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Raging Goblin",
+            "label": "goblin",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bobs-1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bobs-2",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bobs-3",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bobs-4",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "bobs-5",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Word of Seizing",
+            "label": "word"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "ib"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.95e bob gaining control of the battle Azra Matchthrower is paired with ends the pairing",
+  "note": "bob's Word of Seizing takes Occupation of Kulrath before his attack; it stays on the battlefield, a battle still. The Matchthrower, blocking, is dealt combat damage and has no ability to trigger. The pair with the scenario where nobody takes the battle and it deals 1.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$mountain-1",
+            "$mountain-2"
+          ],
+          "object": "$kulrath"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTriggers": [
+          "Occupation of Kulrath",
+          "$azra"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "source": "$azra",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$bobs-1",
+            "$bobs-2",
+            "$bobs-3",
+            "$bobs-4",
+            "$bobs-5"
+          ],
+          "object": "$word",
+          "targets": [
+            "Occupation of Kulrath"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "Occupation of Kulrath",
+          "of": "Controller"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Attack": [
+          "$goblin"
+        ]
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Block": {
+          "$azra": [
+            "$goblin"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "bob",
+      "step": "CombatDamage",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 1,
+          "object": "$azra"
+        }
+      },
+      "player": "bob",
+      "step": "EndOfCombat",
+      "turn": 2
+    }
+  ]
+}

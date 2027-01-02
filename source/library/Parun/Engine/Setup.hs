@@ -16,6 +16,7 @@ import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Archenemy as Archenemy
+import qualified Parun.Engine.Bank as Bank
 import qualified Parun.Engine.Card as Card.Engine
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
@@ -46,6 +47,7 @@ import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -213,6 +215,7 @@ gameWith settings order =
               Player.dungeons = Set.empty,
               -- CR 400.11a: createDeck's to fill.
               Player.outsideTheGame = Map.empty,
+              Player.givenOutside = Map.empty,
               -- CR 123.2: createDeck's to fill.
               Player.stickerSheets = Seq.empty,
               Player.chosenStickerSheets = Set.empty,
@@ -229,9 +232,7 @@ gameWith settings order =
               -- CR 905.1d: settled as the game begins ('notePools').
               Player.leftCardsOut = False,
               -- CR 103.2b: the reveal round runs in newGame.
-              Player.companion = Nothing,
-              -- CR 116.2g.
-              Player.companionTaken = False,
+              Player.companions = Seq.empty,
               Player.graveyardOrder = GraveyardOrder.Indifferent,
               -- The Unstable FAQ: "at the start of the game, put a CRANK!
               -- counter on Sprocket 3".
@@ -270,8 +271,10 @@ inheritedLinks from =
       Links.notedCards = Links.notedCards from
     }
 
--- CR 100.6a / 800.2: the match a game built from nothing is the first game of,
--- parun modelling no match around it: no subgame has begun in it yet.
+-- CR 100.6a / 800.2: the match as a game built from nothing begins in it, this
+-- game its first and no subgame begun yet. Of the match's earlier games
+-- (Parun.Play.Series) it knows GameSettings.losses, and createDeck adds
+-- Deck.banked.
 newMatch :: GameSettings.GameSettings -> MatchScope.MatchScope
 newMatch settings =
   MatchScope.MkMatchScope
@@ -280,7 +283,11 @@ newMatch settings =
       MatchScope.gamesThisMatch = 1,
       MatchScope.gameNumber = 1,
       MatchScope.limits = Limits.standard,
-      MatchScope.removals = MatchRemovals.none
+      MatchScope.removals = MatchRemovals.none,
+      MatchScope.losses = GameSettings.losses settings,
+      MatchScope.banked = Map.empty,
+      MatchScope.decides = False,
+      MatchScope.wonBy = Nothing
     }
 
 -- CR 728.1 / 730.2 / 800.2: a game of `match` nothing has happened in yet, with
@@ -445,6 +452,10 @@ createDeck pid deck = do
       Monad.replicateM_ (Natural.toIntSaturating n) $ do
         oid <- State.state (placeCard Zone.Exile pid printingId)
         State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.exiledBeforeGame = Map.insert oid name (Links.exiledBeforeGame (GameState.links gs))}})
+  -- Memory Bank: "banked cards begin the next games in a match in exile".
+  bankedIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.banked deck))
+  Foldable.for_ bankedIds $ \(printingId, n) ->
+    Monad.replicateM_ (Natural.toIntSaturating n) (State.state (placeCard Zone.Exile pid printingId) >>= State.modify' . Bank.begin)
   -- CR 903.7 / CR 103.4 / CR 103.4d / CR 902.4 / CR 810.4.
   State.modify' $ \gs ->
     gs
@@ -712,10 +723,11 @@ startGameFromCards perform exemptions aside = Restart.untilDecided $ do
     let (staying, going) = Map.partitionWithKey (\oid _ -> Set.member oid (exemptFrom exemptions g)) (GameState.objects g)
         (split, next) = splitComponents (Bookkeeping.nextObjectId (GameState.bookkeeping g)) going
      in g {GameState.objects = Map.union staying split, GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.nextObjectId = next}}
-  -- CR 728.1 / 730.1a: numbered after every game of the match begun so far.
+  -- CR 728.1 / 730.1a: numbered after every game of the match begun so far. It
+  -- is not the game a Snap Judgment before it named.
   State.modify' $ \g ->
     let begun = 1 + MatchScope.gamesThisMatch (GameState.match g)
-     in g {GameState.match = (GameState.match g) {MatchScope.gamesThisMatch = begun, MatchScope.gameNumber = begun}}
+     in g {GameState.match = (GameState.match g) {MatchScope.gamesThisMatch = begun, MatchScope.gameNumber = begun, MatchScope.decides = False}}
   gs <- State.get
   let owners = Game.stillPlayingInOrder gs
       exempt = exemptFrom exemptions gs
@@ -1170,13 +1182,13 @@ resetPlayers settings seats stated lifeModifier players =
               -- game, which the restart (CR 728.2) does not reach.
               Player.completedDungeons = 0,
               Player.completedDungeonNames = Set.empty,
-              -- CR 116.2g counts "this game".
-              Player.companionTaken = False,
+              -- CR 108.3b: counted this game.
+              Player.givenOutside = Map.empty,
               -- The Unstable FAQ: "at the start of the game, put a CRANK!
               -- counter on Sprocket 3".
               Player.crankCounter = Designation.Sprocket3,
               -- CR 103.2b: startGameFromCards puts the reveal round again.
-              Player.companion = Nothing,
+              Player.companions = Seq.empty,
               -- CR 103.2d: the new game draws again. Player.stickerSheets is
               -- NOT reset, for Player.dungeons' reason.
               --
@@ -1279,7 +1291,9 @@ restartGame perform exempt starter = do
           | otherwise = obj
      in gs {GameState.objects = Map.mapWithKey settled (GameState.objects gs)}
   State.modify' increaseStartingLife
-  startGameFromCards perform exempt Nothing
+  -- Another game of the match, which its banked cards begin in exile.
+  banked <- State.state Bank.restart
+  startGameFromCards perform (Set.union exempt banked) Nothing
 
 -- CR 730.2: build a fresh subgame state from the parent's LIBRARY cards, plus
 -- CR 730.2a's supplementary decks, CR 730.2b's vanguards and CR 730.2c's
@@ -1478,6 +1492,21 @@ followHome before after =
         arrivals -> Carry.keptHome oid arrivals (Carry.perpetuated oid arrivals gs)
    in Map.foldlWithKey' follow after gone
 
+-- CR 104.3: who lost a finished game: everyone in it but the winners. No one
+-- lost a drawn one (Ruff, Underdog Champ's ruling).
+losersOf :: GameState.GameState -> [PlayerId.PlayerId]
+losersOf gs = case GameState.result gs of
+  Just (Result.Won winners) -> filter (\pid -> Foldable.notElem pid winners) (GameState.seating gs)
+  Just (Result.TeamWon team) -> filter (\pid -> Teams.teamOf (Game.teams gs) pid /= Just team) (GameState.seating gs)
+  Just Result.Drawn -> []
+  Nothing -> []
+
+-- Who won a finished game, if one player did.
+soleWinnerOf :: GameState.GameState -> Maybe PlayerId.PlayerId
+soleWinnerOf gs = case GameState.result gs of
+  Just (Result.Won (pid NonEmpty.:| [])) -> Just pid
+  _ -> Nothing
+
 -- CR 730.5: each player's traditional cards in the subgame, in every zone but
 -- its command zone, go into their main-game library, which playSubgame then
 -- shuffles. Phased-out permanents are included for free: CR 702.26d leaves one
@@ -1624,12 +1653,12 @@ funnelBack finalSub parent =
       -- the parent's would leave that card in the library and still outside the
       -- game at once.
       --
-      -- Only that field and Player.commander, an attribute of the card
+      -- Only that field, Player.givenOutside beside it and Player.commander, an attribute of the card
       -- (docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md),
-      -- by CR 730.1b. Event.spendFromPool and Removal.removeNamed are the pool's
-      -- only writers once a game is under way, so what the subgame hands back
-      -- differs from the parent's by exactly the cards it spent or removed from
-      -- the match, and `conspiraciesBack` refunds chooseConspiracies'.
+      -- by CR 730.1b. What the subgame hands back differs from the parent's by the
+      -- cards it spent, gave away (Event.giveOutside), put out there
+      -- (Event.putOutside) or removed from the match (Removal.removeNamed), and
+      -- `conspiraciesBack` refunds chooseConspiracies'.
       --
       -- A player who DEPARTED inside the subgame keeps the parent's pool
       -- instead, less what survived it (below): CR 800.4a's departure took
@@ -1650,6 +1679,9 @@ funnelBack finalSub parent =
       -- Pooling a maindeck card here would make it fetchable by a later
       -- MAIN-GAME wish and corrupt CR 100.4a's combined deck-and-sideboard
       -- accounting.
+      --
+      -- What the departed player gave or was given out there stands (CR 108.3b):
+      -- `ungiven` is their pool as it would be without it, for `spendKept`.
       carriedPools = Map.mapWithKey carryPool (GameState.players parent)
       -- CR 400.11a / 730.5: a card this player brought in from their pool
       -- during the subgame (minted above the parent's id supply, so with a
@@ -1675,11 +1707,17 @@ funnelBack finalSub parent =
         Nothing -> player
         Just inSub -> case Player.status inSub of
           Status.Departed _ ->
-            -- What the subgame took out of the match stays out of it.
-            let taken printingId = Map.findWithDefault 0 printingId (Removal.takenSince parent finalSub pid)
-                kept printingId n = Natural.minusSaturating (spendKept pid (Player.outsideTheGame inSub) printingId n) (taken printingId)
-             in player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.filter (> 0) (Map.mapWithKey kept (Player.outsideTheGame player))}
-          Status.Playing -> player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
+            let given = Player.givenOutside inSub
+                adjusted sign = Map.filter (> 0) . Map.map Integer.toNaturalSaturating . Map.unionWith (+) (fmap (* sign) given) . fmap toInteger
+                ungiven = adjusted (-1) (Player.outsideTheGame inSub)
+                -- What the subgame took out of the match stays out of it, a
+                -- card given there among it.
+                taken printingId = Map.findWithDefault 0 printingId (Removal.takenSince parent finalSub pid)
+                untaken = Map.filter (> 0) . Map.mapWithKey (\printingId n -> Natural.minusSaturating n (taken printingId))
+             in player {Player.commander = Player.commander inSub, Player.givenOutside = givenBack inSub player, Player.outsideTheGame = untaken (adjusted 1 (Map.mapWithKey (spendKept pid ungiven) (Player.outsideTheGame player)))}
+          Status.Playing -> player {Player.commander = Player.commander inSub, Player.givenOutside = givenBack inSub player, Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
+      -- A game enclosing the parent counts the subgame's gifts too.
+      givenBack inSub player = Map.unionWith (+) (Player.givenOutside inSub) (Player.givenOutside player)
       -- CR 730.5 / 400.11a: a conspiracy this player put into the subgame's
       -- command zone from their sideboard goes back to it. Only the sideboard can
       -- have put one there: CR 730.2 moves no main-game conspiracy in, and CR
@@ -1747,6 +1785,10 @@ funnelBack finalSub parent =
                 -- the games the subgame began on the match's books.
                 MatchScope.gamesThisMatch = max (MatchScope.gamesThisMatch (GameState.match parent)) (MatchScope.gamesThisMatch (GameState.match finalSub)),
                 -- The subgame began with the parent's.
-                MatchScope.removals = MatchScope.removals (GameState.match finalSub)
+                MatchScope.removals = MatchScope.removals (GameState.match finalSub),
+                MatchScope.banked = MatchScope.banked (GameState.match finalSub),
+                -- docs/decisions/whether-a-subgame-is-a-game-of-the-match-for-losses-and-snap-judgment.md.
+                MatchScope.losses = Map.unionWith (+) (MatchScope.losses (GameState.match finalSub)) (Map.fromList (fmap (\pid -> (pid, 1)) (losersOf finalSub))),
+                MatchScope.wonBy = Foldable.asum [MatchScope.wonBy (GameState.match finalSub), Monad.guard (MatchScope.decides (GameState.match finalSub)) *> soleWinnerOf finalSub]
               }
         }

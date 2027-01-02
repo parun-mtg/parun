@@ -86,6 +86,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProducedType as ProducedType
@@ -419,6 +420,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.IsBound (SlotName.MkSlotName (Text.pack "looked")))
       " {\"type\":\"IsBound\",\"value\":\"looked\"} "
+  Spec.it s "AmountBound" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.AmountBound (SlotName.MkSlotName (Text.pack "thatOptionalCost1")))
+      " {\"type\":\"AmountBound\",\"value\":\"thatOptionalCost1\"} "
   Spec.it s "CouldProduceTypeOf" $
     CommonSpec.assertCodec
       s
@@ -516,12 +523,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasChosenCardType ChoiceOrdinal.First)
       " {\"type\":\"HasChosenCardType\"} "
-  Spec.it s "HasChosenWatermark" $
+  Spec.it s "HasChosenPrinted" $
     CommonSpec.assertCodec
       s
       codec
-      Filter.HasChosenWatermark
-      " {\"type\":\"HasChosenWatermark\"} "
+      (Filter.HasChosenPrinted PrintedQuality.Set)
+      " {\"type\":\"HasChosenPrinted\",\"value\":\"Set\"} "
   Spec.it s "HasChosenCardType Third" $
     CommonSpec.assertCodec
       s
@@ -793,6 +800,11 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.CountersMovedThisTurn (CounterMotion.Removed Nothing) Nothing)
       " {\"type\":\"CountersMovedThisTurn\",\"value\":{\"motion\":{\"type\":\"Removed\"}}} "
+  Spec.it s "CountersMovedThisTurn refuses a motion counting damage" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"CountersMovedThisTurn\",\"value\":{\"motion\":{\"type\":\"TakenOff\",\"value\":\"You\"}}}")))
+      "no tally holds what damage took off"
   Spec.it s "DealtDamageTo" $
     CommonSpec.assertCodec
       s

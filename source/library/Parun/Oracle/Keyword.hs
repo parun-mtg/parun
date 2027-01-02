@@ -340,6 +340,7 @@ printed self keyword = case keyword of
     KeywordCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Miracle") c
     KeywordCost.ManaCostReducedBy _ -> []
   Keyword.Soulbond -> [Text.pack "Soulbond"]
+  Keyword.Battlebond -> [Text.pack "Battlebond"]
   Keyword.Overload c -> Cost.keyworded self (keywordWord self) (Text.pack "Overload") c
   Keyword.Unleash -> [Text.pack "Unleash"]
   Keyword.Cipher -> [Text.pack "Cipher"]
@@ -476,6 +477,7 @@ printed self keyword = case keyword of
     KeywordCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Madness") c
     KeywordCost.ManaCostReducedBy _ -> []
   Keyword.Rebound -> [Text.pack "Rebound"]
+  Keyword.Bank -> [Text.pack "Bank"]
   Keyword.Scavenge c -> Cost.keyworded self (keywordWord self) (Text.pack "Scavenge") c
   Keyword.Encore c -> Cost.keyworded self (keywordWord self) (Text.pack "Encore") c
   Keyword.Teamwork n -> [numbered "Teamwork" n]
@@ -717,6 +719,7 @@ standalone =
     Keyword.LivingWeapon,
     Keyword.Undying,
     Keyword.Soulbond,
+    Keyword.Battlebond,
     Keyword.Unleash,
     Keyword.Cipher,
     Keyword.Evolve,
@@ -771,6 +774,7 @@ standalone =
     Keyword.UmbraArmor,
     Keyword.Retrace,
     Keyword.Rebound,
+    Keyword.Bank,
     Keyword.Increment,
     Keyword.Storied,
     Keyword.Mayhem Nothing

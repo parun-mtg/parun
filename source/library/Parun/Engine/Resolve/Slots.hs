@@ -214,6 +214,7 @@ import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -860,6 +861,8 @@ effectPlayerRefs effect = case effect of
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
+  Effect.AddCompanions {} -> []
+  Effect.GiveFromOutsideTheGame {} -> []
   Effect.BecomeStartingPlayer ref -> [ref]
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
   Effect.RemoveFromGame x -> case x of
@@ -867,6 +870,7 @@ effectPlayerRefs effect = case effect of
     RemoveFromGame.ChosenName -> []
     RemoveFromGame.FromSideboard ref _ -> [ref]
   Effect.DrawGame -> []
+  Effect.WinnerWinsMatch -> []
   Effect.ReverseTurnOrder -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
@@ -985,13 +989,14 @@ effectPlayerRefs effect = case effect of
   Effect.RollDie rollDie -> [RollDie.roller rollDie]
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
   Effect.ExileHandThenDraw -> []
+  Effect.MarkTracker {} -> []
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
   Effect.Note (NoteKind.InGame _ _) -> []
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _ likeness) -> ref : foldMap (objectRefPlayerRefs . NameLikeness.objectOf) likeness
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _ likeness _) -> ref : foldMap (objectRefPlayerRefs . NameLikeness.objectOf) likeness
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
     QualityChooser.EachPlayer ref _ -> [ref]
@@ -1035,7 +1040,7 @@ effectPlayerRefs effect = case effect of
   Effect.SetOwner (SetOwner.MkSetOwner player _) -> [player]
   Effect.ExchangeOwnership {} -> []
   Effect.Shuffle ref -> [ref]
-  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
+  Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
   Effect.OfferNamedCopy {} -> []
   Effect.OfferNotedCopy {} -> []
   Effect.GrantPlayFromExile x -> durationPlayerRefs (GrantPlayFromExile.duration x) <> [GrantPlayFromExile.player x]
@@ -1190,10 +1195,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Proliferate targeted -> foldMap (\slot -> Map.singleton slot SlotArity.Many) (targeted >>= AnotherCounter.slotOf)
   Effect.Rethrow -> Map.empty
   Effect.RerollStoredResults slot -> oneSlot slot
-  -- CR 201.4's name is not an object, so the choice binds no slot. No card's
-  -- restriction Filter reads one, so it is not reported. The group is the
-  -- names' source, and the likeness's object is what a name is measured by.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _ likeness) -> joinTwo (foldMap (\y -> Map.singleton y SlotArity.Many) among) (maybe Map.empty (objectRefSlots . NameLikeness.objectOf) likeness)
+  -- No card's restriction Filter reads a slot, so it is not reported. The group
+  -- is the names' source, and the likeness's object is what a name is measured
+  -- by.
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _ likeness _) -> joinTwo (foldMap (\y -> Map.singleton y SlotArity.Many) among) (maybe Map.empty (objectRefSlots . NameLikeness.objectOf) likeness)
   Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton (QualitiesHeld.slot y) SlotArity.Many) (ChooseQuality.among choice)
   -- No slot: the card comes from outside the game, where CR 400.11c lets
   -- nothing target.
@@ -1231,6 +1236,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> quantitySlots quantity
   Effect.Venture {} -> Map.empty
   Effect.ExileHandThenDraw -> Map.empty
+  Effect.MarkTracker mark -> joinSlots (fmap quantitySlots (Foldable.toList mark))
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -1304,10 +1310,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LoseGame {} -> Map.empty
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
+  Effect.AddCompanions {} -> Map.empty
+  Effect.GiveFromOutsideTheGame {} -> Map.empty
   Effect.BecomeStartingPlayer {} -> Map.empty
   Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.RemoveFromGame {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
+  Effect.WinnerWinsMatch {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
   Effect.RedistributeLifeTotals -> Map.empty
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -1490,7 +1499,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ExchangeOwnership {} -> Map.empty
   Effect.Shuffle {} -> Map.empty
   -- The reference is a read, bound by an earlier effect of the list (CR 400.7).
-  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ targeting _) -> joinSlots [maybe Map.empty objectRefSlots ref, maybe Map.empty objectRefSlots targeting, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
+  Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ _ targeting _) -> joinSlots [maybe Map.empty objectRefSlots ref, maybe Map.empty objectRefSlots targeting, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
   Effect.OfferNamedCopy x -> joinSlots (fmap quantitySlots (namedCopyQuantities x))
   Effect.OfferNotedCopy {} -> Map.empty
   Effect.GrantPlayFromExile grant -> joinTwo (durationSlots (GrantPlayFromExile.duration grant)) (maybe Map.empty conditionSlots (GrantPlayFromExile.condition grant))
@@ -1620,7 +1629,7 @@ replacementRowReads re = case re of
   ReplacementEffect.LifeLossR {} -> ([], [])
   ReplacementEffect.LifeGainR {} -> ([], [])
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   ReplacementEffect.DrawCountR {} -> ([], [])
   ReplacementEffect.InstructionR row -> maybe id addFilter (InstructionR.spellFilter row) $ case InstructionR.rewrite row of
     InstructionRewrite.PutCountersInstead instead -> ([CountersInstead.filter instead], [])
@@ -1667,6 +1676,7 @@ entryRewriteReads rewrite = case rewrite of
   -- could name: Parun.Engine.Event.Core evaluates it under a bare
   -- Filter.contextFor.
   EntryRewrite.EntersAttachedTo filter_ -> ([filter_], [])
+  EntryRewrite.MergeInto filter_ -> ([filter_], [])
   EntryRewrite.Riot -> ([], [])
   EntryRewrite.ReadAhead -> ([], [])
   EntryRewrite.Unleash -> ([], [])
@@ -1734,6 +1744,7 @@ drawRewriteReads rewrite = case rewrite of
   DrawRewrite.Dredge _ -> ([], [])
   DrawRewrite.YouDraw -> ([], [])
   DrawRewrite.OthersMayPayLife _ -> ([], [])
+  DrawRewrite.UnlessPays _ -> ([], [])
   DrawRewrite.FromGraveyardOrLose filter_ _ -> ([filter_], [])
   DrawRewrite.RevealUntilChosenKind _ -> ([], [])
   DrawRewrite.DrawInstead _ -> ([], [])
@@ -1877,7 +1888,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.LifeLossR _ -> []
   ReplacementEffect.LifeGainR _ -> []
   ReplacementEffect.CounterLossR _ -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR _ -> []
   ReplacementEffect.DrawCountR _ -> []
   ReplacementEffect.InstructionR _ -> []
@@ -1917,6 +1928,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.RevealAnyNumber _ -> []
   EntryRewrite.ExileFromGraveyard _ -> []
   EntryRewrite.EntersAttachedTo _ -> []
+  EntryRewrite.MergeInto _ -> []
   EntryRewrite.Riot -> []
   EntryRewrite.ReadAhead -> []
   EntryRewrite.Unleash -> []
@@ -2122,6 +2134,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Venture {} -> True
   Effect.ExileHandThenDraw -> True
+  Effect.MarkTracker mark -> Foldable.all Quantity.slotsAreExhaustive mark
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
   Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2177,10 +2190,13 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.LoseGame {} -> True
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
+  Effect.AddCompanions {} -> True
+  Effect.GiveFromOutsideTheGame {} -> True
   Effect.BecomeStartingPlayer {} -> True
   Effect.RemoveCommanderDamage {} -> True
   Effect.RemoveFromGame {} -> True
   Effect.DrawGame {} -> True
+  Effect.WinnerWinsMatch {} -> True
   Effect.ReverseTurnOrder {} -> True
   Effect.RedistributeLifeTotals -> True
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
@@ -2442,6 +2458,7 @@ hasRead wanted =
         Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Venture {} -> False
         Effect.ExileHandThenDraw -> False
+        Effect.MarkTracker mark -> Foldable.any (Quantity.hasRead wanted) mark
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
         Effect.Note (NoteKind.InGame _ note) -> case note of
@@ -2497,10 +2514,13 @@ hasRead wanted =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.AddCompanions {} -> False
+        Effect.GiveFromOutsideTheGame {} -> False
         Effect.BecomeStartingPlayer {} -> False
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
         Effect.DrawGame {} -> False
+        Effect.WinnerWinsMatch {} -> False
         Effect.ReverseTurnOrder {} -> False
         Effect.RedistributeLifeTotals -> False
         Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
@@ -2731,8 +2751,7 @@ boundSlots effect = case effect of
   Effect.Proliferate targeted -> foldMap Set.singleton (targeted >>= AnotherCounter.boundOf)
   Effect.Rethrow -> Set.empty
   Effect.RerollStoredResults _ -> Set.empty
-  -- The name goes on the SOURCE (ObjectChoices.names), not in a slot.
-  Effect.ChooseCardName _ -> Set.empty
+  Effect.ChooseCardName choice -> foldMap Set.singleton (ChooseCardName.bound choice)
   Effect.ChooseQuality _ -> Set.empty
   Effect.FromOutsideTheGame _ -> Set.empty
   Effect.ExileThisSpell -> Set.empty
@@ -2778,6 +2797,7 @@ boundSlots effect = case effect of
   Effect.Venture {} -> Set.empty
   Effect.ExileHandThenDraw -> Set.empty
   Effect.Note {} -> Set.empty
+  Effect.MarkTracker {} -> Set.empty
   -- CR 701.38a: the objects tied for most votes. A word vote has one slot per
   -- word, holding its tally (CR 701.38b); a player vote one slot holding every
   -- player's tally.
@@ -2820,10 +2840,13 @@ boundSlots effect = case effect of
   Effect.LoseGame {} -> Set.empty
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
+  Effect.AddCompanions {} -> Set.empty
+  Effect.GiveFromOutsideTheGame given -> Set.fromList [GiveFromOutsideTheGame.player given, GiveFromOutsideTheGame.slot given]
   Effect.BecomeStartingPlayer {} -> Set.empty
   Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.RemoveFromGame {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
+  Effect.WinnerWinsMatch {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
   Effect.RedistributeLifeTotals -> Set.empty
   Effect.IncreaseSpeed {} -> Set.empty
@@ -3498,7 +3521,7 @@ resolvingBindings resolving gs = case Game.lookupObject resolving gs of
 effectContext :: GameState.GameState -> Resolution.Resolution -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContext gs resolution bindings =
   -- CR 115.1's "could target".
-  framedByRetargets gs bindings . framedByMana bindings $
+  framedByRetargets gs bindings . framedByMana bindings . framedByNames bindings $
     Projection.framedBySlots
       gs
       (Binding.recipientsBySlot (Resolution.legal resolution) bindings)
@@ -3541,6 +3564,11 @@ framedByMana :: Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 framedByMana bindings context =
   context {Filter.slotColors = Map.unionWith Set.union (Filter.slotColors context) (Map.mapMaybe (fmap ManaSymbolText.colorsOf . Binding.Type.mana) bindings)}
 
+-- CR 201.4: a slot holding chosen names has them, for Shares Name Bound.
+framedByNames :: Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context -> Filter.Context
+framedByNames bindings context =
+  context {Filter.slotNames = Map.unionWith Set.union (Filter.slotNames context) (Map.mapMaybe Binding.Type.names bindings)}
+
 -- CR 106.1a: the colours of the mana spent to cast or activate the resolving
 -- spell or ability, none for an object nothing paid for.
 spentColorsOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Color.Color
@@ -3549,12 +3577,16 @@ spentColorsOf resolving = maybe Set.empty (ManaSymbolText.colorsOf . Object.mana
 -- effectContext with `slot` naming `oid` alone, for an effect applied once per
 -- object. Re-framed through Projection.framedBySlots rather than by overriding
 -- slotObjects, so every slot-derived field reads that one object too.
+--
+-- framedByNames here is a regression fence: no card applies an effect once per
+-- object and compares a name it chose.
 effectContextNaming :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> Resolution.Resolution -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContextNaming slot oid gs resolution bindings =
-  Projection.framedBySlots
-    gs
-    (Map.insert slot (Set.singleton (Recipient.ToObject oid)) (Binding.recipientsBySlot (Resolution.legal resolution) bindings))
-    (effectContext gs resolution bindings)
+  framedByNames bindings $
+    Projection.framedBySlots
+      gs
+      (Map.insert slot (Set.singleton (Recipient.ToObject oid)) (Binding.recipientsBySlot (Resolution.legal resolution) bindings))
+      (effectContext gs resolution bindings)
 
 -- Every object a resolution's TARGET slots name, CR 608.2b's legal ones only.
 effectTargetObjects :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId.ObjectId
@@ -3785,6 +3817,7 @@ originalQuantities original = case original of
   CopyOriginal.ChosenName -> []
   CopyOriginal.Defined {} -> []
   CopyOriginal.AtRandom _ from -> Maybe.maybeToList (FromReference.amount from)
+  CopyOriginal.Choosing from -> Maybe.maybeToList (FromReference.amount from)
 
 copyExceptionQuantities :: [CopyException.CopyException Quantity.Type.Quantity ability] -> [Quantity.Type.Quantity]
 copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChildren (Functor.Const . pure) Children.copyLeaves)
@@ -4089,6 +4122,7 @@ foreseen effect = case effect of
   Effect.DoesNotUntapNext {} -> Nothing
   Effect.Draw {} -> Nothing
   Effect.DrawGame {} -> Nothing
+  Effect.WinnerWinsMatch {} -> Nothing
   Effect.Earthbend {} -> Nothing
   Effect.EndCombatPhase {} -> Nothing
   Effect.EndTurn {} -> Nothing
@@ -4154,6 +4188,7 @@ foreseen effect = case effect of
   Effect.MoveToZone {} -> Nothing
   Effect.NextDamageInstance {} -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.OfferCast {} -> Nothing
   Effect.OfferNamedCopy {} -> Nothing
   Effect.OfferNotedCopy {} -> Nothing
@@ -4227,6 +4262,8 @@ foreseen effect = case effect of
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing

@@ -239,6 +239,13 @@ counterPutter event = case event of
   GameEvent.CountersPut placed -> Just (CountersPlaced.putter placed)
   _ -> Nothing
 
+-- CR 120.3h: which players this relation admits took an event's counters off an
+-- object, themselves or by damage from a source each controlled.
+counterTakers :: GameState.GameState -> PlayerId.PlayerId -> PlayerRelation.PlayerRelation -> GameEvent.GameEvent -> Set.Set PlayerId.PlayerId
+counterTakers gs you relation event = case event of
+  GameEvent.CountersRemoved change -> Set.filter (PlayerRelation.holds (Game.teams gs) relation you) (maybe id Set.insert (CounterChange.remover change) (CounterChange.damagers change))
+  _ -> Set.empty
+
 -- CR 122.6a / 603.2c: whether a counter trigger names one permanent that its
 -- Filter requires the putter to control. Several players may put one
 -- permanent's counters at once, but it has one controller, so only then is the
@@ -315,7 +322,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
               _ -> amount
             withKinds = maybe id (\kind -> Binding.setThoseKinds (Map.singleton kind number)) (objectCounterKind event)
             withPutter = if heldByPutter counterTrigger then maybe id Binding.setPutter (counterPutter event) else id
-         in withPutter (withKinds (withObject (withAmount Map.empty)))
+            withTakers = case CounterTrigger.motion counterTrigger of
+              CounterMotion.TakenOff relation -> Binding.setCounterTakers (counterTakers gs you relation event)
+              _ -> id
+         in withTakers (withPutter (withKinds (withObject (withAmount Map.empty))))
   -- CR 603.2c's batch reading: the damagers' CONTROLLER, off the same
   -- `postEventView` the matcher read the Filter through, and the DAMAGED PLAYER
   -- under `triggerPlayer`; `batchPartition` splits by both. No controller where
@@ -1526,7 +1536,10 @@ eventBindingSlots cond = case cond of
           _ -> Set.singleton Binding.eventAmount
         kinds = if watchesPlayers counterTrigger then Set.empty else Set.singleton Binding.thoseKinds
         putter = if heldByPutter counterTrigger then Set.singleton Binding.putter else Set.empty
-     in object <> amount <> kinds <> putter
+        takers = case CounterTrigger.motion counterTrigger of
+          CounterMotion.TakenOff _ -> Set.singleton Binding.counterTakers
+          _ -> Set.empty
+     in object <> amount <> kinds <> putter <> takers
   TriggerCondition.SelfBecomesClassLevel _ -> Set.empty
   -- CR 709.5h's permanent is the bearer (CR 113.7a). The HALF is not bound: no
   -- printing says "that door".

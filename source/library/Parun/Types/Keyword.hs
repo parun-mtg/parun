@@ -270,6 +270,8 @@ data Keyword
     Miracle (KeywordCost.KeywordCost Keyword)
   | -- | 702.95a: two entry triggers that may pair this creature with another.
     Soulbond
+  | -- | Azra Matchthrower's battlebond: soulbond with a battle (CR 702.95a).
+    Battlebond
   | -- | 702.96a: overload [cost], an alternative cost turning "target" into "each" (CR 612.1).
     --
     -- A card states its "each" reading as a clause gated on Quantity.CastUsing,
@@ -534,6 +536,10 @@ data Keyword
     ReverseMiracle (Cost.Cost Keyword)
   | -- | Playtest (Biting Remark): cast for [cost] from among the cards its owner scries.
     Scrycast (Cost.Cost Keyword)
+  | -- | Playtest (Memory Bank): cast from hand, it is exiled until the end of the match (CR 100.6a).
+    --
+    -- Its owner may cast it from there in each later game (Parun.Engine.Bank).
+    Bank
   deriving (Eq, Ord, Show)
 
 -- Devoid takes TWO routes, decided by where the instance came from. A PRINTED

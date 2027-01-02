@@ -4,6 +4,7 @@ module Parun.Codec.EffectSpec where
 
 import qualified Data.Either as Either
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -80,6 +81,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CombineAs as CombineAs
 import qualified Parun.Types.CommanderChange as CommanderChange
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -157,6 +159,7 @@ import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -195,6 +198,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
+import qualified Parun.Types.MarkTracker as MarkTracker
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.Mill as Mill
@@ -221,6 +225,7 @@ import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -309,6 +314,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerChoice as TriggerChoice
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
@@ -1589,6 +1595,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.DrawGame
       " {\"type\":\"DrawGame\"} "
+  Spec.it s "WinnerWinsMatch" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Effect.WinnerWinsMatch
+      " {\"type\":\"WinnerWinsMatch\"} "
   Spec.it s "ReverseTurnOrder" $
     CommonSpec.assertJsonCodec
       s
@@ -1616,6 +1628,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -1653,6 +1666,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -1940,29 +1954,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChooseSides (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
       " {\"type\":\"ChooseSides\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  -- CR 702.95a, which shares Goad's wire shape for Goad's reason: a bare
-  -- ObjectRef, the rulebook fixing everything else. data/cards prints the chosen
-  -- arm (Wolfir Silverheart's soulbond mints it); the slot arm is the second
-  -- ability's.
-  Spec.it s "Pair round-trips both ObjectRef arms, and is not Goad" $ do
+  -- CR 702.95a's second ability, over the entrant's slot.
+  Spec.it s "Pair" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Pair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
-      " {\"type\":\"Pair\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}} "
-    CommonSpec.assertJsonCodec
-      s
-      toJson
-      fromJson
-      (Effect.Pair (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
-      " {\"type\":\"Pair\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-    Spec.assertBool
-      s
-      ( toJson (Effect.Pair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
-          /= toJson (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))) Nothing)
-      )
-      "Pair and Goad of the same slot encode differently"
+      (Effect.Pair (Pair.MkPair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))) CardType.Creature))
+      " {\"type\":\"Pair\",\"value\":{\"partner\":{\"type\":\"InSlot\",\"value\":\"became\"},\"partnerType\":\"Creature\"}} "
   -- CR 502.3's one-shot prohibition, which must not collapse into Tap or
   -- Untap: a card printing "tap target creature. That creature doesn't untap
   -- ..." writes two effects over the same slot.
@@ -2411,6 +2410,20 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChangeCommander (ChangeCommander.MkChangeCommander (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))) CommanderChange.Ends))
       " {\"type\":\"ChangeCommander\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"chosen\"},\"change\":\"Ends\"}} "
+  Spec.it s "GiveFromOutsideTheGame" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame (Filter.And []) (SlotName.MkSlotName (Text.pack "recipient")) (SlotName.MkSlotName (Text.pack "gift"))))
+      " {\"type\":\"GiveFromOutsideTheGame\",\"value\":{\"filter\":{\"type\":\"And\",\"value\":[]},\"player\":\"recipient\",\"slot\":\"gift\"}} "
+  Spec.it s "AddCompanions" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.AddCompanions (CardName.MkCardName (Text.pack "Helm of Kaldra") NonEmpty.:| []))
+      " {\"type\":\"AddCompanions\",\"value\":[\"Helm of Kaldra\"]} "
   Spec.it s "ResetCommanderTax" $
     CommonSpec.assertJsonCodec
       s
@@ -2630,6 +2643,12 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"Designate\",\"value\":{\"designation\":\"Suspected\",\"slot\":\"self\"}} "
   -- CR 717.2a's first half. Designate's shape with a number where that has a
   -- designation tag.
+  Spec.it s "MarkTracker" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Effect.MarkTracker (MarkTracker.MkMarkTracker (TrackerPlace.Worded (Text.pack "instant")) (Quantity.Literal 1)))
+      " {\"type\":\"MarkTracker\",\"value\":{\"place\":{\"type\":\"Worded\",\"value\":\"instant\"},\"value\":{\"type\":\"Literal\",\"value\":1}}} "
   Spec.it s "SetClassLevel" $
     CommonSpec.assertJsonCodec
       s
@@ -2677,8 +2696,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host")), Combine.origin = Nothing})
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host")), Combine.origin = Nothing, Combine.as = CombineAs.Augmenting})
       " {\"type\":\"Combine\",\"value\":{\"card\":{\"type\":\"InSlot\",\"value\":\"self\"},\"host\":{\"type\":\"InSlot\",\"value\":\"host\"}}} "
+  Spec.it s "Combine makes a back face" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.origin = Nothing, Combine.as = CombineAs.NightboundBack})
+      " {\"type\":\"Combine\",\"value\":{\"as\":\"NightboundBack\",\"card\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"host\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "BecomeProtector" $
     CommonSpec.assertJsonCodec
       s
@@ -2879,7 +2905,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing Nothing))
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
   -- Alhammarret, High Arbiter: the names of the revealed cards only.
   Spec.it s "ChooseCardName among" $
@@ -2887,7 +2913,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Just (SlotName.MkSlotName (Text.pack "revealed"))) CardSelection.ByChoice EarlierChoices.Forgotten Nothing))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.And []) (Just (SlotName.MkSlotName (Text.pack "revealed"))) CardSelection.ByChoice EarlierChoices.Forgotten Nothing Nothing))
       " {\"type\":\"ChooseCardName\",\"value\":{\"among\":\"revealed\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"And\",\"value\":[]}}} "
   -- Discord, Lord of Disharmony: randomness picks the name.
   Spec.it s "ChooseCardName at random" $
@@ -2895,7 +2921,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.AtRandom EarlierChoices.Forgotten Nothing))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) Nothing CardSelection.AtRandom EarlierChoices.Forgotten Nothing Nothing))
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"selection\":\"AtRandom\"}} "
   -- Day of the Moon: the names chosen before stay chosen.
   Spec.it s "ChooseCardName keeping earlier names" $
@@ -2903,21 +2929,28 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Kept Nothing))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Kept Nothing Nothing))
       " {\"type\":\"ChooseCardName\",\"value\":{\"earlier\":\"Kept\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ChooseCardName with an identical mana cost" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaCost (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost")))))))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaCost (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost"))))) Nothing))
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"likeness\":{\"type\":\"SameManaCost\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatHost\"}}}} "
+  Spec.it s "ChooseCardName bound at a slot" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing (Just (SlotName.MkSlotName (Text.pack "named")))))
+      " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"And\",\"value\":[]},\"bound\":\"named\"}} "
   Spec.it s "ChooseCardName with the same mana value" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaValue (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost")))))))
+      (Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) (Filter.HasCardType CardType.Creature) Nothing CardSelection.ByChoice EarlierChoices.Forgotten (Just (NameLikeness.SameManaValue (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost"))))) Nothing))
       " {\"type\":\"ChooseCardName\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"restriction\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"likeness\":{\"type\":\"SameManaValue\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatHost\"}}}} "
   Spec.it s "ChooseQuality" $
     CommonSpec.assertJsonCodec

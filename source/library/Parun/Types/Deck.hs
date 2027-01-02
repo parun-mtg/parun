@@ -42,10 +42,14 @@ data Deck = MkDeck
     -- | CR 607.2n: the cards exiled before shuffling, by the name of the cards revealed to do so.
     --
     -- Neither among `cards` nor left in `sideboard`.
-    exiledBeforeGame :: Map.Map CardName.CardName (Map.Map Printing.Printing Natural.Natural)
+    exiledBeforeGame :: Map.Map CardName.CardName (Map.Map Printing.Printing Natural.Natural),
+    -- | Memory Bank: the cards banked in the match's earlier games, which begin this one in exile.
+    --
+    -- Not among `cards`, though they count toward the minimum deck size.
+    banked :: Map.Map Printing.Printing Natural.Natural
   }
   deriving (Eq, Ord, Show)
 
 -- | A deck of these cards and nothing alongside them.
 fromCards :: Map.Map Printing.Printing Natural.Natural -> Deck
-fromCards m = MkDeck {cards = m, commander = Map.empty, vanguard = Nothing, dungeons = Set.empty, sideboard = Map.empty, conspiracies = Map.empty, sideDecks = Map.empty, stickerSheets = Seq.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty}
+fromCards m = MkDeck {cards = m, commander = Map.empty, vanguard = Nothing, dungeons = Set.empty, sideboard = Map.empty, conspiracies = Map.empty, sideDecks = Map.empty, stickerSheets = Seq.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, banked = Map.empty}

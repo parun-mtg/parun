@@ -459,8 +459,8 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.SetName (NameSource.Printed (CardName.MkCardName (Text.pack "Legitimate Businessperson"))))
-      " {\"type\":\"SetName\",\"value\":{\"type\":\"Printed\",\"value\":\"Legitimate Businessperson\"}} "
+      (Modification.SetName ChangeMode.Replace (NameSource.Printed (CardName.MkCardName (Text.pack "Legitimate Businessperson"))))
+      " {\"type\":\"SetName\",\"value\":{\"mode\":\"Replace\",\"name\":{\"type\":\"Printed\",\"value\":\"Legitimate Businessperson\"}}} "
   Spec.it s "InsertNameWords carries the word and its position" $
     CommonSpec.assertCodec
       s
@@ -550,6 +550,18 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.IncreaseCost (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
       " {\"type\":\"IncreaseCost\",\"value\":[{\"type\":\"Generic\",\"value\":1}]} "
+  Spec.it s "SetManaCost" $
+    CommonSpec.assertCodec
+      s
+      (Modification.codec Common.text)
+      (Modification.SetManaCost (ManaCost.MkManaCost [ManaSymbol.Generic 5]))
+      " {\"type\":\"SetManaCost\",\"value\":[{\"type\":\"Generic\",\"value\":5}]} "
+  Spec.it s "SetManaValue" $
+    CommonSpec.assertCodec
+      s
+      (Modification.codec Common.text)
+      (Modification.SetManaValue 10)
+      " {\"type\":\"SetManaValue\",\"value\":10} "
   Spec.it s "CantBeGoaded" $
     CommonSpec.assertCodec
       s

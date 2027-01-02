@@ -12,6 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.CardSpec as CardSpec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Filter as Filter
@@ -90,6 +91,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.PrintedQuality as PrintedQuality
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
@@ -609,6 +613,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
                 Filter.cardTypes = Set.fromList [CardType.Creature, CardType.Planeswalker],
                 Filter.modesChosen = Just 2,
                 Filter.countersSpell = False,
+                Filter.printing = Just (Printing.ofCard CardSpec.mountainCard) {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack "LEA") (Text.pack "292"))},
                 Filter.castOrdinal = Just 1
               }
       Spec.assertEq s (Map.keysSet (Filter.measuresOf view)) (Set.fromList Measure.every)
@@ -1528,7 +1533,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       undefinedUntil (Filter.Type.HasChosenColor Nothing) self {Filter.sourceChosenColors = Set.singleton Color.Red} "color"
       undefinedUntil (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)) self {Filter.sourceChosenSubtype = Just (ChosenSubtype.MkChosenSubtype alice (Subtype.Listed ListedSubtype.Island) :| [])} "subtype"
       undefinedUntil (Filter.Type.HasChosenCardType ChoiceOrdinal.First) self {Filter.sourceChosenCardType = Just (CardType.Land :| [])} "card type"
-      undefinedUntil Filter.Type.HasChosenWatermark self {Filter.sourceChosenWatermark = Just (Text.pack "boros")} "watermark"
+      undefinedUntil (Filter.Type.HasChosenPrinted PrintedQuality.Watermark) self {Filter.sourceChosenPrinted = Map.singleton PrintedQuality.Watermark (Text.pack "boros")} "watermark"
       undefinedUntil (Filter.Type.MeasureParity Measure.ManaValue ParityOperand.ChosenParity) self {Filter.sourceChosenNumbers = Just (pure 2)} "parity"
       undefinedUntil (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber)) self {Filter.sourceChosenNumbers = Just (pure 2)} "number"
       undefinedUntil chosenBySource self {Filter.sourcePlayers = Map.singleton SourcePlayer.Chosen (Set.singleton alice)} "player"

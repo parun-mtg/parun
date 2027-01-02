@@ -254,10 +254,13 @@ createsToken effect = case effect of
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
+  Effect.GiveFromOutsideTheGame {} -> False
+  Effect.AddCompanions {} -> False
   Effect.BecomeStartingPlayer {} -> False
   Effect.RemoveCommanderDamage {} -> False
   Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False
+  Effect.WinnerWinsMatch {} -> False
   Effect.RedistributeLifeTotals {} -> False
   Effect.IncreaseSpeed {} -> False
   Effect.SetCoolness {} -> False
@@ -361,6 +364,7 @@ createsToken effect = case effect of
   Effect.Guess {} -> False
   Effect.ExileHandThenDraw {} -> False
   Effect.Note {} -> False
+  Effect.MarkTracker {} -> False
   Effect.Proliferate {} -> False
   Effect.ChooseCardName {} -> False
   Effect.ChooseQuality {} -> False

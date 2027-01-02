@@ -16,6 +16,7 @@
 -- below.
 module Parun.Registry where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
@@ -31,6 +32,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.PrintingIdentity as PrintingIdentity.Codec
 import qualified Parun.Codec.PrintingTable as PrintingTable.Codec
+import qualified Parun.Codec.SetEntry as SetEntry.Codec
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
@@ -53,6 +55,7 @@ import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Rarity as Rarity
+import qualified Parun.Types.SetEntry as SetEntry
 import qualified Parun.Types.StickerSheet as StickerSheet
 
 -- Nothing says only that no card has that name, and the caller supplied the
@@ -121,7 +124,12 @@ bundledRegistry :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> [
 bundledRegistry dataRoot loaded = do
   sets <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/printings.bundle")
   firsts <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/first-printings.bundle")
-  let known = PrintingTable.empty {PrintingTable.printings = Bundle.orEmpty (Bundle.table PrintingTable.Codec.setCodec sets)}
+  released <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/sets.bundle")
+  let known =
+        PrintingTable.empty
+          { PrintingTable.printings = Bundle.orEmpty (Bundle.table PrintingTable.Codec.setCodec sets),
+            PrintingTable.sets = Map.mapMaybe (either (const Nothing) Just) (Bundle.table SetEntry.Codec.codec released)
+          }
       found = Bundle.table PrintingIdentity.Codec.codec firsts
       first key = do
         Right identity <- Map.lookup key found
@@ -172,12 +180,20 @@ entryAt :: PrintingTable.PrintingTable -> PrintingIdentity.PrintingIdentity -> M
 entryAt table (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (PrintingTable.printings table) >>= Map.lookup number
 
 -- | A card as the table says this printing of it is.
-printedAs :: Card.Card -> PrintingIdentity.PrintingIdentity -> PrintingEntry.PrintingEntry -> Printing.Printing
-printedAs card identity entry =
+printedAs :: PrintingTable.PrintingTable -> Card.Card -> PrintingIdentity.PrintingIdentity -> PrintingEntry.PrintingEntry -> Printing.Printing
+printedAs table card identity entry =
   (Printing.ofCard card)
     { Printing.lights = PrintingEntry.lights entry,
       Printing.identity = Just identity,
-      Printing.facts = Just PrintingFacts.MkPrintingFacts {PrintingFacts.rarity = PrintingEntry.rarity entry, PrintingFacts.border = PrintingEntry.border entry, PrintingFacts.watermark = PrintingEntry.watermark entry, PrintingFacts.marks = PrintingEntry.marks entry}
+      Printing.facts =
+        Just
+          PrintingFacts.MkPrintingFacts
+            { PrintingFacts.rarity = PrintingEntry.rarity entry,
+              PrintingFacts.border = PrintingEntry.border entry,
+              PrintingFacts.watermark = PrintingEntry.watermark entry,
+              PrintingFacts.marks = PrintingEntry.marks entry,
+              PrintingFacts.year = Applicative.asum [PrintingEntry.year entry, Map.lookup (PrintingIdentity.set identity) (PrintingTable.sets table) >>= SetEntry.year]
+            }
     }
 
 -- | How rare this printing is, if the table says.

@@ -234,6 +234,7 @@ codec =
       Arm.payload "Reconfigure" (Common.nonEmpty (Cost.codec codec)) Keyword.Reconfigure (\x -> case x of Keyword.Reconfigure y -> Just y; _ -> Nothing),
       Arm.payload "Miracle" (KeywordCost.codec codec) Keyword.Miracle (\x -> case x of Keyword.Miracle y -> Just y; _ -> Nothing),
       Arm.nullary "Soulbond" Keyword.Soulbond,
+      Arm.nullary "Battlebond" Keyword.Battlebond,
       Arm.nullary "ReadAhead" Keyword.ReadAhead,
       Arm.nullary "BedtimeStory" Keyword.BedtimeStory,
       Arm.payload "Prototype" Prototype.codec Keyword.Prototype (\x -> case x of Keyword.Prototype y -> Just y; _ -> Nothing),
@@ -290,6 +291,7 @@ codec =
       Arm.optionalPayload "Mayhem" (Cost.codec codec) Keyword.Mayhem (\x -> case x of Keyword.Mayhem y -> Just y; _ -> Nothing),
       Arm.payload "Madness" (KeywordCost.codec codec) Keyword.Madness (\x -> case x of Keyword.Madness y -> Just y; _ -> Nothing),
       Arm.nullary "Rebound" Keyword.Rebound,
+      Arm.nullary "Bank" Keyword.Bank,
       Arm.payload "Scavenge" (Cost.codec codec) Keyword.Scavenge (\x -> case x of Keyword.Scavenge y -> Just y; _ -> Nothing),
       Arm.payload "Transmute" (Cost.codec codec) Keyword.Transmute (\x -> case x of Keyword.Transmute y -> Just y; _ -> Nothing),
       Arm.payload "Ustujnin" (Cost.codec codec) Keyword.Ustujnin (\x -> case x of Keyword.Ustujnin y -> Just y; _ -> Nothing),
@@ -465,6 +467,7 @@ tagOf x = case x of
   Keyword.Reconfigure {} -> "Reconfigure"
   Keyword.Miracle {} -> "Miracle"
   Keyword.Soulbond {} -> "Soulbond"
+  Keyword.Battlebond {} -> "Battlebond"
   Keyword.ReadAhead {} -> "ReadAhead"
   Keyword.BedtimeStory {} -> "BedtimeStory"
   Keyword.Prototype {} -> "Prototype"
@@ -518,6 +521,7 @@ tagOf x = case x of
   Keyword.Mayhem {} -> "Mayhem"
   Keyword.Madness {} -> "Madness"
   Keyword.Rebound {} -> "Rebound"
+  Keyword.Bank {} -> "Bank"
   Keyword.Scavenge {} -> "Scavenge"
   Keyword.Transmute {} -> "Transmute"
   Keyword.Ustujnin {} -> "Ustujnin"

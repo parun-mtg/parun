@@ -68,6 +68,7 @@ import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Warp as Warp
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Again as Again
@@ -157,6 +158,7 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.Mana as Mana.Type
+import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.Modification as Modification
@@ -552,6 +554,10 @@ exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
 -- group). The no-host and self-host halves are regression fences, as is judging
 -- the entering card as the resolving controller's.
 --
+-- Where `one` is a card held outside the game (Event.holdFound), which is no
+-- zone (CR 400.11), it is brought in where `other` was, and `other` is put
+-- outside the game (the scenarios named wizened-arbiter-*).
+--
 -- Implementation-defined: a library card from neither end of its library, which
 -- LibraryPosition cannot name, sends the other card to the bottom. CR 701.12d
 -- names no position, and no printed card exchanges with a card inside a
@@ -590,17 +596,19 @@ exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZone
                   Relocation.under = if to == Zone.Battlefield then Just (Resolution.controller resolution) else Nothing
                 }
           ownerOf oid = fmap Object.owner (Game.lookupObject oid before)
+          -- `a` stands for a card outside the game, its zone a placeholder.
+          outside = Map.member a (GameState.outsideFinds before)
       case ListUtils.nubOrd others of
         [b]
           | a /= b,
             Common.exchangeable b before,
             Just zoneA <- zoneOf a,
             Just zoneB <- zoneOf b,
-            zoneA /= zoneB,
+            zoneA /= zoneB || outside,
             ownerOf a == ownerOf b -> do
               seeds <- (,) <$> entering a b <*> entering b a
               case seeds of
-                (Just seedA, Just seedB) -> Event.simultaneously (move a b zoneB seedA >> Monad.void (move b a zoneA seedB))
+                (Just seedA, Just seedB) -> Event.simultaneously (move a b zoneB seedA >> if outside then Event.putOutside b else Monad.void (move b a zoneA seedB))
                 _ -> pure ()
         _ -> pure ()
     _ -> pure ()
@@ -707,7 +715,7 @@ shuffle leftOut resolution ref = do
   Foldable.for_ (Common.apnapPlayersOf ref resolution gs) (Event.shuffleLibraryExcept leftOut)
 
 offerCastArm :: (Runner.Runner -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
-offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving targeting slot) = do
+offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving handingChoices targeting slot) = do
   -- Named here, so offerCast takes the objects and never the reference
   -- (CR 608.2g). Asked, since CR 608.2d's choice may name the card.
   named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolution chosen) ref
@@ -729,7 +737,7 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
       ability = Game.lookupObject (Resolution.resolving resolution) gs
       spent = maybe (Mana.Type.MkMana []) Object.manaSpent ability
       onX = Maybe.fromMaybe spent (ability >>= Object.manaSpentOnX)
-      affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Card.combined) (Game.cardOf oid board)
+      affordable board oid = not (CastOffer.payableFromSpent offer) || maybe False (Mana.couldPayFrom onX . Face.manaCost . Projection.statedCost (Projection.project oid board) . Card.combined) (Game.cardOf oid board)
       -- CR 108.2: the offer is of a CARD, so a named copy of a spell
       -- (CR 112.1a) or of a card (CR 707.10a) is not offered
       -- (data/scenarios/guile/cr-707-10a-*). An id no longer live passes, for
@@ -761,6 +769,9 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
             offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )
   confining Nothing
+  -- The source's Own choices alone: a card that was a copy of the one that
+  -- chose has another face of its own.
+  Monad.when handingChoices (State.modify' (\g -> Foldable.foldr (Game.handChoices Acquisition.Own (Resolution.source resolution)) g spells))
   -- CR 400.7h: the rest of the effect names the spells.
   Common.bindObjects (Resolution.resolving resolution) slot spells
 
@@ -1539,9 +1550,12 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
       -- write drewFromEmpty.
       --
       -- Every amount is read off the same pre-effect `gs`, so a seat drawing
-      -- first cannot change what a later seat draws.
+      -- first cannot change what a later seat draws. Summed, as gainLife's are,
+      -- for a seat named twice:
+      -- data/scenarios/cleaver-blow-paid-three-times-destroys-your-own-black-four-drop.json
       instructed =
-        Map.fromList
+        Map.fromListWith
+          (+)
           ( do
               pid <- named
               Just n <- [Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity]
@@ -2264,6 +2278,12 @@ drawGame source controller = do
   gs <- State.get
   let drawn = Players.table (Plane.rangePerspective source controller gs) gs
   Departure.leaveGameTogether True Departure.Type.Drew (filter (\x -> Foldable.elem x drawn) (Game.apnapOrder gs))
+
+-- Snap Judgment: this game decides its match, for whoever files its result
+-- (Parun.Play.Series.noting). Nothing reads it in a game that is not one of a
+-- match.
+winnerWinsMatch :: Game.Type.Game ()
+winnerWinsMatch = State.modify' (\gs -> gs {GameState.match = (GameState.match gs) {MatchScope.decides = True}})
 
 -- CR 119.7 / 119.8: redistribute life totals, each new total being CR 119.5's
 -- gain or loss of the necessary amount. The roster is the players IN the game

@@ -54,6 +54,8 @@ data Measure
     CastOrdinal
   | -- | CR 123.6a: how many words its names together have, a blank not being one.
     NameWords
+  | -- | Its printing's collector number, no characteristic (CR 109.3); none for one with no digit.
+    CollectorNumber
   deriving (Eq, Ord, Show)
 
 -- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
@@ -81,6 +83,7 @@ every =
     TargetCount,
     ActivatedAbilityCount,
     CastOrdinal,
-    NameWords
+    NameWords,
+    CollectorNumber
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]

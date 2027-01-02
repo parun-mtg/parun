@@ -10,4 +10,6 @@ data CounterMotion
     Put PlayerRelation.PlayerRelation
   | -- | CR 122.1: removed by a player the relation admits or, for Nothing, however they came off.
     Removed (Maybe PlayerRelation.PlayerRelation)
+  | -- | CR 120.3h: removed by a player the relation admits, or by damage from a source they control.
+    TakenOff PlayerRelation.PlayerRelation
   deriving (Eq, Ord, Show)

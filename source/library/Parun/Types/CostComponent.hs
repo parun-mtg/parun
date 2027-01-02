@@ -146,11 +146,13 @@ data CostComponent keyword
     AddMana ManaType.ManaType
   | -- | CR 613.1b: the paying player gains control, indefinitely, of one matching permanent.
     GainControl (Filter.Filter keyword)
+  | -- | CR 108.3b: give an opponent a matching card the payer owns from outside the game.
+    GiveFromOutsideTheGame (Filter.Filter keyword)
   | -- | CR 702.174a: promise this gift to an opponent, recorded in ObjectChoices.players.
     ChooseOpponent Gift.Gift
   | -- | CR 601.2h: the paying player chooses this quality, recorded on the object the cost is on.
     --
-    -- Unprinted: any quality but a subtype of a family, a number by choice up to a most, or a word, which Parun.Codec.CostComponent.unprintedAsCost refuses; a permanent spell choosing anything but a subtype, which Parun.CardSpec's "no permanent card chooses a quality other than a subtype as a cost" keeps out.
+    -- Unprinted: any quality but a subtype of a family, a number by choice up to a most, or a word, which Parun.Codec.CostComponent.unprintedAsCost refuses.
     ChooseQuality (ChosenQuality.ChosenQuality keyword)
   | -- | CR 701.67a: an untapped artifact or creature may be tapped for each of this generic mana.
     --
