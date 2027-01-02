@@ -294,7 +294,7 @@ objectsLeaveWith asOf pid gs =
       -- CR 108.3 / 407.3: a card whose owner changed keeps that change past the
       -- game it left, for Ante.ownershipChanges' report and Setup.funnelBack's
       -- CR 730.5 return.
-      departed = Map.filter Ante.ownerChanged (Map.restrictKeys (GameState.objects gs) (Set.fromList owned))
+      departed = Map.filter (Ante.ownerChanged gs) (Map.restrictKeys (GameState.objects gs) (Set.fromList owned))
       -- CR 800.4a: a card of theirs combined with another player's host goes
       -- too, the permanent staying as it is.
       -- docs/decisions/where-the-cards-of-a-creature-combined-from-two-players-cards-go.md

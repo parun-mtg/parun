@@ -47,7 +47,7 @@ import qualified Parun.Types.Zone as Zone
 -- offered the cast (the Zoyowa's Justice scenarios).
 walk :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 walk discoverer n =
-  let exiling = TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = discoverer, TopOfLibraryUntil.filter = stopsOn n, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing}
+  let exiling = TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = discoverer, TopOfLibraryUntil.filter = stopsOn n, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing, TopOfLibraryUntil.end = LibraryPosition.Top}
    in Effect.MoveToZone (move (ObjectRef.TopOfLibraryUntil exiling) Zone.Exile LibraryPlacement.defaultValue (Just Binding.discoveredCards))
 
 -- | CR 701.57a / 701.57c: what the walk stops on, a nonland card with mana
@@ -58,7 +58,7 @@ stopsOn n = Filter.And [Filter.Not (Filter.HasCardType CardType.Land), atMost n]
 -- | The process after the walk: the offer, the hand move and the bottom.
 afterWalk :: PlayerRef.PlayerRef -> Integer -> Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
 afterWalk discoverer n =
-  let discovered = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Binding.discoveredCards, EachCardFromAmong.filter = stopsOn n}
+  let discovered = ObjectRef.EachCardFromAmong EachCardFromAmong.MkEachCardFromAmong {EachCardFromAmong.slot = Binding.discoveredCards, EachCardFromAmong.filter = stopsOn n, EachCardFromAmong.first = False}
       free =
         CastOffer.MkCastOffer
           { CastOffer.transformed = False,

@@ -1,0 +1,149 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "_____",
+            "label": "top"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "_____",
+            "label": "deep"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Courser of Kruphix"
+          }
+        ],
+        "hand": [
+          {
+            "card": "_____",
+            "label": "held"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "_____",
+            "label": "buried"
+          }
+        ],
+        "exile": [
+          {
+            "card": "_____",
+            "label": "exiled"
+          }
+        ],
+        "command": [
+          {
+            "card": "_____",
+            "label": "commanding"
+          }
+        ],
+        "manaPool": "C"
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "CR 113.6b _____ works from hand, graveyard, exile and the top of a library Courser of Kruphix reveals, and is not offered from deeper",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Activate $held",
+            "Activate $buried",
+            "Activate $commanding",
+            "Activate $exiled",
+            "Activate $top"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "refuse": {
+        "Activate": {
+          "object": "$deep"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$top"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Hill Giant"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Names": {
+          "object": "$top",
+          "names": [
+            "Hill Giant"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    }
+  ]
+}

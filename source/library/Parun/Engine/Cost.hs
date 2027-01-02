@@ -64,6 +64,7 @@ import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Loyalty as Event
 import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -9969,7 +9970,12 @@ payComponent :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.Payme
 payComponent perform moment paidFor slots pid oid component = uncausedAt moment $ do
   gs <- State.get
   if canPayComponent slots pid oid component (judgedOn component gs)
-    then payPayable perform moment paidFor slots pid oid component
+    then do
+      paid <- payPayable perform moment paidFor slots pid oid component
+      -- A cost is no effect, so Doubling Season doubles no token it creates
+      -- (B.O.B.'s ruling of 2020-02-29).
+      Event.payingOnResolution True (Event.settleLoyalty (ManaAbilityPerformer.settle perform))
+      pure paid
     else pure Payment.Unpaid
 
 -- CR 609.1's cause of what a payment made at this moment moves, `payComponent`'s

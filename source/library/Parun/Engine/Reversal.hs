@@ -172,6 +172,7 @@ withoutAnnouncement before entry between closed =
         outsideObjects <- mapOf GameState.outsideObjects
         broughtIn <- seqOf GameState.broughtIn
         departedCards <- mapOf GameState.departedCards
+        loanedCards <- mapOf GameState.loanedCards
         manaPool <- pools (GameState.manaPool before) (GameState.manaPool entry) (GameState.manaPool closed)
         combat <- combatWith (TurnRegisters.combat (GameState.turn before)) (TurnRegisters.combat (GameState.turn entry)) (TurnRegisters.combat (GameState.turn closed))
         loggedEvents <- rebaseCounters before entry . Event.restampLifeChanges . withoutIdleTaps =<< eventsOf (TurnRegisters.events . GameState.turn)
@@ -258,6 +259,7 @@ withoutAnnouncement before entry between closed =
         refusedEntries <- one (Scratch.refusedEntries . GameState.scratch)
         enteringCounters <- mapOfMapsOfMaps (Scratch.enteringCounters . GameState.scratch)
         copyExceptionCounters <- mapOfMaps (Scratch.copyExceptionCounters . GameState.scratch)
+        owedLoyalty <- seqOf (Scratch.owedLoyalty . GameState.scratch)
         playerEffects <- listOf (StoredEffects.playerEffects . GameState.stored)
         blockRequirements <- listOf (StoredEffects.blockRequirements . GameState.stored)
         attackRequirements <- listOf (StoredEffects.attackRequirements . GameState.stored)
@@ -469,6 +471,7 @@ withoutAnnouncement before entry between closed =
               GameState.outsideObjects = outsideObjects,
               GameState.broughtIn = broughtIn,
               GameState.departedCards = departedCards,
+              GameState.loanedCards = loanedCards,
               GameState.manaPool = manaPool,
               GameState.scratch =
                 Scratch.MkScratch
@@ -496,6 +499,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.refusedEntries = refusedEntries,
                     Scratch.enteringCounters = enteringCounters,
                     Scratch.copyExceptionCounters = copyExceptionCounters,
+                    Scratch.owedLoyalty = owedLoyalty,
                     Scratch.keptFaceDown = keptFaceDown,
                     Scratch.announcedTops = announcedTops,
                     Scratch.actionTops = actionTops,
@@ -709,6 +713,7 @@ objectWith before entry between closed =
         chosenObjects <- field (ObjectChoices.objects . Object.chosen)
         chosenKeyword <- field (ObjectChoices.keyword . Object.chosen)
         chosenPrinted <- field (ObjectChoices.printed . Object.chosen)
+        chosenCard <- field (ObjectChoices.card . Object.chosen)
         timestamp <- field Object.timestamp
         face <- field Object.face
         turnedOverAt <- field Object.turnedOverAt
@@ -803,7 +808,8 @@ objectWith before entry between closed =
                     ObjectChoices.numberBy = chosenNumberBy,
                     ObjectChoices.objects = chosenObjects,
                     ObjectChoices.keyword = chosenKeyword,
-                    ObjectChoices.printed = chosenPrinted
+                    ObjectChoices.printed = chosenPrinted,
+                    ObjectChoices.card = chosenCard
                   },
               Object.timestamp = timestamp,
               Object.face = face,

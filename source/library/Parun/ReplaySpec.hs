@@ -381,7 +381,7 @@ combatReplaySpec s =
         -- included, has to survive a transcript; the enlist answer is the foil
         -- of the same Maybe-ObjectId head.
         Spec.it s "ChoosePlayPermission records and replays a permission, and rejects an enlist answer" $ do
-          let grant limit = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.Type.HasCardType CardType.Creature) limit PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing
+          let grant limit = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.Type.HasCardType CardType.Creature) limit PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing False
               paragon = Just (ObjectId.MkObjectId 8, grant PermissionLimit.OnceEachOfYourTurns)
               will = Just (ObjectId.MkObjectId 9, grant PermissionLimit.Unlimited)
               p = Prompt.ChoosePlayPermission decider S.alice oid (will :| [paragon, Nothing])
@@ -1320,6 +1320,11 @@ combatReplaySpec s =
           -- cards, or only a set of them, would pass the first leg and lose the
           -- reordering this one asks for.
           Spec.assertEqWith s "so does keeping both, reordered" (Replay.decode p (Replay.encode p swapped)) (Just swapped)
+        -- CR 608.2d: the order a player gave the cards in their hand.
+        Spec.it s "ArrangeHandCards round-trips, and does not decode as a library's arrangement" $ do
+          let p = Prompt.ArrangeHandCards decider S.alice [ObjectId.MkObjectId 7, ObjectId.MkObjectId 9]
+          Spec.assertEqWith s "an order round trips" (Replay.decode p (Replay.encode p [1, 0])) (Just [1, 0])
+          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ArrangedLibraryCards [1, 0])) Nothing
         -- CR 401.4: the order an owner named for cards put back into their
         -- library, which is a decision like any other. Its own response
         -- constructor, so it cannot be confused with the arrangement of cards
@@ -1479,7 +1484,7 @@ combatReplaySpec s =
         -- CR 614.1a: which token kind a token replacement substitutes is a
         -- decision.
         Spec.it s "ChooseTokenKind round-trips through the transcript" $ do
-          let p = Prompt.ChooseTokenKind decider S.alice (ObjectId.MkObjectId 7) (CardName.MkCardName (Text.pack "Cat Token") :| [CardName.MkCardName (Text.pack "Dog Token")])
+          let p = Prompt.ChooseTokenKind decider S.alice (ObjectId.MkObjectId 7) (Keyword.Engine.foodToken :| [Keyword.Engine.treasureToken])
           Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 1)) (Just 1)
           Spec.assertEqWith s "a short transcript substitutes the first" (Replay.defaultAnswer p) 0
         -- CR 315.5a: which opening hand a player keeps is a decision.

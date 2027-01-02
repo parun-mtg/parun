@@ -106,6 +106,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.OrderCostComponents _ _ components -> order components
   Prompt.OrderForEach _ _ _ recipients -> order recipients
   Prompt.ArrangeLibraryCards _ _ objects -> order objects
+  Prompt.ArrangeHandCards _ _ objects -> order objects
   Prompt.ArrangeLibraryArrivals _ _ _ objects -> order objects
   -- CR 701.22a / 701.25a / 701.29a: any of the cards to the bottom (the
   -- graveyard, surveilling), the rest on top, each in any order.

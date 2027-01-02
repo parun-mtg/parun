@@ -26,6 +26,7 @@ import qualified Parun.Codec.BecameTarget as BecameTarget
 import qualified Parun.Codec.BecameUnattached as BecameUnattached
 import qualified Parun.Codec.BecameUntapped as BecameUntapped
 import qualified Parun.Codec.BlocksDeclared as BlocksDeclared
+import qualified Parun.Codec.ChaosCause as ChaosCause
 import qualified Parun.Codec.ChoseSecretly as ChoseSecretly
 import qualified Parun.Codec.ClassLevelChange as ClassLevelChange
 import qualified Parun.Codec.CoinFlipped as CoinFlipped
@@ -182,7 +183,7 @@ codec =
       Arm.payload "DieResultSettled" (DieResult.codec PlayerId.codec) GameEvent.DieResultSettled (\x -> case x of GameEvent.DieResultSettled y -> Just y; _ -> Nothing),
       Arm.payload "RolledToVisit" VisitRoll.codec GameEvent.RolledToVisit (\x -> case x of GameEvent.RolledToVisit y -> Just y; _ -> Nothing),
       Arm.payload "PlanarDieRolled" PlanarDieRolled.codec GameEvent.PlanarDieRolled (\x -> case x of GameEvent.PlanarDieRolled y -> Just y; _ -> Nothing),
-      Arm.optionalPayload "ChaosEnsued" ObjectId.codec GameEvent.ChaosEnsued (\x -> case x of GameEvent.ChaosEnsued y -> Just y; _ -> Nothing),
+      Arm.payload "ChaosEnsued" ChaosCause.codec GameEvent.ChaosEnsued (\x -> case x of GameEvent.ChaosEnsued y -> Just y; _ -> Nothing),
       Arm.payload "DaytimeChanged" Daytime.codec GameEvent.DaytimeChanged (\x -> case x of GameEvent.DaytimeChanged y -> Just y; _ -> Nothing),
       Arm.nullary "GameBegan" GameEvent.GameBegan,
       Arm.payload "TurnedUpOffDeck" TurnedUpOffDeck.codec GameEvent.TurnedUpOffDeck (\x -> case x of GameEvent.TurnedUpOffDeck y -> Just y; _ -> Nothing),

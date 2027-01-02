@@ -50,6 +50,13 @@ spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
       PermanentActsTrigger.codec
       (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PayCumulativeUpkeep ActingPermanent.Self Nothing () (Just PlayerRelation.You) Nothing) Batching.EachOccurrence)
       " {\"action\":\"PayCumulativeUpkeep\",\"permanent\":{\"type\":\"Self\"},\"payer\":\"You\"} "
+  -- Surgeon General Commander: who augmented it survives the trip.
+  Spec.it s "round-trips who augmented" $
+    CommonSpec.assertCodec
+      s
+      PermanentActsTrigger.codec
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Augment ActingPermanent.Self Nothing () (Just PlayerRelation.You) Nothing) Batching.EachOccurrence)
+      " {\"action\":\"Augment\",\"permanent\":{\"type\":\"Self\"},\"payer\":\"You\"} "
   -- Glory-Bound Initiate: the exert paragraph's name survives the trip.
   Spec.it s "round-trips an exert paragraph" $
     CommonSpec.assertCodec
@@ -57,7 +64,7 @@ spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
       PermanentActsTrigger.codec
       (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Exert ActingPermanent.Self Nothing () Nothing (Just (AbilityName.MkAbilityName (Text.pack "when you do")))) Batching.EachOccurrence)
       " {\"action\":\"Exert\",\"permanent\":{\"type\":\"Self\"},\"linked\":\"when you do\"} "
-  Spec.it s "rejects a payer beside an action nobody pays for" $
+  Spec.it s "rejects a payer beside an action no player is named for" $
     Spec.assertBool
       s
       (Either.isLeft (Codec.decode PermanentActsTrigger.codec =<< Common.parse (Text.pack "{\"action\":\"Explore\",\"permanent\":{\"type\":\"Self\"},\"payer\":\"You\"}")))

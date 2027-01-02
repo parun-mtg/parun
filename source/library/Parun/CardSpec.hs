@@ -245,6 +245,7 @@ import qualified Parun.Types.CouldProduce as CouldProduce
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.CountedLoyalty as CountedLoyalty
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterDestination as CounterDestination
@@ -341,6 +342,7 @@ import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
@@ -438,6 +440,7 @@ import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -717,7 +720,6 @@ import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
-import qualified Parun.Types.ZonePair as ZonePair
 
 -- Not red-specific despite its first callers: just the Maybe wrapper every
 -- printed mana cost needs (CR 202.1).
@@ -1125,7 +1127,7 @@ playerRefPositions =
         ("gain-life", Effect.GainLife (playerQuantity "gl"), [plantedPlayer "gl"]),
         ("set-life-total", Effect.SetLifeTotal (playerQuantity "sl"), [plantedPlayer "sl"]),
         ("exchange-values", Effect.ExchangeValues (ExchangeValues.MkExchangeValues (ExchangedValue.LifeTotal (plantedPlayer "xv-one")) (ExchangedValue.LifeTotal (plantedPlayer "xv-other")) Duration.Indefinite), [plantedPlayer "xv-one", plantedPlayer "xv-other"]),
-        ("exchange-zones", Effect.ExchangeZones (ExchangeZones.MkExchangeZones (plantedPlayer "xz") ZonePair.HandAndGraveyard), [plantedPlayer "xz"]),
+        ("exchange-zones", Effect.ExchangeZones (ExchangeZones.MkExchangeZones (plantedPlayer "xz") (ExchangedZones.EachWith (plantedPlayer "xw"))), [plantedPlayer "xz", plantedPlayer "xw"]),
         ("lose-game", Effect.LoseGame (plantedPlayer "lg"), [plantedPlayer "lg"]),
         ("win-game", Effect.WinGame (plantedPlayer "wg"), [plantedPlayer "wg"]),
         ("become-starting-player", Effect.BecomeStartingPlayer (plantedPlayer "bs"), [plantedPlayer "bs"]),
@@ -1193,7 +1195,7 @@ playerRefPositions =
         -- there answers [] rather than failing to compile.
         ("affect-players-named", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Named (plantedPlayer "ap-named")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-named"]),
         ("affect-players-all-but", Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.AllBut (plantedPlayer "ap-all-but")) PlayerEffect.CantCastSpells), [plantedPlayer "ap-all-but"]),
-        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing)), [plantedPlayer "ap-cast"]),
+        ("affect-players-cast-from", affecting (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (plantedPlayer "ap-cast"))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing False)), [plantedPlayer "ap-cast"]),
         ("affect-players-play-lands-from", affecting (PlayerEffect.PlayLandsFrom (InZone.MkInZone Zone.Graveyard (plantedPlayer "ap-land"))), [plantedPlayer "ap-land"]),
         ("affect-players-plot-from", affecting (PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone (InZone.MkInZone Zone.Library (plantedPlayer "ap-plot")) (Filter.Type.And []))), [plantedPlayer "ap-plot"]),
         -- And an arm carrying none, so the traversal is shown answering nothing where
@@ -1206,7 +1208,7 @@ playerRefPositions =
 objectRefPlayerRefPositions :: [(String, ObjectRef.ObjectRef, [PlayerRef.PlayerRef])]
 objectRefPlayerRefPositions =
   [ ("top-of-library", ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary (plantedPlayer "tl") (Quantity.Type.Literal 1) Nothing LibraryPosition.Top (Filter.Type.And [])), [plantedPlayer "tl"]),
-    ("top-of-library-until", ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (plantedPlayer "tu") (Filter.Type.And []) (Quantity.Type.Literal 1) (Quantity.Type.Literal 1) Nothing Nothing), [plantedPlayer "tu"]),
+    ("top-of-library-until", ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (plantedPlayer "tu") (Filter.Type.And []) (Quantity.Type.Literal 1) (Quantity.Type.Literal 1) Nothing Nothing LibraryPosition.Top), [plantedPlayer "tu"]),
     ("top-of-graveyard", ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard (plantedPlayer "tg") (Quantity.Type.Literal 1) (Filter.Type.And []) LibraryPosition.Top), [plantedPlayer "tg"]),
     ("chosen-card-in-hand", ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (plantedPlayer "ch") (Filter.Type.And []) HowMany.one Nothing), [plantedPlayer "ch"]),
     ("random-card-in-hand", ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Hand (plantedPlayer "rh") (Filter.Type.And []) (Quantity.Type.Literal 1)), [plantedPlayer "rh"]),
@@ -3586,10 +3588,10 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.139a's condition, which is a Filter rather than a Cost. KeywordFramed
   -- like the rest: Parun.Engine.Companion.fulfilled matches it against a printed
   -- face through a bare Context, so no slot is in scope.
-  Keyword.Companion (CompanionCondition.EachCard predicate) -> [predicate]
-  Keyword.Companion (CompanionCondition.CardsOverMinimum _) -> []
-  Keyword.Companion (CompanionCondition.DifferentNames predicate) -> [predicate]
-  Keyword.Companion (CompanionCondition.SharedCardType predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.EachCard predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.CardsOverMinimum _) -> []
+  Keyword.Companion _ (CompanionCondition.DifferentNames predicate) -> [predicate]
+  Keyword.Companion _ (CompanionCondition.SharedCardType predicate) -> [predicate]
   -- CR 702.21a's cost, and rule 702.21b's perEach as mobilize's N.
   Keyword.Ward w -> Foldable.concatMap costFilters (Ward.cost w) <> foldMap keywordCountFilters (Ward.perEach w)
   -- CR 702.94a's payload is a Cost too, so its filters are reached the same way.
@@ -4277,7 +4279,7 @@ objectRefFilters ref = case ref of
   -- as well as carrying the arm above's count, so both are linted: the
   -- match-defining Filter here, and whatever a Count or a CR 122.1b counter kind
   -- under the count would hold via the arm above's route.
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ f _ _ _ _) -> unframed [f] <> refFilters ref
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ f _ _ _ _ _) -> unframed [f] <> refFilters ref
   -- Phyrexian Grimoire's "the top two cards of your graveyard": TopOfLibrary's
   -- position and depth over the other ordered pile, linted that arm's way, plus
   -- the Filter Corpse Dance's "top creature card" states, TopOfLibraryUntil's way.
@@ -4301,7 +4303,7 @@ objectRefFilters ref = case ref of
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ f _ _ onePer _ _ _ _ _ _) -> unframed (f : foldMap onePerFilters onePer) <> refFilters ref
   -- The arm above's plural: the same Filter position, saying which members are
   -- taken rather than which may be picked, and linted the same way.
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ f) -> unframed [f]
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ f _) -> unframed [f]
   -- Lumbering Lightshield's "a nonland card at random from their hand" and the
   -- Gates' "seek a nonland card"; its PlayerRef names the seats whose zones are
   -- reached, so the Filter is the whole of what there is to lint -- the chosen
@@ -4613,6 +4615,7 @@ modificationFilters amounts modification = case modification of
   Modification.GainThisAbility -> []
   -- The choice it reads is swept where it is written.
   Modification.GainChosenKeyword -> []
+  Modification.GainAbilitiesOfChosenCard -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -4660,6 +4663,7 @@ modificationFilters amounts modification = case modification of
   Modification.AddNamesMatching f -> unframed [f]
   Modification.SetName {} -> []
   Modification.InsertNameWords _ -> []
+  Modification.DeleteNameInitial -> []
   -- Nothing HERE, GainAbility's answer: grantedModifications hands the extra
   -- text to the outer granted-ability sweeps.
   Modification.HasFullText _ -> []
@@ -4669,7 +4673,9 @@ modificationFilters amounts modification = case modification of
   Modification.IncreaseCost _ -> []
   Modification.SetManaCost _ -> []
   Modification.SetManaValue _ -> []
-  Modification.LoyaltyIsToughness -> []
+  Modification.LoyaltyIs measure -> case measure of
+    LoyaltyMeasure.Toughness -> []
+    LoyaltyMeasure.Permanents counted -> unframed [CountedLoyalty.permanents counted]
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
   Modification.CantBeGoaded -> []
@@ -5100,6 +5106,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> []
   PlayerEffect.TargetsAtRandom -> []
   PlayerEffect.HasSubtype _ -> []
+  PlayerEffect.DeletesNameInitial -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures _ -> []
@@ -5960,6 +5967,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
   ChosenQuality.Printed _ -> []
+  ChosenQuality.RandomCard cards -> unframed [cards]
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).
@@ -6216,6 +6224,7 @@ effectFilters effect = case effect of
     GuessSubject.Cards cards -> frame SourceHostFramed (objectRefFilters (CardGuess.cards cards)) <> resolvedMatchFramed [CardGuess.proposition cards]
     GuessSubject.SecretNumber _ -> []
     GuessSubject.Permanent among _ _ -> [(SlotPoolFramed, among)]
+    GuessSubject.Names cards -> frame SourceHostFramed (objectRefFilters cards)
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
@@ -9162,8 +9171,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     caught "Stalking Stones" ChangeMode.Replace
     Spec.assertEqWith s "only the ruled exceptions" (Set.fromList (fmap (CardName.unwrap . S.nameOf . Printing.card . fst) (filter (Foldable.any typeChangeMisset . snd) pool))) ruled
   -- CR 407.3: only an ante card adds a card to the ante or changes a card's
-  -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a
-  -- MoveToZone into the ante has no player to check ownership against.
+  -- owner for good (ExchangedZones.EachWith's change ends with the game), and CR
+  -- 407.4 makes Effect.Ante the only road into the ante: a MoveToZone into the
+  -- ante has no player to check ownership against.
   Spec.it s "CR 407.3/407.4 only an ante-only card antes or changes an owner, and antes only through Effect.Ante" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
     let antes effect = case effect of

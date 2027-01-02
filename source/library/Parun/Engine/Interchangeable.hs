@@ -18,6 +18,7 @@ import qualified Data.Monoid as Monoid
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Count as Count
@@ -180,6 +181,8 @@ data Lone = MkLone
     -- | Less its serials (withoutSerials).
     loneObject :: Maybe Object.Object,
     loneCommander :: [CardIdentity.CardIdentity],
+    -- | GameState.loanedCards for each card it is, which Ante.ownershipChanges reads.
+    loneOwedTo :: [Maybe PlayerId.PlayerId],
     loneView :: Filter.Engine.View,
     loneBlockPartners :: [(AttackWindow.AttackWindow, BlockRoads.BlockRoads, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)],
     loneDealtAmounts :: [Map.Map Recipient.Recipient Natural.Natural],
@@ -264,6 +267,7 @@ lone pcs grants parents targeted gs oid =
           loneProjected = Map.lookup oid pcs,
           loneObject = fmap withoutSerials (Map.lookup oid (GameState.objects gs)),
           loneCommander = Commander.commandersOn oid gs,
+          loneOwedTo = fmap (\(_, identity) -> Map.lookup identity (GameState.loanedCards gs)) (foldMap Ante.cardsOf (Map.lookup oid (GameState.objects gs))),
           loneView = Projection.viewOfObjectGiven pcs grants oid gs,
           loneBlockPartners = Count.blockPartnersThisTurn oid gs,
           -- What Quantity.DamageDealtThisTurn reads, which no View field carries.
@@ -292,6 +296,7 @@ alike pcs stamps gs x y =
         (Just ox, Just oy) ->
           ox {Object.timestamp = Object.timestamp oy, Object.exposed = Object.exposed oy, Object.controlClock = if sameClock then Object.controlClock ox else Object.controlClock oy} == oy
             && loneCommander x == loneCommander y
+            && loneOwedTo x == loneOwedTo y
             -- CR 103.2a, off the serials withoutSerials drops.
             && Filter.Engine.startingDeckOf (loneView x) == Filter.Engine.startingDeckOf (loneView y)
         _ -> False
@@ -526,6 +531,7 @@ quiet gs =
     && Maybe.isNothing (Scratch.refusedEntries (GameState.scratch gs))
     && Map.null (Scratch.enteringCounters (GameState.scratch gs))
     && Map.null (Scratch.copyExceptionCounters (GameState.scratch gs))
+    && Seq.null (Scratch.owedLoyalty (GameState.scratch gs))
     && Map.null (GameState.detachedBindings gs)
     && Maybe.isNothing (Scratch.enteringTogether (GameState.scratch gs))
     && Foldable.all Seq.null (Scratch.arrivals (GameState.scratch gs))

@@ -195,6 +195,7 @@ import qualified Parun.Types.ExchangeSides as ExchangeSides
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileHaunting as ExileHaunting
 import qualified Parun.Types.ExiledToGraveyard as ExiledToGraveyard
@@ -634,13 +635,13 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.EachOnStack filter_ -> filterSlotsOf filter_
   ObjectRef.Players (PlayersWho.MkPlayersWho _ who whose) -> joinSlots (foldMap filterSlotsOf who : fmap quantitySlots (foldMap conditionQuantities whose))
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _ filter_) -> joinSlots [filterSlotsOf filter_, quantitySlots count]
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ filter_ weight count cap _) -> joinSlots (filterSlotsOf filter_ : fmap quantitySlots (weight : count : Maybe.maybeToList cap))
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ filter_ weight count cap _ _) -> joinSlots (filterSlotsOf filter_ : fmap quantitySlots (weight : count : Maybe.maybeToList cap))
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count filter_ _) -> joinSlots [filterSlotsOf filter_, quantitySlots count]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard chooser scope filter_ count total _) -> joinSlots ([chooserSlots chooser, zoneScopeSlots scope, filterSlotsOf filter_] <> fmap quantitySlots (Foldable.toList (HowMany.quantity count) <> totalCapQuantities total))
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ filter_ count onePer) -> joinSlots (filterSlotsOf filter_ : foldMap onePerSlotsOf onePer : fmap quantitySlots (Foldable.toList (HowMany.quantity count)))
   -- Many: the ref reads every member of the group to offer them.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count total onePer _ _ _ _ _ _) -> joinSlots (Map.singleton slot SlotArity.Many : filterSlotsOf filter_ : foldMap onePerSlotsOf onePer : fmap quantitySlots (Foldable.toList (HowMany.quantity count) <> totalCapQuantities total))
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ filter_ count) -> joinTwo (filterSlotsOf filter_) (quantitySlots count)
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard scope filter_ count) -> joinSlots [zoneScopeSlots scope, filterSlotsOf filter_, quantitySlots count]
   ObjectRef.OneAmong _ inner -> objectRefSlots inner
@@ -700,12 +701,12 @@ objectRefQuantities ref = case ref of
   ObjectRef.EachOnStack _ -> []
   ObjectRef.Players (PlayersWho.MkPlayersWho _ _ whose) -> foldMap conditionQuantities whose
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _ _) -> [count]
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count cap _) -> weight : count : Maybe.maybeToList cap
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count cap _ _) -> weight : count : Maybe.maybeToList cap
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard _ count _ _) -> [count]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ count total _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ _ count _) -> Foldable.toList (HowMany.quantity count)
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ count total _ _ _ _ _ _ _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _) -> []
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _ _) -> []
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ _ count) -> [count]
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ count) -> [count]
   ObjectRef.OneAmong _ inner -> objectRefQuantities inner
@@ -740,7 +741,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.EachOnStack _ -> []
   ObjectRef.Players (PlayersWho.MkPlayersWho player _ _) -> [player]
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player _ _ _ _) -> [player]
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _ _) -> [player]
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _ _ _) -> [player]
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player _ _ _) -> [player]
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ _ _ _) -> []
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player _ _ _) -> [player]
@@ -748,7 +749,7 @@ objectRefPlayerRefs ref = case ref of
   -- (CR 700.3). No card observes this report; Parun.CardSpec's planted
   -- objectRefPlayerRefPositions pins it and ChosenPermanents'.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ _ _ _ _ chooser pileChooser _ _ _) -> chooser : Foldable.toList pileChooser
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _) -> []
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _ _) -> []
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ player _ _) -> [player]
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ _) -> []
   ObjectRef.OneAmong _ inner -> objectRefPlayerRefs inner
@@ -857,7 +858,10 @@ effectPlayerRefs effect = case effect of
   Effect.GainLife (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.ExchangeLifeTotals {} -> []
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) -> foldMap exchangedPlayerRefs [one, other] <> durationPlayerRefs duration
-  Effect.ExchangeZones x -> [ExchangeZones.player x]
+  Effect.ExchangeZones x ->
+    ExchangeZones.player x : case ExchangeZones.zones x of
+      ExchangedZones.Own _ -> []
+      ExchangedZones.EachWith with -> [with]
   Effect.ExchangeCardZones {} -> []
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.LoseGame ref -> [ref]
@@ -1137,6 +1141,7 @@ controlSidesSlots :: ControlSides.ControlSides -> Map.Map SlotName.SlotName Slot
 controlSidesSlots sides = case sides of
   ControlSides.WithinSlot slot -> Map.singleton slot SlotArity.Many
   ControlSides.WithSource slot -> Map.singleton slot SlotArity.One
+  ControlSides.AllWithController slot -> Map.singleton slot SlotArity.One
   ControlSides.BetweenSlots (ControlSlots.MkControlSlots one two) -> Map.fromList [(one, SlotArity.Many), (two, SlotArity.Many)]
 
 -- slotsOf over an instruction sequence that runs with `defined` already bound:
@@ -1285,6 +1290,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     GuessSubject.Cards cards -> filterSlotsOf (CardGuess.proposition cards)
     GuessSubject.SecretNumber _ -> Map.empty
     GuessSubject.Permanent among secret _ -> insertOne secret (filterSlotsOf among)
+    GuessSubject.Names _ -> Map.empty
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> quantitySlots quantity
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -2720,6 +2726,7 @@ boundSlots effect = case effect of
     GuessSubject.Cards cards -> Set.singleton (CardGuess.slot cards)
     GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
     GuessSubject.Permanent _ _ slot -> Set.singleton slot
+    GuessSubject.Names _ -> Set.empty
   Effect.Scry {} -> Set.empty
   -- CR 400.7: the incarnations the graveyard moves minted.
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot
@@ -3357,7 +3364,7 @@ objectRefObjects resolution gs ref = case ref of
   -- A cap ends the walk after that many cards whether or not the count is
   -- reached; it is clamped like the count
   -- (data/scenarios/thought-dissector-stops-after-x-cards.json).
-  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player filter_ weight count cap deck) ->
+  ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player filter_ weight count cap deck end) ->
     let named = playerRefPlayers resolution gs player
         viewOf = effectViewOf resolution gs
         context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
@@ -3372,7 +3379,10 @@ objectRefObjects resolution gs ref = case ref of
             else case oids of
               [] -> []
               oid : rest -> oid : walkDown (if matches oid then remaining - min remaining (weighs oid) else remaining) rest
-        walk pid = walkDown wanted (maybe id (List.genericTake . clamped) cap (deckCards deck pid gs))
+        fromEnd = case end of
+          LibraryPosition.Top -> id
+          LibraryPosition.Bottom -> List.reverse
+        walk pid = walkDown wanted (maybe id (List.genericTake . clamped) cap (fromEnd (deckCards deck pid gs)))
      in Foldable.concatMap walk (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs))
   -- CR 404.1's ordered pile, whose top is the newest arrival, the LAST member:
   -- Game.insertIntoZone appends a graveyard arrival where it prepends a library
@@ -3402,8 +3412,8 @@ objectRefObjects resolution gs ref = case ref of
   -- of the slot, so the sentence naming the matches and a later one naming the
   -- rest cannot see different groups. The group's mint order survives
   -- (CR 608.2f).
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) ->
-    matchingFromAmong resolution gs filter_ $
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_ first) ->
+    (if first then take 1 else id) . matchingFromAmong resolution gs filter_ $
       objectRefObjects resolution gs (ObjectRef.InSlot slot)
   -- LEFT STANDING it names nothing: baked as its grant applies
   -- (Resolve.Common.bakeAtGrant).

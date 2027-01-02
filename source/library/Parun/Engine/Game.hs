@@ -27,6 +27,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Loyalty as Loyalty
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Int as Int
@@ -136,6 +137,7 @@ import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OwedLoyalty as OwedLoyalty
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -638,6 +640,7 @@ blankScratch =
       Scratch.refusedEntries = Nothing,
       Scratch.enteringCounters = Map.empty,
       Scratch.copyExceptionCounters = Map.empty,
+      Scratch.owedLoyalty = Seq.empty,
       Scratch.keptFaceDown = Nothing,
       Scratch.announcedTops = Nothing,
       Scratch.actionTops = Nothing,
@@ -661,6 +664,11 @@ blankScratch =
       Scratch.bracketsAroundReplacement = 0,
       Scratch.manaFrame = Nothing
     }
+
+-- | The loyalty this permanent gained less what it lost, its permanents not yet
+-- created or sacrificed (Scratch.owedLoyalty).
+owedLoyaltyOf :: ObjectId.ObjectId -> GameState.GameState -> Integer
+owedLoyaltyOf oid gs = Foldable.sum (fmap OwedLoyalty.change (Seq.filter ((== oid) . OwedLoyalty.planeswalker) (Scratch.owedLoyalty (GameState.scratch gs))))
 
 -- | CR 702.55b: is this permanent haunted, by a card still in exile (Kaya,
 -- Ghost Haunter's 2019-11-12 rulings)?
@@ -1300,7 +1308,7 @@ rekeyChoices from to =
    in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
-everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Printed
+everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Printed . f Chosen.Card
 
 choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
 choicesIn field = case field of
@@ -1315,6 +1323,7 @@ choicesIn field = case field of
   Chosen.Objects -> ObjectChoices.objects
   Chosen.Keyword -> ObjectChoices.keyword
   Chosen.Printed -> ObjectChoices.printed
+  Chosen.Card -> ObjectChoices.card
 
 overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
 overChoicesIn field f o = case field of
@@ -1329,6 +1338,7 @@ overChoicesIn field f o = case field of
   Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
   Chosen.Keyword -> o {ObjectChoices.keyword = f (ObjectChoices.keyword o)}
   Chosen.Printed -> o {ObjectChoices.printed = f (ObjectChoices.printed o)}
+  Chosen.Card -> o {ObjectChoices.card = f (ObjectChoices.card o)}
 
 -- CR 509.1g.
 isBlocking :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -1436,7 +1446,8 @@ cardObject oid pid printingId zone ts =
 -- (data/scenarios/ante/ante-timmerian-fiends-the-artifact-dies-under-its-old-owners-control.json).
 --
 -- Every card a permanent represents is theirs, one combined with another
--- player's host included.
+-- player's host included, and for good: one lent until the game ends
+-- (Parun.Engine.Ante.lend) is theirs after it too.
 setOwner :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 setOwner oid pid gs =
   let pinned obj
@@ -1445,7 +1456,16 @@ setOwner oid pid gs =
       disowned component = case component of
         MergeComponent.OfCard card -> MergeComponent.OfCard card {ComponentCard.owner = Nothing}
         _ -> component
-   in gs {GameState.objects = Map.adjust (\obj -> withComponents (Just . disowned) (pinned obj) {Object.owner = pid}) oid (GameState.objects gs)}
+      cards = foldMap identitiesOf (lookupObject oid gs)
+   in gs
+        { GameState.objects = Map.adjust (\obj -> withComponents (Just . disowned) (pinned obj) {Object.owner = pid}) oid (GameState.objects gs),
+          GameState.loanedCards = Map.withoutKeys (GameState.loanedCards gs) cards
+        }
+
+-- CR 108.3: every card an object is, by identity.
+identitiesOf :: Object.Object -> Set.Set CardIdentity.CardIdentity
+identitiesOf obj =
+  Set.fromList (Maybe.maybeToList (Object.identity obj) <> Maybe.mapMaybe (ComponentCard.identity Monad.<=< cardOfComponent) (Foldable.toList (componentsOf (Object.source obj))))
 
 -- Remove an object from the game: out of its zone AND the object table. No zone
 -- change happens; what the object leaves behind (its CR 608.2h record, its
@@ -1904,9 +1924,9 @@ resolveFaceFor mObj card = case mObj of
 -- CR 709.4a: the NAMES the object shows, one arm for each of resolveFaceFor's, in
 -- the same order: the two must not disagree about which halves are showing.
 -- Face.name is the halves' names joined for rendering, which is not a name the
--- object has.
+-- object has. A blank is none either (NameWords.printed).
 namesFor :: Maybe Object.Object -> Card.Type.Card -> Set.Set CardName.CardName
-namesFor mObj card = case mObj of
+namesFor mObj card = foldMap NameWords.printed $ case mObj of
   Just obj
     | Just halves <- halvesCardOf obj card,
       Object.zone obj == Zone.Battlefield ->

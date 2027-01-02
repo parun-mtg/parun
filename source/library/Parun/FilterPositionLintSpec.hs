@@ -927,6 +927,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsDoubleFaced {} -> False
   Filter.Type.IsCombined {} -> False
   Filter.Type.Printed {} -> False
+  Filter.Type.CreatesToken {} -> False
   Filter.Type.IsRingBearer {} -> False
   Filter.Type.IsPaired {} -> False
   Filter.Type.IsHaunted {} -> False
@@ -1855,6 +1856,7 @@ writesColors quality = case quality of
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
   ChosenQuality.Printed _ -> False
+  ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
 writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1870,6 +1872,7 @@ writesSubtype quality = case quality of
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
   ChosenQuality.Printed _ -> False
+  ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
 writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1885,6 +1888,7 @@ writesCardType quality = case quality of
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
   ChosenQuality.Printed _ -> False
+  ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers NameHasChosenLetter,
 -- writesColors' twin. A number is a letter's position only where Letter wrote it.
@@ -1901,6 +1905,7 @@ writesLetter quality = case quality of
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
   ChosenQuality.Printed _ -> False
+  ChosenQuality.RandomCard _ -> False
 
 -- CR 607.2d's chosen letter in the source-framed positions, where
 -- Filter.Context.sourceChosenNumbers is filled.
@@ -1925,6 +1930,7 @@ writesPrinted quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.RandomCard _ -> False
   ChosenQuality.Printed _ -> True
 
 -- CR 607.2d's chosen watermark or set in the source-framed positions, where
@@ -5567,7 +5573,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("a Condition's own number", holds (CardSpec.conditionFilters counting)),
             ("CR 611.2b's for-as-long-as clause", holds (CardSpec.durationFilters (Duration.ForAsLongAs counting WhileLimit.Unlimited))),
             ("a library depth", holds (CardSpec.objectRefFilters topDepth)),
-            ("its reveal-until mirror", holds (CardSpec.objectRefFilters (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Type.HasCardType CardType.Land) (Quantity.Type.Literal 1) (Quantity.Type.ObjectCounters kind) Nothing Nothing)))),
+            ("its reveal-until mirror", holds (CardSpec.objectRefFilters (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Type.HasCardType CardType.Land) (Quantity.Type.Literal 1) (Quantity.Type.ObjectCounters kind) Nothing Nothing LibraryPosition.Top)))),
             -- The fourth: the gate is a clause's FIELD rather than an effect, so
             -- payGateFilters is the only traversal that reaches it (#2876).
             ("CR 118.12's gate multiplier", holds (CardSpec.payGateFilters gate)),

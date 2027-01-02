@@ -14,4 +14,6 @@ data ControlSides
     WithSource SlotName.SlotName
   | -- | Two slots' permanents or spells, a nonempty group each under one controller (CR 701.12b).
     BetweenSlots ControlSlots.ControlSlots
+  | -- | Every permanent the controller controls, and every one the slot's player does.
+    AllWithController SlotName.SlotName
   deriving (Eq, Ord, Show)

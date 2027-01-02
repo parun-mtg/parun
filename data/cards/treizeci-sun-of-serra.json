@@ -8,26 +8,28 @@
         {
           "type": "Companion",
           "value": {
-            "type": "EachCard",
-            "value": {
-              "type": "Or",
-              "value": [
-                {
-                  "type": "Printed",
-                  "value": {
-                    "type": "Marked",
-                    "value": "RetroFrame"
+            "condition": {
+              "type": "EachCard",
+              "value": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Marked",
+                      "value": "RetroFrame"
+                    }
+                  },
+                  {
+                    "type": "HasSupertype",
+                    "value": "Legendary"
+                  },
+                  {
+                    "type": "HasCardType",
+                    "value": "Artifact"
                   }
-                },
-                {
-                  "type": "HasSupertype",
-                  "value": "Legendary"
-                },
-                {
-                  "type": "HasCardType",
-                  "value": "Artifact"
-                }
-              ]
+                ]
+              }
             }
           }
         }

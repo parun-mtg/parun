@@ -1433,6 +1433,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
   PlayerEffect.HasSubtype _ -> False
+  PlayerEffect.DeletesNameInitial -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1530,6 +1531,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
   PlayerEffect.HasSubtype _ -> False
+  PlayerEffect.DeletesNameInitial -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1971,6 +1973,7 @@ effectObjectRefs effect =
           GuessSubject.Cards cards -> [([CardInHand], CardGuess.cards cards)]
           GuessSubject.SecretNumber _ -> []
           GuessSubject.Permanent {} -> []
+          GuessSubject.Names _ -> []
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []
@@ -2096,9 +2099,10 @@ effectObjectRefs effect =
         Effect.BindPlayers {} -> []
         -- Each question here has a gameplay scenario; Truth or Tale's pile
         -- choice, Hew the Entwood's "any number", Juggle the Performance's
-        -- random cards of a library and Barce, Friend Finder's "one of your
-        -- commanders" are four.
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary, ChosenAmong], BindObjects.objects payload)]
+        -- random cards of a library, Barce, Friend Finder's "one of your
+        -- commanders" and The Waffle Restaurant's "any number of Foods" are
+        -- five.
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary, ChosenAmong, PermanentsUpTo], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         -- The scenario
         -- sajis-torrent-taps-a-random-number-of-creatures-its-caster-picks
@@ -2775,9 +2779,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host _) -> [host]
           -- CR 122.8's read.
           Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> [from]
-          -- CR 701.12b's WithSource: WithinSlot and BetweenSlots read each
+          -- CR 701.12b's WithSource and AllWithController: WithinSlot and BetweenSlots read each
           -- slot whole.
           Effect.ExchangeControl (ControlSides.WithSource slot) -> [slot]
+          Effect.ExchangeControl (ControlSides.AllWithController slot) -> [slot]
           -- CR 122.5 names NO slot read singly: both its sides are ObjectRefs and
           -- go through objectRefObjects, which reads slotGroup and moves counters
           -- off every member of one and onto every member of the other. Its third
@@ -3202,7 +3207,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         marksPile effect = piles effect || Foldable.any (separates . snd) (effectObjectRefs effect)
         guesses effect = case effect of
-          Effect.Guess _ -> True
+          -- Memory Test's naming of a pile is no guess by its own words.
+          Effect.Guess guess -> case Guess.subject guess of
+            GuessSubject.Names _ -> False
+            _ -> True
           _ -> False
         prints stems surveyed =
           let text = Text.toLower (maybe Text.empty Normalise.withoutReminders (Face.oracleText (CardSpec.surveyedFace surveyed)))
@@ -5417,7 +5425,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (named general > 0) "the real The Convincing General names them"
     Spec.assertBool s (offends general {Face.gameStartActions = [], Face.openingHandActions = Face.gameStartActions general}) "an opening-hand action naming them is rejected"
   -- CR 307.5: Parun.Engine.Action.sorcerySpeedGrants reads a sorcery-timed
-  -- special action off a face-up plane alone.
+  -- special action off a face-up plane, or a permanent with a plane's abilities.
   Spec.it s "only a plane grants a sorcery-timed special action" $ do
     ps <- S.allPrintings s corpus
     let grants c =

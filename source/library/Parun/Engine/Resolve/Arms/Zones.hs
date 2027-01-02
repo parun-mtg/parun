@@ -21,6 +21,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
@@ -117,6 +118,7 @@ import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.ExiledCopy as ExiledCopy
@@ -381,10 +383,10 @@ moveToZone settle resolution chosen (MoveToZone.MkMoveToZone ref zone entry mSlo
                 -- "the rest" sees the same group and finds these cards gone
                 -- (CR 400.7), one put back into the library it was looked at in
                 -- included (CR 701.20d, Event.forgetShown).
-                ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) -> do
+                ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_ first) -> do
                   members <- Common.fromAmongMembers (Resolution.legal resolution) (Resolution.resolving resolution) chosen slot
                   gs <- State.get
-                  pure (Slots.matchingFromAmong resolution gs filter_ members)
+                  pure ((if first then take 1 else id) (Slots.matchingFromAmong resolution gs filter_ members))
                 -- The resolving controller's own hand, not objectRefObjects'
                 -- planar team's: the controller cannot move a teammate's cards
                 -- (CR 810.5; docs/decisions/a-planes-you-is-the-planar-team.md;
@@ -510,24 +512,41 @@ seeks ref = case ref of
   ObjectRef.AllOf refs -> Foldable.all seeks refs
   _ -> False
 
--- CR 701.12d / 701.12f: every named player's two zones swap their cards. One
--- CR 608.2f event over every card, each direction read off the same pre-move
--- board, so a card that just arrived is never sent back. No CR 701.12e hand-off
--- to make: none of these zones holds a permanent.
+-- CR 701.12d / 701.12f: every named player's two zones swap their cards, or the
+-- player's three per-player zones swap with the other's. One CR 608.2f event
+-- over every card, each direction read off the same pre-move board, so a card
+-- that just arrived is never sent back. No CR 701.12e hand-off to make: none of
+-- these zones holds a permanent.
 --
--- Cards entering a library go to its default end in the order read, unasked:
--- every printing shuffles that library at once (Scryfall o:"exchange your"
--- -o:"life total" -o:control, 2026-09-26).
+-- Within one player, cards entering a library go to its default end in the order
+-- read, unasked: every printing shuffles that library at once (Scryfall
+-- o:"exchange your" -o:"life total" -o:control, 2026-09-26).
+--
+-- Between two, each becomes the owner of what they are given for the rest of the
+-- game (Ante.lend), so CR 400.3 sends each card to the other's zone, and neither
+-- library changes its order (Everythingamajig's rulings; the scenarios named
+-- mirror-mirror-*). Every card of a library leaves it, so those joining its
+-- bottom in order keep theirs. An exchange with oneself does nothing.
 exchangeZones :: Settle.Settle -> Resolution.Resolution -> ExchangeZones.ExchangeZones -> Game.Type.Game ()
-exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
+exchangeZones settle resolution (ExchangeZones.MkExchangeZones player exchanged) = do
   before <- State.get
-  let (one, other) = ZonePair.zones pair
-      exchanging = Common.apnapPlayersOf player resolution before
-      moves =
-        Foldable.concatMap
-          (\pid -> fmap (\oid -> (oid, other)) (Game.zoneMembers one pid before) <> fmap (\oid -> (oid, one)) (Game.zoneMembers other pid before))
-          exchanging
-  Monad.void (Event.changeZonesTogether settle moves)
+  let named = Common.apnapPlayersOf player resolution before
+  case exchanged of
+    ExchangedZones.Own pair ->
+      let (one, other) = ZonePair.zones pair
+          moves pid = fmap (\oid -> (oid, other)) (Game.zoneMembers one pid before) <> fmap (\oid -> (oid, one)) (Game.zoneMembers other pid before)
+       in Monad.void (Event.changeZonesTogether settle (Foldable.concatMap moves named))
+    ExchangedZones.EachWith with -> case (named, Slots.playerRefPlayers resolution before with) of
+      ([this], [that])
+        | this /= that -> do
+            let given = do
+                  (from, to) <- [(this, that), (that, this)]
+                  zone <- [Zone.Hand, Zone.Library, Zone.Graveyard]
+                  oid <- Game.zoneMembers zone from before
+                  pure (oid, zone, to)
+            State.modify' (\gs -> Foldable.foldl' (\g (oid, _, to) -> Ante.lend oid to g) gs given)
+            Monad.void (Event.changeZonesTogether settle (fmap (\(oid, zone, _) -> (oid, zone)) given))
+      _ -> pure ()
 
 -- CR 701.12d: the one card each ref names exchange zones. `other` is asked only
 -- once `one` has named a card `exchangeable` admits, so a source that has left
@@ -1801,6 +1820,23 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
         Common.bindObjects (Resolution.resolving resolution) (Just slot) [oid]
         secretly <- State.gets (\gs -> Slots.objectRefObjects resolution gs (ObjectRef.InSlot secret))
         outcome (secretly == [oid])
+    -- CR 201.4: one name for each card, told only how many there are. Right
+    -- where the names and the cards pair off, in any order, so two cards of one
+    -- name want it twice (Memory Test's ruling of 2022-10-07); a card with
+    -- several names answers to any. No card is no answer (CR 609.3). Not
+    -- recorded as a guess: no card that names a pile says "guess".
+    GuessSubject.Names cards -> do
+      named <- State.gets (\gs -> Slots.objectRefObjects resolution gs cards)
+      asked <- if Foldable.null named then pure Nothing else Common.askedChooser resolution guesser
+      Foldable.for_ asked $ \pid -> do
+        before <- State.get
+        let ask made _ = do
+              name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor pid before) pid (Resolution.source resolution) (Filter.Type.And []) made) >>= Game.lookUpChosenName
+              pure (made Seq.|> (pid, name))
+        answers <- fmap (fmap snd . Foldable.toList) (Foldable.foldlM ask Seq.empty named)
+        Event.announce pid (Resolution.source resolution) (fmap AnnouncedChoice.MkName answers)
+        gs <- State.get
+        outcome (Claim.fillable (\name -> Natural.length (filter (== name) answers)) (fmap (\oid -> (Game.namesOf oid gs, 1)) named))
 
 arrange :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
 arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do
@@ -1824,11 +1860,20 @@ arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuf
       -- rewrite ignores; Parun.EffectLintSpec's "no Arrange of graveyard cards
       -- states an end" keeps it out of card data.
       graveyards = filter (\pid -> Foldable.any (\x -> fmap (\obj -> (Object.zone obj, Object.owner obj)) (Game.lookupObject x gs) == Just (Zone.Graveyard, pid)) named) (Game.apnapOrder gs)
+      -- CR 608.2c: cards in a hand, or made in the command zone in no deck, lie
+      -- in no order of their own, so theirs is the one the slot is bound in, and
+      -- is asked for only where a slot keeps it
+      -- (zyym-mesmeric-lord-*, whammy-burn-*).
+      (loose, placed) = List.partition (\x -> Maybe.isJust slot && Maybe.isNothing (Common.pileOf x gs) && Foldable.any (\obj -> Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Command]) (Game.lookupObject x gs)) named
   -- APNAP (CR 101.4); each pile is rewritten before the next is asked.
-  Foldable.for_ arrangers $ \arranger -> do
+  ordered <- fmap (Maybe.fromMaybe loose) . Traversable.for arrangers $ \arranger -> do
     Foldable.traverse_ (Common.arrangeInLibrary arranger named end) (List.sortOn (\(_, holder) -> List.elemIndex holder (Game.apnapOrder gs)) piles)
     Foldable.traverse_ (\owner -> Event.arrangeGraveyard arranger owner (Set.fromList named)) graveyards
-  Common.bindObjects (Resolution.resolving resolution) slot named
+    case arranger of
+      _ | Foldable.length loose < 2 -> pure loose
+      Just pid -> Game.permute loose <$> Game.choose (Prompt.ArrangeHandCards (Decide.deciderFor pid gs) pid loose)
+      Nothing -> Game.honourShuffle loose <$> Game.ask (Prompt.Shuffle loose)
+  Common.bindObjects (Resolution.resolving resolution) slot (placed <> ordered)
 
 scry :: Settle.Settle -> Resolution.Resolution -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
 scry settle resolution (PlayerQuantity.MkPlayerQuantity ref quantity) = do

@@ -497,7 +497,10 @@ lobby shell initial said pending =
                 let match = if Lobby.playsSeries current then Just (Series.new (fmap snd (NonEmpty.toList seats))) else Nothing
                 watching <- watchingIn match current {Lobby.theirs = others} told
                 Foldable.for_ (Map.toList invited) $ \(i, invite) -> started match current host (Lobby.linkNumber invite) (Viewpoint.Seat (Lobby.seatOf host i))
-                play shell (Link.MkDealt seats host (Lobby.seatNames current) (Map.keys invited) (Lobby.locals current) chosen (Lobby.clock (Lobby.options current)) match Nothing) (fmap Lobby.linkNumber invited) watching Nothing
+                -- The game's record, which a player may share, holds its settings,
+                -- so a name typed here stays out of them: that player has none
+                -- for Stet, Draconic Proofreader to read.
+                play shell (Link.MkDealt seats host (Lobby.seatNames current) (Map.keys invited) (Lobby.locals current) chosen {GameSettings.playerNames = Naming.unwrap (Name.wiredNaming (Lobby.seatNames current))} (Lobby.clock (Lobby.options current)) match Nothing) (fmap Lobby.linkNumber invited) watching Nothing
               -- A bot with no deck to play, or a table the variant refuses
               -- (Lobby.settings), keeps the lobby up.
               _ -> go' current {Lobby.ready = False} told
