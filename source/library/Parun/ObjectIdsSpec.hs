@@ -235,7 +235,7 @@ actions =
     Action.Suspend o1,
     Action.EndEffect o1 o2,
     Action.MakeLaterPayment o1 (Timestamp.MkTimestamp 9),
-    Action.PerformAsASorcery o1,
+    Action.Perform o1,
     Action.Motivate o1,
     Action.SuperHaste o1,
     Action.RerollShownDie o1 o2

@@ -71,7 +71,7 @@ offer namer gs action =
         Action.PutCompanionIntoHand card -> ("PutCompanionIntoHand", foldMap named (Event.nameOutside card gs))
         Action.EndEffect oid resolution -> ("EndEffect", on oid <> [("offer", natural (Int.toNaturalSaturating (EndEffect.offerIndex oid resolution gs) + 1))])
         Action.MakeLaterPayment oid _ -> ("MakeLaterPayment", on oid)
-        Action.PerformAsASorcery oid -> ("PerformAsASorcery", on oid)
+        Action.Perform oid -> ("Perform", on oid)
         Action.Motivate oid -> ("Motivate", on oid)
         Action.SuperHaste oid -> ("SuperHaste", on oid)
         Action.PayLifeForMana life mana -> ("PayLifeForMana", [("life", natural life), ("mana", Reply.encode (Reply.viaCodec Codec.ManaType.codec) namer mana)])

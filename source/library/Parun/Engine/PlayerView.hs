@@ -30,6 +30,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
 import qualified Parun.Engine.Mana as Engine.Mana
+import qualified Parun.Engine.NoteList as NoteList
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
@@ -245,7 +246,7 @@ seatView viewpoint gs seat = do
         SeatView.designations = Player.designations player,
         SeatView.completedDungeons = Player.completedDungeons player,
         SeatView.draftNotes = Player.draftNotes player,
-        SeatView.gameNotes = Player.gameNotes player,
+        SeatView.gameNotes = NoteList.gameNotesOf (Visibility.within viewpoint (Decide.privyTo seat gs)) player,
         SeatView.commanderDamage = Commander.commanderDamageTo seat gs,
         SeatView.psychicDamage = Player.psychicDamage player
       }

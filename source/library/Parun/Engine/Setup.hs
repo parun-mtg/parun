@@ -218,6 +218,7 @@ gameWith settings order =
               -- CR 905.2b: createDeck's to fill.
               Player.draftNotes = Map.empty,
               Player.gameNotes = Map.empty,
+              Player.secretNotes = Map.empty,
               -- CR 103.2a: createDeck's to fill.
               Player.startingDeck = Map.empty,
               Player.startingCards = Set.empty,
@@ -1093,7 +1094,8 @@ resetPlayers settings seats stated lifeModifier players =
               -- Nor is Player.draftNotes, unlike Player.gameNotes
               -- (docs/decisions/whether-a-restart-or-a-subgame-keeps-what-was-noted-during-the-draft.md).
               Player.chosenStickerSheets = Set.empty,
-              Player.gameNotes = Map.empty
+              Player.gameNotes = Map.empty,
+              Player.secretNotes = Map.empty
             }
         Status.Departed _ -> player
    in Map.mapWithKey reset players

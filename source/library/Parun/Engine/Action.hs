@@ -23,7 +23,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Ignore as Ignore
 import qualified Parun.Engine.LaterPayment as LaterPayment
 import qualified Parun.Engine.Motivate as Motivate
-import qualified Parun.Engine.Plane as Plane
+import qualified Parun.Engine.Performance as Performance
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Plot as Plot
@@ -150,26 +150,6 @@ discardableCards pid gs =
   let grantsIt oid = Maybe.isJust (Game.cardOfHandMember oid gs) && Foldable.elem SpecialAction.DiscardThisAnyTime (Projection.specialActionsOf oid gs)
    in filter grantsIt (Game.zoneMembers Zone.Hand pid gs)
 
--- CR 307.5: the objects granting this player a sorcery-timed special action
--- (SpecialAction.PerformAsASorcery) they may take now: a face-up plane whose
--- "you" they are (CR 311.4, 901.6; either member of the planar team, CR
--- 901.12c). data/scenarios/planechase's "CR 901.12c Talon Gates lets the planar
--- controller's teammate suspend a card" proves the teammate's.
---
--- Unprinted: such an action on anything but a plane, which this does not read;
--- Parun.EffectLintSpec's "only a plane grants a sorcery-timed special action"
--- keeps it out of card data.
---
--- Implementation-defined: offered whether or not its effects would change
--- anything (Talon Gates with no nonland card in hand); the CR is silent.
-sorcerySpeedGrants :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-sorcerySpeedGrants pid gs =
-  let grantsIt oid = Foldable.any (\controller -> Foldable.elem pid (Plane.planarYous oid controller gs)) (Planechase.controllerOfFaceUp oid gs) && Foldable.any isSorcerySpeed (Projection.specialActionsOf oid gs)
-      isSorcerySpeed action = case action of
-        SpecialAction.PerformAsASorcery _ -> True
-        _ -> False
-   in if Turn.sorcerySpeedWindow pid gs then filter grantsIt (Planechase.faceUp gs) else []
-
 -- The card a play or a cast takes, the only actions a stand-in for a card
 -- outside the game (Event.offerOutside) is offered for.
 playedObject :: Action.Action -> Maybe ObjectId.ObjectId
@@ -236,8 +216,8 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- action over its four stored effects, and each of Nafs Asp's hits on one
       -- player is an action of its own.
       endings = fmap (uncurry Action.EndEffect) (EndEffect.endable pid gs)
-      -- CR 307.5: Talon Gates' special action, on sorcery timing, repeatable.
-      sorcerySpeedActions = fmap Action.PerformAsASorcery (sorcerySpeedGrants pid gs)
+      -- CR 116.2c: its timing, condition and cost asked inside Performance.available.
+      performances = fmap Action.Perform (Performance.performable pid gs)
       -- Lazier Goblin's ruling: sorcery timing, asked inside Motivate.canMotivate.
       motivations = fmap Action.Motivate (Motivate.motivatable pid gs)
       -- Super haste: the declare attackers step, asked inside SuperHaste.canEnter.
@@ -315,7 +295,7 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- so no offer can be taken forever (data/scenarios/mana's "CR 605.3a the
       -- menu carries one activation per untapped source").
       manaAbilityActivations = fmap Action.ActivateManaAbility manaSources
-      groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, motivations, superHastes, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
+      groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, performances, motivations, superHastes, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
       -- The same groups, cheapest first: only their emptiness is read.
       probed = lands : manaAbilityActivations : groups
    in (Action.Pass : Foldable.concat groups, not (Foldable.all Foldable.null probed))

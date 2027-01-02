@@ -32,6 +32,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card.Type
@@ -42,6 +43,7 @@ import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
@@ -59,13 +61,16 @@ import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.PastTurn as PastTurn
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -372,7 +377,8 @@ remembering keep =
 
 -- | A world `viewer` cannot tell from `gs`: each owner's unseen objects dealt
 -- the prior's contents, one each, every id staying where it is, their face-down
--- conspiracies ('agendasDealt') and secret choices ('secretsDealt') dealt anew,
+-- conspiracies ('agendasDealt') and secret choices ('secretsDealt',
+-- 'listsDealt', 'marksDealt') dealt anew,
 -- and each ability on the stack it is not shown ('blanked') doing nothing. Following
 -- Magarena's showRandomizedHiddenCards (docs/prior-art-lessons.md, 10.3).
 -- Parun.SearchSampleSpec proves the viewer's view is unchanged.
@@ -387,6 +393,8 @@ sample (MkPrior prior conspiracies) memory viewer gs =
     (blanked viewer (Limit.under ((MatchScope.limits (GameState.match gs)) {Limits.repeats = 0}) gs))
     (Map.keys (GameState.players gs))
     >>= secretsDealt viewer
+    >>= listsDealt viewer
+    >>= marksDealt viewer
 
 -- | The game with each of these objects holding these contents.
 holding :: [(ObjectId.ObjectId, Contents)] -> GameState.GameState -> GameState.GameState
@@ -456,6 +464,50 @@ secretsDealt viewer gs =
         among <- Foldable.toList (NonEmpty.nonEmpty (Set.toList (ChoseSecretly.among chose)))
         pure (acquisition, oid, among)
    in Foldable.foldlM (\world (acquisition, oid, among) -> fmap (\choice -> choosing acquisition choice oid world) (Generator.pick among)) gs kept
+
+-- | The game with each player's secret names (Player.secretNotes) `viewer` may
+-- not see dealt anew, evenly among those on offer as they were written and not
+-- revealed since.
+listsDealt :: (Monad m) => PlayerId.PlayerId -> GameState.GameState -> State.StateT Generator.Type.Generator m GameState.GameState
+listsDealt viewer gs =
+  let offered pid = Set.fromList $ do
+        entry <- Foldable.toList (logOf gs)
+        GameEvent.ChoseSecretly chose <- [LoggedEvent.event entry]
+        Monad.guard (SecretChoice.player (ChoseSecretly.choice chose) == pid)
+        AnnouncedChoice.MkName name <- Set.toList (ChoseSecretly.among chose)
+        pure (DraftNote.Name name)
+      dealing player pid world (card, held) = do
+        let public = foldMap (Set.fromList . Foldable.toList) (Map.lookup card (Player.gameNotes player))
+        names <- Generator.shuffle (Set.toAscList (Set.difference (offered pid) public))
+        let dealt = Seq.fromList (take (Seq.length held) names)
+        pure world {GameState.players = Map.adjust (\p -> p {Player.secretNotes = Map.insert card dealt (Player.secretNotes p)}) pid (GameState.players world)}
+      untold pid = not (Visibility.within (Viewpoint.Seat viewer) (Decide.privyTo pid gs))
+   in Foldable.foldlM
+        (\world (pid, player) -> Foldable.foldlM (dealing player pid) world (Map.toAscList (Player.secretNotes player)))
+        gs
+        (filter (untold . fst) (Map.toAscList (GameState.players gs)))
+
+-- | The game with each stored replacement effect waiting on a face-down
+-- permanent chosen in a secret `viewer` was not told (The Good Time Sleuth)
+-- waiting on one drawn evenly from those on offer and still face down.
+marksDealt :: (Monad m) => PlayerId.PlayerId -> GameState.GameState -> State.StateT Generator.Type.Generator m GameState.GameState
+marksDealt viewer gs =
+  let stillDown oid = Set.member oid (GameState.battlefield gs) && maybe False (Facing.isFaceDown . Object.facing) (Engine.Game.lookupObject oid gs)
+      secrets = do
+        entry <- Foldable.toList (logOf gs)
+        GameEvent.ChoseSecretly chose <- [LoggedEvent.event entry]
+        Monad.guard (not (Visibility.within (Viewpoint.Seat viewer) (Set.union (ChoseSecretly.audience chose) (Decide.privyTo (SecretChoice.player (ChoseSecretly.choice chose)) gs))))
+        AnnouncedChoice.MkCard oid <- [SecretChoice.choice (ChoseSecretly.choice chose)]
+        Monad.guard (stillDown oid)
+        among <- Foldable.toList (NonEmpty.nonEmpty (do AnnouncedChoice.MkCard other <- Set.toAscList (ChoseSecretly.among chose); Monad.guard (stillDown other); pure other))
+        pure (SecretChoice.object (ChoseSecretly.choice chose), oid, among)
+      remark source oid other row
+        | ActiveReplacement.source row == source = row {ActiveReplacement.slots = fmap (Set.map (\x -> if Recipient.objectOf x == Just oid then Recipient.ToObject other else x)) (ActiveReplacement.slots row)}
+        | otherwise = row
+      dealing world (source, oid, among) = do
+        other <- Generator.pick among
+        pure world {GameState.stored = (GameState.stored world) {StoredEffects.replacements = fmap (remark source oid other) (StoredEffects.replacements (GameState.stored world))}}
+   in Foldable.foldlM dealing gs secrets
 
 -- | The game with `oid`'s secret choice under `acquisition` this one, where
 -- Event.secretChoiceOf reads it.

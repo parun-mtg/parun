@@ -90,7 +90,7 @@ playing wanted action = case action of
   Action.Type.TurnFaceUp {} -> False
   Action.Type.Unlock _ _ -> False
   Action.Type.DiscardFromHand _ -> False
-  Action.Type.PerformAsASorcery _ -> False
+  Action.Type.Perform _ -> False
   Action.Type.Motivate _ -> False
   Action.Type.SuperHaste _ -> False
   Action.Type.TurnConspiracyFaceUp _ -> False
@@ -118,7 +118,7 @@ casting wanted action = case action of
   Action.Type.TurnFaceUp {} -> False
   Action.Type.Unlock _ _ -> False
   Action.Type.DiscardFromHand _ -> False
-  Action.Type.PerformAsASorcery _ -> False
+  Action.Type.Perform _ -> False
   Action.Type.Motivate _ -> False
   Action.Type.SuperHaste _ -> False
   Action.Type.TurnConspiracyFaceUp _ -> False

@@ -357,6 +357,7 @@ import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchPortion as SearchPortion
+import qualified Parun.Types.SecretNames as SecretNames
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
@@ -1241,6 +1242,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     KeptNote.ChosenName -> Map.empty
     KeptNote.CreatureTypeOf slot -> oneSlot slot
     KeptNote.TwoColors slot -> foldMap oneSlot slot
+    KeptNote.SecretNames names -> filterSlotsOf (SecretNames.filter names)
+    KeptNote.RevealedNameOf slot -> oneSlot slot
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> quantitySlots quantity
   -- The slot a vote WRITES is boundSlots' half.
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
@@ -1706,6 +1709,7 @@ turnUpRewriteReads rewrite = case rewrite of
   TurnUpRewrite.MayAttachTo filter_ -> ([filter_], [])
   TurnUpRewrite.AsCopy asCopy -> asCopyReads asCopy
   TurnUpRewrite.ChoiceOf _ -> ([], [])
+  TurnUpRewrite.Becomes _ -> ([], [])
 
 -- What a copy rewrite reads, on either event class: the eligible filter, its
 -- count and amount, each clause's CR 707.9f condition and CR 707.9e counters, and a
@@ -2136,6 +2140,8 @@ ownSlotsAreExhaustive effect = case effect of
     KeptNote.ChosenName -> True
     KeptNote.CreatureTypeOf _ -> True
     KeptNote.TwoColors _ -> True
+    KeptNote.SecretNames _ -> True
+    KeptNote.RevealedNameOf _ -> True
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Vote {} -> True
   Effect.Bid bid -> Quantity.slotsAreExhaustive (Bid.opening bid)
@@ -2458,6 +2464,8 @@ hasRead wanted =
           KeptNote.ChosenName -> False
           KeptNote.CreatureTypeOf _ -> False
           KeptNote.TwoColors _ -> False
+          KeptNote.SecretNames _ -> False
+          KeptNote.RevealedNameOf _ -> False
         Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Vote {} -> False
         Effect.Bid bid -> Quantity.hasRead wanted (Bid.opening bid)

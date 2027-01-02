@@ -77,6 +77,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.Affected as Affected
@@ -316,6 +317,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PerCreature as PerCreature
+import qualified Parun.Types.Performance as Performance
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -5407,25 +5409,36 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     general <- S.combinedFace <$> S.printingOf s registry "The Convincing General"
     Spec.assertBool s (named general > 0) "the real The Convincing General names them"
     Spec.assertBool s (offends general {Face.gameStartActions = [], Face.openingHandActions = Face.gameStartActions general}) "an opening-hand action naming them is rejected"
-  -- CR 307.5: Parun.Engine.Action.sorcerySpeedGrants reads a sorcery-timed
-  -- special action off a face-up plane alone.
-  Spec.it s "only a plane grants a sorcery-timed special action" $ do
+  -- CR 116.2c: Parun.Engine.Performance.performable reads one off a face-up
+  -- plane or a conspiracy alone, and nothing counts how often one is taken.
+  Spec.it s "only a plane or a conspiracy grants a special action of instructions" $ do
     ps <- S.allPrintings s corpus
     let grants c =
           not
             ( Foldable.null
                 ( do
-                    SpecialAction.PerformAsASorcery _ <- Face.specialActions c
+                    SpecialAction.Perform _ <- Face.specialActions c
                     pure ()
                 )
             )
-        offends c = grants c && not (Set.member CardType.Plane (TypeLine.types (Face.typeLine c)))
+        counted c = not . Foldable.null $ do
+          SpecialAction.Perform performance <- Face.specialActions c
+          restriction <- Performance.restrictions performance
+          Monad.guard $ case restriction of
+            ActivationRestriction.TimesEver _ -> True
+            ActivationRestriction.TimesEachTurn _ -> True
+            _ -> False
+        offends c = counted c || (grants c && Set.disjoint (Set.fromList [CardType.Plane, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c)))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
-    Spec.assertEqWith s "no card in the pool but a plane grants a sorcery-timed special action" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no other card in the pool grants one" (fmap (S.nameOf . Printing.card) offenders) []
     gates <- S.combinedFace <$> S.printingOf s registry "Talon Gates"
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
     Spec.assertBool s (grants gates && not (offends gates)) "the real Talon Gates is accepted"
     Spec.assertBool s (offends bears {Face.specialActions = Face.specialActions gates}) "Grizzly Bears granting it is rejected"
+    let once action = case action of
+          SpecialAction.Perform performance -> SpecialAction.Perform performance {Performance.restrictions = [ActivationRestriction.TimesEver 1]}
+          _ -> action
+    Spec.assertBool s (offends gates {Face.specialActions = fmap once (Face.specialActions gates)}) "Talon Gates granting it once is rejected"
   -- Parun.Engine.Motivate.motivateCost and Parun.Engine.EndEffect.priceOf charge
   -- the first cost they find.
   Spec.it s "no card has two motivate or two ransom costs" $ do

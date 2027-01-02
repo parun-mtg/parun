@@ -117,6 +117,8 @@ data Player = MkPlayer
     --
     -- Public, and begun again by a restart and a subgame (CR 728.1, 730.1b).
     gameNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
+    -- | The rest of those lists, written in secret and revealed as the game ends (Syx, Robot Overlord).
+    secretNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
     -- | CR 103.2a / 702.139b: this player's STARTING DECK, counted per printing.
     --
     -- Less the sideboard but with the commander; the vanguard and the dungeons

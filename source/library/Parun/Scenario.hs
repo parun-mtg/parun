@@ -2603,6 +2603,7 @@ renderView gs asked viewIs =
                 AnnouncedChoice.MkNumber n -> pure (Text.pack (show n))
                 AnnouncedChoice.MkCard oid -> describeObject gs oid
                 AnnouncedChoice.MkPlayer picked -> Label.unwrap <$> labelOf picked
+                AnnouncedChoice.MkName name -> pure (CardName.unwrap name)
                 other -> pure (Text.pack (show other))
               pure [Label.unwrap chooser <> Text.pack verb <> what]
             shown logged = case LoggedEvent.event logged of
@@ -2612,7 +2613,8 @@ renderView gs asked viewIs =
               -- An open vote's ballots were each shown as they were cast.
               GameEvent.VoteFinished vote -> if VoteFinished.secret vote then traverse voted (Foldable.toList (VoteFinished.ballots vote)) else pure []
               -- A Killer Among Us's ruling: "<player> secretly chose
-              -- <subtype>" (or a number, a permanent or a player), then "<player> revealed
+              -- <subtype>" (or a number, a permanent, a player or a card
+              -- name), then "<player> revealed
               -- <subtype>".
               GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
               GameEvent.ChoiceRevealed c -> secretly " revealed " c

@@ -299,7 +299,6 @@ section 6 says what is out of scope and why.
 | Man of Measure | UNH | Impossible | What a player says, does, knows or is |  |
 | Mana Flair | UNH | Not yet | A card's artist | #16625 |
 | Map to Lorthos's Temple | MB2 | Not yet | Three objectives checked off on the card itself, and what happens once all are | #16691 |
-| Marchesa's Surprise Party | MB2 | Not yet | A secret mission, chosen before the game, revealed as its condition is met, the card then turned face down | #16691 |
 | Mark Ritual | UNK | Impossible | A physical act or object (a signature on the card) |  |
 | Maro's Gone Nuts | CMB1, CMB2 | Not yet | Every effect that doubles quadruples | #16678 |
 | Mary O'Kill | ULST, UST | Not yet | A permanent and a card in hand switched in place, status, counters and attachments kept | #16689 |
@@ -481,7 +480,6 @@ section 6 says what is out of scope and why.
 | Surprise Party | UNF | Impossible | A physical act or object |  |
 | Swallow the Hero Whole | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Syr Cadian, Knight Owl | ULST, UND | Impossible | The players' surroundings or belongings (sunrise and sunset) |  |
-| Syx, Robot Overlord | UNK | Not yet | Names written down in secret before the game by a commander, and a guess at one (Retto on #16727 is near) | #16731 |
 | Tainted Monkey | UNH | Impossible | Whether letters spell a word, which the players settle |  |
 | Take the High Ground | UNK | Impossible | A point scored for a team at one 2023 event |  |
 | T.A.P.P.E.R. | UNF | Impossible | Its art |  |
@@ -523,7 +521,6 @@ section 6 says what is out of scope and why.
 | The General | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Generational Historian | UNK | Not yet | A year chosen before the game, and the year each printing was released | #16731 |
 | The Good Gamers | UNK | Not yet | Names given on resolution, and any damage counted as a commander's | #16731 |
-| The Good Time Sleuth | UNK | Not yet | A pile of permanents and a library card shuffled and manifested, and one chosen in secret to turn into a Demon | #16731 |
 | The Grand Calcutron | ULST, UST | Impossible | A hand that is an ordered row of revealed cards |  |
 | The Harvester | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Herald of Numot | UNK | Impossible | A token card shuffled into a library, as Bone Rattler and Gunk Slug want |  |

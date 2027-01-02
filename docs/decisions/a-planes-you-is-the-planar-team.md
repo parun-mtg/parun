@@ -52,7 +52,7 @@
   `eventTriggers` and delayed matching,
   `Parun.Engine.Resolve.Slots.objectRefObjects`' `EachCardInYourHand` (but
   `Parun.Engine.Resolve.Arms.Zones.moveToZone`'s, the controller's own),
-  `Parun.Engine.Action.sorcerySpeedGrants` and
+  `Parun.Engine.Performance.performable` and
   `Parun.Engine.PlayerDesignation.gaining`; through `Count.zoneHolder` by
   `Parun.Engine.Quantity`'s `yoursOf`; and through `Filter.readRelation` by
   `Parun.Engine.Event.Binding.teamDeclaration`. Proved by the

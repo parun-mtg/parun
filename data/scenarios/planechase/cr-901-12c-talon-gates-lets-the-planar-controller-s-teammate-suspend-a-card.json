@@ -111,7 +111,7 @@
     {
       "do": {
         "Take": {
-          "action": "PerformAsASorcery $gates"
+          "action": "Perform $gates"
         }
       },
       "player": "alice",
@@ -154,7 +154,7 @@
     {
       "do": {
         "Take": {
-          "action": "PerformAsASorcery $gates"
+          "action": "Perform $gates"
         }
       },
       "player": "dave",
