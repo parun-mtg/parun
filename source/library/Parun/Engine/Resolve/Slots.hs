@@ -533,6 +533,7 @@ riderSlots riders =
         Nothing -> Map.empty
       blocked = case EntryRiders.blocking riders of
         Just (EntryBlock.Specified slot) -> oneSlot slot
+        Just (EntryBlock.SameAs slot) -> oneSlot slot
         Just EntryBlock.Chosen -> Map.empty
         Nothing -> Map.empty
       hosted = case EntryRiders.attachedTo riders of

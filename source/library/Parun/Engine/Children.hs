@@ -2264,6 +2264,7 @@ attackTriggerChildren c trigger = case trigger of
           <*> traverse (triggerState c) while_
           <*> pure batching
       )
+  AttackTrigger.Banded count -> fmap AttackTrigger.Banded (attackCountChildren c count)
   AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger creature batching) ->
     fmap AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger <$> triggerFilter c creature <*> pure batching)
 
@@ -2361,6 +2362,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.TrampleOverPlaneswalkers -> pure keyword_
   Keyword.Vigilance -> pure keyword_
   Keyword.Ward (Ward.MkWard cost perEach) -> fmap Keyword.Ward (Ward.MkWard <$> traverse (keywordCost c) cost <*> traverse (keywordCountChildren c) perEach)
+  Keyword.Aggressive -> pure keyword_
   Keyword.Banding -> pure keyword_
   Keyword.BandsWithOther quality -> fmap Keyword.BandsWithOther (keywordFilter c quality)
   Keyword.Rampage _natural -> pure keyword_
@@ -2552,6 +2554,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Firebending n -> fmap Keyword.Firebending (keywordCountChildren c n)
   Keyword.Transmute cost -> fmap Keyword.Transmute (keywordCost c cost)
   Keyword.Transfigure cost -> fmap Keyword.Transfigure (keywordCost c cost)
+  Keyword.Ustujnin cost -> fmap Keyword.Ustujnin (keywordCost c cost)
   Keyword.Warp cost -> fmap Keyword.Warp (keywordCost c cost)
   Keyword.Disturb cost -> fmap Keyword.Disturb (keywordCost c cost)
   Keyword.Harmonize cost -> fmap Keyword.Harmonize (keywordCost c cost)
@@ -4503,6 +4506,7 @@ combatRestrictionChildren c restriction =
         CombatRestriction.CantAttackAlone x -> CombatRestriction.CantAttackAlone <$> aloneUnlessChildren x
         CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders unless) ->
           fmap CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless limit defenders <$> traverse (ruleCondition c) unless)
+        CombatRestriction.CantAttackOddly players -> CombatRestriction.CantAttackOddly players <$ Foldable.traverse_ (ruleLooksBack c) (playerScopeReads players)
         CombatRestriction.CantBlockAlone x -> CombatRestriction.CantBlockAlone <$> aloneUnlessChildren x
         CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless limit comparison attackers counting unless) ->
           fmap CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless <$> ruleQuantity c limit <*> pure comparison <*> traverse (ruleAffected c) attackers <*> traverse (ruleAffected c) counting <*> traverse (ruleCondition c) unless)
@@ -4827,6 +4831,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
       block b = case b of
         EntryBlock.Chosen -> pure b
         EntryBlock.Specified name -> EntryBlock.Specified <$> copySlot c name
+        EntryBlock.SameAs name -> EntryBlock.SameAs <$> copySlot c name
       host h = case h of
         EntryHost.Specified name -> EntryHost.Specified <$> copySlot c name
         EntryHost.Chosen selection chooser filter_ -> EntryHost.Chosen selection <$> traverse (copyPlayer c) chooser <*> copyFilter c filter_

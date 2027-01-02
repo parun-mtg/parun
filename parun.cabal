@@ -2427,6 +2427,7 @@ library
     Parun.Engine.Activate
     Parun.Engine.ActivationProhibition
     Parun.Engine.ActivationRestriction
+    Parun.Engine.AddedPhases
     Parun.Engine.Airbend
     Parun.Engine.AlternatingTeams
     Parun.Engine.Amass
