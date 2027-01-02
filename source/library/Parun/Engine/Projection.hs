@@ -5827,6 +5827,8 @@ quantityReads q = case q of
   Quantity.Type.WasCastFrom _ -> Set.empty
   -- CR 601.2i: frozen as the spell became cast, so no projection changes it.
   Quantity.Type.AsCast _ -> Set.empty
+  -- CR 608.2h: last known information, which no projection changes.
+  Quantity.Type.AsLastIn _ _ -> Set.empty
   Quantity.Type.BlockersBeyond _ -> Set.empty
 
 -- What an Aggregation reads off each member the Filter kept.

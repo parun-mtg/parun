@@ -2464,6 +2464,7 @@ library
     Parun.Engine.CostAdjustments
     Parun.Engine.CostAmount
     Parun.Engine.Count
+    Parun.Engine.CounterKinds
     Parun.Engine.CounterLimit
     Parun.Engine.CounterRestriction
     Parun.Engine.Damage

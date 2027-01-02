@@ -1026,7 +1026,7 @@ defaultAnswer p = case p of
   Prompt.ChooseDivision _ _ _ dividing candidates -> Target.defaultDivision dividing candidates
   -- The same by permanent and kind, off the first permanent alone under a
   -- spread FromOne, whose offer holds only permanents carrying the count.
-  Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered -> Cost.fillMixedInOrder spread owed offered
+  Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered _ -> Cost.fillMixedInOrder spread owed offered
   Prompt.ChoosePlayerCounterRemoval _ _ _ spread owed offered -> Cost.fillMixedInOrder spread owed offered
   -- CR 701.38a: every listed choice is a legal vote, and so is none where it
   -- is offered.

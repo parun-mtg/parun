@@ -52,7 +52,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseOfferedCastSpell _ _ offers -> Foldable.elem chosen offers
   Prompt.RollDie sides -> 1 <= chosen && chosen <= sides
   Prompt.RandomNumber low high -> low <= chosen && chosen <= high
-  Prompt.ChooseMixedCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
+  Prompt.ChooseMixedCounterRemoval _ _ _ _ _ bearers _ -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.ChoosePlayerCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.ChooseWordSwap _ _ _ _ families newWord -> TextWord.swappable families newWord chosen
   Prompt.RandomFirstPlayer players -> Foldable.elem chosen players

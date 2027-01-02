@@ -577,7 +577,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (CounterKind.Shield :| []) (PlayerRef.Relative PlayerRelation.You)))
+      (Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (Just (CounterKind.Shield :| [])) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ChooseCounterKind\",\"value\":{\"slot\":\"kind\",\"among\":[{\"type\":\"Shield\"}]}} "
   Spec.it s "BindAmount" $
     CommonSpec.assertJsonCodec
@@ -1663,7 +1663,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (MovedKinds.Chosen (Quantity.Literal 1)) Nothing (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became")))))
+      (Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (MovedKinds.Chosen (Quantity.Literal 1)) Nothing Nothing (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became")))))
       " {\"type\":\"MoveCounters\",\"value\":{\"from\":{\"type\":\"InSlot\",\"value\":\"self\"},\"to\":{\"type\":\"InSlot\",\"value\":\"became\"}}} "
   -- CR 122.8: a fourth tag, and the only counter opcode whose payload names
   -- neither a kind nor a count -- the whole tally the read object had is what
@@ -1693,7 +1693,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       " {\"type\":\"RemoveCounters\",\"value\":{\"kind\":{\"type\":\"MinusOneMinusOne\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- Each RemovalCount arm, and the tally written only where it is bound.
   Spec.it s "RemoveCountersAmong" $ do
-    let among count tally = Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count (ObjectRef.EachMatching Filter.IsSource) (WhichCounters.OfKind CounterKind.Stun) tally)
+    let among count tally = Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count (ObjectRef.EachMatching Filter.IsSource) (WhichCounters.OfKind CounterKind.Stun) tally Nothing)
     CommonSpec.assertJsonCodec
       s
       toJson

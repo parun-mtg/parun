@@ -1175,6 +1175,7 @@ quantityChildren children quantity =
         Quantity.StationMeasure -> pure quantity
         Quantity.ControllerGranted _ -> pure quantity
         Quantity.AsCast inner -> Quantity.AsCast <$> term children inner
+        Quantity.AsLastIn zone inner -> Quantity.AsLastIn zone <$> redirected children inner
 
 countChildren :: (Applicative f) => Children Keyword.Keyword f -> Count.Count Quantity.Quantity -> f (Count.Count Quantity.Quantity)
 countChildren children c = case c of
@@ -1529,10 +1530,10 @@ effectChildren c effect = case effect of
   Effect.Divide (Divide.MkDivide quantity among chooser fewest named) -> fmap Effect.Divide (Divide.MkDivide <$> onQuantity c quantity <*> onObjectRef c among <*> onPlayer c chooser <*> onQuantity c fewest <*> onSlot c named)
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind quantity ref tally) ->
     fmap Effect.RemoveCounters (RemoveCounters.MkRemoveCounters <$> onCounterKind c kind <*> onQuantity c quantity <*> onObjectRef c ref <*> traverse (onSlot c) tally)
-  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count from kind tally) ->
-    fmap Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong <$> onRemovalCount c count <*> onObjectRef c from <*> onWhichCounters c kind <*> traverse (onSlot c) tally)
-  Effect.MoveCounters (MoveCounters.MkMoveCounters from kinds named to) ->
-    fmap Effect.MoveCounters (MoveCounters.MkMoveCounters <$> onObjectRef c from <*> onMovedKinds c kinds <*> traverse (onSlot c) named <*> onObjectRef c to)
+  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count from kind tally removers) ->
+    fmap Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong <$> onRemovalCount c count <*> onObjectRef c from <*> onWhichCounters c kind <*> traverse (onSlot c) tally <*> traverse (onPlayer c) removers)
+  Effect.MoveCounters (MoveCounters.MkMoveCounters from kinds named becoming to) ->
+    fmap Effect.MoveCounters (MoveCounters.MkMoveCounters <$> onObjectRef c from <*> onMovedKinds c kinds <*> traverse (onSlot c) named <*> traverse (onCounterKind c) becoming <*> onObjectRef c to)
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from kind ref putter) ->
     fmap Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom <$> onSlot c from <*> traverse (onCounterKind c) kind <*> onObjectRef c ref <*> traverse (onPlayer c) putter)
   Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among kinds onlyLacking ref tally) ->
@@ -1553,7 +1554,7 @@ effectChildren c effect = case effect of
   Effect.ChooseNumber (ChooseNumber.MkChooseNumber named least upTo chooser selection) ->
     fmap Effect.ChooseNumber (ChooseNumber.MkChooseNumber <$> onSlot c named <*> pure least <*> traverse (onQuantity c) upTo <*> onPlayer c chooser <*> pure selection)
   Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind named among chooser) ->
-    fmap Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind <$> onSlot c named <*> traverse (onCounterKind c) among <*> onPlayer c chooser)
+    fmap Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind <$> onSlot c named <*> traverse (traverse (onCounterKind c)) among <*> onPlayer c chooser)
   Effect.BindAmount (BindAmount.MkBindAmount quantity named) -> fmap Effect.BindAmount (BindAmount.MkBindAmount <$> onQuantity c quantity <*> onSlot c named)
   Effect.BindPlayers (BindPlayers.MkBindPlayers who named) -> fmap Effect.BindPlayers (BindPlayers.MkBindPlayers <$> onPlayer c who <*> onSlot c named)
   Effect.BindObjects (BindObjects.MkBindObjects ref named act) -> fmap Effect.BindObjects (BindObjects.MkBindObjects <$> onObjectRef c ref <*> onSlot c named <*> traverse (pickedActChildren c) act)

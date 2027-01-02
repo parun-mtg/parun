@@ -380,11 +380,13 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseCounterRemovalUpTo _ _ source n carried -> amounts namer prompt (Just source) [] (Nothing, Just n) carried
   -- CR 122.1 / 601.2h: each kind each permanent carries, off one permanent
   -- where the cost says a permanent.
-  Prompt.ChooseMixedCounterRemoval _ _ source spread n carried -> case spread of
-    CounterSpread.FromOne -> amounts namer prompt (Just source) [("fromOne", R.Boolean True)] (Just n, Just n) carried
-    CounterSpread.FromAmong -> amounts namer prompt (Just source) [] (Just n, Just n) carried
-    CounterSpread.FromAmongAtLeast -> amounts namer prompt (Just source) [] (Just n, Nothing) carried
-    CounterSpread.FromAmongAtMost -> amounts namer prompt (Just source) [] (Nothing, Just n) carried
+  Prompt.ChooseMixedCounterRemoval _ _ source spread n carried earlier ->
+    let told = Monad.guard (not (Seq.null earlier)) *> [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.shapeOf prompt))) namer earlier)]
+     in case spread of
+          CounterSpread.FromOne -> amounts namer prompt (Just source) (("fromOne", R.Boolean True) : told) (Just n, Just n) carried
+          CounterSpread.FromAmong -> amounts namer prompt (Just source) told (Just n, Just n) carried
+          CounterSpread.FromAmongAtLeast -> amounts namer prompt (Just source) told (Just n, Nothing) carried
+          CounterSpread.FromAmongAtMost -> amounts namer prompt (Just source) told (Nothing, Just n) carried
   -- CR 122.1 / 608.2d: the same for each kind each player carries.
   Prompt.ChoosePlayerCounterRemoval _ _ source spread n carried -> case spread of
     CounterSpread.FromOne -> amounts namer prompt (Just source) [("fromOne", R.Boolean True)] (Just n, Just n) carried
