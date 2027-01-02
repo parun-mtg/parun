@@ -1,0 +1,21 @@
+{
+  "description": "CR 614.1a: under carol's Mana Abundance, alice's Forest adds {G} to all three pools, each the Forest's",
+  "note": "Three seats, so neither the tapping player nor the Abundance's controller is the one it stops at. By its ruling the Forest produces all of it, which the tags show.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Forest", "label": "forest"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "carol", "battlefield": [{"card": "Mana Abundance"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $forest"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "ManaPool", "player": "alice", "is": [{"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"Supertype": "Basic"}, {"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "ManaPool", "player": "bob", "is": [{"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"Supertype": "Basic"}, {"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "check": {"View": {"of": "ManaPool", "player": "carol", "is": [{"manaType": {"type": "Colored", "value": "Green"}, "tags": [{"Supertype": "Basic"}, {"CardType": "Land"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]}}}
+  ]
+}

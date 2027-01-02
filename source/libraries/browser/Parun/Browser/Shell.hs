@@ -33,6 +33,7 @@ import qualified Parun.Browser.Spectator as Browser.Spectator
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Decks as Decks
 import qualified Parun.Engine.PlayerView as PlayerView.Engine
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Int as Int
@@ -43,6 +44,7 @@ import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Draft as Draft
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Limited as Limited
+import qualified Parun.Play.Removed as Removed
 import qualified Parun.Play.Sealed as Sealed
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Sideboarding as Sideboarding
@@ -1266,21 +1268,25 @@ play shell dealt invited watching resuming = do
             )
       case ended of
         Left problems -> Browser.forgetGame >> stopped problems >> notice shell problems
-        Right (Ending.MkAbandoned, _) -> Browser.forgetGame >> stopped [Text.pack "The host gave the game up."] >> IORef.readIORef chosen
-        Right (played@(Ending.MkFinished ending), picked) -> do
+        Right (Ending.MkAbandoned, _, _) -> Browser.forgetGame >> stopped [Text.pack "The host gave the game up."] >> IORef.readIORef chosen
+        Right (played@(Ending.MkFinished ending), picked, last') -> do
           -- Who holds each seat now: the slots played from other browsers,
           -- by link, those invited a bot took over, and those someone new
           -- came to, whose deck is the one the seat had.
           final <- seatingNow guests
           down <- downSeats guests
-          let match = Series.after picked (Ending.outcomeOf ending) <$> Link.series dealt
+          -- What the game removed from the match, where it counted.
+          let removed = fmap Removed.fromGame (Monad.guard (Ending.outcomeOf ending /= Series.MkStopped) *> last')
+              less game = maybe game (\x -> Intermission.without (namesIn reg game) x game) removed
+              after = less dealt
+              match = Series.after picked (Ending.outcomeOf ending) <$> Link.series after
               -- The guests the match goes on with, by seat: those it began
               -- with who still play.
               stay = Map.filterWithKey (\seat n -> Map.lookup seat (Seating.remote begun) == Just n) (Seating.remote final)
-              next = dealt {Link.series = match, Link.invited = filter (\i -> Map.member (Lobby.seatOf host i) stay) (Link.invited dealt)}
+              next = after {Link.series = match, Link.invited = filter (\i -> Map.member (Lobby.seatOf host i) stay) (Link.invited after)}
           -- Counted before the game kept is forgotten, which a reload would
           -- otherwise play again.
-          Monad.when entered $ changeEvent shell (fmap (Web.Tournament.reported dealt picked (Ending.outcomeOf ending)))
+          Monad.when entered $ changeEvent shell (fmap (Web.Tournament.reported after picked (Ending.outcomeOf ending)))
           between <- betweenGames shell next stay (if Ending.goesOn match then down else Map.keysSet stay)
           if Ending.goesOn match
             then Key.fresh >>= \key -> Browser.keepGame (Link.saved (Browser.build (page shell)) (Link.MkSaved key (Link.MkLobby next) bots [] Nothing))
@@ -1593,6 +1599,18 @@ entriesFor reg lists = Map.fromList $ do
   Right (Right card) <- [Identity.runIdentity (DeckList.resolve reg 1 name)]
   entry <- Maybe.maybeToList (CardIndex.entryOf card)
   pure (name, entry)
+
+-- | Every name of the card of this name in a game's lists, or the name alone
+-- where no card has it.
+namesIn :: Registry.Registry Identity.Identity -> Link.Dealt -> CardName.CardName -> Set.Set CardName.CardName
+namesIn reg game =
+  let named = Map.fromList $ do
+        contents <- foldMap Series.started (Link.series game) <> fmap snd (NonEmpty.toList (Link.seats game))
+        (_, raw, _) <- Sideboarding.linesOf contents
+        name <- foldMap (pure . Sideboarding.nameOf . fst) (Sideboarding.cardIn raw)
+        Right (Right card) <- [Identity.runIdentity (DeckList.resolve reg 1 name)]
+        pure (name, Removal.namesOf card)
+   in \name -> Map.findWithDefault (Set.singleton name) name named
 
 basicsIn :: Map.Map CardName.CardName CardIndex.Entry -> Set.Set CardName.CardName
 basicsIn = Map.keysSet . Map.filter CardIndex.basic
@@ -2395,8 +2413,8 @@ playOnFrom shell game invited watching resuming = opened shell (Link.replayed ga
                 _ -> go
         go
   case ended of
-    Right (Ending.MkAbandoned, _) -> stoppedFor guests [Text.pack "The host gave the game up."] >> IORef.readIORef chosen
-    Right (Ending.MkFinished ending, _) -> over (Ending.verdict ending) (Ending.said ending)
+    Right (Ending.MkAbandoned, _, _) -> stoppedFor guests [Text.pack "The host gave the game up."] >> IORef.readIORef chosen
+    Right (Ending.MkFinished ending, _, _) -> over (Ending.verdict ending) (Ending.said ending)
     Left problems -> stoppedFor guests problems >> over Ending.MkStopped problems
 
 -- | The registry and the replay, its title, the game finished here it is, if it

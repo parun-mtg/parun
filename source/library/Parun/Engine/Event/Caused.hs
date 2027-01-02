@@ -86,10 +86,11 @@ noteDeparted = State.modify' $ \gs ->
       noted enclosing = enclosing {EnclosingEvent.departed = gone enclosing}
    in gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.enclosingEvent = fmap noted (Snapshots.enclosingEvent (GameState.snapshots gs))}}
 
--- The members a destruction reaches: still there on the live board, and not
--- indestructible on the batch's (CR 702.12b).
+-- The members a destruction reaches: still there on the live board, not
+-- indestructible on the batch's (CR 702.12b), and none an effect says what
+-- `live` is following can't destroy.
 doomedAmong :: GameState.GameState -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
-doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) && destructible oid gs)
+doomedAmong live gs = filter (\oid -> Maybe.isJust (Game.lookupObject oid live) && destructible oid gs && not (destructionProhibited live gs oid))
 
 -- CR 702.12b: can the permanent be destroyed?
 destructible :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -401,11 +402,20 @@ causedActProhibited act pid live gs =
 --
 -- Unprinted: an exile some other player's spell or ability can't cause you to
 -- perform would need who performs it, which no move records. Parun.CardSpec's
--- "no card forbids an exile another player's spell or ability causes" keeps it
--- out of card data.
+-- "no card forbids an exile or a destruction another player's spell or ability
+-- causes" keeps it out of card data.
 exileProhibited :: GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Bool
-exileProhibited live gs oid =
-  Foldable.any (\causing -> causedActProhibited CausedAct.Exile (Cause.controller causing) live gs oid) (Scratch.causing (GameState.scratch live))
+exileProhibited = ownActProhibited CausedAct.Exile
+
+-- CR 701.8a / 101.2: the same of a destruction (A Good Thing). A rule's (CR
+-- 704.5g) has nothing causing it.
+destructionProhibited :: GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Bool
+destructionProhibited = ownActProhibited CausedAct.Destroy
+
+-- CR 609.1 / 101.2: an act of the effect's controller's own.
+ownActProhibited :: CausedAct.CausedAct -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Bool
+ownActProhibited act live gs oid =
+  Foldable.any (\causing -> causedActProhibited act (Cause.controller causing) live gs oid) (Scratch.causing (GameState.scratch live))
 
 -- CR 616.1 / 702.35a: which of the card's madness abilities was the replacement
 -- that exiled it, and so which trigger fires (Falkenrath Gorger's ruling). The

@@ -301,7 +301,7 @@ spec s =
           CommonSpec.assertCodec
             s
             codec
-            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype (Subtype.Listed ListedSubtype.Plains)) (Just (ManaInstead.OfType (ManaType.Colored Color.Red) ColorWording.Unwritten)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any))
+            (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype (Subtype.Listed ListedSubtype.Plains)) (Just (ManaInstead.OfType (ManaType.Colored Color.Red) ColorWording.Unwritten)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any False))
             " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"}}}}} "
         -- CR 614.1a: Surprise, Nerd!, its Filter trimmed to the card type.
         Spec.it s "BonusR" $
