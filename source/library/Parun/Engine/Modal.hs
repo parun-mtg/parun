@@ -270,19 +270,7 @@ instancePool :: (SlotName.SlotName -> SlotName.SlotName) -> Pool.Pool -> Pool.Po
 instancePool rename pool = case pool of
   Pool.CardsInGraveyard scope -> Pool.CardsInGraveyard (instanceZoneScope rename scope)
   Pool.CardsInGraveyardAnd partner scope -> Pool.CardsInGraveyardAnd partner (instanceZoneScope rename scope)
-  Pool.Creatures -> pool
-  Pool.Players -> pool
-  Pool.AnyTarget -> pool
-  Pool.Permanents -> pool
-  Pool.Spells -> pool
-  Pool.Abilities -> pool
-  Pool.SpellsAndPermanents -> pool
-  Pool.SpellsAndAbilities -> pool
-  Pool.PlayersAndPlaneswalkers -> pool
-  Pool.PermanentsAnd _ -> pool
-  Pool.CardsInExile -> pool
-  Pool.CardsInAnte -> pool
-  Pool.CardsInHand -> pool
+  _ -> pool
 
 instanceZoneScope :: (SlotName.SlotName -> SlotName.SlotName) -> ZoneScope.ZoneScope -> ZoneScope.ZoneScope
 instanceZoneScope rename scope = case scope of
@@ -397,15 +385,12 @@ mostOf selection = case selection of
 -- once"?
 allowsRepeatsIn :: ModeSelection.ModeSelection -> Bool
 allowsRepeatsIn selection = case selection of
-  ModeSelection.ChooseExactly _ -> False
   ModeSelection.ChooseExactlyWithRepeats _ -> True
-  ModeSelection.ChooseBetween {} -> False
   ModeSelection.ChooseBetweenWithRepeats {} -> True
   ModeSelection.ChooseInstead ci -> allowsRepeatsIn (ChooseInstead.ordinary ci) || allowsRepeatsIn (ChooseInstead.instead ci)
-  ModeSelection.ChooseUpTo _ -> False
   ModeSelection.ChooseOptionally inner -> allowsRepeatsIn inner
-  ModeSelection.ChooseExactlyAtRandom _ -> False
   ModeSelection.ChoosePawprints cp -> ChoosePawprints.repeats cp
+  _ -> False
 
 -- Every size a selection satisfying the printed instruction may have, ascending.
 -- `ceiling_` stands in for a most the instruction does not fix (mostOf), and is
@@ -441,10 +426,7 @@ settleCounts counting selection = case selection of
   ModeSelection.ChooseUpTo q -> maybe selection (\most -> ModeSelection.ChooseBetween ChooseBetween.MkChooseBetween {ChooseBetween.least = 0, ChooseBetween.most = most}) (counting q)
   ModeSelection.ChoosePawprints cp -> maybe selection (\most -> ModeSelection.ChoosePawprints cp {ChoosePawprints.most = Quantity.Literal (toInteger most)}) (counting (ChoosePawprints.most cp))
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally (settleCounts counting inner)
-  ModeSelection.ChooseExactly _ -> selection
-  ModeSelection.ChooseBetween _ -> selection
-  ModeSelection.ChooseBetweenWithRepeats _ -> selection
-  ModeSelection.ChooseExactlyAtRandom _ -> selection
+  _ -> selection
 
 -- CR 702.120a: the instruction narrowed to the fewest modes it admits. Every
 -- escalate card prints a range; any other instruction is left as it is.
@@ -462,11 +444,8 @@ unsettled selection = case selection of
   ModeSelection.ChooseExactlyWithRepeats q -> Maybe.isNothing (settledCount q)
   ModeSelection.ChooseUpTo q -> Maybe.isNothing (settledCount q)
   ModeSelection.ChooseOptionally inner -> unsettled inner
-  ModeSelection.ChooseExactly _ -> False
-  ModeSelection.ChooseBetween _ -> False
-  ModeSelection.ChooseBetweenWithRepeats _ -> False
-  ModeSelection.ChooseExactlyAtRandom _ -> False
   ModeSelection.ChoosePawprints cp -> Maybe.isNothing (settledCount (ChoosePawprints.most cp))
+  _ -> False
 
 -- CR 601.4: an unsettled instruction narrowed to the one size these answers
 -- have, where they agree on one; any other instruction is left as it is.

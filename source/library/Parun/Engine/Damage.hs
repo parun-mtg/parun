@@ -118,8 +118,6 @@ wellFormedAssignment thresholds power answer =
 -- Recipient.ToObject is ungated: combat never builds one (CR 510.1b-d).
 tier :: Recipient.Recipient -> Int
 tier r = case r of
-  Recipient.ToCreature _ -> 0
-  Recipient.ToObject _ -> 0
   Recipient.ToPlaneswalker _ -> 1
   Recipient.ToBattle _ -> 1
   Recipient.ToPlayer _ -> 2
@@ -128,7 +126,7 @@ tier r = case r of
   -- no damage ever names one. Nor a tracker, which has no damage to be dealt
   -- (CR 120.1).
   Recipient.ToPile _ -> 0
-  Recipient.ToTracker _ -> 0
+  _ -> 0
 
 -- CR 510.1e's other half: the gates the trample rules stack, as ORDERED TIERS:
 --
@@ -184,12 +182,7 @@ deathtouchedRecipients events thresholds = Set.fromList $ do
   recipient <- filter (Recipient.sameReferent (DamageEvent.target event)) (Map.keys thresholds)
   case recipient of
     Recipient.ToCreature _ -> [recipient]
-    Recipient.ToObject _ -> []
-    Recipient.ToPlaneswalker _ -> []
-    Recipient.ToBattle _ -> []
-    Recipient.ToPlayer _ -> []
-    Recipient.ToPile _ -> []
-    Recipient.ToTracker _ -> []
+    _ -> []
 
 -- CR 702.19b-c / 702.2c: how much of each threshold these announced events
 -- already pay -- their damage to the recipient, capped at its threshold, or

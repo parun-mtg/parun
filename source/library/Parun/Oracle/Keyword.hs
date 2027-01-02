@@ -150,8 +150,8 @@ protectionLine self protections = case protections of
 
 -- | How Oracle text prints a keyword, given what the card calls itself; none
 -- for one this does not spell yet. A landwalk over a subtype is "[type]walk"
--- (CR 702.14a). No wildcard arm: a new keyword fails to compile here until it
--- is given its printed form or answers none.
+-- (CR 702.14a). A new keyword answers none until it is given its printed form
+-- here.
 printed :: Text.Text -> Keyword.Keyword -> [Text.Text]
 printed self keyword = case keyword of
   Keyword.Deathtouch -> [Text.pack "Deathtouch"]
@@ -245,7 +245,6 @@ printed self keyword = case keyword of
   Keyword.Fading n -> [numbered "Fading" n]
   Keyword.Kicker c -> Cost.keyworded self (keywordWord self) (Text.pack "Kicker") c
   Keyword.Multikicker c -> Cost.keyworded self (keywordWord self) (Text.pack "Multikicker") c
-  Keyword.StickerKicker {} -> []
   Keyword.Flashback c -> Cost.keyworded self (keywordWord self) (Text.pack "Flashback") c
   Keyword.Flashforward c -> Cost.keyworded self (keywordWord self) (Text.pack "Flashforward") c
   Keyword.Fear -> [Text.pack "Fear"]
@@ -360,7 +359,6 @@ printed self keyword = case keyword of
   Keyword.Exploit -> [Text.pack "Exploit"]
   Keyword.Menace -> [Text.pack "Menace"]
   Keyword.Renown n -> [numbered "Renown" n]
-  Keyword.Awaken {} -> []
   Keyword.Devoid -> [Text.pack "Devoid"]
   Keyword.Ingest -> [Text.pack "Ingest"]
   Keyword.Myriad -> [Text.pack "Myriad"]
@@ -405,7 +403,6 @@ printed self keyword = case keyword of
   -- CR 601.2a moves the escaping card to the stack before CR 601.2h pays the
   -- cost, so the cards it exiles are "other cards" whatever the filter says.
   Keyword.Escape c -> Cost.keyworded self (keywordWord self) (Text.pack "Escape") c {Cost.Type.components = fmap otherCards (Cost.Type.components c)}
-  Keyword.Companion {} -> []
   Keyword.Foretell f -> case f of
     KeywordCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Foretell") c
     KeywordCost.ManaCostReducedBy _ -> []
@@ -462,13 +459,11 @@ printed self keyword = case keyword of
   Keyword.SuperHaste -> [Text.pack "Super haste"]
   Keyword.Boast -> [Text.pack "Boast"]
   Keyword.PowerUp -> [Text.pack "Power-up"]
-  Keyword.ClassLevel {} -> []
   Keyword.Forecast -> [Text.pack "Forecast"]
   Keyword.StartYourEngines -> [Text.pack "Start your engines!"]
   Keyword.JobSelect -> [Text.pack "Job select"]
   Keyword.Tiered -> [Text.pack "Tiered"]
   Keyword.Exert (Exert.MkExert Nothing Nothing) -> [Text.pack "Exert"]
-  Keyword.Exert _ -> []
   Keyword.Enlist -> [Text.pack "Enlist"]
   Keyword.Bestow c -> Cost.keyworded self (keywordWord self) (Text.pack "Bestow") c
   Keyword.Station -> [Text.pack "Station"]
@@ -509,7 +504,7 @@ printed self keyword = case keyword of
   Keyword.Harmonize c -> Cost.keyworded self (keywordWord self) (Text.pack "Harmonize") c
   -- An unreturnable is only ever granted (Scotty, Miracle Worker), never printed.
   Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp c Nothing) -> Cost.keyworded self (keywordWord self) (Text.pack "Beam me up") c
-  Keyword.BeamMeUp _ -> []
+  _ -> []
 
 -- | A keyword family as Oracle text names every keyword of it, in lower case
 -- ("loses hexproof"), landwalk's as its abilities (Hammerheim, CR 702.14a),

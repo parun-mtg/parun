@@ -1808,9 +1808,7 @@ guestsOver shell started matchup match watching resumed host = do
           Table.MkTells change -> tellSeats change >> Hotseat.logs running change
           Table.MkSits n seat name -> Hotseat.hands running seat (Link.MkPerson name) (Just n)
           Table.MkGives seat -> Hotseat.hands running seat (Link.MkBot BotSettings.defaultBot) Nothing
-          Table.MkShows _ _ -> pure ()
-          Table.MkAdmits _ -> pure ()
-          Table.MkProposes _ _ -> pure ()
+          _ -> pure ()
       -- Those invited to a seat who do not play it yet let go.
       letGo = do
         offered <- Map.elems . Table.offers . Onlookers.table <$> IORef.readIORef watchers

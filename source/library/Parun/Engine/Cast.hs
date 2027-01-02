@@ -2585,9 +2585,7 @@ permitsCastWhileSearching pid oid face gs =
 isFlashPermission :: CastingPermission.CastingPermission -> Bool
 isFlashPermission permission = case permission of
   CastingPermission.CastAsThoughItHadFlash {} -> True
-  CastingPermission.CastFrom {} -> False
-  CastingPermission.PlayFromGraveyard -> False
-  CastingPermission.CastFromLibraryWhileSearching -> False
+  _ -> False
 
 -- CR 601.3 / 702.34a: may this player cast this card from the graveyard it lies
 -- in? Under a permission the CARD carries about itself, a CR 613.11 effect a

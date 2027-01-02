@@ -202,44 +202,6 @@ withinOffer prompt chosen = case prompt of
   -- Every value of the answer's type is on offer: a yes or no, a coin face, a
   -- side, an end of the library, a decision whose every arm the prompt allows.
   Prompt.CallCoin {} -> True
-  Prompt.ChooseGuess {} -> True
-  Prompt.FlipCoin -> True
-  Prompt.Concede {} -> True
-  Prompt.ChooseBuyback {} -> True
-  Prompt.ChooseEntwine {} -> True
-  Prompt.ChooseKicker {} -> True
-  Prompt.ChooseExert {} -> True
-  Prompt.ChooseExplore {} -> True
-  Prompt.ChooseLandOrNonland {} -> True
-  Prompt.ChooseRiot {} -> True
-  Prompt.ChooseUnleash {} -> True
-  Prompt.ChooseTribute {} -> True
-  Prompt.ChooseRepeat {} -> True
-  Prompt.ChoosePreventionRider {} -> True
-  Prompt.ChoosePrevention {} -> True
-  Prompt.ChooseRedirect {} -> True
-  Prompt.ChooseCombatDamageOption {} -> True
-  Prompt.ChooseSubstitute {} -> True
-  Prompt.ChoosePayLifeOnEntry {} -> True
-  Prompt.ChoosePutExiledOnEntry {} -> True
-  Prompt.ChooseTurnUpAttachment {} -> True
-  Prompt.ChooseCommandZoneOfferFirst {} -> True
-  Prompt.ChooseOptional {} -> True
-  Prompt.ChooseToPay {} -> True
-  Prompt.ChooseForage {} -> True
-  Prompt.ChooseParity {} -> True
-  Prompt.ChooseMutateSide {} -> True
-  Prompt.ChooseSide {} -> True
-  Prompt.ChooseLibraryEnd {} -> True
-  Prompt.OfferedCast {} -> True
-  Prompt.OfferedTokenCopy {} -> True
-  Prompt.OfferedMiracleReveal {} -> True
-  Prompt.OfferedExtra {} -> True
-  Prompt.Rethrow {} -> True
-  Prompt.ReverseManaAbilities {} -> True
-  Prompt.PayLifeForMana {} -> True
-  Prompt.ReturnCommander {} -> True
-  Prompt.DeclareMulligan {} -> True
   -- A subtype of the prompt's family (CR 205.3), of its list where it has one.
   Prompt.ChooseSubtype _ _ _ family among -> Subtype.offered family among chosen
   -- Any card name, an open class the prompt does not list (its
@@ -252,15 +214,10 @@ withinOffer prompt chosen = case prompt of
   Prompt.SwapDieRoll _ _ _ results numbers -> Foldable.all (\(index, which) -> indexInto (Foldable.toList results) index && indexInto (Foldable.toList numbers) which) chosen
   -- A distribution rather than a pick from a list, judged whole by the engine.
   Prompt.AllocateDamage {} -> True
-  Prompt.ArrangeGraveyardCards {} -> True
-  Prompt.ChooseClash {} -> True
-  Prompt.ChooseReadAheadChapter {} -> True
   Prompt.ChooseAction _ _ menu -> Foldable.elem chosen menu
   -- Never answered by an Answer: the engine's own lookups.
   Prompt.LookUpCard {} -> True
-  Prompt.ReferenceCards {} -> True
-  Prompt.ReferenceNames {} -> True
-  Prompt.ReferencePrinted _ -> True
+  _ -> True
 
 indexInto :: [a] -> Natural.Type.Natural -> Bool
 indexInto offered i = toInteger i < toInteger (Foldable.length offered)

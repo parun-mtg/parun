@@ -435,15 +435,7 @@ rewriteCastingRestriction pairs restriction = case restriction of
   CastingRestriction.OnlyIf condition -> CastingRestriction.OnlyIf (rewriteCondition pairs condition)
   CastingRestriction.SpendOnlyOnX confinement -> CastingRestriction.SpendOnlyOnX (rewriteXConfinement pairs confinement)
   CastingRestriction.SpendOnly specified -> CastingRestriction.SpendOnly (rewriteManaSpecification pairs specified)
-  CastingRestriction.DuringPhase _ -> restriction
-  CastingRestriction.AttackedThisStep -> restriction
-  CastingRestriction.AfterBlockersDeclared -> restriction
-  CastingRestriction.AfterCombat -> restriction
-  CastingRestriction.BeforeStep _ -> restriction
-  CastingRestriction.DuringCombatBefore _ -> restriction
-  CastingRestriction.DuringTurn _ -> restriction
-  CastingRestriction.NotDuringFirstTurns _ -> restriction
-  CastingRestriction.OnlyFrom _ -> restriction
+  _ -> restriction
 
 -- CR 612.2 over "spend only black mana on X", whose colour words the
 -- confinement holds as a symbol. A mana symbol a card prints is no word, and
@@ -455,14 +447,7 @@ rewriteXConfinement pairs confinement = case confinement of
     ManaSymbol.OfType t -> ManaSymbol.OfType (rewriteWrittenManaType pairs t)
     ManaSymbol.Hybrid (Hybrid.MkHybrid left right) -> ManaSymbol.Hybrid (Hybrid.MkHybrid (rewriteWrittenManaType pairs left) (rewriteWrittenManaType pairs right))
     -- No confinement's words write the rest.
-    ManaSymbol.Generic _ -> symbol
-    ManaSymbol.MonocoloredHybrid _ -> symbol
-    ManaSymbol.Phyrexian _ -> symbol
-    ManaSymbol.HybridPhyrexian _ -> symbol
-    ManaSymbol.FromSource _ -> symbol
-    ManaSymbol.Variable -> symbol
-    ManaSymbol.ConfinedX _ -> symbol
-    ManaSymbol.Endless _ -> symbol
+    _ -> symbol
 
 -- A whole static ability under CR 612.1, for a defined card. A permanent's own
 -- statics are reached piecemeal instead, being read per layer. The lingering
@@ -783,13 +768,11 @@ rewriteRestriction pairs restriction =
 -- its text. Colorless names no colour (CR 105.1), so it stays.
 rewriteManaSpecification :: [(TextWord.TextWord, TextWord.TextWord)] -> ManaSpecification.ManaSpecification -> ManaSpecification.ManaSpecification
 rewriteManaSpecification pairs specified = case specified of
-  ManaSpecification.AnyMana -> specified
-  ManaSpecification.ChosenColor -> specified
   ManaSpecification.OfType (ManaType.Colored c) -> ManaSpecification.OfType (ManaType.Colored (TextWord.Engine.colorAfter pairs c))
   ManaSpecification.OfType ManaType.Colorless -> specified
   -- A production tag is no printed word.
   ManaSpecification.ProducedBy _ -> specified
-  ManaSpecification.NoMana -> specified
+  _ -> specified
 
 -- CR 612.1 through a Duration: the words inside a CR 611.2b "for as long as
 -- ..." clause's Condition, and the Filter of the spells whose casting ends one.

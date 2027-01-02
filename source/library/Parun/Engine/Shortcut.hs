@@ -292,78 +292,8 @@ unpredictable event = case event of
   GameEvent.PickedToChooseStarter {} -> True
   GameEvent.PlayerActed acted -> hides (PlayerActed.action acted)
   GameEvent.CountedAct counted -> hides (CountedAct.action counted)
-  GameEvent.DamageDealt {} -> False
-  GameEvent.DamagePrevented {} -> False
-  GameEvent.Regenerated {} -> False
-  GameEvent.StepBegan {} -> False
-  GameEvent.SpellCast {} -> False
-  GameEvent.SpellCopied {} -> False
-  GameEvent.AbilityPutOntoStack {} -> False
-  GameEvent.BecameMonarch {} -> False
-  GameEvent.TookInitiative {} -> False
-  GameEvent.Discarded {} -> False
-  GameEvent.AttackerDeclared {} -> False
-  GameEvent.BecameAttacked {} -> False
-  GameEvent.AttackersDeclared {} -> False
-  GameEvent.BandDeclared {} -> False
-  GameEvent.BecameBlocking {} -> False
-  GameEvent.AttackerBlocked {} -> False
-  GameEvent.AttackerUnblocked {} -> False
-  GameEvent.BlocksDeclared {} -> False
-  GameEvent.Announced {} -> False
-  GameEvent.SpellCountered {} -> False
-  GameEvent.AbilityCountered {} -> False
-  GameEvent.LifeLost {} -> False
-  GameEvent.LifeGained {} -> False
-  GameEvent.AbilityActivated {} -> False
-  GameEvent.CountersPut {} -> False
-  GameEvent.PlayerCountersPut {} -> False
-  GameEvent.PlayerCountersRemoved {} -> False
-  GameEvent.CountersRemoved {} -> False
-  GameEvent.HalfUnlocked {} -> False
-  GameEvent.Transformed {} -> False
-  GameEvent.BecameDesignated {} -> False
-  GameEvent.Mentored {} -> False
-  GameEvent.Exploited {} -> False
-  GameEvent.Convoked {} -> False
-  GameEvent.BecameCrewed {} -> False
-  GameEvent.TappedForKeyword {} -> False
-  GameEvent.Enlisted {} -> False
-  GameEvent.PermanentSacrificed {} -> False
-  GameEvent.AbilityTriggered {} -> False
-  GameEvent.ControlChanged {} -> False
-  GameEvent.VentureMarkerEntered {} -> False
-  GameEvent.BecameTarget {} -> False
-  GameEvent.BecameAttached {} -> False
-  GameEvent.BecameUnattached {} -> False
-  GameEvent.LeftTheGame {} -> False
   GameEvent.ArrivedUnseen {} -> True
-  GameEvent.LostTheGame {} -> False
-  GameEvent.LandPlayed {} -> False
-  GameEvent.Instructed {} -> False
-  GameEvent.CommittedCrime {} -> False
-  GameEvent.Expended {} -> False
-  GameEvent.CostAnswered {} -> False
-  GameEvent.ChaosEnsued {} -> False
-  GameEvent.DaytimeChanged {} -> False
-  GameEvent.GameBegan -> False
-  GameEvent.ClassLevelSet {} -> False
-  GameEvent.TrackerChanged {} -> False
-  GameEvent.Plotted {} -> False
-  GameEvent.BecameTapped {} -> False
-  GameEvent.TappedToPay {} -> False
-  GameEvent.BecameUntapped {} -> False
-  GameEvent.TappedForMana {} -> False
-  GameEvent.ManaAdded {} -> False
-  GameEvent.ManaAbilityResolved {} -> False
-  GameEvent.ActivatedAbilityResolved {} -> False
-  GameEvent.TriggeredAbilityResolved {} -> False
-  GameEvent.TriggeredAbilityFinished {} -> False
-  GameEvent.Resolving _ -> False
-  GameEvent.PermanentActed {} -> False
-  GameEvent.StickerPut {} -> False
-  GameEvent.MulliganDeclared {} -> False
-  GameEvent.StartingPlayerDetermined {} -> False
+  _ -> False
 
 -- | `unpredictable` for what a player did.
 hides :: PlayerAction.PlayerAction -> Bool
@@ -384,24 +314,7 @@ hides acted = case acted of
   PlayerAction.SelectTargetAtRandom -> True
   PlayerAction.ChooseModeAtRandom -> True
   PlayerAction.Seek -> True
-  PlayerAction.Proliferate -> False
-  PlayerAction.ClaimPrize -> False
-  PlayerAction.LoseUnspentMana -> False
-  PlayerAction.GainCardAdvantage -> False
-  PlayerAction.Donate -> False
-  PlayerAction.TemptedByRing -> False
-  PlayerAction.Blight -> False
-  PlayerAction.Forage -> False
-  PlayerAction.Foretell -> False
-  PlayerAction.CollectEvidence -> False
-  PlayerAction.GiveGift -> False
-  PlayerAction.Earthbend -> False
-  PlayerAction.Waterbend -> False
-  PlayerAction.Airbend -> False
-  PlayerAction.Firebend -> False
-  PlayerAction.CompleteDungeon -> False
-  PlayerAction.Investigate -> False
-  PlayerAction.Conjure -> False
+  _ -> False
 
 -- Repeating -------------------------------------------------------------------
 

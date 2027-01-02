@@ -472,10 +472,8 @@ turnRank reversed phase =
   let group :: Int
       group = case phase of
         Phase.Ending _ -> 0
-        Phase.PrecombatMain -> 1
-        Phase.Combat _ -> 1
-        Phase.PostcombatMain -> 1
         Phase.Beginning _ -> 2
+        _ -> 1
    in (if reversed then group else 1, phase)
 
 -- | CR 500.1: a turn's steps in the order it takes them, its phases reversed or
@@ -599,13 +597,9 @@ phaseBeginningAt previous phase
 firstStepOf :: Phase.Phase -> Maybe PhaseSelector.PhaseSelector
 firstStepOf phase = case phase of
   Phase.Beginning BeginningStep.Untap -> Just PhaseSelector.BeginningPhase
-  Phase.Beginning _ -> Nothing
-  Phase.PrecombatMain -> Nothing
   Phase.Combat CombatStep.BeginningOfCombat -> Just PhaseSelector.CombatPhase
-  Phase.Combat _ -> Nothing
-  Phase.PostcombatMain -> Nothing
   Phase.Ending EndingStep.EndStep -> Just PhaseSelector.EndingPhase
-  Phase.Ending _ -> Nothing
+  _ -> Nothing
 
 -- CR 500.1: the STEPPED phase this schedule entry belongs to, named as a whole.
 -- Nothing for both main phases, which PhaseSelector.Step already names (CR
@@ -815,10 +809,7 @@ afterBlockersDeclared = Combat.blockersDeclared . (TurnRegisters.combat . GameSt
 duringCombatBefore :: CombatStep.CombatStep -> Phase.Phase -> Bool
 duringCombatBefore target phase = case phase of
   Phase.Combat step -> step < target
-  Phase.Beginning _ -> False
-  Phase.PrecombatMain -> False
-  Phase.PostcombatMain -> False
-  Phase.Ending _ -> False
+  _ -> False
 
 -- CR 506.8a / 506.8g: is the game short of the first time this turn that
 -- `target` begins? Every step begun this turn, the current one among them,
@@ -847,10 +838,7 @@ afterCombat :: GameState.GameState -> Bool
 afterCombat gs =
   let isCombat phase = case phase of
         Phase.Combat _ -> True
-        Phase.Beginning _ -> False
-        Phase.PrecombatMain -> False
-        Phase.PostcombatMain -> False
-        Phase.Ending _ -> False
+        _ -> False
       steps = dropWhile (not . isCombat) (stepsBegun gs <> [TurnRegisters.phase (GameState.turn gs)])
    in Foldable.any (\(before, phase) -> not (isCombat phase) || Maybe.isJust (phaseBeginningAt (Just before) phase)) (zip steps (drop 1 steps))
 

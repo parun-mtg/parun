@@ -473,28 +473,9 @@ loop scope progress0 event = do
         ProposedEvent.WouldDealDamage _ | Maybe.isNothing asOf -> Game.withDeparted gs
         ProposedEvent.WouldPutCounters {} | Maybe.isNothing asOf -> Game.withDeparted gs
         ProposedEvent.WouldPutPlayerCounters {} | Maybe.isNothing asOf -> Game.withDeparted gs
-        -- No wildcard: a new event must say which board its rows are read off.
+        -- A new event must say which board its rows are read off.
         ProposedEvent.WouldChangeZone {} -> asOf
-        ProposedEvent.WouldDealDamage {} -> asOf
-        ProposedEvent.WouldBeDestroyed {} -> asOf
-        ProposedEvent.WouldPutCounters {} -> asOf
-        ProposedEvent.WouldLoseCountersToDamage {} -> asOf
-        ProposedEvent.WouldPutPlayerCounters {} -> asOf
-        ProposedEvent.WouldCreateTokens {} -> asOf
-        ProposedEvent.WouldBeginPhase {} -> asOf
-        ProposedEvent.WouldTurnFaceUp {} -> asOf
-        ProposedEvent.WouldBecomeAttached {} -> asOf
-        ProposedEvent.WouldTransform {} -> asOf
-        ProposedEvent.WouldSetInMotion {} -> asOf
-        ProposedEvent.WouldUntap {} -> asOf
-        ProposedEvent.WouldLoseLife {} -> asOf
-        ProposedEvent.WouldGainLife {} -> asOf
-        ProposedEvent.WouldDraw {} -> asOf
-        ProposedEvent.WouldPerform {} -> asOf
-        ProposedEvent.WouldThrow {} -> asOf
-        ProposedEvent.WouldLoseGame {} -> asOf
-        ProposedEvent.WouldCounter {} -> asOf
-        ProposedEvent.WouldPlaneswalk {} -> asOf
+        _ -> asOf
       -- One walk of the board's rows for both collections below when they read
       -- the same board.
       here = case event of
@@ -712,8 +693,8 @@ stepChosen scope progress candidate event = do
 -- CR 614.6: apply one chosen effect. Nothing means the event does not happen. A
 -- pair `applies` excludes falls through to `pure (Just event)`.
 --
--- No wildcard, on ReplacementEffect or on an arm's inner sum type: `_` there
--- would silently treat a new rewrite as a no-op.
+-- A new rewrite owes an arm here, on ReplacementEffect and on an arm's inner
+-- sum type: a `_` silently treats it as a no-op.
 --
 -- `applied` is CR 614.5's set, which a rewrite performing new events of the
 -- same class hands on to them with the candidate itself. `batchPrevented` is
@@ -2627,16 +2608,13 @@ apply settle batch applied batchPrevented candidate event =
       -- PutCountersInstead on empowering Jace alone, and PerformFirst and
       -- SetTo on an instruction a WouldPerform carries.
       InstructionRewrite.DrawInstead -> pure (Just event)
-      InstructionRewrite.PerformFirst _ -> pure (Just event)
-      InstructionRewrite.SetTo _ -> pure (Just event)
-      InstructionRewrite.ReturnSourceInstead -> pure (Just event)
-      InstructionRewrite.PutCountersInstead _ -> pure (Just event)
       InstructionRewrite.RollD20Instead -> do
         exercised <- Flip.substitutes candidate
         pure . Just $
           if not exercised
             then event
             else ProposedEvent.WouldThrow throw {Throw.kind = ThrowKind.Dice 20, Throw.instead = True}
+      _ -> pure (Just event)
     -- Unreachable: `applies` admits InstructionR only against an instruction.
     (ReplacementEffect.InstructionR {}, _) -> pure (Just event)
     -- CR 706.1 / 614.1a: Pixie Guide, and Ichor Elixir's "ignore one" of planar
@@ -3662,17 +3640,7 @@ performOnce :: Settle.Settle -> PlayerInstruction.PlayerInstruction -> PlayerId.
 performOnce settle instruction pid = case instruction of
   PlayerInstruction.DrawCards -> drawInstruction settle DrawKind.Other Set.empty pid 1
   PlayerInstruction.Scry -> scryInstruction settle pid 1
-  PlayerInstruction.MillCards -> pure ()
-  PlayerInstruction.FlipCoin -> pure ()
-  PlayerInstruction.Proliferate -> pure ()
-  PlayerInstruction.FaceVillainousChoice -> pure ()
-  PlayerInstruction.Assemble -> pure ()
-  PlayerInstruction.Connive -> pure ()
-  PlayerInstruction.Explore -> pure ()
-  PlayerInstruction.SetInMotion -> pure ()
-  PlayerInstruction.Learn -> pure ()
-  PlayerInstruction.CopySpell -> pure ()
-  PlayerInstruction.EmpowerJace -> pure ()
+  _ -> pure ()
 
 -- CR 110.2a: run a door whose object a player other than the one it enters
 -- under puts onto the battlefield (Scratch.putting); runEntry consumes it.
@@ -4747,15 +4715,11 @@ sacrificeWhere controls settle cause asOf victims = Record.simultaneously $ do
               State.modify' (Record.recordEvent (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed pid oid cause underWay)))
               moved <- removing Removal.Sacrifice oid (changeZoneInBatchReturning settle gs oid Zone.Graveyard)
               pure [(oid, moved)]
-        Zone.Library -> pure []
-        Zone.Hand -> pure []
-        Zone.Graveyard -> pure []
-        Zone.Stack -> pure []
-        Zone.Exile -> pure []
         -- CR 408.1: not a permanent.
         Zone.Command -> pure []
         -- CR 407 / 110.1: not a permanent.
         Zone.Ante -> pure []
+        _ -> pure []
 
 -- CR 701.8a / 701.21a / 701.25a: run `move`, the graveyard move of `oid`'s
 -- destruction, sacrifice or surveil, under Scratch.removing, which

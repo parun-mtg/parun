@@ -571,11 +571,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
   -- left.
   sources <- case original of
     CopyOriginal.OfObject ref -> Common.askingObjects Common.LastKnown Nothing resolution chosen ref
-    CopyOriginal.Named _ -> pure []
-    CopyOriginal.ChosenName -> pure []
-    CopyOriginal.Defined _ -> pure []
-    CopyOriginal.AtRandom {} -> pure []
-    CopyOriginal.Choosing _ -> pure []
+    _ -> pure []
   gs <- State.get
   -- CR 707.2 / 111.3: this many tokens per named permanent, carrying its
   -- COPIABLE values rather than its projection, all read off ONE `gs`
@@ -755,11 +751,7 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
   -- volatile-chimera-becomes-a-random-card-its-controller-exiled-before-the-game).
   originals <- case original of
     CopyOriginal.OfObject ref -> Common.askingObjects Common.LastKnown Nothing resolution chosen ref
-    CopyOriginal.Named _ -> pure []
-    CopyOriginal.ChosenName -> pure []
-    CopyOriginal.Defined _ -> pure []
-    CopyOriginal.AtRandom {} -> pure []
-    CopyOriginal.Choosing _ -> pure []
+    _ -> pure []
   let onStackIn g oid = Foldable.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)
       -- The copiable values, and the original's stack incarnation whose choices
       -- CR 707.2 hands on. An original outside the game is on no stack, so it
@@ -772,14 +764,11 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
         CopyOriginal.OfObject _ -> case originals of
           [oid] -> Just (Event.copiedSnapshotWithLastKnown oid gs, onStackIn gs oid)
           _ -> Nothing
-        CopyOriginal.Named _ -> outside gs
-        CopyOriginal.ChosenName -> outside gs
-        CopyOriginal.Defined _ -> outside gs
         -- Unprinted: an effect making a permanent a copy of a random or chosen
         -- reference card, where a played card becomes one (Dakkon Blackblade Avatar,
         -- Cast.playedAsCopy); Parun.EffectLintSpec keeps it out of card data.
         CopyOriginal.AtRandom {} -> outside gs
-        CopyOriginal.Choosing _ -> outside gs
+        _ -> outside gs
   before <- State.get
   State.modify' $ \gs ->
     -- CR 707.1: each named subject becomes a copy of the ONE named original

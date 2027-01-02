@@ -68,35 +68,12 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- (`arrivingAfter`).
 type Arriving = [(CounterCause.CounterCause, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)]
 
--- The counters a row states for the object it moves. No wildcard, so a new
--- constructor has to answer.
+-- The counters a row states for the object it moves. A new constructor owes an
+-- answer here.
 arrivalCounters :: ReplacementCandidate.ReplacementCandidate -> Maybe WithCounters.WithCounters
 arrivalCounters candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.ZoneChangeR zoneChangeR -> ZoneChangeR.counters zoneChangeR
-  ReplacementEffect.EntryR {} -> Nothing
-  ReplacementEffect.DamageR {} -> Nothing
-  ReplacementEffect.DestructionR _ -> Nothing
-  ReplacementEffect.CounterR {} -> Nothing
-  ReplacementEffect.TokenR {} -> Nothing
-  ReplacementEffect.TurnUpR {} -> Nothing
-  ReplacementEffect.AttachR {} -> Nothing
-  ReplacementEffect.TransformR {} -> Nothing
-  ReplacementEffect.SetInMotionR {} -> Nothing
-  ReplacementEffect.UntapR _ -> Nothing
-  ReplacementEffect.LifeLossR {} -> Nothing
-  ReplacementEffect.LifeGainR {} -> Nothing
-  ReplacementEffect.CounterLossR {} -> Nothing
-  ReplacementEffect.DrawR {} -> Nothing
-  ReplacementEffect.DrawCountR {} -> Nothing
-  ReplacementEffect.InstructionR {} -> Nothing
-  ReplacementEffect.DieRollR {} -> Nothing
-  ReplacementEffect.PerformerR {} -> Nothing
-  ReplacementEffect.ManaR {} -> Nothing
-  ReplacementEffect.BonusR {} -> Nothing
-  ReplacementEffect.GameLossR {} -> Nothing
-  ReplacementEffect.CounteringR {} -> Nothing
-  ReplacementEffect.PlaneswalkR {} -> Nothing
-  ReplacementEffect.PhaseR _ -> Nothing
+  _ -> Nothing
 
 -- CR 614.1c: the counters the entering permanent turned out to be entering
 -- with, placed once, after CR 616.1's loop. Through settleCounters and not

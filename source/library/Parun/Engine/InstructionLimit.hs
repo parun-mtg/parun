@@ -54,10 +54,7 @@ limitKey src acquired ctrl ability =
         -- CR 603.2h: a new controller's instance is unspent
         -- (baron-strucker-hydra-overlord-spends-a-taken-instruction-only-for-the-controller-who-took-it).
         TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> Just ctrl
-        TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
-        TriggerLimit.Unlimited -> Nothing
-        TriggerLimit.OncePerGame -> Nothing
-        TriggerLimit.SharedByBearers -> Nothing,
+        _ -> Nothing,
     ability
   )
 
@@ -90,10 +87,7 @@ instructionRecord controller src =
                   AbilityTriggered.firedIn = Nothing
                 }
             )
-        TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
-        TriggerLimit.Unlimited -> Nothing
-        TriggerLimit.OncePerGame -> Nothing
-        TriggerLimit.SharedByBearers -> Nothing
+        _ -> Nothing
 
 -- CR 603.2h: has this instruction been taken this turn? An instance that
 -- triggered before it was taken does nothing as it resolves (Nykthos Paragon's

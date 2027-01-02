@@ -964,18 +964,13 @@ lookUpCard name = do
           pure (Just pid)
     _ -> pure Nothing
 
--- CR 400.2: a property of the ZONE and never of the card. Exhaustive so a new
--- Zone constructor cannot join the public side by default.
+-- CR 400.2: a property of the ZONE and never of the card. A new Zone
+-- constructor joins the public side unless it is named here.
 isHiddenZone :: Zone.Zone -> Bool
 isHiddenZone zone = case zone of
   Zone.Library -> True
   Zone.Hand -> True
-  Zone.Graveyard -> False
-  Zone.Battlefield -> False
-  Zone.Stack -> False
-  Zone.Exile -> False
-  Zone.Command -> False
-  Zone.Ante -> False
+  _ -> False
 
 -- CR 400.7: whether a logged move left the zone it names as its origin. One
 -- whose two ends are the same zone did only between two players' piles (CR
@@ -991,11 +986,7 @@ leftOrigin zc
       Zone.Library -> True
       Zone.Hand -> True
       Zone.Graveyard -> True
-      Zone.Battlefield -> False
-      Zone.Stack -> False
-      Zone.Exile -> False
-      Zone.Command -> False
-      Zone.Ante -> False
+      _ -> False
 
 -- The objects in a zone that `owner` owns, or every owner's for Nothing (CR
 -- 400.1), and every stack's for the stack.
@@ -1048,12 +1039,7 @@ topDown :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.Ob
 topDown zone pid gs = case zone of
   Zone.Library -> cardsIn Zone.Library pid gs
   Zone.Graveyard -> reverse (cardsIn Zone.Graveyard pid gs)
-  Zone.Hand -> []
-  Zone.Battlefield -> []
-  Zone.Stack -> []
-  Zone.Exile -> []
-  Zone.Command -> []
-  Zone.Ante -> []
+  _ -> []
 
 -- CR 401.2 / 404.1.
 topOf :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
@@ -1757,8 +1743,6 @@ cardOfSource gs mSource = case mSource of
     -- Parun.Engine.Projection.View.withMergedAbilities's.
     Source.OfMerge components -> cardOfPrinting (printingOfComponent (ShownComponent.component (NonEmpty.head components))) gs
     Source.OfToken pid -> cardOfPrinting pid gs
-    Source.OfAbility _ -> Nothing
-    Source.OfTrigger _ -> Nothing
     Source.OfEmblem pid -> cardOfPrinting pid gs
     -- CR 707.10 / 707.2: the copied spell's printing. What the copy is a copy OF
     -- is the snapshot at Binding.copyOf, layer 1 (CR 613.1a).
@@ -1767,7 +1751,7 @@ cardOfSource gs mSource = case mSource of
     -- copy names the copied card's printing instead, and carries a snapshot only
     -- where the card it copied had one.
     Source.OfCardCopy pid -> cardOfPrinting pid gs
-    Source.OfInherentTrigger _ -> Nothing
+    _ -> Nothing
 
 cardOfPrinting :: PrintingId.PrintingId -> GameState.GameState -> Maybe Card.Type.Card
 cardOfPrinting pid gs = case printingOf pid gs of
@@ -1782,12 +1766,10 @@ printingIdOfSource source = case source of
   Source.OfMeld meld -> Just (MeldSource.result meld)
   Source.OfMerge components -> Just (printingOfComponent (ShownComponent.component (NonEmpty.head components)))
   Source.OfToken pid -> Just pid
-  Source.OfAbility _ -> Nothing
-  Source.OfTrigger _ -> Nothing
   Source.OfEmblem pid -> Just pid
   Source.OfSpellCopy pid -> Just pid
   Source.OfCardCopy pid -> Just pid
-  Source.OfInherentTrigger _ -> Nothing
+  _ -> Nothing
 
 -- Which cards represent this object, for the rules that look past the
 -- characteristics `cardOfSource` answers with to the cards themselves (CR
@@ -1808,14 +1790,7 @@ componentsOf source = case source of
   Source.OfMeld meld -> meldCardComponents meld
   -- CR 731.2, in top-to-bottom order.
   Source.OfMerge components -> foldMap (cardComponentsOf . ShownComponent.component) (Seq.fromList (NonEmpty.toList components))
-  Source.OfCard _ -> Seq.empty
-  Source.OfToken _ -> Seq.empty
-  Source.OfAbility _ -> Seq.empty
-  Source.OfTrigger _ -> Seq.empty
-  Source.OfEmblem _ -> Seq.empty
-  Source.OfSpellCopy _ -> Seq.empty
-  Source.OfCardCopy _ -> Seq.empty
-  Source.OfInherentTrigger _ -> Seq.empty
+  _ -> Seq.empty
 
 -- `componentsOf`'s flattening one component at a time: a melded component is CR
 -- 713.8's two cards.
@@ -2179,16 +2154,9 @@ manaCostFacesOf oid gs =
 mergeComponentsOf :: Source.Source -> Seq.Seq PrintingId.PrintingId
 mergeComponentsOf source = case source of
   Source.OfMerge components -> fmap (printingOfComponent . ShownComponent.component) (Seq.fromList (NonEmpty.toList components))
-  Source.OfMeld _ -> Seq.empty
   -- No copy of a card is on the battlefield to be merged INTO.
   Source.OfCardCopy _ -> Seq.empty
-  Source.OfCard _ -> Seq.empty
-  Source.OfToken _ -> Seq.empty
-  Source.OfAbility _ -> Seq.empty
-  Source.OfTrigger _ -> Seq.empty
-  Source.OfEmblem _ -> Seq.empty
-  Source.OfSpellCopy _ -> Seq.empty
-  Source.OfInherentTrigger _ -> Seq.empty
+  _ -> Seq.empty
 
 -- `componentsOf` NARROWED to a melded permanent (CR 202.3c), which one whose
 -- back face a card became is not: it has its front face's mana value (CR 202.3b)
@@ -2202,14 +2170,7 @@ meldComponentsOf source = case source of
   -- effect carries that component's mana value onto the permanent at the merge
   -- (Parun.Engine.Binding.setMergeCopy).
   Source.OfMerge _ -> Seq.empty
-  Source.OfCard _ -> Seq.empty
-  Source.OfToken _ -> Seq.empty
-  Source.OfAbility _ -> Seq.empty
-  Source.OfTrigger _ -> Seq.empty
-  Source.OfEmblem _ -> Seq.empty
-  Source.OfSpellCopy _ -> Seq.empty
-  Source.OfCardCopy _ -> Seq.empty
-  Source.OfInherentTrigger _ -> Seq.empty
+  _ -> Seq.empty
 
 -- CR 108.1's Oracle card reference, as far as this game knows it: every face of
 -- every card an object is or is represented by (CR 108.2, 713.8, 731.2), every
@@ -2228,13 +2189,7 @@ referenceFaces gs =
           | sourceIsBacked source -> cardPrintings source
           | otherwise -> MeldSource.result meld <| cardPrintings source
         Source.OfMerge _ -> cardPrintings source
-        Source.OfToken _ -> Seq.empty
-        Source.OfAbility _ -> Seq.empty
-        Source.OfTrigger _ -> Seq.empty
-        Source.OfEmblem _ -> Seq.empty
-        Source.OfSpellCopy _ -> Seq.empty
-        Source.OfCardCopy _ -> Seq.empty
-        Source.OfInherentTrigger _ -> Seq.empty
+        _ -> Seq.empty
       cardPrintings source = foldMap cardPrinting (componentsOf source)
       cardPrinting component = case component of
         MergeComponent.OfCard card -> Seq.singleton (ComponentCard.printing card)
@@ -2935,17 +2890,11 @@ isSpell oid gs = case lookupObject oid gs of
   Just obj ->
     Object.zone obj == Zone.Stack && case Object.source obj of
       Source.OfCard _ -> True
-      Source.OfMeld _ -> False
-      Source.OfMerge _ -> False
-      Source.OfToken _ -> False
-      Source.OfAbility _ -> False
-      Source.OfTrigger _ -> False
-      Source.OfEmblem _ -> False
       -- CR 112.1a.
       Source.OfSpellCopy _ -> True
       -- CR 723.3c calls it one.
       Source.OfCardCopy _ -> True
-      Source.OfInherentTrigger _ -> False
+      _ -> False
 
 -- CR 113.9. The SIBLING of isSpell above and never its complement. CR 726.2's
 -- sourceless inherent monarch triggers are triggered abilities all the same.
@@ -2954,16 +2903,10 @@ isAbility oid gs = case lookupObject oid gs of
   Nothing -> False
   Just obj ->
     Object.zone obj == Zone.Stack && case Object.source obj of
-      Source.OfCard _ -> False
-      Source.OfMeld _ -> False
-      Source.OfMerge _ -> False
-      Source.OfToken _ -> False
       Source.OfAbility _ -> True
       Source.OfTrigger _ -> True
-      Source.OfEmblem _ -> False
-      Source.OfSpellCopy _ -> False
-      Source.OfCardCopy _ -> False
       Source.OfInherentTrigger _ -> True
+      _ -> False
 
 -- CR 113.3b: isAbility above narrowed to an ACTIVATED ability on the stack. CR
 -- 605.3b keeps a mana ability off the stack, so the facts say non-mana.
@@ -2974,15 +2917,7 @@ activatedAbilityFacts oid gs = case lookupObject oid gs of
     | Object.zone obj /= Zone.Stack -> Nothing
     | otherwise -> case Object.source obj of
         Source.OfAbility activated -> Just (abilityFacts AbilityKind.NonManaAbility (Just (ActivatedAbilitySource.ability activated)))
-        Source.OfTrigger _ -> Nothing
-        Source.OfInherentTrigger _ -> Nothing
-        Source.OfCard _ -> Nothing
-        Source.OfMeld _ -> Nothing
-        Source.OfMerge _ -> Nothing
-        Source.OfToken _ -> Nothing
-        Source.OfEmblem _ -> Nothing
-        Source.OfSpellCopy _ -> Nothing
-        Source.OfCardCopy _ -> Nothing
+        _ -> Nothing
 
 -- What Parun.Types.ActivationCriteria asks of an activated ability, CR 606.2's
 -- side read off its PRINTED cost for Parun.Engine.Loyalty.loyaltyKindOf's
@@ -3040,15 +2975,7 @@ activationCost oid gs = do
   Monad.guard (Object.zone obj == Zone.Stack)
   case Object.source obj of
     Source.OfAbility activated -> Cost.mana (ActivatedAbility.cost (ActivatedAbilitySource.ability activated))
-    Source.OfTrigger _ -> Nothing
-    Source.OfInherentTrigger _ -> Nothing
-    Source.OfCard _ -> Nothing
-    Source.OfMeld _ -> Nothing
-    Source.OfMerge _ -> Nothing
-    Source.OfToken _ -> Nothing
-    Source.OfEmblem _ -> Nothing
-    Source.OfSpellCopy _ -> Nothing
-    Source.OfCardCopy _ -> Nothing
+    _ -> Nothing
 
 -- CR 609.1: the spell or ability one of whose instructions is being performed,
 -- in its effect (Scratch.causing) or in the cost being paid for it
@@ -3083,10 +3010,7 @@ stackObjectKind oid gs = case fmap Object.source (lookupObject oid gs) of
     Source.OfAbility _ -> Just StackObjectKind.ActivatedAbility
     Source.OfTrigger _ -> Just StackObjectKind.TriggeredAbility
     Source.OfInherentTrigger _ -> Just StackObjectKind.TriggeredAbility
-    Source.OfMeld _ -> Nothing
-    Source.OfMerge _ -> Nothing
-    Source.OfToken _ -> Nothing
-    Source.OfEmblem _ -> Nothing
+    _ -> Nothing
 
 -- CR 114.5.
 isEmblem :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -3094,15 +3018,7 @@ isEmblem oid gs = case lookupObject oid gs of
   Nothing -> False
   Just obj -> case Object.source obj of
     Source.OfEmblem _ -> True
-    Source.OfCard _ -> False
-    Source.OfMeld _ -> False
-    Source.OfMerge _ -> False
-    Source.OfToken _ -> False
-    Source.OfAbility _ -> False
-    Source.OfTrigger _ -> False
-    Source.OfSpellCopy _ -> False
-    Source.OfCardCopy _ -> False
-    Source.OfInherentTrigger _ -> False
+    _ -> False
 
 -- CR 113.7. Nothing for CR 726.2's inherent trigger, which has no source. The id
 -- alone: once the source has left, CR 113.7a's last known information is filed
@@ -3115,14 +3031,7 @@ abilitySourceOf oid gs = case lookupObject oid gs of
     | otherwise -> case Object.source obj of
         Source.OfAbility a -> Just (ActivatedAbilitySource.source a)
         Source.OfTrigger t -> Just (TriggeredAbilitySource.source t)
-        Source.OfInherentTrigger _ -> Nothing
-        Source.OfCard _ -> Nothing
-        Source.OfMeld _ -> Nothing
-        Source.OfMerge _ -> Nothing
-        Source.OfToken _ -> Nothing
-        Source.OfEmblem _ -> Nothing
-        Source.OfSpellCopy _ -> Nothing
-        Source.OfCardCopy _ -> Nothing
+        _ -> Nothing
 
 -- CR 110.5. Untapped for an unknown id and off the battlefield (CR 110.5d).
 isTapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -3185,13 +3094,7 @@ shownPrinting isFaceDown face source gs =
           MergeComponent.OfCard card -> showing (ComponentCard.printing card)
           MergeComponent.OfMeld meld -> melded meld
           MergeComponent.OfToken _ _ -> Nothing
-        Source.OfToken _ -> Nothing
-        Source.OfAbility _ -> Nothing
-        Source.OfTrigger _ -> Nothing
-        Source.OfEmblem _ -> Nothing
-        Source.OfSpellCopy _ -> Nothing
-        Source.OfCardCopy _ -> Nothing
-        Source.OfInherentTrigger _ -> Nothing
+        _ -> Nothing
    in if isFaceDown then Nothing else ownPrinting
 
 -- A printing with the artists and illustrations of the one face a double-faced
@@ -3252,22 +3155,18 @@ setSource source object =
 sourceIsToken :: Source.Source -> Bool
 sourceIsToken source = case source of
   Source.OfToken _ -> True
-  Source.OfCard _ -> False
   -- CR 108.2 / 108.2b / 701.42b.
   Source.OfMeld meld -> MeldSource.kind meld == MeldKind.TokenBacked
   -- CR 731.2d: the topmost component alone decides (CR 731.2a). Object.source
   -- and not the merge's copiable record: token-ness is no copiable value (CR
   -- 707.2, 111.1) but a fact about what REPRESENTS the permanent.
   Source.OfMerge components -> componentIsToken (ShownComponent.component (NonEmpty.head components))
-  Source.OfAbility _ -> False
-  Source.OfTrigger _ -> False
-  Source.OfEmblem _ -> False
   -- CR 707.10f: a copy of a permanent spell becomes a token as it RESOLVES, and
   -- until then it is a spell.
   Source.OfSpellCopy _ -> False
   -- CR 723.3c creates a copy of a card, not a token (CR 111.3).
   Source.OfCardCopy _ -> False
-  Source.OfInherentTrigger _ -> False
+  _ -> False
 
 -- CR 731.2d / 111.1.
 componentIsToken :: MergeComponent.MergeComponent -> Bool
@@ -3352,14 +3251,7 @@ sourceIsCombined :: Source.Source -> Bool
 sourceIsCombined source = case source of
   Source.OfMeld _ -> not (sourceIsBacked source)
   Source.OfMerge _ -> True
-  Source.OfCard _ -> False
-  Source.OfToken _ -> False
-  Source.OfAbility _ -> False
-  Source.OfTrigger _ -> False
-  Source.OfEmblem _ -> False
-  Source.OfSpellCopy _ -> False
-  Source.OfCardCopy _ -> False
-  Source.OfInherentTrigger _ -> False
+  _ -> False
 
 -- CR 111.8 / 704.5d: a token that has LEFT the battlefield.
 --
@@ -4093,9 +3985,7 @@ remintedFrom gs =
 leftItsZone :: LeftTheGame.LeftTheGame -> Bool
 leftItsZone l = case LeftTheGame.cause l of
   GameExit.OwnerLeft -> LeftTheGame.from l == Zone.Battlefield
-  GameExit.IntoSubgame -> True
-  GameExit.PutOutside -> True
-  GameExit.IntoPermanent -> True
+  _ -> True
 
 -- CR 400.7: the event group this turn in which this id stopped existing: the
 -- first logged GameEvent.Moved naming it among Moved.departures, or CR 800.4a's

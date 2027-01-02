@@ -377,13 +377,7 @@ castKeyword :: FaceDownReason.FaceDownReason -> Maybe String
 castKeyword reason = case reason of
   FaceDownReason.Morphed -> Just "morph"
   FaceDownReason.Disguised -> Just "disguise"
-  FaceDownReason.Manifested -> Nothing
-  FaceDownReason.Cloaked -> Nothing
-  FaceDownReason.TurnedFaceDown -> Nothing
-  FaceDownReason.EnteredFaceDown -> Nothing
-  FaceDownReason.CastFaceDown -> Nothing
-  FaceDownReason.HiddenAgenda -> Nothing
-  FaceDownReason.SecretCommander -> Nothing
+  _ -> Nothing
 
 -- | An action as a verb phrase within a sentence: the label's own case bar
 -- its first letter, and an activation by its source alone.

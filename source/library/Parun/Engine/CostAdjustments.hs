@@ -130,58 +130,40 @@ applyAdjustments adjustments cost =
         -- for -- announceReductions leaves a Generic behind when the {2} half is
         -- taken, and the gate enumerates the same halves.
         ManaSymbol.Hybrid {} -> 0
-        ManaSymbol.MonocoloredHybrid _ -> 0
         -- CR 118.7f gives a Phyrexian reduction to the typed side whole.
         ManaSymbol.Phyrexian _ -> 0
         -- Neither of its halves is generic mana (Production.hybridHalvesOf).
         ManaSymbol.HybridPhyrexian _ -> 0
         -- CR 118.7g; CR 107.4h is about the other side.
         ManaSymbol.FromSource _ -> 1
-        ManaSymbol.Variable -> 0
-        ManaSymbol.ConfinedX _ -> 0
-        ManaSymbol.Endless _ -> 0
+        _ -> 0
       -- "Typed" here means "not generic".
       isTyped symbol = case symbol of
         ManaSymbol.Generic _ -> False
-        ManaSymbol.OfType _ -> True
-        ManaSymbol.Hybrid {} -> True
-        ManaSymbol.MonocoloredHybrid _ -> True
-        ManaSymbol.Phyrexian _ -> True
-        ManaSymbol.HybridPhyrexian _ -> True
-        ManaSymbol.FromSource _ -> True
-        ManaSymbol.Variable -> True
-        ManaSymbol.ConfinedX _ -> True
-        ManaSymbol.Endless _ -> True
+        _ -> True
       -- The two SIDES of the cancellation, two functions because CR 118.7f makes
       -- them disagree: {G/P} names green when a reduction says it and nothing
       -- when a cost does (Parun.PlayerEffectSpec's SyntheticPhyrexianDiscount).
       costManaTypeOf symbol = case symbol of
-        ManaSymbol.Generic _ -> Nothing
         ManaSymbol.OfType manaType -> Just manaType
         -- CR 107.4e names TWO types, and a symbol still spelled {G/U} here is one
         -- CR 601.2b has not named -- Mana.announce leaves an OfType behind when
         -- it does.
         ManaSymbol.Hybrid {} -> Nothing
-        ManaSymbol.MonocoloredHybrid _ -> Nothing
         -- EXACT rather than an elision: the symbol is necessarily UNANNOUNCED, CR
         -- 601.2b's announcement leaving behind either an OfType or a payment of
         -- life. Edgewalker's ruling says so outright.
         ManaSymbol.Phyrexian _ -> Nothing
-        ManaSymbol.HybridPhyrexian _ -> Nothing
         -- CR 107.4h: {S} is paid with one mana of ANY type, so it names none.
         ManaSymbol.FromSource _ -> Nothing
-        ManaSymbol.Variable -> Nothing
-        ManaSymbol.ConfinedX _ -> Nothing
-        ManaSymbol.Endless _ -> Nothing
+        _ -> Nothing
       reducingManaTypeOf symbol = case symbol of
-        ManaSymbol.Generic _ -> Nothing
         ManaSymbol.OfType manaType -> Just manaType
         -- CR 118.7e: the choice of half belongs to the PLAYER PAYING, so
         -- answering it here would be the engine making it. A symbol still spelled
         -- {W/U} or {2/R} is one nobody has been asked about; announceReductions
         -- leaves the chosen half's symbol behind when they have.
         ManaSymbol.Hybrid {} -> Nothing
-        ManaSymbol.MonocoloredHybrid _ -> Nothing
         -- CR 118.7f. The one arm where the two sides part company: unlike CR
         -- 118.7e's hybrid this asks the player nothing.
         ManaSymbol.Phyrexian manaType -> Just manaType
@@ -190,9 +172,7 @@ applyAdjustments adjustments cost =
         ManaSymbol.HybridPhyrexian _ -> Nothing
         -- CR 118.7g: reducingGenericOf's FromSource arm counts it.
         ManaSymbol.FromSource _ -> Nothing
-        ManaSymbol.Variable -> Nothing
-        ManaSymbol.ConfinedX _ -> Nothing
-        ManaSymbol.Endless _ -> Nothing
+        _ -> Nothing
       -- The canonical form the header describes.
       canonical generic typed = ManaCost.MkManaCost ((if generic == 0 then [] else [ManaSymbol.Generic generic]) <> typed)
       -- Point 1: every increase, before any reduction.

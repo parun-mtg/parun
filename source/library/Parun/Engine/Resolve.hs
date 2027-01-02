@@ -276,10 +276,7 @@ resolutionOf oid gs = do
     Source.OfAbility src -> Just (StackObjectKind.ActivatedAbility, Just (ActivatedAbilitySource.source src), Object.owner obj)
     Source.OfTrigger src -> Just (StackObjectKind.TriggeredAbility, TriggeredAbilitySource.source src <$ Monad.guard (Maybe.isNothing (TriggeredAbilitySource.audience src)), Object.owner obj)
     Source.OfInherentTrigger _ -> Just (StackObjectKind.TriggeredAbility, Nothing, Object.owner obj)
-    Source.OfMeld _ -> Nothing
-    Source.OfMerge _ -> Nothing
-    Source.OfToken _ -> Nothing
-    Source.OfEmblem _ -> Nothing
+    _ -> Nothing
   pure Resolving.MkResolving {Resolving.moment = ResolutionMoment.Begins, Resolving.object = oid, Resolving.kind = kind, Resolving.source = source, Resolving.controller = controller}
 
 -- CR 608.2a / 608.2b: log why `oid`, still on the stack, does not resolve.

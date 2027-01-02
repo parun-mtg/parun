@@ -259,10 +259,7 @@ enteringFrom from oid = ProposedEvent.WouldChangeZone (ZoneChange.MkZoneChange o
 isDiverted :: EntryRefusal.EntryRefusal -> Bool
 isDiverted refusal = case refusal of
   EntryRefusal.Diverted {} -> True
-  EntryRefusal.Unpaid -> False
-  EntryRefusal.Unhosted -> False
-  EntryRefusal.Prohibited -> False
-  EntryRefusal.Merged _ -> False
+  _ -> False
 
 -- A minted object a redirect took is put straight into the redirect's zone. CR
 -- 614.6: the modified event occurs, so the arrival is logged as

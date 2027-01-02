@@ -5,13 +5,14 @@
 -- Asking names: whether it might name one object, say, or which of the turn's
 -- history it reads (CR 733.3).
 --
--- One function per type, each matching every constructor POSITIONALLY, so a new
--- constructor is a missing-pattern error here and a new field an arity error,
--- rather than an ObjectId or a history read this silently stops reading. A
--- field whose type can hold no ObjectId, slot name, Filter or history read is a
--- named discard, and that is the one site nothing forces: a type that later
--- gains one owes every discard of it here a function. A type with a traversal
--- in Parun.Engine.Children is matched there instead, its leaf types discarded
+-- One function per type, each matching a constructor's payload POSITIONALLY, so
+-- a new field is an arity error here, rather than an ObjectId or a history read
+-- this silently stops reading. A constructor naming nothing falls to a
+-- wildcard, so a new one that names something owes an arm here. A field whose
+-- type can hold no ObjectId, slot name, Filter or history read is a named
+-- discard, and nothing forces that site either: a type that later gains one
+-- owes every discard of it here a function. A type with a traversal in
+-- Parun.Engine.Children is matched there instead, its leaf types discarded
 -- there.
 --
 -- A tree names an object in three ways: an ObjectId it holds outright, a slot
@@ -531,23 +532,16 @@ actorNames asking actor = case actor of
 
 damagedPartyNames :: (Monoid r) => Asking r -> DamagedParty.DamagedParty -> r
 damagedPartyNames asking party = case party of
-  DamagedParty.Related _ -> mempty
-  DamagedParty.Source -> mempty
   DamagedParty.InSlot slot -> slotNames asking slot
-  DamagedParty.Anyone -> mempty
-  DamagedParty.HolderOfCandidate _ -> mempty
-  DamagedParty.Another _ -> mempty
-  DamagedParty.Candidate -> mempty
+  _ -> mempty
 
 -- The turn in progress is read (CR 733.3), as is a window reaching it; a
 -- finished turn's log, which no loop of this turn can grow, is not.
 turnHistory :: (Monoid r) => Asking r -> WhichTurn.WhichTurn -> HistoryRead.HistoryRead -> r
 turnHistory asking which reading = case which of
-  WhichTurn.ThisTurn -> history asking reading
   WhichTurn.LastTurn -> mempty
-  WhichTurn.SinceOwnLastTurn -> history asking reading
   WhichTurn.TheirLastTurn -> mempty
-  WhichTurn.ThisGame -> history asking reading
+  _ -> history asking reading
 
 -- An atom reading the resolution context -- an enclosing target slot's amount,
 -- an attach's subject, a baked crew or attachment set. The same answer as a slot
@@ -694,18 +688,14 @@ alternativeCostNames asking = Const.getConst . Children.alternativeCostChildren 
 
 onsetNames :: (Monoid r) => Asking r -> Onset.Onset -> r
 onsetNames asking x = case x of
-  Onset.Immediately -> mempty
   Onset.FromNextTurnOf playerRef -> foldMap (playerRefNames asking) playerRef
-  Onset.FromThatExtraTurn -> mempty
-  Onset.FromThatCombatPhase _ -> mempty
+  _ -> mempty
 
 asCopyNames :: (Monoid r) => Asking r -> (ability -> r) -> (effect -> r) -> AsCopy.AsCopy ability effect -> r
 asCopyNames asking onAbility onEffect copy =
   let own = case AsCopy.among copy of
         CopyDomain.InPile _ -> exilePile asking
-        CopyDomain.InZone _ -> mempty
-        CopyDomain.InSlot _ -> mempty
-        CopyDomain.FlipHalf -> mempty
+        _ -> mempty
    in own <> Const.getConst (Children.asCopyChildren (copyVisitors asking onAbility onEffect) copy)
 
 attachRestrictionNames :: (Monoid r) => Asking r -> AttachRestriction.AttachRestriction -> r
@@ -780,10 +770,8 @@ characteristicPTNames asking = Const.getConst . Children.characteristicPTChildre
 
 chooserNames :: (Monoid r) => Asking r -> Chooser.Chooser -> r
 chooserNames asking x = case x of
-  Chooser.TheController -> mempty
-  Chooser.EachInScope -> mempty
-  Chooser.TheControllerInEach -> mempty
   Chooser.BoundInSlot slotName -> slotNames asking slotName
+  _ -> mempty
 
 chosenPermanentsNames :: (Monoid r) => Asking r -> ChosenPermanents.ChosenPermanents -> r
 chosenPermanentsNames asking chosen =
@@ -919,23 +907,9 @@ costReductionNames asking = Const.getConst . Children.costReductionChildren (abi
 counterKindNames :: (Monoid r) => Asking r -> CounterKind.CounterKind Keyword.Keyword -> r
 counterKindNames asking x =
   counter asking x <> case x of
-    CounterKind.PlusOnePlusOne -> mempty
-    CounterKind.MinusOneMinusOne -> mempty
     CounterKind.Keyword keyword -> keywordNames asking keyword
-    CounterKind.Loyalty -> mempty
-    CounterKind.Lore -> mempty
-    CounterKind.Defense -> mempty
-    CounterKind.Time -> mempty
-    CounterKind.Fade -> mempty
-    CounterKind.Age -> mempty
-    CounterKind.Shield -> mempty
-    CounterKind.Finality -> mempty
-    CounterKind.Stun -> mempty
-    CounterKind.Level -> mempty
-    CounterKind.Hone -> mempty
-    CounterKind.BasePowerToughness _ _ -> mempty
-    CounterKind.UnsafePowerToughness _ _ -> mempty
     CounterKind.Named _counterName -> mempty
+    _ -> mempty
 
 counterRestrictionNames :: (Monoid r) => Asking r -> CounterRestriction.CounterRestriction -> r
 counterRestrictionNames asking = Const.getConst . Children.counterRestrictionChildren (ruleVisitors asking)
@@ -945,14 +919,12 @@ counterLimitNames asking = Const.getConst . Children.counterLimitChildren (ruleV
 
 deckRuleNames :: (Monoid r) => Asking r -> DeckRule.DeckRule -> r
 deckRuleNames asking x = case x of
-  DeckRule.NoMaximumDeckSize -> mempty
   DeckRule.AnyColorIdentity matching -> filterNames asking matching
   DeckRule.ChosenExtraColor matching -> filterNames asking matching
-  DeckRule.MinimumReducedBy _ -> mempty
-  DeckRule.MinimumSetTo _ -> mempty
   DeckRule.AnyNumberOf matching -> filterNames asking matching
   DeckRule.NoneMatching matching -> filterNames asking matching
   DeckRule.AlsoCommander also -> filterNames asking (AlsoCommander.matching also)
+  _ -> mempty
 
 keywordCostRestrictionNames :: (Monoid r) => Asking r -> KeywordCostRestriction.KeywordCostRestriction -> r
 keywordCostRestrictionNames asking = Const.getConst . Children.keywordCostRestrictionChildren (ruleVisitors asking)
@@ -1480,7 +1452,6 @@ playerRefNames asking x = case x of
   PlayerRef.InSlot slotName -> slotNames asking slotName
   PlayerRef.EachInSlot slotName -> slotNames asking slotName
   PlayerRef.Specific _playerId -> mempty
-  PlayerRef.Candidate -> mempty
   PlayerRef.HolderOfBound _holder hop slotName -> hoppedNames asking hop slotName
   PlayerRef.HoldersOfBound _holder hop slotNames' -> foldMap (hoppedNames asking hop) slotNames'
   PlayerRef.OwnersOfExiledBy _exiledPile slotName -> exilePile asking <> slotNames asking slotName
@@ -1491,11 +1462,9 @@ playerRefNames asking x = case x of
   PlayerRef.AtGrant inner -> playerRefNames asking inner
   PlayerRef.ChosenPlayerOfBound slotName choice -> slotNames asking slotName <> playerChoiceNames asking choice
   PlayerRef.Attacking attackingPlayers -> attackingPlayersNames asking attackingPlayers
-  PlayerRef.Superlative _ -> mempty
-  PlayerRef.InRole _ -> mempty
   PlayerRef.Neighbor _neighbor anchor -> foldMap (slotNames asking) anchor
-  PlayerRef.LostTheGame -> mempty
   PlayerRef.Together refs -> foldMap (playerRefNames asking) refs
+  _ -> mempty
 
 playerStaticAbilityNames :: (Monoid r) => Asking r -> PlayerStaticAbility.PlayerStaticAbility -> r
 playerStaticAbilityNames asking x =

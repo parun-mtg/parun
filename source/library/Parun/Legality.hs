@@ -646,10 +646,7 @@ assess lookUp settings asked cardPool listed = do
 -- | The card a violation is about; none for one about the deck as a whole.
 namedCard :: Violation.Violation -> Maybe CardName.CardName
 namedCard violation = case violation of
-  Violation.TooFewCards {} -> Nothing
-  Violation.TooManyCards {} -> Nothing
   Violation.TooManyCopies _ written _ _ -> Just written
-  Violation.SideboardTooLarge {} -> Nothing
   Violation.BannedCard written -> Just written
   Violation.NotLegalCard written -> Just written
   Violation.NoLegalityData written -> Just written
@@ -659,19 +656,15 @@ namedCard violation = case violation of
   Violation.MisnamedCard written _ -> Just written
   Violation.ConspiracyCard written -> Just written
   Violation.ConspiracyInDeck written -> Just written
-  Violation.NoCommander -> Nothing
   Violation.IllegalCommander written -> Just written
   Violation.OutsideColorIdentity written -> Just written
-  Violation.TooFewStickerSheets {} -> Nothing
-  Violation.DuplicateStickerSheet {} -> Nothing
-  Violation.TooManyPhenomena {} -> Nothing
   Violation.MisplacedCard _ written -> Just written
   Violation.NotInCardPool written -> Just written
   Violation.NotVanguardCard written -> Just written
-  Violation.MissingVanguard {} -> Nothing
   Violation.PregameExileCount written _ -> Just written
   Violation.PregameExileMismatch exiled _ -> Just exiled
   Violation.ProhibitedCard written _ -> Just written
+  _ -> Nothing
 
 -- | The fewest cards a deck of the format a name means that the data
 -- directory ships may hold (RuleFamily.Engine.minimumDeckSize), whether

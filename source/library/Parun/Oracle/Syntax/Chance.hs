@@ -123,10 +123,7 @@ outcome =
           [ compared slot Comparison.AtMost (Grammar.before "the result is " (Grammar.after Grammar.digits " or less")),
             compared slot Comparison.AtLeast (Grammar.before "the result is " (Grammar.after Grammar.digits " or greater"))
           ]
-        Scope.Coins _ -> []
-        Scope.Dice _ _ -> []
-        Scope.Pair _ _ -> []
-        Scope.Different _ -> []
+        _ -> []
    in over asked
 
 -- | "A 5 or higher", "a 3 or lower", "a 1", after "on" (CR 706.2).

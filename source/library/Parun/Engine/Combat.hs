@@ -634,16 +634,7 @@ barredAnnouncements candidates gs =
       needs oid waiver = case waiver of
         RuleWaiver.AttackSickness -> not (Maybe.maybe False (\pid -> Summoning.settledOrHasty pid oid gs) (Projection.controllerOf oid gs))
         RuleWaiver.Defender -> Projection.hasKeyword Keyword.Defender oid gs
-        RuleWaiver.ActivationSickness -> False
-        RuleWaiver.CleanupDamage -> False
-        RuleWaiver.FlyingEvasion -> False
-        RuleWaiver.ShadowEvasion {} -> False
-        RuleWaiver.LandwalkEvasion {} -> False
-        RuleWaiver.UntappedBlocker -> False
-        RuleWaiver.BlockLimit {} -> False
-        RuleWaiver.AttackTap -> False
-        RuleWaiver.CounterLoss -> False
-        RuleWaiver.SearchedQuality -> False
+        _ -> False
       -- CR 801.3 / 809.3c under CR 805.10a: a defending player only a
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)

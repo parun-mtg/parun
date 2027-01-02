@@ -126,10 +126,8 @@ lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
         -- Asked of a cause met, so a check nobody loses to walks no effects.
         applies cause = not $ case cause of
           LossCause.NoLife -> teamExempt
-          LossCause.EmptyLibrary -> exempt
           LossCause.Poison -> teamExempt
-          LossCause.CommanderDamage -> exempt
-          LossCause.PsychicDamage -> exempt
+          _ -> exempt
      in filter applies $
           (Monad.guard (Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs)) *> [LossCause.NoLife])
             <> ( do

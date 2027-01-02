@@ -168,22 +168,14 @@ overPlayerRefSlots f ref = case ref of
   PlayerRef.Neighbor neighbor anchor -> fmap (PlayerRef.Neighbor neighbor) (traverse f anchor)
   -- The ones that name no slot at all.
   PlayerRef.Relative _ -> pure ref
-  PlayerRef.Specific _ -> pure ref
-  PlayerRef.HolderOfObject _ _ -> pure ref
-  PlayerRef.Candidate -> pure ref
-  PlayerRef.Superlative _ -> pure ref
-  PlayerRef.InRole _ -> pure ref
-  PlayerRef.LostTheGame -> pure ref
+  _ -> pure ref
 
 -- | The slots a chosen player's choice names in the reader's namespace:
 -- Targeted's is the named ability's instead.
 overPlayerChoiceSlots :: (Applicative f) => (SlotName.SlotName -> f SlotName.SlotName) -> PlayerChoice.PlayerChoice -> f PlayerChoice.PlayerChoice
 overPlayerChoiceSlots f choice = case choice of
   PlayerChoice.OtherChosenPlayers slot -> fmap PlayerChoice.OtherChosenPlayers (f slot)
-  PlayerChoice.ChosenPlayer _ -> pure choice
-  PlayerChoice.Promised _ _ -> pure choice
-  PlayerChoice.SecretChooser -> pure choice
-  PlayerChoice.Targeted _ _ -> pure choice
+  _ -> pure choice
 
 -- A scope's own slot, renamed: scopeRefs' Right arm turned around. The players
 -- the other arms name are PlayerRefs, which renameSlots rewrites through
@@ -191,22 +183,15 @@ overPlayerChoiceSlots f choice = case choice of
 renameScope :: (SlotName.SlotName -> SlotName.SlotName) -> Scope.Scope keyword -> Scope.Scope keyword
 renameScope rename scope = case scope of
   Scope.OverBound reading slot -> Scope.OverBound reading (rename slot)
-  Scope.InZone _ -> scope
-  Scope.OverPlayers _ -> scope
-  Scope.InHistory _ -> scope
-  Scope.InPosition {} -> scope
-  Scope.AsTurnBegan {} -> scope
-  Scope.Anywhere -> scope
+  _ -> scope
 
 -- A scope's reference, rewritten. Shared by bakeBound, forCandidate and
--- renameSlots, so a new scope carrying a reference fails to compile here rather
+-- renameSlots, so a new scope carrying a reference owes an arm here rather
 -- than keep an old one in any of them.
 mapScope :: (PlayerRef.PlayerRef -> PlayerRef.PlayerRef) -> Scope.Scope keyword -> Scope.Scope keyword
 mapScope f scope = case scope of
   Scope.InZone (InZone.MkInZone zone ref) -> Scope.InZone (InZone.MkInZone zone (f ref))
   Scope.OverPlayers ref -> Scope.OverPlayers (f ref)
-  Scope.InHistory _ -> scope
-  Scope.OverBound {} -> scope
   Scope.InPosition position (InZone.MkInZone zone ref) -> Scope.InPosition position (InZone.MkInZone zone (f ref))
   Scope.AsTurnBegan (InZone.MkInZone zone ref) -> Scope.AsTurnBegan (InZone.MkInZone zone (f ref))
-  Scope.Anywhere -> scope
+  _ -> scope

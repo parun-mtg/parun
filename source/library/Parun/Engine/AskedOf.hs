@@ -15,25 +15,10 @@ import qualified Parun.Types.Prompt as Prompt
 subjectOf :: Prompt.Prompt r -> Maybe PlayerId.PlayerId
 subjectOf prompt = case prompt of
   Prompt.ChooseAction _ pid _ -> Just pid
-  Prompt.Concede {} -> Nothing
   Prompt.ChooseTurnMarker _ pid _ -> Just pid
   Prompt.ProposeShortcut _ pid _ -> Just pid
   Prompt.ReviewShortcut _ pid _ _ -> Just pid
-  Prompt.Shuffle {} -> Nothing
-  Prompt.RandomFirstPlayer {} -> Nothing
-  Prompt.RandomObject {} -> Nothing
-  Prompt.RandomStickerSheet {} -> Nothing
-  Prompt.RandomCard {} -> Nothing
   Prompt.ChooseConjuredCard _ pid _ -> Just pid
-  Prompt.RandomNumber {} -> Nothing
-  Prompt.RandomPlayer {} -> Nothing
-  Prompt.RandomTarget {} -> Nothing
-  Prompt.RandomClause {} -> Nothing
-  Prompt.RollDie {} -> Nothing
-  Prompt.LookUpCard {} -> Nothing
-  Prompt.ReferenceCards {} -> Nothing
-  Prompt.ReferenceNames {} -> Nothing
-  Prompt.ReferencePrinted _ -> Nothing
   Prompt.ChooseDieResult _ pid _ _ _ -> Just pid
   Prompt.ChooseStoredRerolls _ pid _ _ -> Just pid
   Prompt.Rethrow _ pid _ _ _ -> Just pid
@@ -41,7 +26,6 @@ subjectOf prompt = case prompt of
   Prompt.AdjustDieRoll _ pid _ _ _ _ -> Just pid
   Prompt.SwapDieRoll _ pid _ _ _ -> Just pid
   Prompt.ChooseRollModifier _ pid _ -> Just pid
-  Prompt.FlipCoin {} -> Nothing
   Prompt.CallCoin _ pid -> Just pid
   Prompt.ChooseCoinResult _ pid _ _ _ -> Just pid
   Prompt.ChooseDiscard _ pid _ _ _ -> Just pid
@@ -216,12 +200,13 @@ subjectOf prompt = case prompt of
   Prompt.AnnounceHybridHalf _ pid _ _ _ -> Just pid
   Prompt.ChooseHybridHalf _ pid _ _ _ -> Just pid
   Prompt.ChooseReducedCost _ pid _ _ -> Just pid
+  _ -> Nothing
 
 -- WHO ANSWERS a prompt: the Decider it carries (CR 724.5), not the PlayerId the
 -- prompt is about; the two differ only while a CR 724.1 or CR 724.2 effect is
 -- running. Prompt.Concede answers with its own seat (CR 724.6).
 --
--- No wildcard on purpose: a new prompt must be classified here.
+-- A new prompt must be classified here.
 deciderOf :: Prompt.Prompt r -> Maybe PlayerId.PlayerId
 deciderOf prompt = case prompt of
   Prompt.ChooseAction decider _ _ -> Just (Decider.unwrap decider)
@@ -229,23 +214,8 @@ deciderOf prompt = case prompt of
   Prompt.ChooseTurnMarker decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ProposeShortcut decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ReviewShortcut decider _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.Shuffle {} -> Nothing
-  Prompt.RandomFirstPlayer {} -> Nothing
-  Prompt.RandomObject {} -> Nothing
-  Prompt.RandomStickerSheet {} -> Nothing
-  Prompt.RandomPlayer {} -> Nothing
-  Prompt.RandomTarget {} -> Nothing
-  Prompt.RandomClause {} -> Nothing
-  Prompt.RandomCard {} -> Nothing
   Prompt.ChooseConjuredCard decider _ _ -> Just (Decider.unwrap decider)
-  Prompt.RollDie {} -> Nothing
-  Prompt.RandomNumber {} -> Nothing
-  Prompt.LookUpCard {} -> Nothing
-  Prompt.ReferenceCards {} -> Nothing
-  Prompt.ReferenceNames {} -> Nothing
-  Prompt.ReferencePrinted _ -> Nothing
   Prompt.ChooseDieResult decider _ _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.FlipCoin {} -> Nothing
   Prompt.CallCoin decider _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCoinResult decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDiscard decider _ _ _ _ -> Just (Decider.unwrap decider)
@@ -426,3 +396,4 @@ deciderOf prompt = case prompt of
   Prompt.AnnounceHybridHalf decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseHybridHalf decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseReducedCost decider _ _ _ -> Just (Decider.unwrap decider)
+  _ -> Nothing

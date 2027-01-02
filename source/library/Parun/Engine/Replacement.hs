@@ -762,8 +762,6 @@ admits regenerability cause rewrite = case rewrite of
 -- prints no subject of its own.
 scopes :: GameState.GameState -> DestructionRewrite.DestructionRewrite effect -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
 scopes gs rewrite src oid = case rewrite of
-  DestructionRewrite.Regenerate _ -> src == oid
-  DestructionRewrite.RemoveShieldCounter -> src == oid
   -- CR 702.89a's "enchanted permanent" is what the AURA is attached to. A row
   -- whose source is attached to a player matches nothing.
   DestructionRewrite.UmbraArmor ->
@@ -771,7 +769,7 @@ scopes gs rewrite src oid = case rewrite of
   -- Read only for a row printing no subject, which no heal shield and no
   -- instead-effect does.
   DestructionRewrite.Heal _ -> src == oid
-  DestructionRewrite.RunEffects _ -> src == oid
+  _ -> src == oid
 
 -- The one instantiation of Parun.Types.DamageRewrite this module works at, its
 -- effect parameter filled in as Parun.Types.Face declares it.
@@ -783,32 +781,26 @@ type Rewrite = DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (Grante
 unspent :: Rewrite -> Bool
 unspent rewrite = case rewrite of
   DamageRewrite.PreventNext remaining -> remaining > 0
-  DamageRewrite.PreventAll -> True
   -- CR 615.10's static shield is never used up.
   DamageRewrite.PreventAllBut _ -> True
   -- CR 702.64b: the row is never spent. One source's share at one time is
   -- `ceilingLeft`'s, and a row with none left is never offered.
   DamageRewrite.PreventUpTo {} -> True
-  DamageRewrite.PreventHalf _ -> True
   -- CR 122.1c's prevention is spent by the COUNTER going away, once the batch is
   -- settled (`shieldsApplied`), not by a number on the row: Projection.shieldOf
   -- mints it only while a counter is there.
   DamageRewrite.PreventRemovingShieldCounter -> True
   -- Spent by its counters too, and `ceilingLeft` refuses the row without one.
   DamageRewrite.PreventRemovingCounters _ -> True
-  DamageRewrite.Scale _ -> True
   -- CR 614.9's uncounted redirection has nothing to spend.
   DamageRewrite.Redirect _ -> True
-  DamageRewrite.RedirectMatching _ -> True
   DamageRewrite.RedirectNext remaining _ -> remaining > 0
   -- CR 614.1a's "instead [do something]" stores no amount either: "the next
   -- time" is Uses.Once on the row that carries it, spent by CR 614.3's count.
   DamageRewrite.RunEffects _ _ -> True
   -- Turning the permanent face up ends the status the row is minted from.
   DamageRewrite.TurnFaceUp -> True
-  DamageRewrite.AlsoToSourceController -> True
-  DamageRewrite.AddDieRoll _ -> True
-  DamageRewrite.HealSourceFirst -> True
+  _ -> True
 
 -- CR 122.1c: does this damage rewrite admit the event's recipient? The shield
 -- counter's "this permanent" is asked here rather than through
@@ -821,22 +813,10 @@ admitsRecipient src rewrite de = case rewrite of
   DamageRewrite.PreventRemovingShieldCounter -> Recipient.objectOf (DamageEvent.target de) == Just src
   -- The counters come off the row's own permanent, so it shields only that.
   DamageRewrite.PreventRemovingCounters _ -> Recipient.objectOf (DamageEvent.target de) == Just src
-  DamageRewrite.PreventAll -> True
-  DamageRewrite.PreventNext _ -> True
-  DamageRewrite.PreventAllBut _ -> True
-  DamageRewrite.PreventUpTo {} -> True
-  DamageRewrite.PreventHalf _ -> True
-  DamageRewrite.Scale _ -> True
-  DamageRewrite.Redirect _ -> True
-  DamageRewrite.RedirectNext _ _ -> True
-  DamageRewrite.RedirectMatching _ -> True
-  DamageRewrite.RunEffects _ _ -> True
   -- Illusionary Mask's two rows scope themselves by pattern, one naming the
   -- source and one the recipient (Projection.turnUpOf).
   DamageRewrite.TurnFaceUp -> True
-  DamageRewrite.AlsoToSourceController -> True
-  DamageRewrite.AddDieRoll _ -> True
-  DamageRewrite.HealSourceFirst -> True
+  _ -> True
 
 -- CR 614.1: does this replacement apply to this event -- its printed pattern
 -- matches (`matchesPrinted`), and CR 801.13a lets it reach (`reaches`)?
@@ -1163,13 +1143,9 @@ matchesPrinted viewOf gs event candidate =
             && Foldable.all (\filter_ -> Foldable.any (\cause -> Cause.kind cause == Just StackObjectKind.Spell && causeMatches viewOf gs candidate filter_ cause) (Game.gainOrDrawCause gs)) (InstructionR.spellFilter row)
             && case InstructionR.rewrite row of
               InstructionRewrite.SetTo _ -> n == 1
-              InstructionRewrite.Scaled _ -> True
-              InstructionRewrite.DrawInstead -> True
-              InstructionRewrite.RollD20Instead -> True
-              InstructionRewrite.PerformFirst _ -> True
-              InstructionRewrite.ReturnSourceInstead -> True
               -- CR 608.2d: an impossible option can't be chosen.
               InstructionRewrite.PutCountersInstead row_ -> not (Foldable.null (counterRecipients gs candidate row_))
+              _ -> True
         -- The same, for the one instruction no WouldPerform carries: a flip is
         -- a WouldThrow of coins, and a row naming FlipCoin watches its flipper.
         --
@@ -1260,19 +1236,11 @@ matchesPrinted viewOf gs event candidate =
 stocked :: GameState.GameState -> DrawRewrite.DrawRewrite effect -> PlayerId.PlayerId -> Bool
 stocked gs rewrite pid = case rewrite of
   DrawRewrite.Dredge n -> Natural.length (Game.cardsIn Zone.Library pid gs) >= n
-  DrawRewrite.GainLife _ -> True
-  DrawRewrite.FromOutsideTheGame _ -> True
-  DrawRewrite.YouDraw -> True
-  DrawRewrite.OthersMayPayLife _ -> True
-  DrawRewrite.UnlessPays _ -> True
   -- CR 614.6: replaced even where nothing can be returned; the loss is the rewrite's.
   DrawRewrite.FromGraveyardOrLose _ _ -> True
-  DrawRewrite.RevealUntilChosenKind _ -> True
-  DrawRewrite.DrawInstead _ -> True
-  DrawRewrite.DiscardThenDrawOrMill -> True
   -- CR 614.11: an empty library still looks at nothing and then draws.
   DrawRewrite.KeepOneOfTopThenDraw _ -> True
-  DrawRewrite.RunEffects _ _ -> True
+  _ -> True
 
 -- CR 113.7a: does the Filter admit this cause's source, as last known?
 causeMatches :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> Cause.Cause -> Bool
@@ -1288,11 +1256,8 @@ causeMatches viewOf gs candidate filter_ cause =
 lossSubjects :: LifeLossRewrite.LifeLossRewrite effect -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 lossSubjects rewrite pid gs = case rewrite of
   LifeLossRewrite.LeaveAtLeast _ -> Game.lifeSharers pid gs
-  LifeLossRewrite.Scaled _ -> [pid]
-  LifeLossRewrite.ExileFromTopOfYourLibrary -> [pid]
-  LifeLossRewrite.GainInstead -> [pid]
-  LifeLossRewrite.RunEffects _ _ -> [pid]
   LifeLossRewrite.TransformSourceOrLose _ -> Game.lifeSharers pid gs
+  _ -> [pid]
 
 -- CR 810.9a: whether this row replaces the whole reduction of a life total, every
 -- loss by a player sharing it, rather than one player's loss:
@@ -1300,12 +1265,8 @@ lossSubjects rewrite pid gs = case rewrite of
 replacesReduction :: ReplacementCandidate.ReplacementCandidate -> Bool
 replacesReduction candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ rewrite) -> case rewrite of
-    LifeLossRewrite.LeaveAtLeast _ -> False
-    LifeLossRewrite.Scaled _ -> False
-    LifeLossRewrite.ExileFromTopOfYourLibrary -> False
-    LifeLossRewrite.GainInstead -> False
-    LifeLossRewrite.RunEffects _ _ -> False
     LifeLossRewrite.TransformSourceOrLose _ -> True
+    _ -> False
   _ -> False
 
 -- CR 614.1a: would this rewrite actually change the loss? A row this answers
@@ -1369,41 +1330,17 @@ resizes gs candidate rewrite n = case rewrite of
 -- 611.3a), which Parun.Engine.Projection.replacementsOf has already asked
 -- against the entering permanent (CR 614.12).
 --
--- One arm per constructor, no wildcard: one defaulting to True would silently
--- apply a new rewrite with a condition always.
+-- A new rewrite with a condition owes an arm here, or the wildcard's True
+-- applies it always.
 --
 -- The GameState is `applies`' own, but for a WouldEnter the live one with what
 -- left in the same event put back (Game.withDeparted), so the designation and
 -- the card are read live.
 admitsEntry :: GameState.GameState -> ObjectId.ObjectId -> EntryRewrite.EntryRewrite ability effect -> Bool
 admitsEntry gs oid rewrite = case rewrite of
-  EntryRewrite.AsCopy _ -> True
-  EntryRewrite.ChoiceOf _ -> True
-  EntryRewrite.ChoiceByCoinFlip _ -> True
-  EntryRewrite.ChooseQuality {} -> True
-  EntryRewrite.ChoosePlayer {} -> True
-  EntryRewrite.ChooseCardNames _ -> True
-  EntryRewrite.NameIt _ -> True
-  EntryRewrite.WithCounters {} -> True
-  EntryRewrite.ChoiceOfCounters _ -> True
-  EntryRewrite.WithCounterOfEachKind _ -> True
-  EntryRewrite.EntersWith _ -> True
-  EntryRewrite.UnderControlOf _ -> True
-  EntryRewrite.ActOnPermanents {} -> True
-  -- Too few permanents or cards to sacrifice, discard, reveal, exile or attach
-  -- to is Parun.Engine.Event.Core's to settle, here and in the arms below: the
-  -- row still applies.
-  EntryRewrite.PayToEnter {} -> True
-  EntryRewrite.RevealAnyNumber _ -> True
-  EntryRewrite.ExileFromGraveyard _ -> True
-  EntryRewrite.EntersAttachedTo _ -> True
-  EntryRewrite.MergeInto _ -> True
   -- CR 702.155a's turn-scoped narrowing is not a condition on the ENTRY: it
   -- gates the chapter TRIGGERS, in Parun.Engine.Saga.
   EntryRewrite.ReadAhead -> True
-  EntryRewrite.Riot -> True
-  EntryRewrite.Unleash -> True
-  EntryRewrite.ChooseSide -> True
   -- CR 702.44b's own condition. Only a resolving spell arrives holding a
   -- payment, so a non-empty Parun.Engine.Projection.colorsSpentOf is the whole
   -- rule.
@@ -1439,16 +1376,11 @@ admitsEntry gs oid rewrite = case rewrite of
   -- announcement is recorded on the spell and this function is handed the
   -- permanent.
   EntryRewrite.Compleated _ -> Foldable.any ((> 0) . Map.findWithDefault 0 CounterKind.Loyalty) (enteringCountersOf gs oid)
-  EntryRewrite.Tribute _ -> True
-  EntryRewrite.EntersTapState _ -> True
   -- CR 723.3a's first gate, read off the copiable values the entry has settled
   -- so far (CR 723.2b).
   EntryRewrite.Prepared -> Prepare.hasPrepareSpell oid gs
   -- CR 508.4's guards (CR 506.3) are Combat's, asked as the queue drains.
   EntryRewrite.EntersAttacking -> True
-  EntryRewrite.OrTapped _ -> True
-  EntryRewrite.PayAnyLife _ -> True
-  EntryRewrite.RunEffects _ _ -> True
   -- CR 702.145b's own two conditions, asked here rather than in Event's arm for
   -- sunburst's reason, against CR 616.1d's bucket.
   --
@@ -1467,6 +1399,9 @@ admitsEntry gs oid rewrite = case rewrite of
   -- One ability, so one applicability: every member's rule condition. The
   -- conditional arms above are keyword-minted, and no printed sequence holds one.
   EntryRewrite.InOrder _ rewrites -> Foldable.all (admitsEntry gs oid) rewrites
+  -- Too few permanents or cards to sacrifice, discard, reveal, exile or attach
+  -- to is Parun.Engine.Event.Core's to settle: the row still applies.
+  _ -> True
 
 -- CR 614.12b: the fixed sacrifice an entry rewrite demands, if it demands one:
 -- how many, and matching what. Every other rewrite is optional, "any number" or
@@ -1983,10 +1918,7 @@ sparedTokens gs candidate pat plus creator = case plus of
 runsInstead :: TokenPlus.TokenPlus card effect -> Bool
 runsInstead plus = case plus of
   TokenPlus.RunEffects _ _ -> True
-  TokenPlus.One _ -> False
-  TokenPlus.ThatMany _ -> False
-  TokenPlus.Instead _ -> False
-  TokenPlus.InsteadCopies _ -> False
+  _ -> False
 
 -- A lot's token is judged off the characteristics the creating effect gives it
 -- (CR 111.3), or for a copy token the copiable values it takes (CR 707.2),
@@ -2076,10 +2008,7 @@ scaleShares gs candidate counterR putterOf shares =
       together = reshare gs putterOf (\_ total -> scale gs candidate scaling total) shares
       ofTotal = case scaling of
         Scaling.Multiply _ -> each
-        Scaling.AddMore _ -> together
-        Scaling.Subtract _ -> together
-        Scaling.Halve -> together
-        Scaling.Exactly _ -> together
+        _ -> together
    in case CounterPattern.subject (CounterR.matching counterR) of
         CounterSubject.ByPlayer _ -> each
         CounterSubject.ByEffect _ -> ofTotal
@@ -2158,7 +2087,6 @@ bucketOf candidate = case ReplacementCandidate.origin candidate of
 -- CR 616.1b-e: which bucket an effect that is NOT CR 614.15's falls in.
 bucketOfEffect :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ReplacementBucket.ReplacementBucket
 bucketOfEffect re = case re of
-  ReplacementEffect.ZoneChangeR {} -> ReplacementBucket.Other
   -- CR 616.1c: entering as a copy is its own, HIGHER bucket. The split only
   -- becomes observable where an AsCopy races another entry replacement of NO
   -- HIGHER bucket in the SAME iteration (data/scenarios/replacement's "CR 616.1c
@@ -2210,10 +2138,6 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RunEffects _ _)) -> ReplacementBucket.Other
   -- CR 616.1: one effect, so it ranks where its most-favoured member would.
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.minimum (fmap (bucketOfEffect . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites)
-  ReplacementEffect.DamageR {} -> ReplacementBucket.Other
-  ReplacementEffect.DestructionR _ -> ReplacementBucket.Other
-  ReplacementEffect.CounterR {} -> ReplacementBucket.Other
-  ReplacementEffect.CounterLossR {} -> ReplacementBucket.Other
   ReplacementEffect.TokenR r
     | TokenR.underYourControl r -> ReplacementBucket.ControlOnEntry
     | otherwise -> ReplacementBucket.Other
@@ -2221,23 +2145,7 @@ bucketOfEffect re = case re of
   -- arm below, a copy rewrite included: CR 616.1c's copy is one made "as it
   -- enters the battlefield".
   ReplacementEffect.TurnUpR {} -> ReplacementBucket.Other
-  ReplacementEffect.AttachR {} -> ReplacementBucket.Other
-  ReplacementEffect.TransformR {} -> ReplacementBucket.Other
-  ReplacementEffect.SetInMotionR {} -> ReplacementBucket.Other
-  ReplacementEffect.UntapR _ -> ReplacementBucket.Other
-  ReplacementEffect.LifeLossR {} -> ReplacementBucket.Other
-  ReplacementEffect.LifeGainR {} -> ReplacementBucket.Other
-  ReplacementEffect.DrawR {} -> ReplacementBucket.Other
-  ReplacementEffect.DrawCountR {} -> ReplacementBucket.Other
-  ReplacementEffect.InstructionR {} -> ReplacementBucket.Other
-  ReplacementEffect.DieRollR {} -> ReplacementBucket.Other
-  ReplacementEffect.PerformerR {} -> ReplacementBucket.Other
-  ReplacementEffect.ManaR {} -> ReplacementBucket.Other
-  ReplacementEffect.BonusR {} -> ReplacementBucket.Other
-  ReplacementEffect.GameLossR {} -> ReplacementBucket.Other
-  ReplacementEffect.CounteringR {} -> ReplacementBucket.Other
-  ReplacementEffect.PlaneswalkR {} -> ReplacementBucket.Other
-  ReplacementEffect.PhaseR _ -> ReplacementBucket.Other
+  _ -> ReplacementBucket.Other
 
 -- Does applying this effect read the candidate that is applying it, something
 -- riding the ReplacementCandidate rather than the ReplacementEffect? `choose`
@@ -2248,9 +2156,8 @@ bucketOfEffect re = case re of
 -- own opportunity in any order, so which was spent first is not a board
 -- difference.
 --
--- One arm per constructor, no wildcard, and the EntryR and TurnUpR arms split
--- per rewrite: a wildcard defaulting to False would hand a new
--- controller-reading rewrite an unasked choice instead of a build failure.
+-- The EntryR and TurnUpR arms split per rewrite. A new controller-reading
+-- rewrite owes an arm here, or the wildcard's False hands it an unasked choice.
 readsApplier :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 readsApplier re = case re of
   -- The destination zone is the effect's own field, and CR 701.20's reveal
@@ -2338,7 +2245,6 @@ readsApplier re = case re of
     DestructionRewrite.Heal _ -> False
   -- A computed AddMore is read against the candidate's Context.
   ReplacementEffect.CounterR r -> computedScaling (CounterR.scaling r)
-  ReplacementEffect.CounterLossR {} -> False
   -- CR 614.16: the player the tokens are created FOR rides the EVENT, not the
   -- candidate. CR 109.5: an optional row asks its controller, and a copying one
   -- reads its Filter against the candidate's Context (copiesPermanent). CR
@@ -2359,7 +2265,6 @@ readsApplier re = case re of
   -- CR 109.5: the effects run, and the player is chosen, under the
   -- transforming permanent's controller, read off the event.
   ReplacementEffect.TransformR (TransformR.MkTransformR _ _) -> False
-  ReplacementEffect.SetInMotionR _ -> False
   -- CR 122.1d acts on the permanent becoming untapped and names no player. An
   -- instead-effect runs as the row's controller.
   ReplacementEffect.UntapR (UntapR.MkUntapR _ _ rewrite) -> case rewrite of
@@ -2437,8 +2342,6 @@ readsApplier re = case re of
   -- InstructionR's RollD20Instead answer, and for its reason.
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False
   ReplacementEffect.PerformerR row -> instructionRewriteReadsApplier (PerformerR.rewrite row)
-  ReplacementEffect.ManaR {} -> False
-  ReplacementEffect.BonusR {} -> False
   -- CR 109.5: the effects run as the row's own controller, the reset's "you".
   ReplacementEffect.GameLossR {} -> True
   -- CR 109.5: "you may play that card" is the row's controller's.
@@ -2453,6 +2356,7 @@ readsApplier re = case re of
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR _ PhaseRewrite.Skip) -> False
   -- CR 109.5: the row's controller decides and the effects run under them.
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR _ (PhaseRewrite.MaySkipFor _)) -> True
+  _ -> False
 
 instructionRewriteReadsApplier :: InstructionRewrite.InstructionRewrite -> Bool
 instructionRewriteReadsApplier rewrite = case rewrite of
@@ -2475,8 +2379,7 @@ instructionRewriteReadsApplier rewrite = case rewrite of
 -- CR 614.6: does applying this effect replace a coin flip with a die roll or a
 -- roll with a flip, so the funnel that proposed one has to carry out the other?
 -- Parun.Engine.Event.Core.proposeFlips keeps such a row out of the offer on a
--- road that cannot. One arm per constructor and no wildcard, readsApplier's
--- discipline.
+-- road that cannot.
 substitutesAction :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 substitutesAction effect = case effect of
   ReplacementEffect.InstructionR row -> instructionRewriteSubstitutes (InstructionR.rewrite row)
@@ -2485,62 +2388,23 @@ substitutesAction effect = case effect of
     DieRollRewrite.ExtraIgnoring _ -> False
     DieRollRewrite.EachTwice -> False
     DieRollRewrite.FlipCoinInstead -> True
-  ReplacementEffect.DrawR {} -> False
-  ReplacementEffect.ZoneChangeR {} -> False
-  ReplacementEffect.EntryR {} -> False
-  ReplacementEffect.DamageR {} -> False
-  ReplacementEffect.DestructionR _ -> False
-  ReplacementEffect.CounterR {} -> False
-  ReplacementEffect.CounterLossR {} -> False
-  ReplacementEffect.TokenR {} -> False
-  ReplacementEffect.TurnUpR {} -> False
-  ReplacementEffect.AttachR {} -> False
-  ReplacementEffect.TransformR {} -> False
-  ReplacementEffect.SetInMotionR {} -> False
-  ReplacementEffect.UntapR _ -> False
-  ReplacementEffect.LifeLossR {} -> False
-  ReplacementEffect.LifeGainR {} -> False
-  ReplacementEffect.DrawCountR {} -> False
-  ReplacementEffect.ManaR {} -> False
-  ReplacementEffect.BonusR {} -> False
-  ReplacementEffect.GameLossR {} -> False
-  ReplacementEffect.CounteringR {} -> False
-  ReplacementEffect.PlaneswalkR {} -> False
-  ReplacementEffect.PhaseR _ -> False
+  _ -> False
 
 instructionRewriteSubstitutes :: InstructionRewrite.InstructionRewrite -> Bool
 instructionRewriteSubstitutes rewrite = case rewrite of
-  InstructionRewrite.Scaled _ -> False
-  InstructionRewrite.DrawInstead -> False
   InstructionRewrite.RollD20Instead -> True
-  InstructionRewrite.PerformFirst _ -> False
-  InstructionRewrite.SetTo _ -> False
-  InstructionRewrite.ReturnSourceInstead -> False
-  InstructionRewrite.PutCountersInstead _ -> False
+  _ -> False
 
 -- Is this rewrite's amount not a literal, so that Event.apply evaluates it
--- against the applying candidate's Context? No wildcard, readsApplier's
--- discipline.
+-- against the applying candidate's Context?
 computedAmount :: Rewrite -> Bool
 computedAmount rewrite = case rewrite of
   DamageRewrite.PreventUpTo _ Nothing (Quantity.Type.Literal _) -> False
   DamageRewrite.PreventUpTo {} -> True
-  DamageRewrite.PreventHalf _ -> False
-  DamageRewrite.PreventAll -> False
-  DamageRewrite.PreventRemovingShieldCounter -> False
-  DamageRewrite.PreventRemovingCounters _ -> False
-  DamageRewrite.PreventNext _ -> False
-  DamageRewrite.PreventAllBut _ -> False
   DamageRewrite.Scale scaling -> computedScaling scaling
-  DamageRewrite.Redirect _ -> False
-  DamageRewrite.RedirectNext _ _ -> False
-  DamageRewrite.RedirectMatching _ -> False
-  DamageRewrite.RunEffects _ _ -> False
-  DamageRewrite.TurnFaceUp -> False
-  DamageRewrite.AlsoToSourceController -> False
   -- The applier rolls it, and is whose modifiers reach it (CR 706.2).
   DamageRewrite.AddDieRoll _ -> True
-  DamageRewrite.HealSourceFirst -> False
+  _ -> False
 
 -- CR 616.1: the rows this player has applied to the token creations of the CR
 -- 608.2f action under way, first applied first. Empty outside one.
@@ -2563,13 +2427,9 @@ copiesPermanent r = case TokenR.plus r of
 -- and readsSource answer True for it.
 computedScaling :: Scaling.Scaling -> Bool
 computedScaling scaling = case scaling of
-  Scaling.AddMore (Quantity.Type.Literal _) -> False
   Scaling.AddMore _ -> True
-  Scaling.Multiply _ -> False
-  Scaling.Subtract _ -> False
-  Scaling.Halve -> False
-  Scaling.Exactly (Quantity.Type.Literal _) -> False
   Scaling.Exactly _ -> True
+  _ -> False
 
 -- Does applying this effect read the candidate's source, the object the row was
 -- minted onto, so that two rows alike in `effect` leave different boards?
@@ -2578,8 +2438,6 @@ computedScaling scaling = case scaling of
 --
 -- A use of `source` in `applies` or `scopes` runs before Event.apply and does
 -- not count.
---
--- Every constructor has an arm, with no wildcard over them all.
 readsSource :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 readsSource effect = case effect of
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.Dredge _)) -> True
@@ -2620,7 +2478,6 @@ readsSource effect = case effect of
   -- on different sources make different copies.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy _)) -> True
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> Foldable.any (readsSource . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
-  ReplacementEffect.EntryR {} -> False
   -- A computed scaling reads the source (computedScaling), and so do effects
   -- run instead that act on their own card
   -- (two-force-bubbles-ask-which-takes-the-depletion-counters). A printed
@@ -2638,19 +2495,12 @@ readsSource effect = case effect of
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite) -> case rewrite of
     DestructionRewrite.UmbraArmor -> True
     DestructionRewrite.RunEffects _ -> True
-    DestructionRewrite.Regenerate _ -> False
-    DestructionRewrite.RemoveShieldCounter -> False
-    DestructionRewrite.Heal _ -> False
+    _ -> False
   ReplacementEffect.CounterR r -> computedScaling (CounterR.scaling r)
-  ReplacementEffect.CounterLossR {} -> False
   -- CR 707.2: the permanent copied is read relative to the source
   -- (mirrormind-crown-on-two-creatures-asks-which-applies-first), and effects
   -- run from it.
   ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || copiesPermanent r || Foldable.any runsInstead (TokenR.plus r)
-  ReplacementEffect.TurnUpR {} -> False
-  ReplacementEffect.AttachR {} -> False
-  ReplacementEffect.TransformR {} -> False
-  ReplacementEffect.SetInMotionR {} -> False
   -- Instead-effects may name the row's own source.
   ReplacementEffect.UntapR (UntapR.MkUntapR _ _ rewrite) -> case rewrite of
     UntapRewrite.RunEffects _ -> True
@@ -2661,15 +2511,9 @@ readsSource effect = case effect of
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.TransformSourceOrLose _)) -> True
   -- The effects run from the row's source.
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects _ _)) -> True
-  ReplacementEffect.LifeLossR {} -> False
   ReplacementEffect.LifeGainR (LifeGainR.MkLifeGainR _ _ (LifeGainRewrite.Scaled scaling)) -> computedScaling scaling
-  ReplacementEffect.LifeGainR {} -> False
-  ReplacementEffect.DrawCountR {} -> False
   ReplacementEffect.InstructionR r -> instructionRewriteReadsSource (InstructionR.rewrite r)
-  ReplacementEffect.DieRollR {} -> False
   ReplacementEffect.PerformerR r -> instructionRewriteReadsSource (PerformerR.rewrite r)
-  ReplacementEffect.ManaR {} -> False
-  ReplacementEffect.BonusR {} -> False
   -- CR 113.7: the effects run with the candidate's source as theirs, so one
   -- naming its source reaches a different object under each.
   ReplacementEffect.GameLossR {} -> True
@@ -2679,6 +2523,7 @@ readsSource effect = case effect of
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR _ PhaseRewrite.Skip) -> False
   -- The effects run from the row's source.
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR _ (PhaseRewrite.MaySkipFor _)) -> True
+  _ -> False
 
 -- CR 614.1a: the effects a damage rewrite runs in the damage's place, its "If
 -- you can't" among them.
@@ -2697,13 +2542,9 @@ computedCounters r = case ZoneChangeR.counters r of
 instructionRewriteReadsSource :: InstructionRewrite.InstructionRewrite -> Bool
 instructionRewriteReadsSource rewrite = case rewrite of
   InstructionRewrite.Scaled scaling -> computedScaling scaling
-  InstructionRewrite.DrawInstead -> False
-  InstructionRewrite.RollD20Instead -> False
-  InstructionRewrite.PerformFirst _ -> False
-  InstructionRewrite.SetTo _ -> False
   -- "Return this card" names the row's own source, dredge's answer.
   InstructionRewrite.ReturnSourceInstead -> True
-  InstructionRewrite.PutCountersInstead _ -> False
+  _ -> False
 
 -- CR 616.1: the affected object's controller (or its owner if it has none), or
 -- the affected player, chooses one to apply.
@@ -3015,19 +2856,14 @@ entryAccess counting gs seat oid =
       go onCopy rewrite = case rewrite of
         EntryRewrite.InOrder _ rewrites -> foldMap (go onCopy) rewrites
         EntryRewrite.AsCopy copy -> onCopy copy
-        EntryRewrite.ChoiceOf _ -> mempty
-        EntryRewrite.ChoiceByCoinFlip _ -> mempty
         EntryRewrite.ChooseQuality PlayerRelation.You _ -> mempty
         EntryRewrite.ChooseQuality {} -> seeingEverything
-        EntryRewrite.ChoosePlayer {} -> mempty
         EntryRewrite.ChooseCardNames _ -> seeingEverything
-        EntryRewrite.NameIt _ -> mempty
         EntryRewrite.WithCounters counters -> countsFrom (Just counters)
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
         -- The kinds are read as a count of the permanents bearing them is.
         EntryRewrite.WithCounterOfEachKind among -> counting (countAmong among Aggregation.Members)
         EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
-        EntryRewrite.UnderControlOf _ -> mempty
         EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion _ _ act extent _) ->
           let acting = case act of
                 EntryAct.Sacrifice _ -> sacrificing criterion
@@ -3039,18 +2875,9 @@ entryAccess counting gs seat oid =
         EntryRewrite.ExileFromGraveyard _ -> spending [InGraveyards] [InExile]
         EntryRewrite.EntersAttachedTo _ -> reading [OnBattlefield]
         EntryRewrite.MergeInto _ -> reading [OnBattlefield]
-        EntryRewrite.Riot -> mempty
-        EntryRewrite.ReadAhead -> mempty
-        EntryRewrite.Unleash -> mempty
-        EntryRewrite.ChooseSide -> mempty
-        EntryRewrite.Sunburst -> mempty
-        EntryRewrite.ModularSunburst -> mempty
         EntryRewrite.Bloodthirst _ -> reading [Elsewhere]
         EntryRewrite.RevealAnyNumber _ -> reading [InHands]
         EntryRewrite.Tribute _ -> seeingEverything
-        EntryRewrite.Compleated _ -> mempty
-        EntryRewrite.EntersTapState _ -> mempty
-        EntryRewrite.Prepared -> mempty
         EntryRewrite.EntersAttacking -> reading [OnBattlefield]
         EntryRewrite.OrTapped orTapped ->
           let paid = case OrTapped.price orTapped of
@@ -3061,11 +2888,11 @@ entryAccess counting gs seat oid =
                 EntryPrice.PutExiledIntoGraveyard _ -> spending [InExile] [InGraveyards]
            in paid <> foldMap conditionAccess (OrTapped.unless orTapped) <> countsFrom (OrTapped.counters orTapped)
         EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
-        EntryRewrite.EntersTransformed -> mempty
         EntryRewrite.RunEffects EntryRun.AsEnters effects -> touchesEverything {takes = if Foldable.all Children.choosesOnly effects then Set.empty else GameState.battlefield gs}
         -- Each runs once the whole batch has entered.
         EntryRewrite.RunEffects EntryRun.Alongside _ -> mempty
         EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> mempty
+        _ -> mempty
       reading pools = mempty {records = Set.fromList pools}
       spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
       sacrificing criterion = leaving InGraveyards (sacrificeCandidatesOnEntry seat oid criterion gs)
@@ -3186,10 +3013,7 @@ zoneAccess over criterion =
         Zone.Graveyard -> InGraveyards
         Zone.Exile -> InExile
         Zone.Hand -> InHands
-        Zone.Library -> Elsewhere
-        Zone.Stack -> Elsewhere
-        Zone.Command -> Elsewhere
-        Zone.Ante -> Elsewhere
+        _ -> Elsewhere
    in case over of
         Scope.InZone (InZone.MkInZone zone player) ->
           let pools = Set.fromList [poolOf zone, Elsewhere]
@@ -3204,16 +3028,11 @@ zoneAccess over criterion =
           EventShape.MovedFrom zone -> moves zone
           EventShape.CardArrivedIn arrived -> moves (CardArrivedIn.to arrived)
           EventShape.Sacrificed -> moves Zone.Battlefield
-          EventShape.SpellCast _ -> mempty
-          EventShape.Played -> mempty
-          EventShape.AttackerDeclared _ -> mempty
-          EventShape.TappedToPay -> mempty
-          EventShape.PermanentActed _ -> mempty
           EventShape.CountersMoved -> seeingEverything
           EventShape.SourceDealtDamage _ -> seeingEverything
           EventShape.PermanentDealtDamage -> seeingEverything
-          EventShape.Countered _ -> mempty
           EventShape.Destroyed _ -> moves Zone.Battlefield
+          _ -> mempty
         Scope.OverPlayers _
           | asksNothing criterion -> mempty
         _ -> seeingEverything
@@ -3412,38 +3231,11 @@ recordsAChoice effect = case effect of
     EntryRewrite.ChooseCardNames _ -> False
     -- Writes the copiable values rather than a record (CR 707.2).
     EntryRewrite.AsCopy _ -> False
-    EntryRewrite.ChoiceOf _ -> False
-    EntryRewrite.ChoiceByCoinFlip _ -> False
-    EntryRewrite.NameIt _ -> False
-    EntryRewrite.WithCounters {} -> False
-    EntryRewrite.ChoiceOfCounters _ -> False
-    EntryRewrite.WithCounterOfEachKind _ -> False
-    EntryRewrite.EntersWith _ -> False
-    EntryRewrite.UnderControlOf _ -> False
-    EntryRewrite.ActOnPermanents {} -> False
-    EntryRewrite.PayToEnter {} -> False
-    EntryRewrite.ExileFromGraveyard _ -> False
-    EntryRewrite.EntersAttachedTo _ -> False
-    EntryRewrite.MergeInto _ -> False
-    EntryRewrite.Riot -> False
-    EntryRewrite.ReadAhead -> False
-    EntryRewrite.Unleash -> False
     EntryRewrite.ChooseSide -> True
-    EntryRewrite.Sunburst -> False
-    EntryRewrite.ModularSunburst -> False
-    EntryRewrite.Bloodthirst _ -> False
-    EntryRewrite.RevealAnyNumber _ -> False
-    EntryRewrite.Tribute _ -> False
-    EntryRewrite.Compleated _ -> False
-    EntryRewrite.EntersTapState _ -> False
-    EntryRewrite.Prepared -> False
-    EntryRewrite.EntersAttacking -> False
-    EntryRewrite.OrTapped _ -> False
     -- Records the amount, but spends life to do it.
     EntryRewrite.PayAnyLife _ -> False
-    EntryRewrite.EntersTransformed -> False
-    EntryRewrite.RunEffects _ _ -> False
     EntryRewrite.InOrder _ rewrites -> Foldable.all (recordsAChoice . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
+    _ -> False
   ReplacementEffect.AttachR (AttachR.MkAttachR _ rewrite) -> case rewrite of
     AttachRewrite.ChooseQuality _ -> True
     AttachRewrite.AsCopy _ -> False
@@ -3772,9 +3564,7 @@ copyBoard :: CopyDomain.CopyDomain -> GameState.GameState -> GameState.GameState
 copyBoard among gs = case among of
   CopyDomain.InZone Zone.Battlefield -> gs
   CopyDomain.InZone _ -> Projection.cardsAsEntering gs
-  CopyDomain.InPile _ -> gs
-  CopyDomain.InSlot _ -> gs
-  CopyDomain.FlipHalf -> gs
+  _ -> gs
 
 -- CR 603.11 / 707.9g: the triggered ability linked to a replacement ("When
 -- you do, ..."). TriggerCondition.Reflexive: the entry's existence is the "you
@@ -3967,28 +3757,17 @@ setShield identity_ damageR spent = case identity_ of
        in gs {GameState.stored = (GameState.stored gs) {StoredEffects.replacements = Maybe.mapMaybe rewrite (StoredEffects.replacements (GameState.stored gs))}}
 
 -- CR 615.7's remaining amount, for the two rewrites that count one down, and
--- Nothing for every other. No wildcard, so a third counted rewrite is asked
--- here rather than never dropped at 0.
+-- Nothing for every other. A third counted rewrite owes an arm here, or it is
+-- never dropped at 0.
 remainingOf :: Rewrite -> Maybe Natural.Type.Natural
 remainingOf rewrite = case rewrite of
   DamageRewrite.PreventNext remaining -> Just remaining
   DamageRewrite.RedirectNext remaining _ -> Just remaining
-  DamageRewrite.PreventAll -> Nothing
-  DamageRewrite.PreventAllBut _ -> Nothing
   -- CR 702.64b renews this ceiling rather than counting it down.
   DamageRewrite.PreventUpTo {} -> Nothing
-  DamageRewrite.PreventHalf _ -> Nothing
-  DamageRewrite.PreventRemovingShieldCounter -> Nothing
   -- Its count is on the permanent, so `allocationSupply` reads the board for it.
   DamageRewrite.PreventRemovingCounters _ -> Nothing
-  DamageRewrite.Scale _ -> Nothing
-  DamageRewrite.Redirect _ -> Nothing
-  DamageRewrite.RedirectMatching _ -> Nothing
-  DamageRewrite.RunEffects _ _ -> Nothing
-  DamageRewrite.TurnFaceUp -> Nothing
-  DamageRewrite.AlsoToSourceController -> Nothing
-  DamageRewrite.AddDieRoll _ -> Nothing
-  DamageRewrite.HealSourceFirst -> Nothing
+  _ -> Nothing
 
 -- CR 614.9 / 615.7: how much of this damage event the candidate's rewrite will
 -- actually cover, where that is less than the whole event. What a redirect
@@ -4004,8 +3783,6 @@ remainingOf rewrite = case rewrite of
 -- (`orderBatch`), empty for a lone proposal and for a batch nothing is
 -- contested in; where it names a countdown, that share caps what the countdown
 -- covers here.
---
--- No wildcard.
 partialCoverage :: GameState.GameState -> Allowances -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
 partialCoverage gs allowances candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
@@ -4020,22 +3797,12 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
     -- must not exceed here.
     DamageRewrite.PreventNext _ -> shareBelowEvent allowances candidate de
     DamageRewrite.PreventRemovingCounters _ -> shareBelowEvent allowances candidate de
-    DamageRewrite.PreventAll -> Nothing
-    DamageRewrite.PreventAllBut _ -> Nothing
     -- A ceiling several hits share is divided in the same unit
     -- (`allocationPools`, `reservations`); one for each hit is never allocated.
     DamageRewrite.PreventUpTo {} -> shareBelowEvent allowances candidate de
-    DamageRewrite.PreventHalf _ -> Nothing
-    DamageRewrite.PreventRemovingShieldCounter -> Nothing
-    DamageRewrite.Scale _ -> Nothing
-    DamageRewrite.Redirect _ -> Nothing
     -- CR 614.1a: the effects replace the event whole, however large.
     DamageRewrite.RunEffects _ _ -> Nothing
-    DamageRewrite.RedirectMatching _ -> Nothing
-    DamageRewrite.TurnFaceUp -> Nothing
-    DamageRewrite.AlsoToSourceController -> Nothing
-    DamageRewrite.AddDieRoll _ -> Nothing
-    DamageRewrite.HealSourceFirst -> Nothing
+    _ -> Nothing
   _ -> Nothing
 
 -- CR 615.7: the share of a countdown the batch's allocation gave this event,
@@ -4103,8 +3870,8 @@ oneThreadPerRecipient perPlayer threads =
 -- CR 615.1a: is this damage rewrite a prevention effect, rather than one of CR
 -- 614.1a's replacements? CR 615.13's trigger watches for one.
 --
--- No wildcard, so a new rewrite that prevents damage breaks the build here
--- rather than silently going unreported.
+-- A new rewrite that prevents damage owes an arm here, or it silently goes
+-- unreported.
 --
 -- A question about the rewrite alone and not about the event: CR 615.12's
 -- unpreventable damage is still met by a prevention effect (`preventable`,
@@ -4122,18 +3889,13 @@ prevents rewrite = case rewrite of
   DamageRewrite.PreventRemovingShieldCounter -> True
   -- Rock Hydra says "prevent that 1 damage".
   DamageRewrite.PreventRemovingCounters _ -> True
-  DamageRewrite.Scale _ -> False
   -- CR 614.9's redirection is a replacement: the damage is still dealt.
   DamageRewrite.Redirect _ -> False
-  DamageRewrite.RedirectNext _ _ -> False
-  DamageRewrite.RedirectMatching _ -> False
   -- Worded "instead" and never "prevent", though no damage is dealt anywhere.
   DamageRewrite.RunEffects _ _ -> False
   -- The damage is dealt, so nothing is prevented.
   DamageRewrite.TurnFaceUp -> False
-  DamageRewrite.AlsoToSourceController -> False
-  DamageRewrite.AddDieRoll _ -> False
-  DamageRewrite.HealSourceFirst -> False
+  _ -> False
 
 -- CR 615.12: applied to damage that can't be prevented, does this rewrite still
 -- spend what `allocations` counts? Not the same as `prevents`: Rock Hydra's
@@ -4143,8 +3905,6 @@ prevents rewrite = case rewrite of
 -- Must agree arm for arm with Parun.Engine.Event.Step.applyInertly, where the
 -- spending happens; True here without a corresponding action there would
 -- contest a resource nothing consumes.
---
--- No wildcard.
 spentInertly :: Rewrite -> Bool
 spentInertly rewrite = case rewrite of
   -- CR 122.1c's counter comes off for the batch (`shieldsApplied`) rather than
@@ -4152,26 +3912,17 @@ spentInertly rewrite = case rewrite of
   DamageRewrite.PreventRemovingShieldCounter -> False
   -- Rock Hydra's ruling: the counters go for damage that can't be prevented.
   DamageRewrite.PreventRemovingCounters _ -> True
-  DamageRewrite.PreventNext _ -> False
   -- CR 615.10's static shield has no stored amount and no additional effect.
   DamageRewrite.PreventAllBut _ -> False
   -- CR 702.64a's ceiling stores nothing and carries no additional effect, and
   -- `allocations` reads one spanning recipients off its tally.
   DamageRewrite.PreventUpTo {} -> False
-  DamageRewrite.PreventHalf _ -> False
   -- No resource to spend at all, so this could answer either way.
   DamageRewrite.PreventAll -> False
   -- CR 614.1a's replacements are applied in full to unpreventable damage, and
   -- have no contested resource.
   DamageRewrite.Scale _ -> False
-  DamageRewrite.Redirect _ -> False
-  DamageRewrite.RedirectNext _ _ -> False
-  DamageRewrite.RedirectMatching _ -> False
-  DamageRewrite.RunEffects _ _ -> False
-  DamageRewrite.TurnFaceUp -> False
-  DamageRewrite.AlsoToSourceController -> False
-  DamageRewrite.AddDieRoll _ -> False
-  DamageRewrite.HealSourceFirst -> False
+  _ -> False
 
 -- CR 801.13b: does this prevention reach this damage from its controller's
 -- range? Always under an unlimited range, and for a row with no controller.
@@ -4315,26 +4066,12 @@ printedDestination gs candidate filter_ =
 -- apply an optional one: both answers leave the event as proposed, so CR 800.4g
 -- has no choice to hand on
 -- (data/scenarios/blood-of-the-martyr-asks-no-one-once-its-controller-has-left.json).
---
--- No wildcard.
 inertRedirect :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> DamageRewrite.DamageRewrite effect -> Bool
 inertRedirect gs candidate de rewrite = case rewrite of
   DamageRewrite.Redirect dest -> Maybe.isNothing (redirectDestination gs candidate de dest)
   DamageRewrite.RedirectNext _ dest -> Maybe.isNothing (redirectDestination gs candidate de dest)
   DamageRewrite.RedirectMatching filter_ -> Maybe.isNothing (printedDestination gs candidate filter_)
-  DamageRewrite.PreventAll -> False
-  DamageRewrite.PreventRemovingShieldCounter -> False
-  DamageRewrite.PreventRemovingCounters _ -> False
-  DamageRewrite.PreventNext _ -> False
-  DamageRewrite.PreventAllBut _ -> False
-  DamageRewrite.PreventUpTo {} -> False
-  DamageRewrite.PreventHalf _ -> False
-  DamageRewrite.Scale _ -> False
-  DamageRewrite.RunEffects _ _ -> False
-  DamageRewrite.TurnFaceUp -> False
-  DamageRewrite.AlsoToSourceController -> False
-  DamageRewrite.AddDieRoll _ -> False
-  DamageRewrite.HealSourceFirst -> False
+  _ -> False
 
 -- CR 615.12: could a prevention effect prevent any of this damage event, or is
 -- this damage that "can't be prevented"?
@@ -4367,28 +4104,17 @@ dealtAsThough gs de =
 patternContext :: GameState.GameState -> Maybe ObjectId.ObjectId -> Filter.Context
 patternContext gs src = maybe id (\x -> Projection.framedBy x gs) src (Filter.contextIn gs (src >>= \oid -> Projection.controllerOf oid gs) src)
 
--- CR 614.9: is this rewrite a REDIRECTION? No wildcard, so a second rewrite that
--- moves a damage event's recipient is asked here rather than silently escaping a
--- card's prohibition (`redirectable`).
+-- CR 614.9: is this rewrite a REDIRECTION? A second rewrite that moves a damage
+-- event's recipient owes an arm here, or it silently escapes a card's
+-- prohibition (`redirectable`).
 redirects :: Rewrite -> Bool
 redirects rewrite = case rewrite of
   DamageRewrite.Redirect _ -> True
   DamageRewrite.RedirectMatching _ -> True
   DamageRewrite.RedirectNext _ _ -> True
-  DamageRewrite.PreventNext _ -> False
-  DamageRewrite.PreventAll -> False
-  DamageRewrite.PreventAllBut _ -> False
-  DamageRewrite.PreventUpTo {} -> False
-  DamageRewrite.PreventHalf _ -> False
-  DamageRewrite.PreventRemovingShieldCounter -> False
-  DamageRewrite.PreventRemovingCounters _ -> False
-  DamageRewrite.Scale _ -> False
   -- The effects run in the damage's place, so nothing is dealt to anybody.
   DamageRewrite.RunEffects _ _ -> False
-  DamageRewrite.TurnFaceUp -> False
-  DamageRewrite.AlsoToSourceController -> False
-  DamageRewrite.AddDieRoll _ -> False
-  DamageRewrite.HealSourceFirst -> False
+  _ -> False
 
 -- CR 614.9: may a redirection effect move this damage event, or does a card
 -- forbid it?
@@ -5052,20 +4778,7 @@ ceilingLeft gs (earlier, _, _, drawn) candidate event = case (ReplacementCandida
           spent = Foldable.sum (Foldable.concatMap spanned (filter ((== ReplacementCandidate.identity candidate) . Prevention.by) earlier))
        in Just (ceiling_ - min ceiling_ spent)
     DamageRewrite.PreventRemovingCounters kind -> Just (Projection.counterCount kind (ReplacementCandidate.source candidate) gs)
-    DamageRewrite.PreventAll -> Nothing
-    DamageRewrite.PreventRemovingShieldCounter -> Nothing
-    DamageRewrite.PreventNext _ -> Nothing
-    DamageRewrite.PreventAllBut _ -> Nothing
-    DamageRewrite.PreventHalf _ -> Nothing
-    DamageRewrite.Scale _ -> Nothing
-    DamageRewrite.Redirect _ -> Nothing
-    DamageRewrite.RunEffects _ _ -> Nothing
-    DamageRewrite.RedirectNext _ _ -> Nothing
-    DamageRewrite.RedirectMatching _ -> Nothing
-    DamageRewrite.TurnFaceUp -> Nothing
-    DamageRewrite.AlsoToSourceController -> Nothing
-    DamageRewrite.AddDieRoll _ -> Nothing
-    DamageRewrite.HealSourceFirst -> Nothing
+    _ -> Nothing
   _ -> Nothing
 
 -- CR 615.10: what is left of a PreventAllBut row's floor for this event's source
@@ -5080,21 +4793,7 @@ floorLeft (_, passed, _, _) candidate event = case (ReplacementCandidate.effect 
             Foldable.sum
               (fmap (\(_, earlier) -> DamageEvent.amount earlier) (filter (\(by, earlier) -> (by == ReplacementCandidate.identity candidate) && sameHit earlier de) passed))
        in Just (surviving - min surviving through)
-    DamageRewrite.PreventAll -> Nothing
-    DamageRewrite.PreventRemovingShieldCounter -> Nothing
-    DamageRewrite.PreventRemovingCounters _ -> Nothing
-    DamageRewrite.PreventNext _ -> Nothing
-    DamageRewrite.PreventUpTo {} -> Nothing
-    DamageRewrite.PreventHalf _ -> Nothing
-    DamageRewrite.Scale _ -> Nothing
-    DamageRewrite.Redirect _ -> Nothing
-    DamageRewrite.RunEffects _ _ -> Nothing
-    DamageRewrite.RedirectNext _ _ -> Nothing
-    DamageRewrite.RedirectMatching _ -> Nothing
-    DamageRewrite.TurnFaceUp -> Nothing
-    DamageRewrite.AlsoToSourceController -> Nothing
-    DamageRewrite.AddDieRoll _ -> Nothing
-    DamageRewrite.HealSourceFirst -> Nothing
+    _ -> Nothing
   _ -> Nothing
 
 -- CR 615.1a / 107.1a: how much of this event a PreventHalf row stops, given
@@ -5239,39 +4938,16 @@ takesWhole rewrite = case rewrite of
   DamageRewrite.Redirect _ -> True
   DamageRewrite.RunEffects _ _ -> True
   DamageRewrite.RedirectMatching _ -> True
-  DamageRewrite.RedirectNext _ _ -> False
-  DamageRewrite.PreventAllBut _ -> False
-  DamageRewrite.PreventHalf _ -> False
   DamageRewrite.PreventRemovingShieldCounter -> True
-  DamageRewrite.PreventRemovingCounters _ -> False
-  DamageRewrite.PreventNext _ -> False
-  DamageRewrite.PreventUpTo {} -> False
-  DamageRewrite.Scale _ -> False
-  DamageRewrite.TurnFaceUp -> False
-  DamageRewrite.AlsoToSourceController -> False
-  DamageRewrite.AddDieRoll _ -> False
-  DamageRewrite.HealSourceFirst -> False
+  _ -> False
 
--- Does `passageBy` record what this row lets through, `takesWhole` aside? No
--- wildcard, so a later rewrite spanning a batch is asked here.
+-- Does `passageBy` record what this row lets through, `takesWhole` aside? A
+-- later rewrite spanning a batch owes an arm here.
 tallied :: Rewrite -> Bool
 tallied rewrite = case rewrite of
   DamageRewrite.PreventAllBut _ -> True
   DamageRewrite.PreventHalf _ -> True
-  DamageRewrite.PreventAll -> False
-  DamageRewrite.PreventRemovingShieldCounter -> False
-  DamageRewrite.PreventRemovingCounters _ -> False
-  DamageRewrite.PreventNext _ -> False
-  DamageRewrite.PreventUpTo {} -> False
-  DamageRewrite.Scale _ -> False
-  DamageRewrite.Redirect _ -> False
-  DamageRewrite.RunEffects _ _ -> False
-  DamageRewrite.RedirectNext _ _ -> False
-  DamageRewrite.RedirectMatching _ -> False
-  DamageRewrite.TurnFaceUp -> False
-  DamageRewrite.AlsoToSourceController -> False
-  DamageRewrite.AddDieRoll _ -> False
-  DamageRewrite.HealSourceFirst -> False
+  _ -> False
 
 -- CR 616.1 / 101.4: group a batch by whose CR 616.1 choice each event is, in
 -- `order`, Game.apnapOrder or the order the active team named (CR 805.6,

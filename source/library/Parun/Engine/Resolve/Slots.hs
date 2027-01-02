@@ -362,7 +362,6 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchPortion as SearchPortion
 import qualified Parun.Types.SecretNames as SecretNames
 import qualified Parun.Types.SetClassLevel as SetClassLevel
-import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
@@ -487,12 +486,9 @@ riderQuantities riders = Map.elems (EntryRiders.counters riders) <> foldMap Proj
 -- The Quantity a MoveToZone's placement carries (CR 401.7).
 placementQuantities :: LibraryPlacement.LibraryPlacement -> [Quantity.Type.Quantity]
 placementQuantities placement = case placement of
-  LibraryPlacement.Stated _ -> []
-  LibraryPlacement.EndChosenBy _ -> []
-  LibraryPlacement.RandomOrder _ -> []
-  LibraryPlacement.ArrangedBy _ -> []
   LibraryPlacement.Beneath quantity -> [quantity]
   LibraryPlacement.BeneathOrBottom quantity -> [quantity]
+  _ -> []
 
 -- The Quantities an Effect.Create's token card carries that the creating effect
 -- evaluates rather than the token (CR 111.3): the printed power and toughness
@@ -553,10 +549,8 @@ riderSlots riders =
         Just (EntryHost.Chosen _ _ filter_) -> filterSlotsOf filter_
         Nothing -> Map.empty
       divided = case EntryRiders.under riders of
-        EntryController.Instructed _ -> Map.empty
-        EntryController.EachOwner -> Map.empty
-        EntryController.Stated _ -> Map.empty
         EntryController.Divided division -> Map.singleton (EntryDivision.slot division) SlotArity.Many
+        _ -> Map.empty
    in joinSlots [attacked, blocked, hosted, divided, foldMap oneSlot (EntryRiders.countersOf riders)]
 
 -- The slots a PlayerRef reads. Arity One where a slot naming several would name
@@ -567,14 +561,10 @@ playerRefSlots ref = case ref of
   PlayerRef.EachPlayerExcept slot -> Map.singleton slot SlotArity.Many
   PlayerRef.EachOpponentExcept slot -> Map.singleton slot SlotArity.Many
   PlayerRef.RelativeToBound _ slot -> Map.singleton slot SlotArity.One
-  PlayerRef.Relative _ -> Map.empty
   PlayerRef.InSlot slot -> Map.singleton slot SlotArity.One
   PlayerRef.EachInSlot slot -> Map.singleton slot SlotArity.Many
-  PlayerRef.Specific _ -> Map.empty
-  PlayerRef.HolderOfObject _ _ -> Map.empty
   -- The granting resolution's slots, read as the grant applies.
   PlayerRef.AtGrant inner -> playerRefSlots inner
-  PlayerRef.Candidate -> Map.empty
   PlayerRef.HolderOfBound _ _ slot -> Map.singleton slot SlotArity.One
   PlayerRef.HoldersOfBound _ _ slots -> Map.fromList (fmap (\slot -> (slot, SlotArity.Many)) (NonEmpty.toList slots))
   PlayerRef.OwnersOfExiledBy _ slot -> Map.singleton slot SlotArity.One
@@ -584,18 +574,14 @@ playerRefSlots ref = case ref of
   PlayerRef.DefendingPlayerOfBound slot -> Map.singleton slot SlotArity.One
   PlayerRef.ChosenPlayerOfBound slot choice -> joinSlots [Map.singleton slot SlotArity.One, Functor.getConst (QuantitySlot.overPlayerChoiceSlots (\x -> Functor.Const (Map.singleton x SlotArity.One)) choice)]
   PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers _ slot) -> Map.singleton slot SlotArity.One
-  PlayerRef.Superlative _ -> Map.empty
-  PlayerRef.InRole _ -> Map.empty
   PlayerRef.Neighbor _ anchor -> foldMap (\slot -> Map.singleton slot SlotArity.One) anchor
-  PlayerRef.LostTheGame -> Map.empty
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
+  _ -> Map.empty
 
 chooserSlots :: Chooser.Chooser -> Map.Map SlotName.SlotName SlotArity.SlotArity
 chooserSlots chooser = case chooser of
-  Chooser.TheController -> Map.empty
-  Chooser.EachInScope -> Map.empty
-  Chooser.TheControllerInEach -> Map.empty
   Chooser.BoundInSlot slot -> Map.singleton slot SlotArity.One
+  _ -> Map.empty
 
 -- The slots a ZoneScope reads.
 zoneScopeSlots :: ZoneScope.ZoneScope -> Map.Map SlotName.SlotName SlotArity.SlotArity
@@ -624,10 +610,8 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   -- slot an activated ability reads"). The Filter reads of most arms below are
   -- regression fences.
   ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard scope filter_) -> joinTwo (zoneScopeSlots scope) (filterSlotsOf filter_)
-  ObjectRef.EachCardInYourHand -> Map.empty
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
   ObjectRef.EachCard filter_ -> filterSlotsOf filter_
-  ObjectRef.EachCommander _ -> Map.empty
   ObjectRef.EachAnywhere filter_ -> filterSlotsOf filter_
   ObjectRef.EachCardInExiledPile pile -> maybeFilterSlots (EachCardInExiledPile.filter pile)
   ObjectRef.EachCardEncodedOnSource filter_ -> maybeFilterSlots filter_
@@ -660,7 +644,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.AllOf refs -> joinSlots (fmap objectRefSlots (NonEmpty.toList refs))
   -- The granting resolution's slots, read as the grant applies.
   ObjectRef.AtGrant inner -> objectRefSlots inner
-  ObjectRef.Specific _ -> Map.empty
+  _ -> Map.empty
 
 chosenPermanentsQuantities :: ChosenPermanents.ChosenPermanents -> [Quantity.Type.Quantity]
 chosenPermanentsQuantities choice = Foldable.toList (HowMany.quantity (ChosenPermanents.count choice)) <> totalCapQuantities (ChosenPermanents.total choice)
@@ -668,11 +652,8 @@ chosenPermanentsQuantities choice = Foldable.toList (HowMany.quantity (ChosenPer
 -- The slot a picked act attaches the pick to.
 pickedActSlots :: PickedAct.PickedAct -> Map.Map SlotName.SlotName SlotArity.SlotArity
 pickedActSlots act = case act of
-  PickedAct.Caused _ -> Map.empty
   PickedAct.AttachTo slot -> oneSlot slot
-  PickedAct.AttachSource -> Map.empty
-  PickedAct.PutCounter _ -> Map.empty
-  PickedAct.PutOntoBattlefield -> Map.empty
+  _ -> Map.empty
 
 searchPortionQuantities :: Maybe SearchPortion.SearchPortion -> [Quantity.Type.Quantity]
 searchPortionQuantities portion = case portion of
@@ -687,19 +668,6 @@ totalCapQuantities = foldMap (\(TotalCap.MkTotalCap weight most) -> [weight, mos
 -- positionally: a `{}` would keep compiling when one gains a Quantity field.
 objectRefQuantities :: ObjectRef.ObjectRef -> [Quantity.Type.Quantity]
 objectRefQuantities ref = case ref of
-  ObjectRef.InSlot _ -> []
-  ObjectRef.EachMatching _ -> []
-  ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard _ _) -> []
-  ObjectRef.EachCardInYourHand -> []
-  ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
-  ObjectRef.EachCard _ -> []
-  ObjectRef.EachCommander _ -> []
-  ObjectRef.EachAnywhere _ -> []
-  ObjectRef.EachCardInExiledPile _ -> []
-  ObjectRef.EachCardEncodedOnSource _ -> []
-  ObjectRef.EachSpell _ -> []
-  ObjectRef.EachAbility _ -> []
-  ObjectRef.EachOnStack _ -> []
   ObjectRef.Players (PlayersWho.MkPlayersWho _ _ whose) -> foldMap conditionQuantities whose
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary _ count _ _ _) -> [count]
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil _ _ weight count cap _ _) -> weight : count : Maybe.maybeToList cap
@@ -707,65 +675,37 @@ objectRefQuantities ref = case ref of
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ count total _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ _ count _) -> Foldable.toList (HowMany.quantity count)
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ count total _ _ _ _ _ _ _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _ _) -> []
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ _ count) -> [count]
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ count) -> [count]
   ObjectRef.OneAmong _ inner -> objectRefQuantities inner
   ObjectRef.ChosenPermanents choice -> chosenPermanentsQuantities choice
-  ObjectRef.AttachedToBound _ -> []
-  ObjectRef.AttackedBy _ -> []
-  ObjectRef.HostOfBound _ -> []
-  ObjectRef.LastDamagerController _ -> []
-  ObjectRef.DamageSources (DamageSources.MkDamageSources _ _ _) -> []
-  ObjectRef.FromAnywhere _ -> []
   ObjectRef.AtGrant inner -> objectRefQuantities inner
-  ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> Foldable.concatMap objectRefQuantities refs
+  _ -> []
 
 -- Every PlayerRef nested in one ObjectRef. objectRefSlots takes its player
--- reads from here, so a reference dropped here stops being reported there. No
--- wildcard.
+-- reads from here, so a reference dropped here stops being reported there.
 objectRefPlayerRefs :: ObjectRef.ObjectRef -> [PlayerRef.PlayerRef]
 objectRefPlayerRefs ref = case ref of
-  ObjectRef.InSlot _ -> []
-  ObjectRef.EachMatching _ -> []
-  ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard _ _) -> []
-  ObjectRef.EachCardInYourHand -> []
-  ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
-  ObjectRef.EachCard _ -> []
   ObjectRef.EachCommander whose -> [whose]
-  ObjectRef.EachAnywhere _ -> []
-  ObjectRef.EachCardInExiledPile _ -> []
-  ObjectRef.EachCardEncodedOnSource _ -> []
-  ObjectRef.EachSpell _ -> []
-  ObjectRef.EachAbility _ -> []
-  ObjectRef.EachOnStack _ -> []
   ObjectRef.Players (PlayersWho.MkPlayersWho player _ _) -> [player]
   ObjectRef.TopOfLibrary (TopOfLibrary.MkTopOfLibrary player _ _ _ _) -> [player]
   ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil player _ _ _ _ _ _) -> [player]
   ObjectRef.TopOfGraveyard (TopOfGraveyard.MkTopOfGraveyard player _ _ _) -> [player]
-  ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ _ _ _) -> []
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player _ _ _) -> [player]
   -- The seat that picks out of the group, and the one that takes a pile
   -- (CR 700.3). No card observes this report; Parun.CardSpec's planted
   -- objectRefPlayerRefPositions pins it and ChosenPermanents'.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ _ _ _ _ chooser pileChooser _ _ _) -> chooser : Foldable.toList pileChooser
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _ _) -> []
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ player _ _) -> [player]
-  ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ _) -> []
   ObjectRef.OneAmong _ inner -> objectRefPlayerRefs inner
   ObjectRef.ChosenPermanents choice -> [ChosenPermanents.chooser choice]
-  ObjectRef.AttachedToBound _ -> []
-  ObjectRef.AttackedBy _ -> []
-  ObjectRef.HostOfBound _ -> []
-  ObjectRef.LastDamagerController _ -> []
   ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage _ recipients) _ _) -> do
     DamageRecipient.Player player <- Set.toList recipients
     pure player
-  ObjectRef.FromAnywhere _ -> []
   ObjectRef.AtGrant inner -> objectRefPlayerRefs inner
-  ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> Foldable.concatMap objectRefPlayerRefs refs
+  _ -> []
 
 -- The refs a group to choose among names; sectors are designations and name
 -- none.
@@ -802,32 +742,18 @@ effectObjectRefs effect = case effect of
 -- joins durationSlots. What ArmDelayedTrigger captures (CR 603.7c) is the armed
 -- ability's to say, save the player its onset names, which the arming reads.
 --
--- Exhaustive, not over Parun.Engine.Children: a classification, each arm
--- choosing which nested references it joins.
+-- Not over Parun.Engine.Children: a classification, each arm choosing which
+-- nested references it joins.
 effectPlayerRefs :: Effect.Effect card ability -> [PlayerRef.PlayerRef]
 effectPlayerRefs effect = case effect of
-  Effect.DealDamage {} -> []
-  Effect.Fight {} -> []
   Effect.ModifyTarget x -> durationPlayerRefs (ModifyTarget.duration x)
   Effect.ChangeText x -> durationPlayerRefs (ChangeText.duration x)
   Effect.AddMana (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.Firebend (ManaAddition.MkManaAddition ref production _ _ _ _ _ _) -> ref : productionPlayerRefs production
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities ref _ _) -> [ref]
-  Effect.ActivateWithoutPaying {} -> []
   Effect.MoveMana (MoveMana.MkMoveMana from to _) -> from : Maybe.maybeToList to
   Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
-  Effect.ExileAllGraveyards -> []
-  Effect.RestartGame {} -> []
   Effect.ControlPlayerNext next -> [ControlPlayerNext.decider next]
-  Effect.ControlPlayerThisResolution {} -> []
-  Effect.Destroy {} -> []
-  Effect.Sacrifice {} -> []
-  Effect.Attach {} -> []
-  Effect.AttachAsThoughCreature {} -> []
-  Effect.AttachTarget {} -> []
-  Effect.AttachTargetToEach {} -> []
-  Effect.AttachBound {} -> []
-  Effect.AttachAll {} -> []
   Effect.MoveToZone move ->
     riderPlayerRefs (MoveToZone.riders move) <> case MoveToZone.placement move of
       LibraryPlacement.ArrangedBy arrival -> [ArrangedArrival.chooser arrival]
@@ -836,50 +762,34 @@ effectPlayerRefs effect = case effect of
   Effect.Draw (Draw.MkDraw ref _ _ _ _ _ _) -> [ref]
   Effect.Mill (Mill.MkMill ref _ _ _) -> [ref]
   Effect.Reveal (Reveal.MkReveal _ _ revealer) -> Maybe.maybeToList revealer
-  Effect.FromOutsideTheGame {} -> []
-  Effect.ExileThisSpell -> []
   Effect.LookAt (LookAt.MkLookAt _ _ looker) -> [looker]
   Effect.Guess guess -> [Guess.guesser guess]
   Effect.Scry (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.Surveil (Surveil.MkSurveil ref _ _) -> [ref]
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.Clash clash -> Maybe.maybeToList (Clash.with clash)
-  Effect.AsYouCascade {} -> []
-  Effect.Explore {} -> []
-  Effect.Assemble {} -> []
-  Effect.Reassemble {} -> []
-  Effect.Crank -> []
   Effect.Arrange (Arrange.MkArrange _ chooser _ _ _ shuffler) -> chooser : Maybe.maybeToList shuffler
-  Effect.Connive {} -> []
   Effect.Discard subject -> case subject of
     Discard.Counted (CountedDiscard.MkCountedDiscard ref _ _ _) -> [ref]
     Discard.These {} -> []
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard ref _ _) -> [ref]
   Effect.LoseLife (LifeLoss.MkLifeLoss ref _ _ _) -> [ref]
   Effect.GainLife (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
-  Effect.ExchangeLifeTotals {} -> []
   Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other duration) -> foldMap exchangedPlayerRefs [one, other] <> durationPlayerRefs duration
   Effect.ExchangeZones x ->
     ExchangeZones.player x : case ExchangeZones.zones x of
       ExchangedZones.Own _ -> []
       ExchangedZones.EachWith with -> [with]
-  Effect.ExchangeCardZones {} -> []
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
-  Effect.AddCompanions {} -> []
-  Effect.GiveFromOutsideTheGame {} -> []
   Effect.BecomeStartingPlayer ref -> [ref]
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
   Effect.RemoveFromGame x -> case x of
     RemoveFromGame.Objects _ -> []
     RemoveFromGame.ChosenName -> []
     RemoveFromGame.FromSideboard ref _ -> [ref]
-  Effect.DrawGame -> []
-  Effect.WinnerWinsMatch -> []
-  Effect.ReverseTurnOrder -> []
-  Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease ref _ _) -> [ref]
@@ -888,7 +798,6 @@ effectPlayerRefs effect = case effect of
   Effect.CreateCopy x -> [CreateCopy.creator x]
   Effect.BecomeCopy x -> foldMap durationPlayerRefs (BecomeCopy.duration x)
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ copier _ _ _ _) -> [copier]
-  Effect.SetX {} -> []
   Effect.Replace x -> durationPlayerRefs (Replace.duration x)
   Effect.SkipPhase (SkipPhase.MkSkipPhase ref _ _ duration _) -> ref : durationPlayerRefs duration
   Effect.PreventNextDamage x -> durationPlayerRefs (PreventNextDamage.duration x)
@@ -896,70 +805,34 @@ effectPlayerRefs effect = case effect of
   Effect.PreventAllDamage x -> durationPlayerRefs (PreventAllDamage.duration x)
   Effect.NextDamageInstance x -> durationPlayerRefs (NextDamageInstance.duration x)
   Effect.RedirectDamage x -> durationPlayerRefs (RedirectDamage.duration x)
-  Effect.Counter {} -> []
   Effect.PutCounters x -> Maybe.maybeToList (PutCounters.putter x)
   Effect.Divide divide -> [Divide.chooser divide]
-  Effect.RemoveCounters {} -> []
   Effect.RemoveCountersAmong x -> Maybe.maybeToList (RemoveCountersAmong.removers x)
-  Effect.MoveCounters {} -> []
   Effect.PutCountersFrom x -> Maybe.maybeToList (PutCountersFrom.putter x)
-  Effect.PutCounterOfEachKind {} -> []
   Effect.GainPlayerCounters gain -> [PlayerCounters.player gain]
   Effect.RemovePlayerCounters removal -> [RemovePlayerCounters.player removal]
   Effect.PayAny payload -> [PayAny.payer payload]
   Effect.ChooseNumber number -> [ChooseNumber.chooser number]
   Effect.ChooseCounterKind choice -> [ChooseCounterKind.chooser choice]
-  Effect.BindAmount {} -> []
   Effect.BindPlayers payload -> [BindPlayers.players payload]
-  Effect.BindObjects {} -> []
-  Effect.BindLeaders {} -> []
   Effect.Tap tap -> Maybe.maybeToList (Tap.tapper tap)
   Effect.Untap untap -> Maybe.maybeToList (Untap.untapper untap)
-  Effect.Unattach {} -> []
-  Effect.Host {} -> []
-  Effect.Detain {} -> []
-  Effect.Goad {} -> []
-  Effect.TriggerAbilityOf {} -> []
-  Effect.ChooseSides {} -> []
-  Effect.Pair {} -> []
-  Effect.DoesNotUntapNext {} -> []
-  Effect.ReturnDuringNextUntap {} -> []
-  Effect.Transform {} -> []
-  Effect.Convert {} -> []
-  Effect.Flip {} -> []
-  Effect.Meld {} -> []
   -- The phase-in filter's references are slotsOf's, as an EachMatching ref's are.
   Effect.PhaseOut {} -> []
-  Effect.TurnFaceDown {} -> []
-  Effect.TurnFaceUp {} -> []
-  Effect.RemoveFromCombat {} -> []
-  Effect.BlockAttacker {} -> []
   Effect.ReselectAttack payload -> case ReselectAttack.attacked payload of
     ReselectedAttack.Among _ -> []
     ReselectedAttack.ThatPlayer player -> [player]
   Effect.JoinAttack payload -> case JoinAttack.attacked payload of
     JoinedAttack.Alongside player -> [player]
     JoinedAttack.ThatPlayer player -> [player]
-  Effect.BecomesBlocked {} -> []
-  Effect.SwitchBlockers {} -> []
-  Effect.ExchangeBlocks {} -> []
-  Effect.AddPhases {} -> []
-  Effect.AddStep {} -> []
-  Effect.EndTurn -> []
-  Effect.EndCombatPhase -> []
   Effect.GainControl (GainControl.MkGainControl _ _ _ to) -> [to]
-  Effect.ExchangeControl {} -> []
   Effect.ArmDelayedTrigger arm ->
     foldMap durationPlayerRefs (ArmDelayedTrigger.duration arm) <> fmap Boon.player (Maybe.maybeToList (ArmDelayedTrigger.boon arm)) <> case ArmDelayedTrigger.onset arm of
       Onset.FromNextTurnOf ref -> Maybe.maybeToList ref
-      Onset.Immediately -> []
-      Onset.FromThatExtraTurn -> []
-      Onset.FromThatCombatPhase _ -> []
+      _ -> []
   -- The references inside the permission payload, and the players the effect
   -- covers.
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ affected playerEffect) -> Functor.getConst (Children.affectedPlayersChildren (Functor.Const . pure) affected) <> PlayerEffect.playerRefsIn playerEffect
-  Effect.RequireBlock {} -> []
-  Effect.Prohibit {} -> []
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration _ defender) -> case defender of
     Just (RecipientRef.Players ref) -> ref : durationPlayerRefs duration
     Just (RecipientRef.Permanents _) -> durationPlayerRefs duration
@@ -967,75 +840,27 @@ effectPlayerRefs effect = case effect of
   Effect.ForbidAttack (ForbidAttack.MkForbidAttack _ _ aimedAt) -> case fmap AimedAt.defenders aimedAt of
     Just (AimedPlayers.EachInSlot slot) -> [PlayerRef.EachInSlot slot]
     _ -> []
-  Effect.ForbidBeingBlocked {} -> []
-  Effect.WaiveRule {} -> []
   Effect.CreateEmblem (CreateEmblem.MkCreateEmblem _ player) -> [player]
-  Effect.BecomeMonarch {} -> []
-  Effect.TakeTheInitiative {} -> []
-  Effect.Designate {} -> []
-  Effect.SetClassLevel {} -> []
-  Effect.Undesignate {} -> []
-  Effect.LoseEmblem {} -> []
-  Effect.SetHalfLocked {} -> []
-  Effect.CounterAndMark {} -> []
-  Effect.Specialize _ -> []
-  Effect.Combine _ -> []
-  Effect.BecomeProtector {} -> []
-  Effect.Mentor {} -> []
-  Effect.Exploit -> []
-  Effect.GiveGift -> []
-  Effect.ItBecomes {} -> []
-  Effect.ExileHaunting {} -> []
-  Effect.PlaySubgame {} -> []
   Effect.ChoosePlayer choice -> [ChoosePlayer.chooser choice, ChoosePlayer.perspective choice]
   Effect.ChoosePlayerAtRandom choice -> Maybe.maybeToList (ChoosePlayerAtRandom.excluding choice)
-  Effect.ChooseDamageSource {} -> []
-  Effect.ChooseCastSpell {} -> []
   Effect.ChoosePermanents choice -> ChosenPermanents.chooser (ChoosePermanents.permanents choice) : Foldable.toList (ChoosePermanents.pileChooser choice)
   Effect.ChooseGroup choice -> [ChooseGroup.chooser choice]
   Effect.RollDie rollDie -> [RollDie.roller rollDie]
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
-  Effect.ExileHandThenDraw -> []
   Effect.MarkTracker mark -> Bifoldable.bifoldMap pure (const []) (MarkTracker.place mark)
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
-  Effect.Note (NoteKind.InGame _ _) -> []
-  Effect.Proliferate _ -> []
-  Effect.Rethrow -> []
-  Effect.RerollStoredResults _ -> []
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _ likeness _) -> ref : foldMap (objectRefPlayerRefs . NameLikeness.objectOf) likeness
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
     QualityChooser.EachPlayer ref _ -> [ref]
-  Effect.Bolster {} -> []
-  Effect.Adapt {} -> []
   Effect.Amass (Amass.Type.MkAmass ref _ _ _) -> [ref]
   Effect.Blight (Blight.Type.MkBlight ref _ _) -> [ref]
-  Effect.Earthbend {} -> []
   -- CR 701.65a names the owner of each exiled card, whom no slot can hold.
   Effect.Airbend {} -> []
-  Effect.Assimilate {} -> []
-  Effect.ResolveSpell {} -> []
-  Effect.TemptWithTheRing -> []
-  Effect.OpenAttraction -> []
-  Effect.RollToVisit -> []
-  Effect.Planeswalk {} -> []
-  Effect.ChaosEnsues {} -> []
-  Effect.RollPlanarDie -> []
-  Effect.Abandon -> []
-  Effect.ResetModes -> []
-  Effect.SetInMotion _ -> []
-  Effect.ClaimPrize -> []
-  Effect.Forage -> []
-  Effect.Populate _ -> []
-  Effect.TimeTravel -> []
-  Effect.HoldTurnEffect -> []
-  Effect.Recruit -> []
   Effect.Discover (Discover.MkDiscover ref _ _) -> [ref]
-  Effect.Learn -> []
   Effect.Cloak (Cloak.MkCloak who _ _ _ _) -> [who]
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread ref _ _) -> [ref]
-  Effect.Venture {} -> []
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players _ _ _ _ _ _ _) -> [players]
   -- CR 701.38a's specified player, the starting seat.
   Effect.Vote (Vote.MkVote starter _ _ _) -> [starter]
@@ -1045,75 +870,43 @@ effectPlayerRefs effect = case effect of
   Effect.Ante (Ante.MkAnte player _ _) -> [player]
   Effect.PutSticker (PutSticker.MkPutSticker player _ _ _ _ _ _ _) -> [player]
   Effect.SetOwner (SetOwner.MkSetOwner player _) -> [player]
-  Effect.ExchangeOwnership {} -> []
   Effect.Shuffle ref -> [ref]
   Effect.OfferCast (OfferCast.MkOfferCast _ outside caster _ _ _ _ _ _ _ _ _) -> caster : foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard owner _ -> [owner]) outside
-  Effect.OfferNamedCopy {} -> []
-  Effect.OfferNotedCopy {} -> []
   Effect.GrantPlayFromExile x -> durationPlayerRefs (GrantPlayFromExile.duration x) <> [GrantPlayFromExile.player x]
   Effect.GrantCopyCast x -> durationPlayerRefs (GrantCopyCast.duration x) <> [GrantCopyCast.player x]
   Effect.GrantLookAtExiled x -> [GrantLookAtExiled.player x]
-  Effect.MakePlotted {} -> []
-  Effect.ChangeCommander {} -> []
-  Effect.MakeForetold {} -> []
-  Effect.MakeWarped {} -> []
   Effect.ForEach loop -> case ForEach.order loop of
     LoopOrder.Apnap -> []
     LoopOrder.StartingWith player _ -> [player]
     LoopOrder.ByController -> []
-  Effect.ForEachNumber {} -> []
   Effect.Repeat (Repeat.MkRepeat again _ _ _ otherChooser _ _ _) -> case again of
     Again.AskPlayer chooser -> chooser : Maybe.maybeToList otherChooser
     Again.MoreTimes _ -> Maybe.maybeToList otherChooser
-  Effect.RepeatIf {} -> []
-  Effect.Heal {} -> []
   Effect.ChooseNewTargets x -> [ChooseNewTargets.chooser x]
   Effect.ChangeTargets change -> flip foldMap (ChangeTargets.newTargetRefs change) $ \recipients -> case recipients of
     RecipientRef.Players ref -> [ref]
     RecipientRef.Permanents _ -> []
+  _ -> []
 
 -- CR 701.10f: whose pool a production doubles (ManaProduction.Pooled).
 productionPlayerRefs :: ManaProduction.ManaProduction -> [PlayerRef.PlayerRef]
 productionPlayerRefs production = case production of
-  ManaProduction.OfType _ -> []
-  ManaProduction.OneOf _ -> []
-  ManaProduction.AnyColor _ -> []
-  ManaProduction.Chosen -> []
-  ManaProduction.SnowSymbol -> []
-  ManaProduction.Noted _ -> []
-  ManaProduction.CouldProduce _ -> []
   ManaProduction.Pooled counted -> [ManaCount.player counted]
-  ManaProduction.ProducedByTapped -> []
-  ManaProduction.InCommanderIdentity -> []
-  ManaProduction.Circled -> []
-  ManaProduction.NotedColors _ _ -> []
-  ManaProduction.ColorAmong _ -> []
-  ManaProduction.ManaCostOf _ -> []
+  _ -> []
 
 -- The slots a production reads (CR 106.7).
 productionSlots :: ManaProduction.ManaProduction -> Map.Map SlotName.SlotName SlotArity.SlotArity
 productionSlots production = case production of
-  ManaProduction.OfType _ -> Map.empty
-  ManaProduction.OneOf _ -> Map.empty
-  ManaProduction.AnyColor _ -> Map.empty
-  ManaProduction.Chosen -> Map.empty
-  ManaProduction.SnowSymbol -> Map.empty
-  ManaProduction.Noted _ -> Map.empty
   ManaProduction.CouldProduce could -> filterSlotsOf (CouldProduce.among could)
-  ManaProduction.Pooled _ -> Map.empty
   ManaProduction.ProducedByTapped -> oneSlot Binding.manaSource
-  ManaProduction.InCommanderIdentity -> Map.empty
-  ManaProduction.Circled -> Map.empty
-  ManaProduction.NotedColors _ _ -> Map.empty
   ManaProduction.ColorAmong among -> filterSlotsOf (ColorAmong.among among)
   ManaProduction.ManaCostOf manaCostOf -> filterSlotsOf (ManaCostOf.among manaCostOf)
+  _ -> Map.empty
 
 monarchTargetSlots :: MonarchTarget.MonarchTarget -> Map.Map SlotName.SlotName SlotArity.SlotArity
 monarchTargetSlots target = case target of
-  MonarchTarget.TheController -> Map.empty
-  MonarchTarget.ControllerOfSource -> Map.empty
   MonarchTarget.InSlot slot -> Map.singleton slot SlotArity.One
-  MonarchTarget.Nobody -> Map.empty
+  _ -> Map.empty
 
 -- BetweenTargets takes both sides out of one slot (CR 601.2c), so it must see
 -- the whole set.
@@ -1132,9 +925,7 @@ exchangedObjectRefs value = case value of
 exchangedPlayerRefs :: ExchangedValue.ExchangedValue -> [PlayerRef.PlayerRef]
 exchangedPlayerRefs value = case value of
   ExchangedValue.LifeTotal ref -> [ref]
-  ExchangedValue.Power _ -> []
-  ExchangedValue.BasePower _ -> []
-  ExchangedValue.Toughness _ -> []
+  _ -> []
 
 -- WithinSlot takes both permanents out of one slot (CR 601.2c, 608.2d) and
 -- BetweenSlots each slot's group, so both must see the whole set.
@@ -1151,7 +942,8 @@ controlSidesSlots sides = case sides of
 sequenceSlots :: Set.Set SlotName.SlotName -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Map.Map SlotName.SlotName SlotArity.SlotArity
 sequenceSlots defined = joinSlots . snd . Traversable.mapAccumL (\seen effect -> (seen <> boundSlots effect, Map.withoutKeys (slotsOf effect) seen)) defined
 
--- Exhaustive, not over Parun.Engine.Children: a classification, every slot judged a read or a definition, at its reader's arity.
+-- Not over Parun.Engine.Children: a classification, every slot judged a read or
+-- a definition, at its reader's arity.
 slotsOf :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
 slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectRefs effect))) (joinSlots (fmap playerRefSlots (effectPlayerRefs effect)))) $ case effect of
   -- Every object the dealer slot names deals (CR 120.2b, 608.2f), and an amount
@@ -1190,7 +982,6 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Firebend (ManaAddition.MkManaAddition _ production count _ _ _ _ _) -> joinTwo (productionSlots production) (quantitySlots count)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ filter_ _) -> filterSlotsOf filter_
   Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying _ filter_) -> filterSlotsOf filter_
-  Effect.MoveMana {} -> Map.empty
   -- A target slot may be read by the filter alone (Bifurcate).
   Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ subject _ _ _ _ _ _ portion _ total _) ->
     joinTwo
@@ -1198,10 +989,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
       -- CR 701.3a's fixed host is read at arity ONE: a slot naming several
       -- objects names no one host. A portion's slot is read whole.
       (joinTwo (maybe Map.empty oneSlot subject) (case portion of Just (SearchPortion.Among slot) -> Map.singleton slot SlotArity.Many; Just (SearchPortion.Top _) -> Map.empty; Nothing -> Map.empty))
-  Effect.ExileAllGraveyards -> Map.empty
   -- The arm gives every recipient in the slot its counters.
   Effect.Proliferate targeted -> foldMap (\slot -> Map.singleton slot SlotArity.Many) (targeted >>= AnotherCounter.slotOf)
-  Effect.Rethrow -> Map.empty
   Effect.RerollStoredResults slot -> oneSlot slot
   -- No card's restriction Filter reads a slot, so it is not reported. The group
   -- is the names' source, and the likeness's object is what a name is measured
@@ -1211,7 +1000,6 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The card comes from outside the game, where CR 400.11c lets nothing target;
   -- the slot is a DEFINITION.
   Effect.FromOutsideTheGame _ -> Map.empty
-  Effect.ExileThisSpell -> Map.empty
   -- The slot is a DEFINITION.
   Effect.Bolster (Bolster.MkBolster quantity _) -> quantitySlots quantity
   Effect.Adapt quantity -> quantitySlots quantity
@@ -1220,30 +1008,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The slot is a DEFINITION.
   Effect.Blight (Blight.Type.MkBlight _ quantity _) -> quantitySlots quantity
   Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> quantitySlots quantity
-  Effect.Airbend {} -> Map.empty
-  Effect.Assimilate {} -> Map.empty
-  Effect.ResolveSpell {} -> Map.empty
-  Effect.TemptWithTheRing -> Map.empty
-  Effect.OpenAttraction -> Map.empty
-  Effect.RollToVisit -> Map.empty
-  Effect.Planeswalk {} -> Map.empty
-  Effect.ChaosEnsues {} -> Map.empty
-  Effect.RollPlanarDie -> Map.empty
-  Effect.Abandon -> Map.empty
-  Effect.ResetModes -> Map.empty
-  Effect.SetInMotion _ -> Map.empty
-  Effect.ClaimPrize -> Map.empty
-  Effect.Forage -> Map.empty
-  Effect.Populate _ -> Map.empty
-  Effect.TimeTravel -> Map.empty
-  Effect.HoldTurnEffect -> Map.empty
-  Effect.Recruit -> Map.empty
   Effect.Discover (Discover.MkDiscover _ quantity _) -> quantitySlots quantity
-  Effect.Learn -> Map.empty
-  Effect.Cloak {} -> Map.empty
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> quantitySlots quantity
-  Effect.Venture {} -> Map.empty
-  Effect.ExileHandThenDraw -> Map.empty
   Effect.MarkTracker mark -> joinSlots (fmap quantitySlots (Foldable.toList mark))
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
@@ -1262,18 +1028,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     VoteChoices.Players _ -> Map.empty
   -- The two slots are boundSlots' half.
   Effect.Bid bid -> quantitySlots (Bid.opening bid)
-  Effect.RestartGame _ -> Map.empty
   Effect.ControlPlayerNext next -> oneSlot (ControlPlayerNext.slot next)
   Effect.ControlPlayerThisResolution (ControlPlayer.MkControlPlayer slot _) -> oneSlot slot
   -- The three slot fields are DEFINITIONS.
   Effect.Destroy {} -> Map.empty
-  Effect.Sacrifice {} -> Map.empty
-  Effect.TurnFaceDown {} -> Map.empty
-  Effect.TurnFaceUp {} -> Map.empty
-  Effect.RemoveFromCombat _ -> Map.empty
-  Effect.BlockAttacker _ -> Map.empty
-  Effect.ReselectAttack _ -> Map.empty
-  Effect.JoinAttack _ -> Map.empty
   Effect.BecomesBlocked (BecomesBlocked.MkBecomesBlocked _ by) -> foldMap oneSlot by
   -- CR 601.2c gives this one "target" exactly two recipients and resolution
   -- reads both.
@@ -1297,13 +1055,6 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> quantitySlots quantity
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
-  Effect.Clash {} -> Map.empty
-  Effect.AsYouCascade {} -> Map.empty
-  Effect.Explore _ -> Map.empty
-  Effect.Assemble _ -> Map.empty
-  Effect.Reassemble _ -> Map.empty
-  Effect.Crank -> Map.empty
-  Effect.Arrange _ -> Map.empty
   Effect.Connive (Connive.MkConnive quantity _) -> quantitySlots quantity
   Effect.Discard subject -> case subject of
     -- The bound slot is a DEFINITION.
@@ -1315,21 +1066,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.GainLife (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.ExchangeLifeTotals x -> exchangeSidesSlots (LifeExchange.sides x)
   Effect.ExchangeValues x -> durationSlots (ExchangeValues.duration x)
-  Effect.ExchangeZones {} -> Map.empty
-  Effect.ExchangeCardZones {} -> Map.empty
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
-  Effect.LoseGame {} -> Map.empty
-  Effect.WinGame {} -> Map.empty
-  Effect.ResetCommanderTax {} -> Map.empty
-  Effect.AddCompanions {} -> Map.empty
-  Effect.GiveFromOutsideTheGame {} -> Map.empty
-  Effect.BecomeStartingPlayer {} -> Map.empty
-  Effect.RemoveCommanderDamage {} -> Map.empty
-  Effect.RemoveFromGame {} -> Map.empty
-  Effect.DrawGame {} -> Map.empty
-  Effect.WinnerWinsMatch {} -> Map.empty
-  Effect.ReverseTurnOrder {} -> Map.empty
-  Effect.RedistributeLifeTotals -> Map.empty
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.DecreaseSpeed d -> quantitySlots (SpeedDecrease.quantity d)
@@ -1400,40 +1137,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The SlotName is a DEFINITION.
   Effect.PayAny payload -> foldMap quantitySlots (PayAny.upTo payload)
   Effect.ChooseNumber number -> foldMap quantitySlots (ChooseNumber.upTo number)
-  Effect.ChooseCounterKind {} -> Map.empty
   Effect.BindAmount payload -> quantitySlots (BindAmount.quantity payload)
-  Effect.BindPlayers {} -> Map.empty
   Effect.BindObjects payload -> foldMap pickedActSlots (BindObjects.act payload)
   Effect.BindLeaders payload -> Map.singleton (BindLeaders.among payload) SlotArity.Many
-  Effect.Tap _ -> Map.empty
-  Effect.Untap _ -> Map.empty
-  Effect.Unattach _ -> Map.empty
-  Effect.Host _ -> Map.empty
-  Effect.Detain _ -> Map.empty
-  Effect.Goad {} -> Map.empty
-  Effect.TriggerAbilityOf _ -> Map.empty
-  Effect.ChooseSides _ -> Map.empty
-  Effect.Pair _ -> Map.empty
-  Effect.GrantLookAtExiled _ -> Map.empty
-  Effect.MakePlotted _ -> Map.empty
-  Effect.ChangeCommander _ -> Map.empty
-  Effect.MakeForetold _ -> Map.empty
-  Effect.MakeWarped _ -> Map.empty
-  Effect.DoesNotUntapNext _ -> Map.empty
-  Effect.ReturnDuringNextUntap _ -> Map.empty
-  Effect.Transform _ -> Map.empty
-  Effect.Convert _ -> Map.empty
-  Effect.Flip _ -> Map.empty
   -- The combined back face is literal card data and names no slot.
   Effect.Meld (Meld.MkMeld _ _ riders) -> riderSlots riders
   Effect.PhaseOut (PhaseOut.MkPhaseOut _ duration _ _ phasingIn) -> joinTwo (foldMap moveDurationSlots duration) (foldMap filterSlotsOf phasingIn)
-  Effect.AddPhases _ -> Map.empty
-  Effect.AddStep _ -> Map.empty
-  Effect.EndTurn -> Map.empty
-  Effect.EndCombatPhase -> Map.empty
-  Effect.GainControl {} -> Map.empty
   Effect.ExchangeControl sides -> controlSidesSlots sides
-  Effect.ArmDelayedTrigger {} -> Map.empty
   -- CR 601.2c's recipient a stored damage-pattern effect names, at arity Many:
   -- Resolve.bakeDamagePatternRecipient stores one effect per recipient. Then
   -- the numbers the effect fixes as it is stored, and the slots its Filters
@@ -1451,24 +1161,15 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration f _ while) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (foldMap conditionSlots while))
   Effect.RequireAttack (RequireAttack.MkRequireAttack duration attacker _) ->
     joinTwo (durationSlots duration) (matchingSlots attacker)
-  Effect.CreateEmblem {} -> Map.empty
   Effect.BecomeMonarch target -> monarchTargetSlots (Crowned.player target)
-  Effect.TakeTheInitiative _ -> Map.empty
   -- CR 701.37c's X is an amount the same resolution may have bound.
   Effect.Designate (Designate.MkDesignate _ slot value) -> joinTwo (oneSlot slot) (joinSlots (fmap quantitySlots (Foldable.toList value)))
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ slot) -> oneSlot slot
-  Effect.Undesignate _ -> Map.empty
-  Effect.LoseEmblem {} -> Map.empty
   -- WHICH half is chosen at resolution and is no slot.
   Effect.SetHalfLocked _ -> Map.empty
   Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () () () ()) -> oneSlot slot
-  Effect.Specialize _ -> Map.empty
-  Effect.Combine _ -> Map.empty
   Effect.BecomeProtector slot -> oneSlot slot
   Effect.Mentor slot -> oneSlot slot
-  Effect.Exploit -> Map.empty
-  Effect.GiveGift -> Map.empty
-  Effect.ItBecomes _ -> Map.empty
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card slot duration) -> joinSlots (oneSlot card : oneSlot slot : fmap moveDurationSlots (Foldable.toList duration))
   Effect.Attach slot -> oneSlot slot
   Effect.AttachAsThoughCreature slot -> oneSlot slot
@@ -1503,16 +1204,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> quantitySlots coins
     FlipCount.UntilLoss {} -> Map.empty
   Effect.TakeExtraTurn takeExtraTurn -> quantitySlots (TakeExtraTurn.count takeExtraTurn)
-  Effect.ShuffleIntoLibrary {} -> Map.empty
-  Effect.Ante {} -> Map.empty
   Effect.PutSticker putSticker -> foldMap quantitySlots (PutSticker.ticketCap putSticker)
-  Effect.SetOwner {} -> Map.empty
-  Effect.ExchangeOwnership {} -> Map.empty
-  Effect.Shuffle {} -> Map.empty
   -- The reference is a read, bound by an earlier effect of the list (CR 400.7).
   Effect.OfferCast (OfferCast.MkOfferCast ref _ _ _ _ offer repetition _ _ _ targeting _) -> joinSlots [maybe Map.empty objectRefSlots ref, maybe Map.empty objectRefSlots targeting, repetitionSlots repetition, foldMap filterSlotsOf (CastOffer.restriction offer)]
   Effect.OfferNamedCopy x -> joinSlots (fmap quantitySlots (namedCopyQuantities x))
-  Effect.OfferNotedCopy {} -> Map.empty
   Effect.GrantPlayFromExile grant -> joinTwo (durationSlots (GrantPlayFromExile.duration grant)) (maybe Map.empty conditionSlots (GrantPlayFromExile.condition grant))
   Effect.GrantCopyCast grant -> joinTwo (durationSlots (GrantCopyCast.duration grant)) (maybe Map.empty conditionSlots (GrantCopyCast.recopy grant))
   -- What the body reads from outside the loop, and what its per-member gate
@@ -1526,9 +1221,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain payGate _) -> joinSlots (foldMap quantitySlots (moreTimes again) : maybe Map.empty conditionSlots gate : maybe Map.empty payGateSlots payGate : fmap slotsOf (Foldable.toList (body <> ifDone <> ifAgain)))
   -- The condition reads what the process bound, which boundSlots defines.
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> joinSlots (conditionSlots condition : fmap slotsOf (Foldable.toList (process <> ifHolds)))
-  Effect.Heal _ -> Map.empty
-  Effect.ChooseNewTargets _ -> Map.empty
-  Effect.ChangeTargets _ -> Map.empty
+  _ -> Map.empty
 
 -- Every PlayerRef nested in a Duration: the seat CR 611.2a's window is counted
 -- against. Read by effectPlayerRefs, so the slot it names reaches
@@ -1538,66 +1231,41 @@ durationPlayerRefs duration = case duration of
   Duration.UntilEndOfNextTurnOf ref -> [ref]
   Duration.UntilNextTurnOf ref -> [ref]
   Duration.DuringNextOf next -> [NextWindowOf.player next]
-  Duration.DuringYourNextTurn -> []
-  Duration.DuringThatExtraTurn -> []
-  Duration.DuringThatCombatPhase _ -> []
-  Duration.UntilEndOfTurn -> []
-  Duration.Indefinite -> []
-  Duration.Perpetual -> []
   Duration.UntilNextStepOf next -> [NextStepOf.player next]
-  Duration.UntilEndOfYourNextTurn -> []
-  Duration.UntilEndOfNextTurn -> []
   -- A Condition's own references are reached through conditionSlots.
   Duration.ForAsLongAs _ _ -> []
   Duration.UntilPaid untilPaid -> [UntilPaid.payer untilPaid]
-  Duration.UntilEndOfCombat -> []
-  Duration.UntilEndOfCombatOnYourNextTurn -> []
-  Duration.UntilUsed _ _ -> []
-  Duration.UntilEvent _ _ -> []
+  _ -> []
 
 -- CR 610.3: the one object whose leaving ends the move.
 moveDurationSlots :: MoveDuration.MoveDuration -> Map.Map SlotName.SlotName SlotArity.SlotArity
 moveDurationSlots duration = case duration of
   MoveDuration.UntilLeavesTheBattlefield watched -> foldMap oneSlot watched
-  MoveDuration.UntilAnOpponentBecomesTheMonarch -> Map.empty
-  MoveDuration.UntilAPlayerPlaneswalks _ -> Map.empty
-  MoveDuration.UntilDieRolled _ -> Map.empty
+  _ -> Map.empty
 
 -- CR 611.2b: only ForAsLongAs carries a Quantity, through its Condition.
 durationSlots :: Duration.Duration -> Map.Map SlotName.SlotName SlotArity.SlotArity
 durationSlots duration = case duration of
-  Duration.UntilEndOfTurn -> Map.empty
-  Duration.Indefinite -> Map.empty
-  Duration.Perpetual -> Map.empty
   Duration.UntilNextStepOf next -> playerRefSlots (NextStepOf.player next)
-  Duration.UntilEndOfYourNextTurn -> Map.empty
-  Duration.UntilEndOfNextTurn -> Map.empty
   Duration.UntilEndOfNextTurnOf ref -> playerRefSlots ref
   Duration.UntilNextTurnOf ref -> playerRefSlots ref
   Duration.DuringNextOf next -> playerRefSlots (NextWindowOf.player next)
-  Duration.DuringYourNextTurn -> Map.empty
-  Duration.DuringThatExtraTurn -> Map.empty
-  Duration.DuringThatCombatPhase _ -> Map.empty
   Duration.ForAsLongAs condition _ -> conditionSlots condition
   -- A Cost reads no slot: CR 116.2c's price is paid outside any resolution, so
   -- there is no binding environment for it to name. The event beside it may.
   Duration.UntilPaid untilPaid -> foldMap (\event -> durationSlots (Duration.UntilEvent event WhileLimit.Unlimited)) (UntilPaid.orEvent untilPaid)
-  Duration.UntilEndOfCombat -> Map.empty
-  Duration.UntilEndOfCombatOnYourNextTurn -> Map.empty
   -- Expiry.WhenUsed reads the effect's own Filter, walked wherever that
   -- effect's payload is. The slot it may name is WRITTEN (boundSlots).
   Duration.UntilUsed _ _ -> Map.empty
   -- CR 611.2a: a criterion may name a seat by slot, which
   -- Parun.Engine.Expiry.arm bakes.
   Duration.UntilEvent DurationEvent.SourceTurnedFaceDown _ -> Map.empty
-  Duration.UntilEvent (DurationEvent.Planeswalked _) _ -> Map.empty
   Duration.UntilEvent DurationEvent.SourceExiledCard _ -> Map.empty
   Duration.UntilEvent DurationEvent.SourceLeftBattlefield _ -> Map.empty
   Duration.UntilEvent (DurationEvent.SpellCast criterion) _ -> filterSlotsOf criterion
   -- CR 601.2i / 400.7: baked the same way.
   Duration.UntilEvent (DurationEvent.BoundCardCast slot) _ -> oneSlot slot
-  Duration.UntilEvent (DurationEvent.CardCast _) _ -> Map.empty
-  Duration.UntilEvent (DurationEvent.DieRolled _) _ -> Map.empty
+  _ -> Map.empty
 
 conditionSlots :: Condition.Type.Condition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 conditionSlots condition = case condition of
@@ -1612,8 +1280,8 @@ conditionSlots condition = case condition of
 -- Quantities of its pattern and its rewrite. Read by replacementRowSlots
 -- (CR 603.3b), by installDamageRow and the Effect.Replace arm, which restrict
 -- what the row CAPTURES to it, and by referredToSources (CR 609.7a). A read
--- missing here is one the row cannot answer at the event, and neither -Werror
--- nor the card dataflow lint catches it, so no wildcard.
+-- missing here is one the row cannot answer at the event, and neither the build
+-- nor the card dataflow lint catches it.
 --
 -- SYNTACTIC rather than per-reader: a slot NAME anywhere in the row's data is
 -- an object it refers to, whether or not a reader builds a slot-aware
@@ -1635,40 +1303,28 @@ replacementRowReads re = case re of
   ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.AsCopy asCopy)) -> addFilter pat (asCopyReads asCopy)
   ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.ChooseQuality quality)) -> (pat : chosenQualityReads quality, [])
   ReplacementEffect.TransformR (TransformR.MkTransformR pat _) -> ([pat], [])
-  ReplacementEffect.SetInMotionR _ -> ([], [])
   ReplacementEffect.UntapR (UntapR.MkUntapR matching _ _) -> (Maybe.maybeToList matching, [])
-  ReplacementEffect.LifeLossR {} -> ([], [])
-  ReplacementEffect.LifeGainR {} -> ([], [])
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
-  ReplacementEffect.DrawCountR {} -> ([], [])
   ReplacementEffect.InstructionR row -> maybe id addFilter (InstructionR.spellFilter row) $ case InstructionR.rewrite row of
     InstructionRewrite.PutCountersInstead instead -> ([CountersInstead.filter instead], [])
     _ -> ([], [])
-  ReplacementEffect.DieRollR {} -> ([], [])
   ReplacementEffect.PerformerR row -> ([PerformerR.performer row], [])
   ReplacementEffect.ManaR r -> ([ManaR.matching r], [])
   ReplacementEffect.BonusR f -> ([f], [])
-  ReplacementEffect.GameLossR {} -> ([], [])
-  ReplacementEffect.CounteringR {} -> ([], [])
-  ReplacementEffect.PlaneswalkR {} -> ([], [])
-  ReplacementEffect.PhaseR _ -> ([], [])
+  _ -> ([], [])
 
 addFilter :: Filter.Type.Filter Keyword.Type.Keyword -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity]) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 addFilter filter_ (filters, quantities) = (filter_ : filters, quantities)
 
--- No wildcard. Every arm is a REGRESSION FENCE: no Effect.Replace row in
--- data/cards/ carries a rewrite naming a slot, but a read left out is a slot
--- the installed row does not carry, answered vacuously at the event.
+-- Every arm is a REGRESSION FENCE: no Effect.Replace row in data/cards/ carries
+-- a rewrite naming a slot, but a read left out is a slot the installed row does
+-- not carry, answered vacuously at the event.
 entryRewriteReads :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 entryRewriteReads rewrite = case rewrite of
   EntryRewrite.AsCopy asCopy -> asCopyReads asCopy
-  EntryRewrite.ChoiceOf _ -> ([], [])
-  EntryRewrite.ChoiceByCoinFlip _ -> ([], [])
   EntryRewrite.ChooseQuality _ quality -> (chosenQualityReads quality, [])
-  EntryRewrite.ChoosePlayer {} -> ([], [])
   EntryRewrite.ChooseCardNames restriction -> ([restriction], [])
-  EntryRewrite.NameIt _ -> ([], [])
   -- CR 614.1c's counts are evaluated as the row applies, against the ROW's
   -- Context, so a Quantity.InSlot in one reads the captured map.
   EntryRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
@@ -1678,7 +1334,6 @@ entryRewriteReads rewrite = case rewrite of
   -- against the board, not a resolution's bindings. A quoted ability's slots
   -- are its own, bound when IT resolves.
   EntryRewrite.EntersWith entersWith -> ([], foldMap (Map.elems . WithCounters.counters) (EntersWith.counters entersWith))
-  EntryRewrite.UnderControlOf _ -> ([], [])
   EntryRewrite.ActOnPermanents sacrifice -> ([ActOnPermanents.filter sacrifice], ActOnPermanents.each sacrifice : foldMap (\pt -> [CharacteristicPT.power pt, CharacteristicPT.toughness pt]) (ActOnPermanents.size sacrifice))
   EntryRewrite.PayToEnter payment -> ([PayToEnter.filter payment], [])
   EntryRewrite.RevealAnyNumber reveal -> ([RevealAnyNumber.filter reveal], [])
@@ -1688,18 +1343,6 @@ entryRewriteReads rewrite = case rewrite of
   -- Filter.contextFor.
   EntryRewrite.EntersAttachedTo filter_ -> ([filter_], [])
   EntryRewrite.MergeInto filter_ -> ([filter_], [])
-  EntryRewrite.Riot -> ([], [])
-  EntryRewrite.ReadAhead -> ([], [])
-  EntryRewrite.Unleash -> ([], [])
-  EntryRewrite.ChooseSide -> ([], [])
-  EntryRewrite.Sunburst -> ([], [])
-  EntryRewrite.ModularSunburst -> ([], [])
-  EntryRewrite.Bloodthirst _ -> ([], [])
-  EntryRewrite.Tribute _ -> ([], [])
-  EntryRewrite.Compleated _ -> ([], [])
-  EntryRewrite.EntersTapState _ -> ([], [])
-  EntryRewrite.Prepared -> ([], [])
-  EntryRewrite.EntersAttacking -> ([], [])
   EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) ->
     let waived = foldMap conditionQuantities unless_ <> foldMap (Map.elems . WithCounters.counters) counters
      in case price of
@@ -1709,10 +1352,10 @@ entryRewriteReads rewrite = case rewrite of
           EntryPrice.ReturnToHand filter_ -> ([filter_], waived)
           EntryPrice.PutExiledIntoGraveyard exiled -> ([ExiledToGraveyard.filter exiled], waived)
   EntryRewrite.PayAnyLife cap -> ([], Foldable.toList cap)
-  EntryRewrite.EntersTransformed -> ([], [])
   -- The nested effects' reads are replacementRowEffects' answer.
   EntryRewrite.RunEffects _ _ -> ([], [])
   EntryRewrite.InOrder _ rewrites -> foldMap entryRewriteReads rewrites
+  _ -> ([], [])
 
 -- No wildcard, as in entryRewriteReads.
 turnUpRewriteReads :: TurnUpRewrite.TurnUpRewrite ability effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
@@ -1731,9 +1374,7 @@ asCopyReads asCopy =
   let clause part = foldMap conditionQuantities (CopyClause.condition part) <> foldMap (Map.elems . WithCounters.counters) (CopyClause.counters part)
       domain = case AsCopy.among asCopy of
         CopyDomain.InSlot slot -> [Filter.Type.IsBound slot]
-        CopyDomain.InZone _ -> []
-        CopyDomain.InPile _ -> []
-        CopyDomain.FlipHalf -> []
+        _ -> []
    in (AsCopy.eligible asCopy : domain, AsCopy.count asCopy : Maybe.maybeToList (AsCopy.amount asCopy) <> foldMap clause (AsCopy.clauses asCopy))
 
 -- Every Quantity a Condition holds. A Quantity carries card text on two axes,
@@ -1752,18 +1393,10 @@ conditionQuantities condition = case condition of
 -- a card outside the game (CR 400.11c).
 drawRewriteReads :: DrawRewrite.DrawRewrite effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 drawRewriteReads rewrite = case rewrite of
-  DrawRewrite.GainLife _ -> ([], [])
   DrawRewrite.FromOutsideTheGame payload -> ([FromOutsideTheGame.filter payload], [])
-  DrawRewrite.Dredge _ -> ([], [])
-  DrawRewrite.YouDraw -> ([], [])
-  DrawRewrite.OthersMayPayLife _ -> ([], [])
-  DrawRewrite.UnlessPays _ -> ([], [])
   DrawRewrite.FromGraveyardOrLose filter_ _ -> ([filter_], [])
-  DrawRewrite.RevealUntilChosenKind _ -> ([], [])
-  DrawRewrite.DrawInstead _ -> ([], [])
-  DrawRewrite.DiscardThenDrawOrMill -> ([], [])
   DrawRewrite.KeepOneOfTopThenDraw keep -> ([], Foldable.toList keep)
-  DrawRewrite.RunEffects _ _ -> ([], [])
+  _ -> ([], [])
 
 -- The slots a player effect's own Filters read: what slotsOf reports for
 -- Effect.AffectPlayers and what Parun.Engine.Resolve.Arms.Objects.affectPlayers
@@ -1801,10 +1434,7 @@ replacedEventSlots re = case re of
 relationSlots :: ControllerRelation.ControllerRelation -> Map.Map SlotName.SlotName SlotArity.SlotArity
 relationSlots rel = case rel of
   ControllerRelation.InSlot slot -> Map.singleton slot SlotArity.Many
-  ControllerRelation.Related _ -> Map.empty
-  ControllerRelation.NamedBySource _ -> Map.empty
-  ControllerRelation.Among _ -> Map.empty
-  ControllerRelation.Neighbor _ _ -> Map.empty
+  _ -> Map.empty
 
 relationsOf :: ReplacementEffect.ReplacementEffect card ability effect -> [ControllerRelation.ControllerRelation]
 relationsOf = Functor.getConst . overRelations (Functor.Const . pure)
@@ -1812,8 +1442,8 @@ relationsOf = Functor.getConst . overRelations (Functor.Const . pure)
 -- CR 614.1: every ControllerRelation one row's pattern carries, as a traversal,
 -- so relationsOf and the install's bake cannot disagree about where they sit.
 --
--- No wildcard: an arm whose pattern comes to carry a relation must answer here,
--- or an InSlot in it is never baked and admits nobody.
+-- An arm whose pattern comes to carry a relation must answer here, or an InSlot
+-- in it is never baked and admits nobody.
 overRelations :: (Applicative f) => (ControllerRelation.ControllerRelation -> f ControllerRelation.ControllerRelation) -> ReplacementEffect.ReplacementEffect card ability effect -> f (ReplacementEffect.ReplacementEffect card ability effect)
 overRelations f re =
   let overSubject subject = case subject of
@@ -1843,9 +1473,6 @@ overRelations f re =
         ReplacementEffect.DrawCountR r -> (\w -> ReplacementEffect.DrawCountR r {DrawCountR.whose = w}) <$> f (DrawCountR.whose r)
         ReplacementEffect.InstructionR r -> (\w -> ReplacementEffect.InstructionR r {InstructionR.whose = w}) <$> f (InstructionR.whose r)
         ReplacementEffect.DieRollR r -> (\w -> ReplacementEffect.DieRollR r {DieRollR.whose = w}) <$> f (DieRollR.whose r)
-        ReplacementEffect.PerformerR _ -> pure re
-        ReplacementEffect.ManaR _ -> pure re
-        ReplacementEffect.BonusR _ -> pure re
         ReplacementEffect.GameLossR r -> (\w -> ReplacementEffect.GameLossR r {GameLossR.whose = w}) <$> f (GameLossR.whose r)
         ReplacementEffect.CounteringR r -> (\w -> ReplacementEffect.CounteringR r {CounteringR.whose = w}) <$> f (CounteringR.whose r)
         ReplacementEffect.PlaneswalkR r -> (\w -> ReplacementEffect.PlaneswalkR r {PlaneswalkR.whose = w}) <$> f (PlaneswalkR.whose r)
@@ -1854,22 +1481,16 @@ overRelations f re =
         ReplacementEffect.DamageR r ->
           let pat = DamageR.matching r
            in (\w -> ReplacementEffect.DamageR r {DamageR.matching = pat {DamagePattern.whoRecipient = w}}) <$> traverse f (DamagePattern.whoRecipient pat)
-        -- EntryR's relation rides its Filter (CR 109.5); the other four name no
+        -- EntryR's relation rides its Filter (CR 109.5); no other row names a
         -- player.
-        ReplacementEffect.EntryR _ -> pure re
-        ReplacementEffect.DestructionR _ -> pure re
-        ReplacementEffect.TurnUpR _ -> pure re
-        ReplacementEffect.AttachR _ -> pure re
-        ReplacementEffect.TransformR _ -> pure re
-        ReplacementEffect.SetInMotionR _ -> pure re
-        ReplacementEffect.UntapR _ -> pure re
+        _ -> pure re
 
 -- The card-authored effect programs one waiting row carries (CR 614.1a, 614.1c,
 -- 615.5).
 --
--- No wildcard: an arm that comes to nest a program must answer here, or its
--- reads go undeclared: a slot unannounced at cast (CR 601.2c) and uncaptured at
--- install (CR 609.7a;
+-- An arm that comes to nest a program must answer here, or its reads go
+-- undeclared: a slot unannounced at cast (CR 601.2c) and uncaptured at install
+-- (CR 609.7a;
 -- data/scenarios/damage-replacement/cr-614-1a-the-instead-effect-destroys-a-second-target-the-pattern-never-names.json).
 replacementRowEffects :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 replacementRowEffects re = case re of
@@ -1883,41 +1504,26 @@ replacementRowEffects re = case re of
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ rewrite) -> case rewrite of
     DestructionRewrite.RunEffects effects -> Foldable.toList effects
     DestructionRewrite.Regenerate rider -> Foldable.toList rider
-    DestructionRewrite.RemoveShieldCounter -> []
-    DestructionRewrite.UmbraArmor -> []
-    DestructionRewrite.Heal _ -> []
-  ReplacementEffect.CounterR _ -> []
+    _ -> []
   ReplacementEffect.TokenR r -> foldMap (\plus -> case plus of TokenPlus.RunEffects _ effects -> Foldable.toList effects; _ -> []) (TokenR.plus r)
-  ReplacementEffect.TurnUpR _ -> []
-  ReplacementEffect.AttachR _ -> []
   ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.RunEffects effects)) -> Foldable.toList effects
   ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.ChoosePlayer _)) -> []
-  ReplacementEffect.SetInMotionR _ -> []
   ReplacementEffect.UntapR (UntapR.MkUntapR _ _ rewrite) -> case rewrite of
     UntapRewrite.RunEffects effects -> Foldable.toList effects
     UntapRewrite.RemoveStunCounter -> []
     UntapRewrite.RemoveCounterToUntap _ -> []
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> Foldable.toList (effects <> ifCant)
-  ReplacementEffect.LifeLossR _ -> []
-  ReplacementEffect.LifeGainR _ -> []
-  ReplacementEffect.CounterLossR _ -> []
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
-  ReplacementEffect.DrawR _ -> []
-  ReplacementEffect.DrawCountR _ -> []
-  ReplacementEffect.InstructionR _ -> []
-  ReplacementEffect.DieRollR _ -> []
-  ReplacementEffect.PerformerR _ -> []
-  ReplacementEffect.ManaR _ -> []
-  ReplacementEffect.BonusR _ -> []
   ReplacementEffect.GameLossR (GameLossR.MkGameLossR _ effects) -> Foldable.toList effects
   ReplacementEffect.CounteringR (CounteringR.MkCounteringR _ effects) -> Foldable.toList effects
   ReplacementEffect.PlaneswalkR r -> (case PlaneswalkR.rewrite r of PlaneswalkRewrite.ArrangeTopTwo -> []; PlaneswalkRewrite.RunEffects effects -> Foldable.toList effects)
   ReplacementEffect.PhaseR r -> (case PhaseR.rewrite r of PhaseRewrite.Skip -> []; PhaseRewrite.MaySkipFor effects -> Foldable.toList effects)
+  _ -> []
 
 chosenQualityReads :: ChosenQuality.ChosenQuality Keyword.Type.Keyword -> [Filter.Type.Filter Keyword.Type.Keyword]
 chosenQualityReads = Functor.getConst . Children.chosenQualityChildren (const (Functor.Const [])) (const (Functor.Const [])) (\filter_ -> Functor.Const [filter_])
 
--- No wildcard: a second arm that nests a program must answer here.
+-- A second arm that nests a program must answer here.
 entryRewriteEffects :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.RunEffects _ effects -> Foldable.toList effects
@@ -1925,93 +1531,32 @@ entryRewriteEffects rewrite = case rewrite of
   -- Parun.Engine.Event.Copy.becomeCopyAs stamps on it, so nothing it reads is
   -- the row's to capture.
   EntryRewrite.AsCopy _ -> []
-  EntryRewrite.ChoiceOf _ -> []
-  EntryRewrite.ChoiceByCoinFlip _ -> []
-  EntryRewrite.ChooseQuality {} -> []
-  EntryRewrite.ChoosePlayer {} -> []
-  EntryRewrite.ChooseCardNames _ -> []
-  EntryRewrite.NameIt _ -> []
-  EntryRewrite.WithCounters _ -> []
-  EntryRewrite.ChoiceOfCounters _ -> []
-  EntryRewrite.WithCounterOfEachKind _ -> []
-  EntryRewrite.EntersWith _ -> []
-  EntryRewrite.UnderControlOf _ -> []
-  EntryRewrite.ActOnPermanents _ -> []
-  EntryRewrite.PayToEnter _ -> []
-  EntryRewrite.RevealAnyNumber _ -> []
-  EntryRewrite.ExileFromGraveyard _ -> []
-  EntryRewrite.EntersAttachedTo _ -> []
-  EntryRewrite.MergeInto _ -> []
-  EntryRewrite.Riot -> []
-  EntryRewrite.ReadAhead -> []
-  EntryRewrite.Unleash -> []
-  EntryRewrite.ChooseSide -> []
-  EntryRewrite.Sunburst -> []
-  EntryRewrite.ModularSunburst -> []
-  EntryRewrite.Bloodthirst _ -> []
-  EntryRewrite.Tribute _ -> []
-  EntryRewrite.Compleated _ -> []
-  EntryRewrite.EntersTapState _ -> []
-  EntryRewrite.Prepared -> []
-  EntryRewrite.EntersAttacking -> []
-  EntryRewrite.OrTapped _ -> []
-  EntryRewrite.PayAnyLife _ -> []
-  EntryRewrite.EntersTransformed -> []
   EntryRewrite.InOrder _ rewrites -> foldMap entryRewriteEffects rewrites
+  _ -> []
 
--- No wildcard: a second arm that nests a program must answer here.
+-- A second arm that nests a program must answer here.
 damageRewriteEffects :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.RunEffects effects ifCant -> Foldable.toList (effects <> ifCant)
-  DamageRewrite.PreventAll -> []
-  DamageRewrite.PreventRemovingShieldCounter -> []
-  DamageRewrite.PreventRemovingCounters _ -> []
-  DamageRewrite.PreventNext _ -> []
-  DamageRewrite.PreventAllBut _ -> []
-  DamageRewrite.PreventUpTo {} -> []
-  DamageRewrite.PreventHalf _ -> []
-  DamageRewrite.Scale _ -> []
-  DamageRewrite.Redirect _ -> []
-  DamageRewrite.RedirectNext _ _ -> []
-  DamageRewrite.RedirectMatching _ -> []
-  DamageRewrite.TurnFaceUp -> []
-  DamageRewrite.AlsoToSourceController -> []
-  DamageRewrite.AddDieRoll _ -> []
-  DamageRewrite.HealSourceFirst -> []
+  _ -> []
 
 tokenPlusReads :: TokenPlus.TokenPlus card effect -> [Filter.Type.Filter Keyword.Type.Keyword]
 tokenPlusReads plus = case plus of
-  TokenPlus.One _ -> []
-  TokenPlus.ThatMany _ -> []
-  TokenPlus.Instead _ -> []
   TokenPlus.InsteadCopies copied -> [copied]
-  TokenPlus.RunEffects _ _ -> []
+  _ -> []
 
--- No wildcard: a later rewrite describing something must answer here, or its slot
--- reads go undeclared.
+-- A later rewrite describing something must answer here, or its slot reads go
+-- undeclared.
 damageRewriteReads :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 damageRewriteReads rewrite = case rewrite of
   DamageRewrite.RedirectMatching f -> ([f], [])
-  DamageRewrite.Redirect _ -> ([], [])
-  DamageRewrite.RedirectNext _ _ -> ([], [])
-  DamageRewrite.PreventAll -> ([], [])
-  DamageRewrite.PreventRemovingShieldCounter -> ([], [])
-  DamageRewrite.PreventRemovingCounters _ -> ([], [])
-  DamageRewrite.PreventNext _ -> ([], [])
-  DamageRewrite.PreventAllBut _ -> ([], [])
   DamageRewrite.PreventUpTo _ _ quantity -> ([], [quantity])
-  DamageRewrite.PreventHalf _ -> ([], [])
   DamageRewrite.Scale (Scaling.AddMore quantity) -> ([], [quantity])
-  DamageRewrite.Scale (Scaling.Multiply _) -> ([], [])
-  DamageRewrite.Scale (Scaling.Subtract _) -> ([], [])
   DamageRewrite.Scale Scaling.Halve -> ([], [])
   DamageRewrite.Scale (Scaling.Exactly quantity) -> ([], [quantity])
   -- The nested effects are replacementRowEffects' answer.
   DamageRewrite.RunEffects _ _ -> ([], [])
-  DamageRewrite.TurnFaceUp -> ([], [])
-  DamageRewrite.AlsoToSourceController -> ([], [])
-  DamageRewrite.AddDieRoll _ -> ([], [])
-  DamageRewrite.HealSourceFirst -> ([], [])
+  _ -> ([], [])
 
 filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
 filterSlotsOf = BoundSlots.slotArities
@@ -2091,105 +1636,39 @@ triggerConditionSlots =
 -- slotsAreExhaustive's half that is not an ObjectRef's: this opcode's own
 -- fields and its nested effects.
 --
--- No wildcard: a new opcode must answer here as well as in slotsOf. The `{}`
--- arms answer a constant, so a new FIELD on one is not forced. Not over
--- Parun.Engine.Children: a classification.
+-- A new opcode must answer here as well as in slotsOf. Nor is a new FIELD on an
+-- opcode forced. Not over Parun.Engine.Children: a classification.
 ownSlotsAreExhaustive :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 ownSlotsAreExhaustive effect = case effect of
   Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _ _) -> Foldable.all (Quantity.slotsAreExhaustive . DamagePart.quantity) parts
-  Effect.Fight {} -> True
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification _ _) ->
     durationSlotsAreExhaustive duration
       && Foldable.all Quantity.slotsAreExhaustive (Projection.quantitiesOf modification)
   Effect.ChangeText x -> durationSlotsAreExhaustive (ChangeText.duration x)
-  Effect.AddMana _ -> True
-  Effect.Firebend _ -> True
-  Effect.ActivateManaAbilities _ -> True
-  Effect.ActivateWithoutPaying _ -> True
-  Effect.MoveMana _ -> True
   -- The filter's reads are exhaustive by construction: no Filter atom carries a
   -- Quantity.
   Effect.Search (Search.MkSearch _ _ _ _ quantity _ _ _ _ counters _ _ _ _ _ _ _ _ portion _ total _) -> Foldable.all Quantity.slotsAreExhaustive (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total)
-  Effect.ExileAllGraveyards -> True
-  Effect.Proliferate _ -> True
-  Effect.Rethrow -> True
-  Effect.RerollStoredResults _ -> True
-  Effect.ChooseCardName _ -> True
-  Effect.ChooseQuality _ -> True
-  Effect.FromOutsideTheGame _ -> True
-  Effect.ExileThisSpell -> True
   Effect.Bolster (Bolster.MkBolster quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Adapt quantity -> Quantity.slotsAreExhaustive quantity
   Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Blight (Blight.Type.MkBlight _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> Quantity.slotsAreExhaustive quantity
-  Effect.Airbend {} -> True
-  Effect.Assimilate {} -> True
-  Effect.ResolveSpell {} -> True
-  Effect.TemptWithTheRing -> True
-  Effect.OpenAttraction -> True
-  Effect.RollToVisit -> True
-  Effect.Planeswalk {} -> True
-  Effect.ChaosEnsues {} -> True
-  Effect.RollPlanarDie -> True
-  Effect.Abandon -> True
-  Effect.ResetModes -> True
-  Effect.SetInMotion _ -> True
-  Effect.ClaimPrize -> True
-  Effect.Forage -> True
-  Effect.Populate _ -> True
-  Effect.TimeTravel -> True
-  Effect.HoldTurnEffect -> True
-  Effect.Recruit -> True
   Effect.Discover (Discover.MkDiscover _ quantity _) -> Quantity.slotsAreExhaustive quantity
-  Effect.Learn -> True
-  Effect.Cloak {} -> True
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.slotsAreExhaustive quantity
-  Effect.Venture {} -> True
-  Effect.ExileHandThenDraw -> True
   Effect.MarkTracker mark -> Foldable.all Quantity.slotsAreExhaustive mark
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
   Effect.Note (NoteKind.InGame _ note) -> case note of
     KeptNote.Number quantity -> Quantity.slotsAreExhaustive quantity
-    KeptNote.ChosenName -> True
-    KeptNote.CreatureTypeOf _ -> True
-    KeptNote.TwoColors _ -> True
-    KeptNote.SecretNames _ -> True
-    KeptNote.RevealedNameOf _ -> True
+    _ -> True
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.slotsAreExhaustive quantity
-  Effect.Vote {} -> True
   Effect.Bid bid -> Quantity.slotsAreExhaustive (Bid.opening bid)
-  Effect.RestartGame _ -> True
-  Effect.ControlPlayerNext _ -> True
-  Effect.ControlPlayerThisResolution _ -> True
-  Effect.Destroy {} -> True
-  Effect.Sacrifice _ -> True
-  Effect.TurnFaceDown _ -> True
-  Effect.TurnFaceUp _ -> True
-  Effect.RemoveFromCombat _ -> True
-  Effect.BlockAttacker _ -> True
-  Effect.ReselectAttack _ -> True
-  Effect.JoinAttack _ -> True
-  Effect.BecomesBlocked _ -> True
-  Effect.SwitchBlockers _ -> True
-  Effect.ExchangeBlocks _ -> True
   Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _ _) -> Foldable.all Quantity.slotsAreExhaustive (riderQuantities riders <> placementQuantities placement)
   Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Mill (Mill.MkMill _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
-  Effect.Reveal {} -> True
-  Effect.LookAt {} -> True
-  Effect.Guess {} -> True
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
-  Effect.Clash {} -> True
-  Effect.AsYouCascade {} -> True
-  Effect.Explore {} -> True
-  Effect.Assemble {} -> True
-  Effect.Reassemble {} -> True
-  Effect.Crank -> True
-  Effect.Arrange {} -> True
   Effect.Connive (Connive.MkConnive quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Discard subject -> case subject of
     Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
@@ -2197,23 +1676,8 @@ ownSlotsAreExhaustive effect = case effect of
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ (AnyNumberMatching.MkAnyNumberMatching _ atMost) _) -> Foldable.all Quantity.slotsAreExhaustive atMost
   Effect.LoseLife (LifeLoss.MkLifeLoss _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.GainLife (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
-  Effect.ExchangeLifeTotals _ -> True
   Effect.ExchangeValues x -> durationSlotsAreExhaustive (ExchangeValues.duration x)
-  Effect.ExchangeZones {} -> True
-  Effect.ExchangeCardZones {} -> True
   Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
-  Effect.LoseGame {} -> True
-  Effect.WinGame {} -> True
-  Effect.ResetCommanderTax {} -> True
-  Effect.AddCompanions {} -> True
-  Effect.GiveFromOutsideTheGame {} -> True
-  Effect.BecomeStartingPlayer {} -> True
-  Effect.RemoveCommanderDamage {} -> True
-  Effect.RemoveFromGame {} -> True
-  Effect.DrawGame {} -> True
-  Effect.WinnerWinsMatch {} -> True
-  Effect.ReverseTurnOrder {} -> True
-  Effect.RedistributeLifeTotals -> True
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.slotsAreExhaustive quantity
   Effect.DecreaseSpeed d -> Quantity.slotsAreExhaustive (SpeedDecrease.quantity d)
@@ -2243,11 +1707,8 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance duration _ _ _ _ _ _ _ rider _) ->
     durationSlotsAreExhaustive duration && Foldable.all slotsAreExhaustive rider
   Effect.RedirectDamage (RedirectDamage.MkRedirectDamage duration _ amount _ _ _ _ _ _ _ _ _) -> durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive amount
-  Effect.Counter {} -> True
   Effect.PutCounters put -> Foldable.all (Quantity.slotsAreExhaustive . PutCountersPart.quantity) (PutCounters.parts put)
   Effect.Divide divide -> Foldable.all Quantity.slotsAreExhaustive [Divide.quantity divide, Divide.fewest divide]
-  Effect.PutCountersFrom {} -> True
-  Effect.PutCounterOfEachKind {} -> True
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (RemovalCount.quantityOf count)
   -- CR 122.5's GIVER may carry a count too, through its ObjectRef, which is
@@ -2257,41 +1718,12 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.RemovePlayerCounters removal -> Quantity.slotsAreExhaustive (RemovePlayerCounters.quantity removal)
   Effect.PayAny payload -> Foldable.all Quantity.slotsAreExhaustive (PayAny.upTo payload)
   Effect.ChooseNumber number -> Foldable.all Quantity.slotsAreExhaustive (ChooseNumber.upTo number)
-  Effect.ChooseCounterKind {} -> True
   Effect.BindAmount payload -> Quantity.slotsAreExhaustive (BindAmount.quantity payload)
-  Effect.BindPlayers {} -> True
-  Effect.BindObjects {} -> True
-  Effect.BindLeaders {} -> True
-  Effect.Tap _ -> True
-  Effect.Untap _ -> True
-  Effect.Unattach _ -> True
-  Effect.Host _ -> True
-  Effect.Detain _ -> True
-  Effect.Goad {} -> True
-  Effect.TriggerAbilityOf _ -> True
-  Effect.ChooseSides _ -> True
-  Effect.Pair _ -> True
-  Effect.GrantLookAtExiled _ -> True
-  Effect.MakePlotted _ -> True
-  Effect.ChangeCommander _ -> True
-  Effect.MakeForetold _ -> True
-  Effect.MakeWarped _ -> True
-  Effect.DoesNotUntapNext _ -> True
-  Effect.ReturnDuringNextUntap _ -> True
-  Effect.Transform _ -> True
-  Effect.Convert _ -> True
-  Effect.Flip _ -> True
   -- The combined face is interned with EMPTY bindings, so its text is literal.
   Effect.Meld _ -> True
-  Effect.PhaseOut _ -> True
-  Effect.AddPhases _ -> True
-  Effect.AddStep _ -> True
-  Effect.EndTurn -> True
-  Effect.EndCombatPhase -> True
   -- slotsOf's arm drops this Duration, so the slotless test is made here.
   Effect.GainControl (GainControl.MkGainControl duration _ _ _) ->
     Map.null (durationSlots duration) && durationSlotsAreExhaustive duration
-  Effect.ExchangeControl _ -> True
   -- CR 603.7c: the armed ability inherits what it reads of this object's
   -- environment.
   Effect.ArmDelayedTrigger {} -> False
@@ -2316,31 +1748,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- CR 727.2 reads Binding.triggerSource.
   Effect.TakeTheInitiative InitiativeTarget.ControllerOfSource -> False
   Effect.Designate (Designate.MkDesignate _ _ value) -> Foldable.all Quantity.slotsAreExhaustive value
-  Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> True
-  Effect.Undesignate _ -> True
-  Effect.LoseEmblem {} -> True
-  Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> True
-  Effect.CounterAndMark _ -> True
-  Effect.Specialize _ -> True
-  Effect.Combine _ -> True
-  Effect.BecomeProtector _ -> True
-  Effect.Mentor _ -> True
-  Effect.Exploit -> True
-  Effect.GiveGift -> True
-  Effect.ItBecomes _ -> True
-  Effect.ExileHaunting (ExileHaunting.MkExileHaunting {}) -> True
-  Effect.Attach _ -> True
-  Effect.AttachAsThoughCreature _ -> True
-  Effect.AttachTarget (AttachTarget.MkAttachTarget _ _) -> True
-  Effect.AttachTargetToEach (AttachTarget.MkAttachTarget _ _) -> True
-  Effect.AttachBound (AttachBound.MkAttachBound _ _) -> True
-  Effect.AttachAll (AttachAll.MkAttachAll _ _) -> True
-  Effect.PlaySubgame _ -> True
-  Effect.ChoosePlayer _ -> True
-  Effect.ChooseGroup _ -> True
   Effect.ChoosePlayerAtRandom choice -> Foldable.all Quantity.slotsAreExhaustive (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice))
-  Effect.ChooseDamageSource _ -> True
-  Effect.ChooseCastSpell _ -> True
   Effect.ChoosePermanents choice -> Foldable.all Quantity.slotsAreExhaustive (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
   Effect.RollDie rollDie -> Quantity.slotsAreExhaustive (RollDie.count rollDie) && Foldable.all Quantity.slotsAreExhaustive (RollDie.modifier rollDie)
   Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
@@ -2348,47 +1756,23 @@ ownSlotsAreExhaustive effect = case effect of
     FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> Quantity.slotsAreExhaustive coins
     FlipCount.UntilLoss {} -> True
   Effect.TakeExtraTurn takeExtraTurn -> Quantity.slotsAreExhaustive (TakeExtraTurn.count takeExtraTurn)
-  Effect.ShuffleIntoLibrary {} -> True
-  Effect.Ante {} -> True
   Effect.PutSticker putSticker -> Foldable.all Quantity.slotsAreExhaustive (PutSticker.ticketCap putSticker)
-  Effect.SetOwner {} -> True
-  Effect.ExchangeOwnership {} -> True
-  Effect.Shuffle {} -> True
-  Effect.OfferCast {} -> True
   Effect.OfferNamedCopy x -> Foldable.all Quantity.slotsAreExhaustive (namedCopyQuantities x)
-  Effect.OfferNotedCopy {} -> True
   Effect.GrantPlayFromExile grant -> durationSlotsAreExhaustive (GrantPlayFromExile.duration grant) && Foldable.all conditionSlotsAreExhaustive (GrantPlayFromExile.condition grant)
   Effect.GrantCopyCast grant -> durationSlotsAreExhaustive (GrantCopyCast.duration grant) && Foldable.all conditionSlotsAreExhaustive (GrantCopyCast.recopy grant)
   Effect.ForEach loop@(ForEach.MkForEach _ _ _ _ _ gate _ _) -> Foldable.all slotsAreExhaustive (Children.loopBodies loop) && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) gate
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body gate _) -> Quantity.slotsAreExhaustive upTo && Foldable.all slotsAreExhaustive body && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) gate
   Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain payGate _) -> Foldable.all Quantity.slotsAreExhaustive (moreTimes again) && Foldable.all conditionSlotsAreExhaustive gate && Foldable.all slotsAreExhaustive (body <> ifDone <> ifAgain) && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) payGate
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> conditionSlotsAreExhaustive condition && Foldable.all slotsAreExhaustive (process <> ifHolds)
-  Effect.Heal _ -> True
-  Effect.ChooseNewTargets _ -> True
-  Effect.ChangeTargets _ -> True
+  _ -> True
 
 -- Only ForAsLongAs can answer False (CR 611.2b).
 durationSlotsAreExhaustive :: Duration.Duration -> Bool
 durationSlotsAreExhaustive duration = case duration of
-  Duration.UntilEndOfTurn -> True
-  Duration.Indefinite -> True
-  Duration.Perpetual -> True
-  Duration.UntilNextStepOf _ -> True
-  Duration.UntilEndOfYourNextTurn -> True
-  Duration.UntilEndOfNextTurn -> True
   -- playerRefSlots' answer is complete for every arm.
   Duration.UntilEndOfNextTurnOf _ -> True
-  Duration.UntilNextTurnOf _ -> True
-  Duration.DuringNextOf _ -> True
-  Duration.DuringYourNextTurn -> True
-  Duration.DuringThatExtraTurn -> True
-  Duration.DuringThatCombatPhase _ -> True
   Duration.ForAsLongAs condition _ -> conditionSlotsAreExhaustive condition
-  Duration.UntilPaid _ -> True
-  Duration.UntilEndOfCombat -> True
-  Duration.UntilEndOfCombatOnYourNextTurn -> True
-  Duration.UntilUsed _ _ -> True
-  Duration.UntilEvent _ _ -> True
+  _ -> True
 
 conditionSlotsAreExhaustive :: Condition.Type.Condition -> Bool
 conditionSlotsAreExhaustive condition = case condition of
@@ -2412,9 +1796,8 @@ conditionHasRead wanted condition = case condition of
 -- mana spent on X has its payer asked which mana that was (CR 601.2h,
 -- Parun.Engine.Cost.recordXShares).
 --
--- When an existing opcode gains a Quantity field, add its arm here by hand: an
--- arm written `{} -> False` keeps compiling. Exhaustive, not over
--- Parun.Engine.Children: a classification.
+-- When an opcode gains a Quantity field, add its arm here by hand: the wildcard
+-- answers False. Not over Parun.Engine.Children: a classification.
 hasRead :: StaticRead.StaticRead -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
 hasRead wanted =
   let isX = wanted == StaticRead.ReadsX
@@ -2425,97 +1808,33 @@ hasRead wanted =
       classHasRead restricted = isX && Map.member Binding.variableX (matchingSlots restricted)
       effectOwnHasRead effect = case effect of
         Effect.DealDamage (DealDamage.MkDealDamage parts _ _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted . DamagePart.quantity) parts
-        Effect.Fight {} -> False
         Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> Foldable.any (Quantity.hasRead wanted) (Projection.quantitiesOf modification)
-        Effect.ChangeText {} -> False
         Effect.AddMana addition -> Quantity.hasRead wanted (ManaAddition.count addition)
         Effect.Firebend addition -> Quantity.hasRead wanted (ManaAddition.count addition)
-        Effect.ActivateManaAbilities _ -> False
-        Effect.ActivateWithoutPaying _ -> False
-        Effect.MoveMana _ -> False
         -- The filter too: "mana value X or less" compares against X itself
         -- (Operand.AmountInSlot), which no Quantity holds.
         Effect.Search (Search.MkSearch _ _ _ _ quantity filter_ descriptions _ _ counters _ _ _ _ _ _ _ _ portion _ total _) -> Foldable.any (Quantity.hasRead wanted) (Maybe.maybeToList quantity <> searchPortionQuantities portion <> Map.elems counters <> totalCapQuantities total) || (isX && Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots) (filter_ : Foldable.toList descriptions))
-        Effect.ExileAllGraveyards -> False
-        Effect.Proliferate _ -> False
-        Effect.Rethrow -> False
-        Effect.RerollStoredResults _ -> False
-        Effect.ChooseCardName _ -> False
-        Effect.ChooseQuality _ -> False
-        Effect.FromOutsideTheGame _ -> False
-        Effect.ExileThisSpell -> False
         Effect.Bolster (Bolster.MkBolster quantity _) -> Quantity.hasRead wanted quantity
         Effect.Adapt quantity -> Quantity.hasRead wanted quantity
         Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.Blight (Blight.Type.MkBlight _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> Quantity.hasRead wanted quantity
-        Effect.Airbend {} -> False
-        Effect.Assimilate {} -> False
-        Effect.ResolveSpell {} -> False
-        Effect.TemptWithTheRing -> False
-        Effect.OpenAttraction -> False
-        Effect.RollToVisit -> False
-        Effect.Planeswalk {} -> False
-        Effect.ChaosEnsues {} -> False
-        Effect.RollPlanarDie -> False
-        Effect.Abandon -> False
-        Effect.ResetModes -> False
-        Effect.SetInMotion _ -> False
-        Effect.ClaimPrize -> False
-        Effect.Forage -> False
-        Effect.Populate _ -> False
-        Effect.TimeTravel -> False
-        Effect.HoldTurnEffect -> False
-        Effect.Recruit -> False
         Effect.Discover (Discover.MkDiscover _ quantity _) -> Quantity.hasRead wanted quantity
-        Effect.Learn -> False
-        Effect.Cloak {} -> False
         Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ quantity _) -> Quantity.hasRead wanted quantity
-        Effect.Venture {} -> False
-        Effect.ExileHandThenDraw -> False
         Effect.MarkTracker mark -> Foldable.any (Quantity.hasRead wanted) mark
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
         Effect.Note (NoteKind.InGame _ note) -> case note of
           KeptNote.Number quantity -> Quantity.hasRead wanted quantity
-          KeptNote.ChosenName -> False
-          KeptNote.CreatureTypeOf _ -> False
-          KeptNote.TwoColors _ -> False
-          KeptNote.SecretNames _ -> False
-          KeptNote.RevealedNameOf _ -> False
+          _ -> False
         Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.hasRead wanted quantity
-        Effect.Vote {} -> False
         Effect.Bid bid -> Quantity.hasRead wanted (Bid.opening bid)
-        Effect.RestartGame _ -> False
-        Effect.ControlPlayerNext _ -> False
-        Effect.ControlPlayerThisResolution _ -> False
-        Effect.Destroy {} -> False
-        Effect.Sacrifice _ -> False
-        Effect.TurnFaceDown _ -> False
-        Effect.TurnFaceUp _ -> False
-        Effect.RemoveFromCombat _ -> False
-        Effect.BlockAttacker _ -> False
-        Effect.ReselectAttack _ -> False
-        Effect.JoinAttack _ -> False
-        Effect.BecomesBlocked _ -> False
-        Effect.SwitchBlockers _ -> False
-        Effect.ExchangeBlocks _ -> False
         Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _ _) -> Foldable.any (Quantity.hasRead wanted) (riderQuantities riders <> placementQuantities placement)
         Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Mill (Mill.MkMill _ quantity _ _) -> Quantity.hasRead wanted quantity
-        Effect.Reveal {} -> False
-        Effect.LookAt {} -> False
-        Effect.Guess {} -> False
         Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
         Effect.Surveil (Surveil.MkSurveil _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
-        Effect.Clash {} -> False
-        Effect.AsYouCascade {} -> False
-        Effect.Explore {} -> False
-        Effect.Assemble {} -> False
-        Effect.Reassemble {} -> False
-        Effect.Crank -> False
-        Effect.Arrange {} -> False
         Effect.Connive (Connive.MkConnive quantity _) -> Quantity.hasRead wanted quantity
         Effect.Discard subject -> case subject of
           Discard.Counted (CountedDiscard.MkCountedDiscard _ quantity _ _) -> Quantity.hasRead wanted quantity
@@ -2523,23 +1842,7 @@ hasRead wanted =
           Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ (AnyNumberMatching.MkAnyNumberMatching _ atMost) _) -> Foldable.any (Quantity.hasRead wanted) atMost
         Effect.LoseLife (LifeLoss.MkLifeLoss _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.GainLife (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
-        Effect.ExchangeLifeTotals _ -> False
-        Effect.ExchangeValues _ -> False
-        Effect.ExchangeZones _ -> False
-        Effect.ExchangeCardZones _ -> False
         Effect.SetLifeTotal (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
-        Effect.LoseGame {} -> False
-        Effect.WinGame {} -> False
-        Effect.ResetCommanderTax {} -> False
-        Effect.AddCompanions {} -> False
-        Effect.GiveFromOutsideTheGame {} -> False
-        Effect.BecomeStartingPlayer {} -> False
-        Effect.RemoveCommanderDamage {} -> False
-        Effect.RemoveFromGame {} -> False
-        Effect.DrawGame {} -> False
-        Effect.WinnerWinsMatch {} -> False
-        Effect.ReverseTurnOrder {} -> False
-        Effect.RedistributeLifeTotals -> False
         Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
         Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> Quantity.hasRead wanted quantity
         Effect.DecreaseSpeed d -> Quantity.hasRead wanted (SpeedDecrease.quantity d)
@@ -2560,11 +1863,8 @@ hasRead wanted =
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ amount _ _ _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) amount
-        Effect.Counter {} -> False
         Effect.PutCounters put -> Foldable.any (Quantity.hasRead wanted . PutCountersPart.quantity) (PutCounters.parts put)
         Effect.Divide divide -> Foldable.any (Quantity.hasRead wanted) [Divide.quantity divide, Divide.fewest divide]
-        Effect.PutCountersFrom {} -> False
-        Effect.PutCounterOfEachKind {} -> False
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) (RemovalCount.quantityOf count)
         Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
@@ -2572,39 +1872,8 @@ hasRead wanted =
         Effect.RemovePlayerCounters removal -> Quantity.hasRead wanted (RemovePlayerCounters.quantity removal)
         Effect.PayAny payload -> Foldable.any (Quantity.hasRead wanted) (PayAny.upTo payload)
         Effect.ChooseNumber number -> Foldable.any (Quantity.hasRead wanted) (ChooseNumber.upTo number)
-        Effect.ChooseCounterKind {} -> False
         Effect.BindAmount payload -> Quantity.hasRead wanted (BindAmount.quantity payload)
-        Effect.BindPlayers {} -> False
-        Effect.BindObjects {} -> False
-        Effect.BindLeaders {} -> False
-        Effect.Tap _ -> False
-        Effect.Untap _ -> False
-        Effect.Unattach _ -> False
-        Effect.Host _ -> False
-        Effect.Detain _ -> False
-        Effect.Goad {} -> False
-        Effect.TriggerAbilityOf _ -> False
-        Effect.ChooseSides _ -> False
-        Effect.Pair _ -> False
-        Effect.GrantLookAtExiled _ -> False
-        Effect.MakePlotted _ -> False
-        Effect.ChangeCommander _ -> False
-        Effect.MakeForetold _ -> False
-        Effect.MakeWarped _ -> False
-        Effect.DoesNotUntapNext _ -> False
-        Effect.ReturnDuringNextUntap _ -> False
-        Effect.Transform _ -> False
-        Effect.Convert _ -> False
-        Effect.Flip _ -> False
-        Effect.Meld _ -> False
         Effect.PhaseOut payload -> Foldable.any filterHasRead (PhaseOut.phasingIn payload)
-        Effect.AddPhases _ -> False
-        Effect.AddStep _ -> False
-        Effect.EndTurn -> False
-        Effect.EndCombatPhase -> False
-        Effect.GainControl (GainControl.MkGainControl {}) -> False
-        Effect.ExchangeControl _ -> False
-        Effect.ArmDelayedTrigger {} -> False
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ playerEffect) -> Foldable.any (Quantity.hasRead wanted) (PlayerEffect.resolutionQuantitiesIn playerEffect)
         Effect.RequireBlock (RequireBlock.MkRequireBlock _ blocker attacker _) -> classHasRead blocker || Foldable.any classHasRead attacker
         Effect.Prohibit (Prohibit.MkProhibit _ _ affected) -> classHasRead affected
@@ -2612,35 +1881,8 @@ hasRead wanted =
         Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked _ f barred _) -> filterHasRead f || filterHasRead barred
         Effect.WaiveRule (WaiveRule.MkWaiveRule _ f _ while) -> filterHasRead f || Foldable.any (conditionHasRead wanted) while
         Effect.RequireAttack (RequireAttack.MkRequireAttack _ attacker _) -> classHasRead attacker
-        Effect.CreateEmblem {} -> False
-        Effect.BecomeMonarch {} -> False
-        Effect.TakeTheInitiative {} -> False
         Effect.Designate (Designate.MkDesignate _ _ value) -> Foldable.any (Quantity.hasRead wanted) value
-        Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> False
-        Effect.Undesignate _ -> False
-        Effect.LoseEmblem {} -> False
-        Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> False
-        Effect.CounterAndMark _ -> False
-        Effect.Specialize _ -> False
-        Effect.Combine _ -> False
-        Effect.BecomeProtector _ -> False
-        Effect.Mentor _ -> False
-        Effect.Exploit -> False
-        Effect.GiveGift -> False
-        Effect.ItBecomes _ -> False
-        Effect.ExileHaunting {} -> False
-        Effect.Attach _ -> False
-        Effect.AttachAsThoughCreature _ -> False
-        Effect.AttachTarget {} -> False
-        Effect.AttachTargetToEach {} -> False
-        Effect.AttachBound {} -> False
-        Effect.AttachAll {} -> False
-        Effect.PlaySubgame _ -> False
-        Effect.ChoosePlayer _ -> False
-        Effect.ChooseGroup _ -> False
         Effect.ChoosePlayerAtRandom choice -> Foldable.any (Quantity.hasRead wanted) (foldMap conditionQuantities (ChoosePlayerAtRandom.whose choice))
-        Effect.ChooseDamageSource _ -> False
-        Effect.ChooseCastSpell _ -> False
         Effect.ChoosePermanents choice -> Foldable.any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice)) || filterHasRead (ChosenPermanents.filter (ChoosePermanents.permanents choice))
         Effect.RollDie rollDie -> Quantity.hasRead wanted (RollDie.count rollDie) || Foldable.any (Quantity.hasRead wanted) (RollDie.modifier rollDie)
         Effect.FlipCoin flipCoin -> case FlipCoin.count flipCoin of
@@ -2648,25 +1890,15 @@ hasRead wanted =
           FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> Quantity.hasRead wanted coins
           FlipCount.UntilLoss {} -> False
         Effect.TakeExtraTurn takeExtraTurn -> Quantity.hasRead wanted (TakeExtraTurn.count takeExtraTurn)
-        Effect.ShuffleIntoLibrary {} -> False
-        Effect.Ante {} -> False
         Effect.PutSticker putSticker -> Foldable.any (Quantity.hasRead wanted) (PutSticker.ticketCap putSticker)
-        Effect.SetOwner {} -> False
-        Effect.ExchangeOwnership {} -> False
-        Effect.Shuffle {} -> False
         -- "The mana you spent on {X}" reads that mana.
         Effect.OfferCast offer -> Foldable.any (Quantity.hasRead wanted) (repetitionQuantities (OfferCast.repetition offer)) || (wanted == StaticRead.ReadsManaSpentOnX && CastOffer.payableFromSpent (OfferCast.offer offer)) || (isX && Foldable.any (Set.member Binding.variableX . BoundSlots.boundSlots) (CastOffer.restriction (OfferCast.offer offer)))
         Effect.OfferNamedCopy x -> Foldable.any (Quantity.hasRead wanted) (namedCopyQuantities x)
-        Effect.OfferNotedCopy {} -> False
-        Effect.GrantPlayFromExile {} -> False
-        Effect.GrantCopyCast {} -> False
         Effect.ForEach loop -> hasRead wanted (Foldable.toList (Children.loopBodies loop))
         Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body _ _) -> Quantity.hasRead wanted upTo || hasRead wanted (Foldable.toList body)
         Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain _ _) -> Foldable.any (Quantity.hasRead wanted) (moreTimes again) || Foldable.any (conditionHasRead wanted) gate || hasRead wanted (Foldable.toList (body <> ifDone <> ifAgain))
         Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> conditionHasRead wanted condition || hasRead wanted (Foldable.toList (process <> ifHolds))
-        Effect.Heal _ -> False
-        Effect.ChooseNewTargets _ -> False
-        Effect.ChangeTargets _ -> False
+        _ -> False
    in Foldable.any effectHasRead
 
 destroyedPermanentsSlot :: DestroyedPermanents.DestroyedPermanents -> SlotName.SlotName
@@ -2675,9 +1907,10 @@ destroyedPermanentsSlot permanents = case permanents of
   DestroyedPermanents.Died slot -> slot
 
 -- slotsOf's mirror for ONE effect: the slots it BINDS, which is also the set
--- Parun.CardSpec's reserved-name sweep ranges over. No wildcard: it would file
--- a new bind position under "binds nothing" in both the dataflow lint and that
--- sweep, with no diagnostic. Not over Parun.Engine.Children: a classification.
+-- Parun.CardSpec's reserved-name sweep ranges over. A new bind position owes an
+-- arm here, or the wildcard files it under "binds nothing" in both the dataflow
+-- lint and that sweep, with no diagnostic. Not over Parun.Engine.Children: a
+-- classification.
 boundSlots :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
 boundSlots effect = case effect of
   -- CR 400.7: the incarnation minted at the destination.
@@ -2688,8 +1921,6 @@ boundSlots effect = case effect of
   Effect.ShuffleIntoLibrary shuffleIntoLibrary -> foldMap Set.singleton (ShuffleIntoLibrary.slot shuffleIntoLibrary)
   -- CR 123.6e: the placed sticker.
   Effect.PutSticker putSticker -> foldMap Set.singleton (PutSticker.bound putSticker)
-  Effect.SetOwner {} -> Set.empty
-  Effect.ExchangeOwnership {} -> Set.empty
   -- The tokens this Create minted (CR 603.7c).
   Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
   -- The conjured cards.
@@ -2698,10 +1929,8 @@ boundSlots effect = case effect of
   Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _ _) -> foldMap Set.singleton mSlot
   -- CR 400.7h: the spell the offered cast put on the stack.
   Effect.OfferCast offer -> foldMap Set.singleton (OfferCast.slot offer)
-  Effect.BecomeCopy {} -> Set.empty
   -- CR 707.10: the copies put onto the stack.
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ _ _ mSlot _ _) -> foldMap Set.singleton mSlot
-  Effect.SetX {} -> Set.empty
   -- CR 730.1b: the subgame's winner, reported rather than chosen.
   Effect.PlaySubgame game -> Set.singleton (PlaySubgame.winner game)
   Effect.ChoosePlayer choice -> Set.singleton (ChoosePlayer.slot choice)
@@ -2736,46 +1965,26 @@ boundSlots effect = case effect of
     GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
     GuessSubject.Permanent _ _ slot -> Set.singleton slot
     GuessSubject.Names _ -> Set.empty
-  Effect.Scry {} -> Set.empty
   -- CR 400.7: the incarnations the graveyard moves minted.
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot
-  Effect.Fateseal {} -> Set.empty
   -- CR 701.30b / 701.30d.
   Effect.Clash clash -> Set.singleton (Clash.slot clash) <> foldMap (foldMap Set.singleton) [Clash.opponent clash, Clash.winner clash, Clash.winningCard clash]
-  Effect.AsYouCascade {} -> Set.empty
-  Effect.Explore {} -> Set.empty
-  Effect.Assemble {} -> Set.empty
-  Effect.Reassemble {} -> Set.empty
-  Effect.Crank -> Set.empty
   Effect.Arrange payload -> foldMap Set.singleton (Arrange.slot payload)
-  Effect.Connive {} -> Set.empty
   -- The damage actually dealt over every recipient (CR 120.4b), the objects it
   -- reached, and the excess (CR 120.10).
   Effect.DealDamage (DealDamage.MkDealDamage _ _ _ _ mTally mDamaged mExcessTally _ _) -> foldMap Set.singleton mTally <> foldMap Set.singleton mDamaged <> foldMap Set.singleton mExcessTally
   -- CR 120.10's excess.
   Effect.Fight (Fight.MkFight _ _ _ mExcessTally _) -> foldMap Set.singleton mExcessTally
-  Effect.ModifyTarget {} -> Set.empty
-  Effect.ChangeText {} -> Set.empty
-  Effect.AddMana _ -> Set.empty
-  Effect.Firebend _ -> Set.empty
-  Effect.ActivateManaAbilities _ -> Set.empty
-  Effect.ActivateWithoutPaying _ -> Set.empty
   Effect.MoveMana move -> foldMap Set.singleton (MoveMana.tally move)
   -- CR 400.7: the incarnations the destination minted, and the players whose
   -- library it read.
   Effect.Search search -> foldMap Set.singleton (Search.slot search) <> foldMap Set.singleton (Search.handSlot search) <> foldMap Set.singleton (Search.librarySlot search)
-  Effect.ExileAllGraveyards -> Set.empty
   -- The permanents this proliferate ACTUALLY put a counter on.
   Effect.Proliferate targeted -> foldMap Set.singleton (targeted >>= AnotherCounter.boundOf)
-  Effect.Rethrow -> Set.empty
-  Effect.RerollStoredResults _ -> Set.empty
   Effect.ChooseCardName choice -> foldMap Set.singleton (ChooseCardName.bound choice)
-  Effect.ChooseQuality _ -> Set.empty
   Effect.FromOutsideTheGame payload -> foldMap Set.singleton (FromOutsideTheGame.slot payload)
-  Effect.ExileThisSpell -> Set.empty
   -- CR 701.39a's creature.
   Effect.Bolster (Bolster.MkBolster _ mSlot) -> foldMap Set.singleton mSlot
-  Effect.Adapt _ -> Set.empty
   -- CR 701.47c's "the amassed Army".
   Effect.Amass (Amass.Type.MkAmass _ _ _ mSlot) -> foldMap Set.singleton mSlot
   -- CR 701.68c's "blighted creature".
@@ -2789,33 +1998,13 @@ boundSlots effect = case effect of
   -- The reserved slots Parun.Engine.Assimilate's instructions name live in the
   -- arm's own `legal` and are never stored.
   Effect.Assimilate _ -> Set.empty
-  Effect.ResolveSpell _ -> Set.empty
-  Effect.TemptWithTheRing -> Set.empty
-  Effect.OpenAttraction -> Set.empty
-  Effect.RollToVisit -> Set.empty
-  Effect.Planeswalk {} -> Set.empty
-  Effect.ChaosEnsues {} -> Set.empty
-  Effect.RollPlanarDie -> Set.empty
-  Effect.Abandon -> Set.empty
-  Effect.ResetModes -> Set.empty
-  Effect.SetInMotion _ -> Set.empty
-  Effect.ClaimPrize -> Set.empty
-  Effect.Forage -> Set.empty
   Effect.Populate mSlot -> foldMap Set.singleton mSlot
-  Effect.TimeTravel -> Set.empty
-  Effect.HoldTurnEffect -> Set.empty
-  Effect.Recruit -> Set.empty
   -- CR 701.57c's discovered card, as it was in exile.
   Effect.Discover (Discover.MkDiscover _ _ mSlot) -> foldMap Set.singleton mSlot
-  Effect.Learn -> Set.empty
   -- The permanents the cloaks put onto the battlefield (CR 701.58a).
   Effect.Cloak (Cloak.MkCloak _ _ _ _ mSlot) -> foldMap Set.singleton mSlot
   -- The permanents the manifests put onto the battlefield (CR 701.62a).
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ _ mSlot) -> foldMap Set.singleton mSlot
-  Effect.Venture {} -> Set.empty
-  Effect.ExileHandThenDraw -> Set.empty
-  Effect.Note {} -> Set.empty
-  Effect.MarkTracker {} -> Set.empty
   -- CR 701.38a: the objects tied for most votes. A word vote has one slot per
   -- word, holding its tally (CR 701.38b); a player vote one slot holding every
   -- player's tally.
@@ -2824,18 +2013,6 @@ boundSlots effect = case effect of
     VoteChoices.Words voteWords -> Set.fromList (NonEmpty.toList voteWords)
     VoteChoices.Players players -> Set.singleton (VotePlayers.slot players)
   Effect.Bid (Bid.MkBid _ _ highBid highBidder) -> Set.fromList [highBid, highBidder]
-  Effect.RestartGame _ -> Set.empty
-  Effect.ControlPlayerNext _ -> Set.empty
-  Effect.ControlPlayerThisResolution _ -> Set.empty
-  Effect.TurnFaceDown _ -> Set.empty
-  Effect.TurnFaceUp _ -> Set.empty
-  Effect.RemoveFromCombat _ -> Set.empty
-  Effect.BlockAttacker _ -> Set.empty
-  Effect.ReselectAttack _ -> Set.empty
-  Effect.JoinAttack _ -> Set.empty
-  Effect.BecomesBlocked _ -> Set.empty
-  Effect.SwitchBlockers _ -> Set.empty
-  Effect.ExchangeBlocks _ -> Set.empty
   -- CR 121.1's cards "drawn this way", as CR 400.7's incarnations in the hand
   -- they arrived in, the players who drew them, those a replacement drew, and
   -- those of a resized instruction.
@@ -2848,50 +2025,27 @@ boundSlots effect = case effect of
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ _ mDiscarded) -> foldMap Set.singleton mDiscarded
   -- How much life was ACTUALLY lost, summed over the players (CR 702.101a).
   Effect.LoseLife (LifeLoss.MkLifeLoss _ _ _ mTally) -> foldMap Set.singleton mTally
-  Effect.GainLife {} -> Set.empty
   -- How much life the controller lost in the exchange.
   Effect.ExchangeLifeTotals x -> foldMap Set.singleton (LifeExchange.tally x)
-  Effect.ExchangeValues _ -> Set.empty
-  Effect.ExchangeZones _ -> Set.empty
-  Effect.ExchangeCardZones _ -> Set.empty
-  Effect.SetLifeTotal {} -> Set.empty
-  Effect.LoseGame {} -> Set.empty
-  Effect.WinGame {} -> Set.empty
-  Effect.ResetCommanderTax {} -> Set.empty
-  Effect.AddCompanions {} -> Set.empty
   Effect.GiveFromOutsideTheGame given -> Set.fromList [GiveFromOutsideTheGame.player given, GiveFromOutsideTheGame.slot given]
-  Effect.BecomeStartingPlayer {} -> Set.empty
-  Effect.RemoveCommanderDamage {} -> Set.empty
-  Effect.RemoveFromGame {} -> Set.empty
-  Effect.DrawGame {} -> Set.empty
-  Effect.WinnerWinsMatch {} -> Set.empty
-  Effect.ReverseTurnOrder {} -> Set.empty
-  Effect.RedistributeLifeTotals -> Set.empty
-  Effect.IncreaseSpeed {} -> Set.empty
-  Effect.SetCoolness {} -> Set.empty
-  Effect.DecreaseSpeed {} -> Set.empty
   Effect.Replace (Replace.MkReplace _ _ _ _ re) -> foldMap boundSlots (replacementRowEffects re)
-  Effect.SkipPhase {} -> Set.empty
   -- CR 615.5's rider is an effect list, so a name IT authors is this card's.
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ _ rider) -> foldMap boundSlots rider
   Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects _) -> foldMap boundSlots effects
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
-  Effect.RedirectDamage {} -> Set.empty
   -- How many spells were ACTUALLY countered and which, and the permanents whose
   -- abilities were (CR 113.7).
   Effect.Counter (Counter.MkCounter _ mSlot mSources mInstead) -> foldMap Set.singleton mSlot <> foldMap Set.singleton mSources <> foldMap (foldMap Set.singleton . CounterDestination.slot) mInstead
   -- The permanents this placement ACTUALLY put a counter on.
   Effect.PutCounters putCounters -> foldMap Set.singleton (PutCounters.slot putCounters)
   Effect.Divide divide -> Set.singleton (Divide.slot divide)
-  Effect.PutCountersFrom {} -> Set.empty
   Effect.PutCounterOfEachKind payload -> foldMap Set.singleton (PutCounterOfEachKind.tally payload)
   -- CR 122.1: how many counters the removal actually took off.
   Effect.RemoveCounters removeCounters -> foldMap Set.singleton (RemoveCounters.tally removeCounters)
   Effect.RemoveCountersAmong removeCounters -> foldMap Set.singleton (RemoveCountersAmong.tally removeCounters)
   -- How many counters CR 122.5 ACTUALLY moved.
   Effect.MoveCounters (MoveCounters.MkMoveCounters _ _ mSlot _ _) -> foldMap Set.singleton mSlot
-  Effect.GainPlayerCounters {} -> Set.empty
   Effect.RemovePlayerCounters removal -> foldMap Set.singleton (RemovePlayerCounters.tally removal)
   -- CR 107.14 / 119.4: how much the payer paid.
   Effect.PayAny payload -> Set.singleton (PayAny.slot payload)
@@ -2902,84 +2056,23 @@ boundSlots effect = case effect of
   Effect.BindObjects payload -> Set.singleton (BindObjects.slot payload)
   Effect.BindLeaders payload -> Set.singleton (BindLeaders.slot payload)
   Effect.Tap tap -> foldMap Set.singleton (Tap.tapped tap)
-  Effect.Untap _ -> Set.empty
-  Effect.Unattach _ -> Set.empty
-  Effect.Host _ -> Set.empty
-  Effect.Detain _ -> Set.empty
-  Effect.TriggerAbilityOf _ -> Set.empty
-  Effect.ChooseSides _ -> Set.empty
-  Effect.Pair _ -> Set.empty
-  Effect.GrantLookAtExiled _ -> Set.empty
-  Effect.MakePlotted _ -> Set.empty
-  Effect.ChangeCommander _ -> Set.empty
-  Effect.MakeForetold _ -> Set.empty
-  Effect.MakeWarped _ -> Set.empty
-  Effect.DoesNotUntapNext _ -> Set.empty
-  Effect.ReturnDuringNextUntap _ -> Set.empty
-  Effect.Transform _ -> Set.empty
-  Effect.Convert _ -> Set.empty
-  Effect.Flip _ -> Set.empty
   -- CR 701.42a's melded permanent is bound to nothing: no printing names it later
   -- in its own instruction list.
   Effect.Meld _ -> Set.empty
   -- How many named permanents actually phased out.
   Effect.PhaseOut phaseOut -> foldMap Set.singleton (PhaseOut.slot phaseOut)
-  Effect.AddPhases _ -> Set.empty
-  Effect.AddStep _ -> Set.empty
-  Effect.EndTurn -> Set.empty
-  Effect.EndCombatPhase -> Set.empty
   -- CR 608.2c: the objects whose control this instruction set.
   Effect.GainControl (GainControl.MkGainControl _ _ mSlot _) -> foldMap Set.singleton mSlot
-  Effect.ExchangeControl _ -> Set.empty
-  Effect.ArmDelayedTrigger {} -> Set.empty
   -- CR 611.2a: the spell whose cast uses the grant up, bound after this
   -- resolution by Parun.Engine.Cast.bindUser.
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed slot _) _ _) -> foldMap Set.singleton slot
-  Effect.AffectPlayers {} -> Set.empty
-  Effect.RequireBlock {} -> Set.empty
-  Effect.Prohibit {} -> Set.empty
-  Effect.ForbidAttack {} -> Set.empty
-  Effect.ForbidBeingBlocked {} -> Set.empty
-  Effect.WaiveRule {} -> Set.empty
-  Effect.RequireAttack {} -> Set.empty
-  Effect.CreateEmblem {} -> Set.empty
-  Effect.BecomeMonarch {} -> Set.empty
-  Effect.TakeTheInitiative {} -> Set.empty
-  Effect.Designate (Designate.MkDesignate {}) -> Set.empty
-  Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> Set.empty
-  Effect.Undesignate _ -> Set.empty
-  Effect.LoseEmblem {} -> Set.empty
-  Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
-  Effect.CounterAndMark _ -> Set.empty
-  Effect.Specialize _ -> Set.empty
-  Effect.Combine _ -> Set.empty
-  Effect.BecomeProtector _ -> Set.empty
-  Effect.Mentor _ -> Set.empty
-  Effect.Exploit -> Set.empty
-  Effect.GiveGift -> Set.empty
-  Effect.ItBecomes _ -> Set.empty
-  Effect.ExileHaunting {} -> Set.empty
-  Effect.Attach _ -> Set.empty
-  Effect.AttachAsThoughCreature _ -> Set.empty
-  Effect.AttachTarget {} -> Set.empty
-  Effect.AttachTargetToEach {} -> Set.empty
-  Effect.AttachBound {} -> Set.empty
-  Effect.AttachAll {} -> Set.empty
-  Effect.TakeExtraTurn {} -> Set.empty
-  Effect.Shuffle {} -> Set.empty
-  Effect.OfferNamedCopy {} -> Set.empty
-  Effect.OfferNotedCopy {} -> Set.empty
-  Effect.GrantPlayFromExile {} -> Set.empty
-  Effect.GrantCopyCast {} -> Set.empty
   -- The loop's member slot, plus every name the BODY authors, left bound once
   -- the loop is over to the union across its members.
   Effect.ForEach loop -> Set.insert (ForEach.slot loop) (foldMap boundSlots (Children.loopBodies loop))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ slot body _ _) -> Set.insert slot (foldMap boundSlots body)
   Effect.Repeat (Repeat.MkRepeat _ body ifDone _ _ ifAgain _ _) -> foldMap boundSlots (body <> ifDone <> ifAgain)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> foldMap boundSlots (process <> ifHolds)
-  Effect.Heal _ -> Set.empty
-  Effect.ChooseNewTargets _ -> Set.empty
-  Effect.ChangeTargets _ -> Set.empty
+  _ -> Set.empty
 
 -- CR 608.2b: the ONE recipient still legal in `slot`: nothing when the slot
 -- named none, its target became illegal, or it names SEVERAL
@@ -3323,7 +2416,6 @@ objectRefObjects resolution gs ref = case ref of
      in filter
           (\oid -> Filter.matches context (viewOf oid) filter_)
           (TurnRegisters.stack (GameState.turn gs))
-  ObjectRef.Players _ -> []
   -- CR 401.2's ordered pile, top first (CR 121.1). A shorter library gives what
   -- it has (CR 609.3). Delivered in the turn order (CR 608.2f, 101.4), which
   -- also drops a player CR 800.4 removed.
@@ -3415,8 +2507,6 @@ objectRefObjects resolution gs ref = case ref of
           (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs))
   -- A QUESTION, which Resolve.Common.askingObjects asks.
   ObjectRef.ChosenCardInGraveyard {} -> []
-  ObjectRef.ChosenCardInHand {} -> []
-  ObjectRef.ChosenCardFromAmong {} -> []
   -- Asks nobody anything, so answered here. The members are InSlot's own read
   -- of the slot, so the sentence naming the matches and a later one naming the
   -- rest cannot see different groups. The group's mint order survives
@@ -3433,8 +2523,7 @@ objectRefObjects resolution gs ref = case ref of
   ObjectRef.Specific oids -> filter (\oid -> Maybe.isJust (Game.lookupObject oid gs)) (Set.toList oids)
   -- Randomness, answered for real by Resolve.Common.askingObjects.
   ObjectRef.RandomCard _ -> []
-  ObjectRef.RandomCardInGraveyard _ -> []
-  ObjectRef.OneAmong _ _ -> []
+  _ -> []
 
 -- The CARDS in one player's library, top first (CR 401.2): a token shuffled in
 -- is there until CR 704.5d removes it (CR 111.7), and is not a card.
@@ -3774,30 +2863,18 @@ payGateSlots gate =
 -- graveyard), read singly.
 poolSlot :: Pool.Pool -> Map.Map SlotName.SlotName SlotArity.SlotArity
 poolSlot pool = case pool of
-  Pool.Creatures -> Map.empty
-  Pool.Players -> Map.empty
-  Pool.AnyTarget -> Map.empty
-  Pool.Permanents -> Map.empty
-  Pool.Spells -> Map.empty
-  Pool.Abilities -> Map.empty
-  Pool.SpellsAndPermanents -> Map.empty
-  Pool.SpellsAndAbilities -> Map.empty
-  Pool.PlayersAndPlaneswalkers -> Map.empty
-  Pool.PermanentsAnd _ -> Map.empty
   Pool.CardsInGraveyard scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot
     ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
     ZoneScope.BoundPlayer _ -> Map.empty
-  Pool.CardsInExile -> Map.empty
-  Pool.CardsInAnte -> Map.empty
-  Pool.CardsInHand -> Map.empty
   -- The partner names no slot.
   Pool.CardsInGraveyardAnd _ scope -> case scope of
     ZoneScope.Scoped _ -> Map.empty
     ZoneScope.InSlot slot -> oneSlot slot
     ZoneScope.ControllerOfBound slot blocker -> joinSlots (fmap oneSlot (slot : Foldable.toList blocker))
     ZoneScope.BoundPlayer _ -> Map.empty
+  _ -> Map.empty
 
 -- Every slot a TRIGGERED ability reads.
 triggeredAbilitySlots :: TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName SlotArity.SlotArity
@@ -3824,21 +2901,14 @@ conjureQuantities =
 -- The slot naming what a conjured card enters attached to (CR 303.4i).
 conjureHost :: Conjure.Conjure card -> Maybe SlotName.SlotName
 conjureHost conjure = case Conjure.destination conjure of
-  ConjureDestination.Hand -> Nothing
-  ConjureDestination.Library _ -> Nothing
-  ConjureDestination.Graveyard -> Nothing
-  ConjureDestination.Exile _ -> Nothing
-  ConjureDestination.Command -> Nothing
   ConjureDestination.Battlefield entry -> ConjureEntry.attachedTo entry
+  _ -> Nothing
 
 originalQuantities :: CopyOriginal.CopyOriginal card -> [Quantity.Type.Quantity]
 originalQuantities original = case original of
-  CopyOriginal.OfObject {} -> []
-  CopyOriginal.Named {} -> []
-  CopyOriginal.ChosenName -> []
-  CopyOriginal.Defined {} -> []
   CopyOriginal.AtRandom _ from -> Maybe.maybeToList (FromReference.amount from)
   CopyOriginal.Choosing from -> Maybe.maybeToList (FromReference.amount from)
+  _ -> []
 
 copyExceptionQuantities :: [CopyException.CopyException Quantity.Type.Quantity ability] -> [Quantity.Type.Quantity]
 copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChildren (Functor.Const . pure) Children.copyLeaves)
@@ -3868,14 +2938,7 @@ abilityNameOf :: Source.Source -> Maybe AbilityName.AbilityName
 abilityNameOf src = case src of
   Source.OfAbility a -> ActivatedAbility.name (ActivatedAbilitySource.ability a)
   Source.OfTrigger t -> TriggeredAbility.name (TriggeredAbilitySource.ability t)
-  Source.OfInherentTrigger _ -> Nothing
-  Source.OfCard _ -> Nothing
-  Source.OfSpellCopy _ -> Nothing
-  Source.OfCardCopy _ -> Nothing
-  Source.OfMeld _ -> Nothing
-  Source.OfMerge _ -> Nothing
-  Source.OfToken _ -> Nothing
-  Source.OfEmblem _ -> Nothing
+  _ -> Nothing
 
 -- | CR 115.1: every target requirement the spell or ability resolving as
 -- `resolving` could have, in every mode, with CR 612.1's text changes applied.
@@ -3889,13 +2952,7 @@ resolvingRequirements resolving gs = case Game.lookupObject resolving gs of
           Source.OfAbility a -> ofModal (ActivatedAbility.modal (ActivatedAbilitySource.ability a))
           Source.OfTrigger t -> ofModal (TriggeredAbility.modal (TriggeredAbilitySource.ability t))
           Source.OfInherentTrigger t -> ofModal (TriggeredAbility.modal (InherentTriggerSource.ability t))
-          Source.OfCard _ -> spell
-          Source.OfSpellCopy _ -> spell
-          Source.OfCardCopy _ -> spell
-          Source.OfMeld _ -> spell
-          Source.OfMerge _ -> spell
-          Source.OfToken _ -> spell
-          Source.OfEmblem _ -> spell
+          _ -> spell
         enchant = Map.union (Card.enchantSlotMapGiven (Projection.enchantOf resolving gs)) (Card.mutateSlotMapGiven (Object.mutating obj))
         spell =
           foldMap (Target.requirementsOf enchant . Face.spell) (Projection.spellFaceOf resolving gs)
@@ -3991,13 +3048,7 @@ stackTargetSlots obj oid gs =
         Source.OfAbility a -> copies (Modal.Engine.modesTargetSlots chosen (baked (ActivatedAbility.modal (ActivatedAbilitySource.ability a))))
         Source.OfTrigger t -> copies (Modal.Engine.modesTargetSlots chosen (baked (TriggeredAbility.modal (TriggeredAbilitySource.ability t))))
         Source.OfInherentTrigger t -> copies (Modal.Engine.modesTargetSlots chosen (baked (TriggeredAbility.modal (InherentTriggerSource.ability t))))
-        Source.OfCard _ -> fromFace
-        Source.OfSpellCopy _ -> fromFace
-        Source.OfCardCopy _ -> fromFace
-        Source.OfMeld _ -> fromFace
-        Source.OfMerge _ -> fromFace
-        Source.OfToken _ -> fromFace
-        Source.OfEmblem _ -> fromFace
+        _ -> fromFace
 
 -- CR 707.10d and 707.10e's shared test: for each candidate, the target maps the
 -- copy would carry if every instance of the word "target" named that candidate.
@@ -4064,263 +3115,19 @@ framedByRetargets live bindings context =
 -- Filter.WouldDestroy. Nothing for every other instruction, a destruction
 -- nested inside another one included: Equinox's rulings (2004-10-04) count
 -- neither an indirect destruction nor one only a choice or a game rule brings
--- about. Exhaustive, not over Parun.Engine.Children: a classification.
+-- about. Not over Parun.Engine.Children: a classification.
 foreseen :: Effect.Effect card ability -> Maybe (Foreseen.Foreseen ability)
 foreseen effect = case effect of
   Effect.Destroy d -> Just (Foreseen.Destroys (Destroy.ref d))
-  Effect.Abandon {} -> Nothing
-  Effect.ActivateManaAbilities {} -> Nothing
-  Effect.Adapt {} -> Nothing
-  Effect.AddMana {} -> Nothing
-  Effect.AddPhases {} -> Nothing
-  Effect.AddStep {} -> Nothing
-  Effect.AffectPlayers {} -> Nothing
-  Effect.Airbend {} -> Nothing
-  Effect.Amass {} -> Nothing
-  Effect.Ante {} -> Nothing
-  Effect.ArmDelayedTrigger {} -> Nothing
-  Effect.Arrange {} -> Nothing
-  Effect.AsYouCascade {} -> Nothing
-  Effect.Assemble {} -> Nothing
-  Effect.Assimilate {} -> Nothing
-  Effect.ResolveSpell {} -> Nothing
-  Effect.Attach {} -> Nothing
-  Effect.AttachAll {} -> Nothing
-  Effect.AttachAsThoughCreature {} -> Nothing
-  Effect.AttachBound {} -> Nothing
-  Effect.AttachTarget {} -> Nothing
-  Effect.AttachTargetToEach {} -> Nothing
-  Effect.BecomeCopy {} -> Nothing
-  Effect.BecomeMonarch {} -> Nothing
-  Effect.BecomeProtector {} -> Nothing
-  Effect.BecomesBlocked {} -> Nothing
-  Effect.Bid {} -> Nothing
-  Effect.BindAmount {} -> Nothing
-  Effect.BindLeaders {} -> Nothing
   Effect.BindObjects bind -> Just (Foreseen.Names bind)
-  Effect.BindPlayers {} -> Nothing
-  Effect.Blight {} -> Nothing
-  Effect.BlockAttacker {} -> Nothing
-  Effect.Bolster {} -> Nothing
-  Effect.ChangeTargets {} -> Nothing
-  Effect.ChangeText {} -> Nothing
-  Effect.ChaosEnsues {} -> Nothing
-  Effect.ChooseCardName {} -> Nothing
-  Effect.ChooseCastSpell {} -> Nothing
-  Effect.ChooseCounterKind {} -> Nothing
-  Effect.ChooseDamageSource {} -> Nothing
-  Effect.ChooseGroup {} -> Nothing
-  Effect.ChooseNewTargets {} -> Nothing
-  Effect.ChooseNumber {} -> Nothing
-  Effect.ChoosePermanents {} -> Nothing
-  Effect.ChoosePlayer {} -> Nothing
-  Effect.ChoosePlayerAtRandom {} -> Nothing
-  Effect.ChooseQuality {} -> Nothing
-  Effect.ClaimPrize {} -> Nothing
-  Effect.Clash {} -> Nothing
-  Effect.Cloak {} -> Nothing
-  Effect.Conjure {} -> Nothing
-  Effect.Connive {} -> Nothing
-  Effect.ControlPlayerNext {} -> Nothing
-  Effect.ControlPlayerThisResolution {} -> Nothing
-  Effect.Convert {} -> Nothing
-  Effect.CopyStackObject {} -> Nothing
-  Effect.Counter {} -> Nothing
-  Effect.CounterAndMark {} -> Nothing
-  Effect.Specialize _ -> Nothing
-  Effect.Combine _ -> Nothing
-  Effect.Crank {} -> Nothing
-  Effect.Create {} -> Nothing
-  Effect.CreateCopy {} -> Nothing
-  Effect.CreateEmblem {} -> Nothing
-  Effect.DealDamage {} -> Nothing
-  Effect.DecreaseSpeed {} -> Nothing
-  Effect.Designate {} -> Nothing
-  Effect.Detain {} -> Nothing
-  Effect.Discard {} -> Nothing
-  Effect.Discover {} -> Nothing
-  Effect.Divide {} -> Nothing
-  Effect.DoesNotUntapNext {} -> Nothing
-  Effect.Draw {} -> Nothing
-  Effect.DrawGame {} -> Nothing
-  Effect.WinnerWinsMatch {} -> Nothing
-  Effect.Earthbend {} -> Nothing
-  Effect.EndCombatPhase {} -> Nothing
-  Effect.EndTurn {} -> Nothing
-  Effect.ExchangeBlocks {} -> Nothing
-  Effect.ExchangeCardZones {} -> Nothing
-  Effect.ExchangeControl {} -> Nothing
-  Effect.ExchangeLifeTotals {} -> Nothing
-  Effect.ExchangeOwnership {} -> Nothing
-  Effect.ExchangeValues {} -> Nothing
-  Effect.ExchangeZones {} -> Nothing
-  Effect.ExileAllGraveyards {} -> Nothing
-  Effect.ExileHandThenDraw {} -> Nothing
-  Effect.ExileHaunting {} -> Nothing
-  Effect.ExileThisSpell {} -> Nothing
-  Effect.Exploit {} -> Nothing
-  Effect.Explore {} -> Nothing
-  Effect.Fateseal {} -> Nothing
-  Effect.Fight {} -> Nothing
-  Effect.Firebend {} -> Nothing
-  Effect.Flip {} -> Nothing
-  Effect.FlipCoin {} -> Nothing
-  Effect.ForEach {} -> Nothing
-  Effect.ForEachNumber {} -> Nothing
-  Effect.Forage {} -> Nothing
-  Effect.ForbidAttack {} -> Nothing
-  Effect.ForbidBeingBlocked {} -> Nothing
-  Effect.WaiveRule {} -> Nothing
-  Effect.FromOutsideTheGame {} -> Nothing
-  Effect.GainControl {} -> Nothing
-  Effect.GainLife {} -> Nothing
-  Effect.GainPlayerCounters {} -> Nothing
-  Effect.GiveGift {} -> Nothing
-  Effect.Goad {} -> Nothing
-  Effect.TriggerAbilityOf {} -> Nothing
-  Effect.ChooseSides {} -> Nothing
-  Effect.GrantCopyCast {} -> Nothing
-  Effect.GrantLookAtExiled {} -> Nothing
-  Effect.GrantPlayFromExile {} -> Nothing
-  Effect.Guess {} -> Nothing
-  Effect.Heal {} -> Nothing
-  Effect.IncreaseSpeed {} -> Nothing
-  Effect.SetCoolness {} -> Nothing
-  Effect.ItBecomes {} -> Nothing
-  Effect.JoinAttack {} -> Nothing
-  Effect.LaterPayment {} -> Nothing
-  Effect.Learn {} -> Nothing
-  Effect.LookAt {} -> Nothing
-  Effect.LoseEmblem {} -> Nothing
-  Effect.LoseGame {} -> Nothing
-  Effect.LoseLife {} -> Nothing
-  Effect.MakeForetold {} -> Nothing
-  Effect.MakePlotted {} -> Nothing
-  Effect.ChangeCommander {} -> Nothing
-  Effect.MakeWarped {} -> Nothing
-  Effect.ManifestDread {} -> Nothing
-  Effect.Meld {} -> Nothing
-  Effect.Mentor {} -> Nothing
-  Effect.Mill {} -> Nothing
   Effect.ModifyTarget modify -> Just (Foreseen.Modifies modify)
-  Effect.MoveCounters {} -> Nothing
-  Effect.ActivateWithoutPaying {} -> Nothing
-  Effect.MoveMana {} -> Nothing
-  Effect.MoveToZone {} -> Nothing
-  Effect.NextDamageInstance {} -> Nothing
-  Effect.Note {} -> Nothing
-  Effect.MarkTracker {} -> Nothing
-  Effect.OfferCast {} -> Nothing
-  Effect.OfferNamedCopy {} -> Nothing
-  Effect.OfferNotedCopy {} -> Nothing
-  Effect.OpenAttraction {} -> Nothing
-  Effect.Pair {} -> Nothing
-  Effect.PayAny {} -> Nothing
-  Effect.PhaseOut {} -> Nothing
-  Effect.Planeswalk {} -> Nothing
-  Effect.PlaySubgame {} -> Nothing
-  Effect.PlayerSacrifices {} -> Nothing
-  Effect.Populate {} -> Nothing
-  Effect.PreventAllDamage {} -> Nothing
-  Effect.PreventNextDamage {} -> Nothing
-  Effect.Prohibit {} -> Nothing
-  Effect.Proliferate {} -> Nothing
-  Effect.PutCounterOfEachKind {} -> Nothing
-  Effect.PutCounters {} -> Nothing
-  Effect.PutCountersFrom {} -> Nothing
-  Effect.PutSticker {} -> Nothing
-  Effect.Reassemble {} -> Nothing
-  Effect.Recruit {} -> Nothing
-  Effect.RedirectDamage {} -> Nothing
-  Effect.RedistributeLifeTotals {} -> Nothing
-  Effect.RemoveCounters {} -> Nothing
-  Effect.RemoveCountersAmong {} -> Nothing
-  Effect.RemoveFromCombat {} -> Nothing
-  Effect.RemovePlayerCounters {} -> Nothing
-  Effect.Repeat {} -> Nothing
-  Effect.RepeatIf {} -> Nothing
-  Effect.Replace {} -> Nothing
-  Effect.RequireAttack {} -> Nothing
-  Effect.RequireBlock {} -> Nothing
-  Effect.RerollStoredResults {} -> Nothing
-  Effect.ReselectAttack {} -> Nothing
-  Effect.RestartGame {} -> Nothing
-  Effect.Rethrow {} -> Nothing
-  Effect.ReturnDuringNextUntap {} -> Nothing
-  Effect.Reveal {} -> Nothing
-  Effect.ReverseTurnOrder {} -> Nothing
-  Effect.RollDie {} -> Nothing
-  Effect.RollPlanarDie {} -> Nothing
-  Effect.RollToVisit {} -> Nothing
-  Effect.Sacrifice {} -> Nothing
-  Effect.Scry {} -> Nothing
-  Effect.Search {} -> Nothing
-  Effect.SetClassLevel {} -> Nothing
-  Effect.SetHalfLocked {} -> Nothing
-  Effect.SetInMotion {} -> Nothing
-  Effect.SetLifeTotal {} -> Nothing
-  Effect.SetOwner {} -> Nothing
-  Effect.SetX {} -> Nothing
-  Effect.Shuffle {} -> Nothing
-  Effect.ShuffleIntoLibrary {} -> Nothing
-  Effect.SkipPhase {} -> Nothing
-  Effect.Surveil {} -> Nothing
-  Effect.SwitchBlockers {} -> Nothing
-  Effect.TakeExtraTurn {} -> Nothing
-  Effect.TakeTheInitiative {} -> Nothing
-  Effect.Tap {} -> Nothing
-  Effect.TemptWithTheRing {} -> Nothing
-  Effect.TimeTravel {} -> Nothing
-  Effect.HoldTurnEffect {} -> Nothing
-  Effect.Transform {} -> Nothing
-  Effect.TurnFaceDown {} -> Nothing
-  Effect.TurnFaceUp {} -> Nothing
-  Effect.Unattach {} -> Nothing
-  Effect.Host {} -> Nothing
-  Effect.Undesignate {} -> Nothing
-  Effect.Untap {} -> Nothing
-  Effect.Venture {} -> Nothing
-  Effect.Vote {} -> Nothing
-  Effect.WinGame {} -> Nothing
-  Effect.ResetCommanderTax {} -> Nothing
-  Effect.AddCompanions {} -> Nothing
-  Effect.GiveFromOutsideTheGame {} -> Nothing
-  Effect.BecomeStartingPlayer {} -> Nothing
-  Effect.RemoveCommanderDamage {} -> Nothing
-  Effect.RemoveFromGame {} -> Nothing
-  Effect.ResetModes -> Nothing
+  _ -> Nothing
 
 -- CR 701.8a / 608.2d: does this reference name its objects with no choice made
--- and nothing random (Equinox's rulings, 2008-10-01, 2004-10-04)? Exhaustive,
--- not over Parun.Engine.Children: a classification.
+-- and nothing random (Equinox's rulings, 2008-10-01, 2004-10-04)? Not over
+-- Parun.Engine.Children: a classification.
 namesWithoutChoice :: ObjectRef.ObjectRef -> Bool
 namesWithoutChoice ref = case ref of
-  ObjectRef.InSlot _ -> True
-  ObjectRef.EachMatching _ -> True
-  ObjectRef.EachCardInGraveyard _ -> True
-  ObjectRef.EachCardInYourHand -> True
-  ObjectRef.EachCardInHiddenZone _ -> True
-  ObjectRef.EachCard _ -> True
-  ObjectRef.EachCommander _ -> True
-  ObjectRef.EachAnywhere _ -> True
-  ObjectRef.EachCardInExiledPile _ -> True
-  ObjectRef.EachCardEncodedOnSource _ -> True
-  ObjectRef.EachSpell _ -> True
-  ObjectRef.EachAbility _ -> True
-  ObjectRef.EachOnStack _ -> True
-  ObjectRef.Players _ -> True
-  ObjectRef.TopOfLibrary _ -> True
-  ObjectRef.TopOfLibraryUntil _ -> True
-  ObjectRef.TopOfGraveyard _ -> True
-  ObjectRef.EachCardFromAmong _ -> True
-  ObjectRef.AttachedToBound _ -> True
-  ObjectRef.AttackedBy _ -> True
-  ObjectRef.HostOfBound _ -> True
-  ObjectRef.LastDamagerController _ -> True
-  ObjectRef.DamageSources _ -> True
-  ObjectRef.FromAnywhere _ -> True
-  ObjectRef.AtGrant _ -> True
-  ObjectRef.Specific _ -> True
   ObjectRef.AllOf refs -> Foldable.all namesWithoutChoice refs
   ObjectRef.ChosenCardInGraveyard _ -> False
   ObjectRef.ChosenCardInHand _ -> False
@@ -4329,3 +3136,4 @@ namesWithoutChoice ref = case ref of
   ObjectRef.OneAmong _ _ -> False
   ObjectRef.RandomCard _ -> False
   ObjectRef.RandomCardInGraveyard _ -> False
+  _ -> True

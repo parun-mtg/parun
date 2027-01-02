@@ -92,25 +92,17 @@ oneSeat flag =
    in case flag of
         Flag.Candidates s -> prefixed s
         Flag.Cutoff s -> prefixed s
-        Flag.Data _ -> False
-        Flag.Games _ -> False
-        Flag.Help _ -> False
         Flag.Level s -> prefixed s
         Flag.Finals s -> prefixed s
         Flag.Margin s -> prefixed s
-        Flag.Meta _ -> False
         Flag.Method s -> prefixed s
         Flag.Mistakes s -> prefixed s
         Flag.Persona s -> prefixed s
         Flag.Playout s -> prefixed s
-        Flag.Pool _ -> False
-        Flag.Positions _ -> False
         Flag.Samples s -> prefixed s
-        Flag.Save _ -> False
-        Flag.Search _ -> False
-        Flag.Seed _ -> False
         Flag.Turns s -> prefixed s
         Flag.Weights s -> prefixed s
+        _ -> False
 
 -- | The budgets with a value set in each seat's, or with a `SEAT=` prefix in
 -- that seat's alone; Nothing for a value that does not parse.

@@ -82,45 +82,26 @@ matchesTrigger gs = Match.matchesAt Map.empty Nothing (Trigger.battlefieldCandid
 -- both halves of "your next turn", so arming it over an each-turn condition
 -- would silently narrow the printed "each".
 --
--- No wildcard: a new condition must force a decision. A False arm with no comment
--- names no turn.
+-- A new condition owes a decision here. One left to the wildcard names no turn.
 controllerTurnScoped :: TriggerCondition.TriggerCondition -> Bool
 controllerTurnScoped cond = case cond of
   -- CR 309.4c.
   TriggerCondition.RoomEntered _ -> False
-  TriggerCondition.PlayerActs _ -> False
   -- CR 104.3.
   TriggerCondition.PlayerLosesGame _ -> False
-  TriggerCondition.PlayerPlaysLand _ -> False
   -- CR 701.62, CR 702.170.
   TriggerCondition.PlayerManifestsDread _ -> False
-  TriggerCondition.PlayerFacesDilemma _ -> False
-  TriggerCondition.PlayerCommitsCrime _ -> False
-  TriggerCondition.PlayerExpends _ -> False
-  TriggerCondition.CostAnswered _ -> False
-  TriggerCondition.SelfBecomesPlotted -> False
   -- Not even where the act needs the ACTIVE player's turn (CR 508.1g's exert,
   -- CR 508.1a's training): a stolen creature is exerted, or trains, on its
   -- thief's turn, which is not CR 109.5's "you".
   TriggerCondition.PermanentActs _ -> False
-  TriggerCondition.PlacesSticker _ -> False
   -- CR 706.2.
   TriggerCondition.PlayerRollsResult _ -> False
-  TriggerCondition.Visit -> False
-  TriggerCondition.ChaosEnsues -> False
-  TriggerCondition.DaytimeChanges _ -> False
-  TriggerCondition.PlayersFinishVoting -> False
-  TriggerCondition.GameBegins -> False
-  TriggerCondition.PlayerRollsPlanarDie _ -> False
-  TriggerCondition.TurnedUpOffDeck _ -> False
-  TriggerCondition.SelfPlaneswalkedAwayFrom -> False
-  TriggerCondition.FlipsCoin _ -> False
   -- CR 701.3a, CR 701.3d.
   TriggerCondition.AttachmentChanges _ -> False
   -- CR 603.3a, CR 109.5: "your <step>" only. A named player's step is not the
   -- controller's as such.
   TriggerCondition.StepBegins (StepBegins.MkStepBegins _ _ scope) -> Turn.isControllersTurn scope
-  TriggerCondition.Enters _ -> False
   -- CR 709.5e restricts only the special action to the taker's turn, not CR
   -- 709.5f's keyword action or CR 709.5d's entry.
   TriggerCondition.SelfHalfUnlocked _ -> False
@@ -134,7 +115,6 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.TurnedFaceUp _ -> False
   -- CR 701.27a, CR 702.145c.
   TriggerCondition.Transforms _ -> False
-  TriggerCondition.FaceDownPermanentLeavesRevealed -> False
   -- CR 702.112a: any player's turn can carry the combat damage.
   TriggerCondition.PermanentBecomesDesignated {} -> False
   -- CR 702.134c. CR 508.1 puts every mentoring on the mentor's controller's turn,
@@ -149,23 +129,11 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.AbilityAddsMana {} -> False
   -- CR 605.3b.
   TriggerCondition.SelfManaAbilityResolves -> False
-  TriggerCondition.Exploits {} -> False
   -- CR 702.122e, 702.122b: CR 702.122a's cost carries no timing clause.
   TriggerCondition.Crews _ -> False
   -- CR 701.21a. The relation names a seat, not a turn.
   TriggerCondition.PermanentSacrificed {} -> False
-  TriggerCondition.StateIs _ -> False
-  TriggerCondition.DealsDamage _ -> False
-  TriggerCondition.IsDealtDamage _ -> False
   TriggerCondition.PlayerIsDealtDamage watched -> Turn.isControllersTurn (PlayerIsDealtDamage.scope watched)
-  TriggerCondition.PermanentsDealDamageToPlayer _ -> False
-  TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> False
-  TriggerCondition.CreaturesDealtCombatDamageToInitiative -> False
-  TriggerCondition.PlayerTookInitiative -> False
-  TriggerCondition.SelfRevealedForMiracle -> False
-  TriggerCondition.RevealedThisWay _ -> False
-  TriggerCondition.Discards _ -> False
-  TriggerCondition.Mills _ -> False
   TriggerCondition.PlayerDrawsNthCard p -> Foldable.any (Turn.isControllersTurn . StepBegins.scope) (PlayerDrawsNthCard.within p)
   -- CR 508.1 lets only an active player declare attackers (CR 805.10a), so a
   -- declaring player pinned to You is on CR 109.5's "you"'s own turn. An attacker
@@ -173,30 +141,20 @@ controllerTurnScoped cond = case cond of
   -- stolen, and "attacks you" (CR 506.2) is an opponent's turn.
   TriggerCondition.Attacks (AttackTrigger.Declaration t) -> DeclarationTrigger.player t == PlayerRelation.You
   TriggerCondition.Attacks (AttackTrigger.Attacked t) -> AttackedTrigger.attacker t == Just PlayerRelation.You
-  TriggerCondition.Attacks _ -> False
-  TriggerCondition.Blocks _ -> False
   -- CR 603.6c. A delayed entry's "this turn" is its CR 603.7b duration, not the
   -- condition's.
   TriggerCondition.Leaves _ -> False
   TriggerCondition.LeavesZone t -> Turn.isControllersTurn (LeavesZoneTrigger.scope t)
   TriggerCondition.PutIntoZone t -> Turn.isControllersTurn (PutIntoZoneTrigger.scope t)
-  TriggerCondition.Countered _ -> False
-  TriggerCondition.DamageToPlayerPrevented _ -> False
-  TriggerCondition.SelfPreventsDamage _ -> False
-  TriggerCondition.SelfRegenerates -> False
   -- CR 702.179d.
   TriggerCondition.LifeChanges lifeTrigger -> Turn.isControllersTurn (LifeTrigger.scope lifeTrigger)
   -- CR 122.6: only CR 715.3c's turn-based action is on the controller's own turn;
   -- CR 715.3a's entry replacement fires whenever the Saga enters.
   TriggerCondition.CountersChange _ -> False
-  TriggerCondition.SelfBecomesClassLevel _ -> False
-  TriggerCondition.TrackerChanges _ -> False
   -- CR 601.2i, CR 117.1a: the condition's own TurnScope (CR 603.3a, CR 109.5).
   TriggerCondition.SpellCast (SpellCast.MkSpellCast _ scope _ _ _ _ _ _ _ _) -> Turn.isControllersTurn scope
   -- CR 117.1b.
   TriggerCondition.AbilityActivated _ -> False
-  TriggerCondition.PutOntoStack _ -> False
-  TriggerCondition.BecomesTargeted {} -> False
   -- CR 715.3c is on the Saga controller's own turn, but CR 715.3a can put the last
   -- lore counter on during anybody's.
   TriggerCondition.AbilityWatch _ -> False
@@ -207,6 +165,7 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.ControlChanges _ -> False
   -- CR 603.12: on whatever turn the creating ability resolved.
   TriggerCondition.Reflexive -> False
+  _ -> False
 
 -- CR 603.7a: create a delayed triggered ability, appended so it never fires on
 -- an event that already happened. Every entry is built here.
@@ -349,18 +308,14 @@ settleOnsets begun gs =
         TurnWindow.NextTurnOf named
           | maybe True (Turn.isActive gs) named ->
               entry {DelayedTrigger.window = TurnWindow.OnTurn (TurnRegisters.turnNumber (GameState.turn gs))}
-        TurnWindow.NextTurnOf _ -> entry
         -- CR 500.7: this extra turn and no other, one created later and so
         -- taken first included.
         TurnWindow.OnExtraTurn stamp
           | Just stamp == begun ->
               entry {DelayedTrigger.window = TurnWindow.OnTurn (TurnRegisters.turnNumber (GameState.turn gs))}
-        TurnWindow.OnExtraTurn _ -> entry
-        TurnWindow.InCombatPhase _ -> entry
-        TurnWindow.AnyTurn -> entry
         -- `live` is what ends it.
         TurnWindow.OnTurn _ -> entry
-        TurnWindow.Lapsed _ -> entry
+        _ -> entry
       live entry = case DelayedTrigger.window entry of
         TurnWindow.AnyTurn -> True
         TurnWindow.NextTurnOf _ -> True
@@ -382,11 +337,7 @@ recountCombatPhases :: (Natural.Natural -> Natural.Natural) -> GameState.GameSta
 recountCombatPhases recount gs =
   let recounted entry = case DelayedTrigger.window entry of
         TurnWindow.InCombatPhase named -> entry {DelayedTrigger.window = TurnWindow.InCombatPhase (recount named)}
-        TurnWindow.AnyTurn -> entry
-        TurnWindow.NextTurnOf _ -> entry
-        TurnWindow.OnTurn _ -> entry
-        TurnWindow.OnExtraTurn _ -> entry
-        TurnWindow.Lapsed _ -> entry
+        _ -> entry
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = fmap recounted (StoredEffects.delayedTriggers (GameState.stored gs))}}
 
 -- CR 500.8 / 614.10a: a combat phase has been reached (it begins, or CR 500.11
@@ -405,9 +356,5 @@ reachCombatPhase begins gs =
   let behind = Turn.combatPhasesIn (TurnRegisters.remaining (GameState.turn gs))
       live entry = case DelayedTrigger.window entry of
         TurnWindow.InCombatPhase named -> named < behind || (named == behind && begins)
-        TurnWindow.AnyTurn -> True
-        TurnWindow.NextTurnOf _ -> True
-        TurnWindow.OnTurn _ -> True
-        TurnWindow.OnExtraTurn _ -> True
-        TurnWindow.Lapsed _ -> True
+        _ -> True
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter live (StoredEffects.delayedTriggers (GameState.stored gs))}}

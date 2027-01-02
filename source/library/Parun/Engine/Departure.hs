@@ -401,17 +401,13 @@ nonCardStackObjectsCease pid gs =
           Source.OfMeld _ -> False
           -- CR 731.2: likewise never on the stack.
           Source.OfMerge _ -> False
-          Source.OfToken _ -> True
-          Source.OfAbility _ -> True
-          Source.OfTrigger _ -> True
-          Source.OfEmblem _ -> True
           -- CR 112.1a.
           Source.OfSpellCopy _ -> True
           -- CR 707.10a's copy of a CARD is no more represented by a card. Before
           -- CR 723.3c or CR 707.12 puts it on the stack, the zone filter this
           -- feeds never looks at it.
           Source.OfCardCopy _ -> True
-          Source.OfInherentTrigger _ -> True
+          _ -> True
       -- CR 901.10b: an ability from a phenomenon this player owns stays, for
       -- the new planar controller.
       theirs oid = Projection.controllerOf oid gs == Just pid && notACard oid && Plane.phenomenonOwnerOf oid gs /= Just pid

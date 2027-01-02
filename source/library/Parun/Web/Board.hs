@@ -712,9 +712,7 @@ attachedObject r = case r of
   Recipient.ToPlaneswalker oid -> Just oid
   Recipient.ToBattle oid -> Just oid
   Recipient.ToObject oid -> Just oid
-  Recipient.ToPlayer _ -> Nothing
-  Recipient.ToPile _ -> Nothing
-  Recipient.ToTracker _ -> Nothing
+  _ -> Nothing
 
 -- | The seats to choose between, a button each by its label, the one chosen
 -- pressed, under this name for assistive technology.

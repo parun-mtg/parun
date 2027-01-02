@@ -1394,34 +1394,23 @@ playerRefIsSlotless :: PlayerRef.PlayerRef -> Bool
 playerRefIsSlotless ref = case ref of
   -- The slot decides who is left OUT rather than who is in, but is still read.
   PlayerRef.EachPlayerExcept _ -> False
-  PlayerRef.EachOpponentExcept _ -> False
-  PlayerRef.RelativeToBound _ _ -> False
   PlayerRef.Relative _ -> True
-  PlayerRef.InSlot _ -> False
-  PlayerRef.EachInSlot _ -> False
   -- The baked half names its player outright. A card cannot write one
   -- (Parun.CardSpec's sweep), so this arm is only ever reached through a stored
   -- Expiry.While.
   PlayerRef.Specific _ -> True
   -- Read off the view the fold hands the evaluation, never off a binding.
   PlayerRef.Candidate -> True
-  PlayerRef.HolderOfBound {} -> False
-  PlayerRef.HoldersOfBound {} -> False
-  PlayerRef.OwnersOfExiledBy _ _ -> False
-  PlayerRef.PlayerHostOfBound _ -> False
-  PlayerRef.AttackedByBound _ _ -> False
-  PlayerRef.DefendingPlayerOfBound _ -> False
   -- The baked half names its object outright.
   PlayerRef.HolderOfObject _ _ -> True
   -- The reference it wraps' answer, whose slots it reads as the grant applies.
   PlayerRef.AtGrant inner -> playerRefIsSlotless inner
-  PlayerRef.ChosenPlayerOfBound _ _ -> False
-  PlayerRef.Attacking _ -> False
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
   PlayerRef.Neighbor _ anchor -> Maybe.isNothing anchor
   PlayerRef.LostTheGame -> True
   PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
+  _ -> False
 
 -- CR 611.2b: replace every PlayerRef.InSlot this quantity names with the baked
 -- PlayerRef.Specific arm, and every HolderOfBound with HolderOfObject, off what
@@ -1492,10 +1481,6 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.EachInSlot _ -> ref
   -- A set, EachInSlot's posture and for its reason.
   PlayerRef.EachPlayerExcept _ -> ref
-  PlayerRef.EachOpponentExcept _ -> ref
-  PlayerRef.RelativeToBound _ _ -> ref
-  PlayerRef.Relative _ -> ref
-  PlayerRef.Specific _ -> ref
   -- The candidate is supplied by whichever fold is running when the quantity is
   -- evaluated, so a stored condition carrying one still resolves it the same
   -- way.
@@ -1516,8 +1501,6 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.PlayerHostOfBound _ -> ref
   -- What an attacker attacks is a board read.
   PlayerRef.AttackedByBound _ _ -> ref
-  PlayerRef.DefendingPlayerOfBound _ -> ref
-  PlayerRef.HolderOfObject _ _ -> ref
   -- Baked as its grant applies (Resolve.Common.bakeAtGrant).
   PlayerRef.AtGrant _ -> ref
   -- Unprinted: a stored condition reading the player an object chose, which
@@ -1530,14 +1513,13 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.Attacking _ -> ref
   -- Read off the live board.
   PlayerRef.Superlative _ -> ref
-  PlayerRef.InRole _ -> ref
   -- Unprinted: a stored condition reading the neighbor of a slot's player,
   -- which standing here answers no one. Parun.AbilitySlotLintSpec's "CR 611.2b
   -- no card writes a chosen player or a slot's neighbor in a stored condition"
   -- keeps it out of card data.
   PlayerRef.Neighbor _ _ -> ref
-  PlayerRef.LostTheGame -> ref
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
+  _ -> ref
 
 -- | The fact a Quantity.Recorded names, off one player. Commander
 -- casts sum every commander's (Commander's Insignia's ruling for a partner
@@ -1621,126 +1603,28 @@ countedKinds = maybe [minBound .. maxBound] pure
 -- Unprinted: a compound mixing a tally with a candidate's current state, which
 -- would need that state as it last was once the candidate has left.
 --
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm
--- judged by someone reading it.
+-- Not over Parun.Engine.Children: a classification, each named arm judged by
+-- someone reading it.
 talliesWhatHappened :: Quantity.Quantity -> Bool
 talliesWhatHappened quantity = case quantity of
-  Quantity.InSlot _ -> False
-  Quantity.Share _ -> False
-  Quantity.WasBound _ -> False
-  Quantity.BoundCount _ -> False
-  Quantity.UniqueVowelsOnSticker _ -> False
-  Quantity.VotesReceived _ -> False
   Quantity.Arithmetic arithmetic -> Foldable.any talliesWhatHappened arithmetic
   Quantity.AtMost atMost -> Foldable.any talliesWhatHappened atMost
   Quantity.Count count -> case Count.Type.scope count of
     Scope.InHistory _ -> True
-    Scope.InZone _ -> False
-    Scope.OverPlayers _ -> False
-    Scope.OverBound _ _ -> False
-    Scope.InPosition _ _ -> False
-    Scope.AsTurnBegan _ -> False
-    Scope.Anywhere -> False
-  Quantity.Literal _ -> False
-  Quantity.Measure _ -> False
-  Quantity.Intensity -> False
-  Quantity.ManaSymbolCount _ -> False
-  Quantity.GenericMana -> False
-  Quantity.Star -> False
-  Quantity.ManaCount _ -> False
-  Quantity.LifeTotal _ -> False
-  Quantity.StartingLifeTotal _ -> False
-  Quantity.StartingDeckSize _ -> False
-  Quantity.MinimumDeckSize _ -> False
-  Quantity.Speed _ -> False
-  Quantity.IsMonarch _ -> False
-  Quantity.Boons _ -> False
-  Quantity.HasDaytime _ -> False
-  Quantity.HasPlayerDesignation {} -> False
-  Quantity.IsStartingPlayer _ -> False
-  Quantity.PlayedWholePool _ -> False
-  Quantity.WasWayBehind _ -> False
-  Quantity.NamedOutsideTheGame {} -> False
-  Quantity.IsActivePlayer _ -> False
-  Quantity.TurnsBegun {} -> False
-  Quantity.TurnIs _ -> False
-  Quantity.PlayerCounters {} -> False
-  Quantity.Devotion {} -> False
-  Quantity.PartySize _ -> False
-  Quantity.ObjectCounters _ -> False
-  Quantity.ObjectCountersOfAnyKind -> False
-  Quantity.CountersMovedThisTurn {} -> False
-  Quantity.LettersOnNameStickers _ -> False
-  Quantity.LettersInName _ -> False
-  Quantity.ComponentsNamed _ -> False
-  Quantity.NameStickers _ -> False
-  Quantity.PowerOfStickers -> False
-  Quantity.ToughnessOfStickers -> False
-  Quantity.HasDesignation _ -> False
-  Quantity.DesignationValue _ -> False
-  Quantity.StoredResultsOfSameValue -> False
-  Quantity.ItsDieResult -> False
-  Quantity.ClassLevel -> False
-  Quantity.WasForetold -> False
-  Quantity.TributeWasPaid -> False
-  Quantity.TimesPaid _ -> False
-  Quantity.CastUsing _ -> False
-  Quantity.TagWasSpent {} -> False
-  Quantity.TagWasSpentOfOwnColor {} -> False
-  Quantity.ChosenColorsItIs -> False
-  Quantity.ChosenSubtypes -> False
-  Quantity.ChosenNumber {} -> False
-  Quantity.NotedNumber _ -> False
+    _ -> False
   Quantity.Tracked place -> Foldable.any talliesWhatHappened place
-  Quantity.ManaSpent _ -> False
-  Quantity.WasToken -> False
-  Quantity.WasAttacking _ -> False
-  Quantity.WasBlocking _ -> False
-  Quantity.WasBlockedThisTurn -> False
-  Quantity.Convokers -> False
-  Quantity.ControlGained _ _ -> False
-  Quantity.PlayedBy _ -> False
-  Quantity.MotivatedBy _ -> False
-  Quantity.LaterPaymentsOffered -> False
   Quantity.DamageDealtThisTurn damage -> Maybe.isJust (ObjectDamage.to damage)
-  Quantity.OpponentsAttacked _ _ -> False
-  Quantity.AttackersDeclaredThisTurn _ -> False
-  Quantity.AttackersDeclaredThisCombat -> False
-  Quantity.DeclaredDuring {} -> False
   Quantity.AttackersInTheirLastTurn _ _ -> True
   Quantity.Tallied _ _ -> True
   Quantity.LifeChanged _ -> True
   Quantity.PlayersDealtDamage _ -> True
   Quantity.DamageDealtToPlayersThisTurn _ -> True
   Quantity.SpellsCast _ -> True
-  Quantity.TimesHappened _ -> False
   Quantity.ActivationsThisTurn _ -> True
   Quantity.RollTotalsThisTurn _ -> True
-  Quantity.PermanentsDiedThisTurn -> False
-  Quantity.MostSourcesOnStack -> False
-  Quantity.DamagePreventedThisWay -> False
-  Quantity.CardsExiledWithSource -> False
-  Quantity.SpellsCastUsingThisTurn _ -> False
-  Quantity.InstructedThisTurn _ -> False
-  Quantity.PhasesBegunThisTurn _ -> False
-  Quantity.SubgamesThisMatch -> False
-  Quantity.Recorded _ _ -> False
-  Quantity.CommanderColors _ -> False
-  Quantity.CompletedDungeon {} -> False
-  Quantity.NoteTally {} -> False
-  Quantity.EnteredThisTurn -> False
-  Quantity.PlaneswalkedTo _ -> False
-  Quantity.EnteredFrom _ -> False
-  Quantity.WasCastFrom _ -> False
-  Quantity.BlockersBeyond _ -> False
-  Quantity.StationMeasure -> False
-  Quantity.ControllerGranted _ -> False
-  Quantity.AgainstSlot _ -> False
-  Quantity.AgainstExiledPile _ -> False
-  Quantity.AgainstLastCardExiledWith _ -> False
   -- A compound: the fence above.
   Quantity.AsCast _ -> False
-  Quantity.AsLastIn _ _ -> False
+  _ -> False
 
 -- CR 202.3. A land normally has no mana cost (CR 202.1b), so its mana value is 0
 -- (CR 202.3a); Glade of the Pump Spells' ruling gives it 3 for the one it has.

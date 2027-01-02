@@ -545,9 +545,7 @@ changedBy :: Change.Change -> [Place] -> [Place]
 changedBy change = case change of
   Change.MkBotSeated seat -> placed seat (\p -> p {bot = True, ready = Nothing})
   Change.MkPlayerSeated seat name _ -> placed seat (\p -> p {bot = False, who = Foldable.asum [name, who p]})
-  Change.MkHostSees _ -> id
-  Change.MkSpectator {} -> id
-  Change.MkRepeated {} -> id
+  _ -> id
 
 -- | What someone in a game has seen as it starts, from this seat or none:
 -- who watches it and what they see, the host among them, which a rejoining

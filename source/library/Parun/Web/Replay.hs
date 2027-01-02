@@ -484,19 +484,7 @@ lineOf names begun asked timed =
           Move.Answer answer -> case asked of
             Nothing -> chanceOf (Answer.prompt answer)
             Just r -> by (Maybe.fromMaybe (Web.Question.verbOf (Answer.prompt answer)) (actionOf r (Answer.with answer)))
-          Move.Attack _ -> asKind
-          Move.Block _ -> asKind
-          Move.AssignDamage _ -> asKind
-          Move.ChooseDefender _ -> asKind
-          Move.ChooseAttackTarget _ -> asKind
-          Move.OrderTimestamps _ -> asKind
-          Move.ChooseOptional _ -> asKind
-          Move.ChooseToPay _ -> asKind
-          Move.ChooseWordSwap _ -> asKind
-          Move.ChooseCopyTarget _ -> asKind
-          Move.ChooseTargets _ -> asKind
-          Move.OrderTriggers _ -> asKind
-          Move.Take _ -> asKind
+          _ -> asKind
       moment = if begun then [Text.pack ("Turn " <> show (When.turn at)), Web.Question.capitalized (Text.pack (Codec.Phase.flatName (When.phase at)))] else [Text.pack "Before the first turn"]
    in Text.intercalate (Text.pack " \x00b7 ") (moment <> [did])
 

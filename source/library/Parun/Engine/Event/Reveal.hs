@@ -442,10 +442,8 @@ revealedObjects :: Revealed.Revealed -> GameState.GameState -> [ObjectId.ObjectI
 revealedObjects revealed gs =
   let card = Revealed.card revealed
       asMoved = case Revealed.cause revealed of
-        RevealCause.Ordinary -> False
-        RevealCause.ForMiracle _ -> False
-        RevealCause.AsDrawnUnder _ -> False
         RevealCause.LeavingFaceDown -> True
         RevealCause.LeavingFaceDownComponent -> True
         RevealCause.FaceDownSpell -> True
+        _ -> False
    in card : if asMoved then Game.arrivalsOf WhichTurn.ThisTurn card gs else []

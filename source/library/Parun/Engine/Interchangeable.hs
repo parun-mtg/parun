@@ -243,14 +243,7 @@ lone pcs grants parents targeted gs oid =
       unserialSource source = case source of
         Source.OfMerge components -> Source.OfMerge (fmap (\shown -> shown {ShownComponent.component = unserialComponent (ShownComponent.component shown)}) components)
         Source.OfMeld meld -> Source.OfMeld (unserialMeld meld)
-        Source.OfCard _ -> source
-        Source.OfToken _ -> source
-        Source.OfAbility _ -> source
-        Source.OfTrigger _ -> source
-        Source.OfEmblem _ -> source
-        Source.OfSpellCopy _ -> source
-        Source.OfCardCopy _ -> source
-        Source.OfInherentTrigger _ -> source
+        _ -> source
       withoutSerials obj = obj {Object.identity = fmap unserial (Object.identity obj), Object.source = unserialSource (Object.source obj)}
       -- What Filter.BeforeMove's nest and Quantity.AsLastIn read: the record of what it was before
       -- this turn's move, and any slot naming an earlier id, which no search
@@ -992,16 +985,7 @@ triggeredNames oid entry = case entry of
 causerNames :: TriggeringMove.TriggeringMove -> Bool
 causerNames move = case move of
   TriggeringMove.Attacking -> True
-  TriggeringMove.Entering -> False
-  TriggeringMove.Dying -> False
-  TriggeringMove.Leaving -> False
-  TriggeringMove.GainingLife -> False
-  TriggeringMove.CastingOrCopying -> False
-  TriggeringMove.Drawing -> False
-  TriggeringMove.TurningFaceUp -> False
-  TriggeringMove.DealingCombatDamageToPlayer -> False
-  TriggeringMove.BeingDealtDamage -> False
-  TriggeringMove.BecomingTarget -> False
+  _ -> False
 
 -- Whether a counted activation (CR 602.5b) spent an ability named for this
 -- object as its granter (Binding.acquiredFrom).

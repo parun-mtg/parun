@@ -42,8 +42,6 @@ import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
-import qualified Parun.Types.DealDamage as DealDamage
-import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
@@ -52,7 +50,6 @@ import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
-import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
@@ -81,8 +78,6 @@ import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Reveal as Reveal
-import qualified Parun.Types.SetClassLevel as SetClassLevel
-import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.Settled as Settled
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
@@ -215,8 +210,7 @@ triggersFromMana condition = case condition of
 -- is about a card moving from a library to a PUBLIC zone, this about a library
 -- at either end.
 --
--- EXHAUSTIVE with no wildcard, so that -Werror makes a new component answer
--- here.
+-- A new component owes an arm here.
 costMovesLibraryCard :: CostComponent.CostComponent Keyword.Keyword -> Bool
 costMovesLibraryCard component = case component of
   -- CR 701.17a / 406.2.
@@ -224,10 +218,6 @@ costMovesLibraryCard component = case component of
   -- CR 701.20b leaves the cards in the library.
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> True
-  CostComponent.RevealSecretChoice -> False
-  CostComponent.UnstoreResult _ -> False
-  CostComponent.GiveUpLandPlay -> False
-  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.FromOutsideTheGame payload -> case FromOutsideTheGame.destination payload of
     OutsideDestination.Hand -> False
     OutsideDestination.LibraryTop -> True
@@ -235,73 +225,27 @@ costMovesLibraryCard component = case component of
     OutsideDestination.Exile -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
-  CostComponent.DiscardCards {} -> False
-  CostComponent.DiscardThis _ -> False
-  CostComponent.PutCardFromHandOntoBattlefield _ -> False
-  CostComponent.SacrificeThis -> False
-  CostComponent.Sacrifice {} -> False
-  CostComponent.ReturnThis -> False
-  CostComponent.ReturnPermanents {} -> False
-  CostComponent.ExilePermanents {} -> False
-  CostComponent.Unattach _ -> False
   -- Gurzigost's, Daniels, Temporal Agent's and Leashling's costs put the cards
   -- INTO a library. A fence: no mana ability prints any of them.
   CostComponent.MoveCardsFromGraveyard move -> intoLibrary (MoveCardsFromGraveyard.destination move)
   CostComponent.MoveThisFrom move -> intoLibrary (MoveThisFrom.destination move)
   CostComponent.MoveCardsFromHand move -> intoLibrary (MoveCardsFromHand.destination move)
-  CostComponent.ExileMaterials {} -> False
-  CostComponent.ExileTopFromGraveyard _ -> False
-  CostComponent.PutExiledIntoGraveyard _ -> False
-  CostComponent.CollectEvidence {} -> False
-  CostComponent.ExileCardsTotalling _ -> False
-  CostComponent.CollectEvidenceOfTargets -> False
-  CostComponent.BeholdAndExile _ -> False
-  -- These move no card (CR 701.20b, 701.4a).
+  -- CR 701.20b: moves no card.
   CostComponent.RevealCardsFromHand _ -> False
-  CostComponent.Behold _ -> False
-  CostComponent.TapThis -> False
-  CostComponent.UntapThis -> False
-  CostComponent.ExertThis -> False
-  CostComponent.TapForTotalPower {} -> False
-  CostComponent.TapPermanents {} -> False
-  CostComponent.PayLife _ -> False
-  CostComponent.PayComputedLife _ -> False
-  CostComponent.PayPlayerCounters _ _ -> False
-  CostComponent.AddLoyaltyToThis _ -> False
-  CostComponent.RemoveLoyaltyFromThis _ -> False
-  CostComponent.RemoveCountersFromThis _ -> False
-  CostComponent.RemoveCounters {} -> False
-  CostComponent.PutCountersOnThis _ -> False
-  CostComponent.PutCountersOnPayer _ -> False
-  CostComponent.Blight _ -> False
   -- CR 701.61a: a GRAVEYARD or the battlefield, neither a library.
   CostComponent.Forage _ -> False
-  CostComponent.RollDie _ -> False
-  CostComponent.FlipCoin -> False
-  CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct cost -> case PlayersActCost.action cost of
     PlayerCostAction.GainLife _ -> False
     PlayerCostAction.CreateToken _ -> False
     -- CR 605.1a doesn't ask whose library.
     PlayerCostAction.DrawCards _ -> True
-  CostComponent.AddMana _ -> False
-  CostComponent.GainControl _ -> False
-  CostComponent.ChooseQuality _ -> False
-  CostComponent.Waterbend _ -> False
-  CostComponent.WaterbendInstead _ -> False
-  CostComponent.InsteadOfMana _ -> False
-  CostComponent.VariableAtLeast _ -> False
-  CostComponent.VariableIs _ -> False
-  CostComponent.OneInstruction _ -> False
-  CostComponent.PayManaCostOf _ -> False
+  _ -> False
 
 -- CR 601.2g-h: the zone paying this component, of a mana ability's cost or
 -- beside the reader in one cost, could put a known card into before a part
 -- reading that zone is paid: a graveyard or a hand. Asked of the component
 -- alone, so it over-admits: an empty hand, a token, a permanent another player
 -- owns.
---
--- EXHAUSTIVE with no wildcard, costMovesLibraryCard's posture.
 costFills :: CostComponent.CostComponent Keyword.Keyword -> Maybe Zone.Zone
 costFills component = case component of
   -- CR 701.21a / 701.9a.
@@ -321,58 +265,15 @@ costFills component = case component of
   CostComponent.MoveCardsFromGraveyard move -> intoHand (MoveCardsFromGraveyard.destination move)
   CostComponent.MoveThisFrom move -> intoHand (MoveThisFrom.destination move)
   CostComponent.MoveCardsFromHand move -> intoHand (MoveCardsFromHand.destination move)
-  CostComponent.ExilePermanents {} -> Nothing
-  CostComponent.ExileMaterials {} -> Nothing
-  CostComponent.ExileTopFromGraveyard _ -> Nothing
-  CostComponent.CollectEvidence {} -> Nothing
-  CostComponent.ExileCardsTotalling _ -> Nothing
-  CostComponent.CollectEvidenceOfTargets -> Nothing
-  CostComponent.BeholdAndExile _ -> Nothing
-  CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-  CostComponent.Unattach _ -> Nothing
-  CostComponent.RevealTopOfLibrary _ -> Nothing
   -- CR 121.1 puts an unknown card into the hand (CR 401.2), which
   -- Parun.Engine.Cost.afterDraws answers for.
   CostComponent.DrawCard -> Nothing
-  CostComponent.RevealSecretChoice -> Nothing
-  CostComponent.UnstoreResult _ -> Nothing
-  CostComponent.GiveUpLandPlay -> Nothing
-  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.FromOutsideTheGame payload -> Monad.guard (FromOutsideTheGame.destination payload == OutsideDestination.Hand) *> Just Zone.Hand
-  CostComponent.RevealThis -> Nothing
-  CostComponent.RevealCardsFromHand _ -> Nothing
-  CostComponent.Behold _ -> Nothing
-  CostComponent.TapThis -> Nothing
-  CostComponent.UntapThis -> Nothing
-  CostComponent.ExertThis -> Nothing
   CostComponent.TapForTotalPower payload -> Monad.guard (TapForTotalPower.act payload == TotalPowerAct.Sacrifice) *> Just Zone.Graveyard
-  CostComponent.TapPermanents {} -> Nothing
-  CostComponent.PayLife _ -> Nothing
-  CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.PayPlayerCounters _ _ -> Nothing
-  CostComponent.AddLoyaltyToThis _ -> Nothing
-  CostComponent.RemoveLoyaltyFromThis _ -> Nothing
-  CostComponent.RemoveCountersFromThis _ -> Nothing
-  CostComponent.RemoveCounters {} -> Nothing
-  CostComponent.PutCountersOnThis _ -> Nothing
-  CostComponent.PutCountersOnPayer _ -> Nothing
   -- CR 704.3: a creature its counters kill dies only when state-based actions
   -- are next checked, after the payment.
   CostComponent.Blight _ -> Nothing
-  CostComponent.RollDie _ -> Nothing
-  CostComponent.FlipCoin -> Nothing
-  CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.PlayersAct _ -> Nothing
-  CostComponent.AddMana _ -> Nothing
-  CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseQuality _ -> Nothing
-  CostComponent.Waterbend _ -> Nothing
-  CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.InsteadOfMana _ -> Nothing
-  CostComponent.VariableAtLeast _ -> Nothing
-  CostComponent.VariableIs _ -> Nothing
-  CostComponent.OneInstruction _ -> Nothing
-  CostComponent.PayManaCostOf _ -> Nothing
+  _ -> Nothing
 
 -- `costFills` asked of a graveyard.
 costFillsGraveyard :: CostComponent.CostComponent Keyword.Keyword -> Bool
@@ -408,8 +309,8 @@ tapsOthers effect = case effect of
 -- 106.6) and retention (CR 106.4) onto every unit it adds and send each share
 -- to its recipient's pool (Mana.recipientsOf).
 --
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm
--- judged by someone reading it.
+-- Not over Parun.Engine.Children: a classification, each named arm judged by
+-- someone reading it.
 manaProduced :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe ManaAddition.ManaAddition
 manaProduced effect = case effect of
   Effect.AddMana addition -> Just addition
@@ -420,220 +321,10 @@ manaProduced effect = case effect of
   -- CR 106.13: mana reaches a pool without an instruction that ADDS it, so
   -- there is no ManaAddition to answer with.
   Effect.ActivateWithoutPaying {} -> Nothing
-  Effect.MoveMana {} -> Nothing
-  Effect.DealDamage (DealDamage.MkDealDamage {}) -> Nothing
-  Effect.Fight {} -> Nothing
-  Effect.ModifyTarget {} -> Nothing
-  Effect.ChangeText {} -> Nothing
-  Effect.Search {} -> Nothing
-  Effect.ExileAllGraveyards -> Nothing
-  Effect.Proliferate _ -> Nothing
-  Effect.Rethrow -> Nothing
-  Effect.RerollStoredResults _ -> Nothing
-  Effect.ChooseCardName _ -> Nothing
-  Effect.ChooseQuality _ -> Nothing
-  Effect.FromOutsideTheGame _ -> Nothing
-  Effect.ExileThisSpell -> Nothing
-  Effect.Bolster _ -> Nothing
-  Effect.Adapt _ -> Nothing
-  Effect.Amass _ -> Nothing
-  Effect.Blight _ -> Nothing
-  Effect.Earthbend _ -> Nothing
-  Effect.Airbend _ -> Nothing
-  Effect.Assimilate _ -> Nothing
-  Effect.ResolveSpell _ -> Nothing
-  Effect.TemptWithTheRing -> Nothing
-  Effect.OpenAttraction -> Nothing
-  Effect.RollToVisit -> Nothing
-  Effect.Planeswalk {} -> Nothing
-  Effect.ChaosEnsues {} -> Nothing
-  Effect.RollPlanarDie -> Nothing
-  Effect.Abandon -> Nothing
-  Effect.ResetModes -> Nothing
-  Effect.SetInMotion _ -> Nothing
-  Effect.ClaimPrize -> Nothing
-  Effect.Forage -> Nothing
-  Effect.Populate _ -> Nothing
-  Effect.TimeTravel -> Nothing
-  Effect.HoldTurnEffect -> Nothing
-  Effect.Recruit -> Nothing
-  Effect.Discover _ -> Nothing
-  Effect.Learn -> Nothing
-  Effect.Cloak {} -> Nothing
-  Effect.ManifestDread {} -> Nothing
-  Effect.Venture {} -> Nothing
-  Effect.ExileHandThenDraw -> Nothing
-  Effect.Note {} -> Nothing
-  Effect.MarkTracker {} -> Nothing
-  Effect.PlayerSacrifices {} -> Nothing
-  Effect.Vote {} -> Nothing
-  Effect.Bid {} -> Nothing
-  Effect.RestartGame _ -> Nothing
-  Effect.ControlPlayerNext _ -> Nothing
-  Effect.ControlPlayerThisResolution _ -> Nothing
-  Effect.Destroy {} -> Nothing
-  Effect.Sacrifice _ -> Nothing
-  Effect.TurnFaceDown _ -> Nothing
-  Effect.TurnFaceUp _ -> Nothing
-  Effect.RemoveFromCombat _ -> Nothing
-  Effect.BlockAttacker _ -> Nothing
-  Effect.ReselectAttack _ -> Nothing
-  Effect.JoinAttack _ -> Nothing
-  Effect.BecomesBlocked _ -> Nothing
-  Effect.SwitchBlockers _ -> Nothing
-  Effect.ExchangeBlocks _ -> Nothing
-  Effect.MoveToZone {} -> Nothing
-  Effect.Draw {} -> Nothing
-  Effect.Mill {} -> Nothing
-  Effect.Reveal {} -> Nothing
-  Effect.LookAt {} -> Nothing
-  Effect.Arrange {} -> Nothing
-  Effect.Scry {} -> Nothing
-  Effect.Surveil {} -> Nothing
-  Effect.Fateseal {} -> Nothing
-  Effect.Clash {} -> Nothing
-  Effect.AsYouCascade {} -> Nothing
-  Effect.Explore {} -> Nothing
-  Effect.Assemble {} -> Nothing
-  Effect.Reassemble {} -> Nothing
-  Effect.Crank -> Nothing
-  Effect.Connive {} -> Nothing
-  Effect.Discard {} -> Nothing
-  Effect.LoseLife {} -> Nothing
-  Effect.GainLife {} -> Nothing
-  Effect.ExchangeLifeTotals _ -> Nothing
-  Effect.ExchangeValues _ -> Nothing
-  Effect.ExchangeZones _ -> Nothing
-  Effect.ExchangeCardZones _ -> Nothing
-  Effect.SetLifeTotal {} -> Nothing
-  Effect.LoseGame {} -> Nothing
-  Effect.WinGame {} -> Nothing
-  Effect.ResetCommanderTax {} -> Nothing
-  Effect.AddCompanions {} -> Nothing
-  Effect.GiveFromOutsideTheGame {} -> Nothing
-  Effect.BecomeStartingPlayer {} -> Nothing
-  Effect.RemoveCommanderDamage {} -> Nothing
-  Effect.RemoveFromGame {} -> Nothing
-  Effect.DrawGame {} -> Nothing
-  Effect.WinnerWinsMatch {} -> Nothing
-  Effect.ReverseTurnOrder {} -> Nothing
-  Effect.RedistributeLifeTotals -> Nothing
-  Effect.IncreaseSpeed {} -> Nothing
-  Effect.SetCoolness {} -> Nothing
-  Effect.DecreaseSpeed {} -> Nothing
-  Effect.Create {} -> Nothing
-  Effect.Conjure {} -> Nothing
-  Effect.CreateCopy {} -> Nothing
-  Effect.BecomeCopy {} -> Nothing
-  Effect.CopyStackObject {} -> Nothing
-  Effect.SetX {} -> Nothing
-  Effect.Replace {} -> Nothing
-  Effect.SkipPhase {} -> Nothing
   -- CR 615.5's rider is not descended into: this asks what the effect ITSELF
   -- adds, and a prevention adds no mana. No card in the pool prints a rider
   -- that does, and CR 605.1a would then want it seen here.
   Effect.PreventNextDamage {} -> Nothing
-  Effect.LaterPayment {} -> Nothing
-  Effect.PreventAllDamage {} -> Nothing
-  Effect.NextDamageInstance {} -> Nothing
-  Effect.RedirectDamage {} -> Nothing
-  Effect.Counter {} -> Nothing
-  Effect.PutCounters {} -> Nothing
-  Effect.Divide {} -> Nothing
-  Effect.PutCountersFrom {} -> Nothing
-  Effect.PutCounterOfEachKind {} -> Nothing
-  Effect.RemoveCounters {} -> Nothing
-  Effect.RemoveCountersAmong {} -> Nothing
-  Effect.MoveCounters {} -> Nothing
-  Effect.GainPlayerCounters {} -> Nothing
-  Effect.RemovePlayerCounters {} -> Nothing
-  Effect.PayAny _ -> Nothing
-  Effect.ChooseNumber _ -> Nothing
-  Effect.ChooseCounterKind _ -> Nothing
-  Effect.BindAmount _ -> Nothing
-  Effect.BindPlayers _ -> Nothing
-  Effect.BindObjects _ -> Nothing
-  Effect.BindLeaders _ -> Nothing
-  Effect.Tap _ -> Nothing
-  Effect.Untap _ -> Nothing
-  Effect.Unattach _ -> Nothing
-  Effect.Host _ -> Nothing
-  Effect.Detain _ -> Nothing
-  Effect.Goad {} -> Nothing
-  Effect.TriggerAbilityOf _ -> Nothing
-  Effect.ChooseSides _ -> Nothing
-  Effect.Pair _ -> Nothing
-  Effect.GrantLookAtExiled _ -> Nothing
-  Effect.MakePlotted _ -> Nothing
-  Effect.ChangeCommander _ -> Nothing
-  Effect.MakeForetold _ -> Nothing
-  Effect.MakeWarped _ -> Nothing
-  Effect.DoesNotUntapNext _ -> Nothing
-  Effect.ReturnDuringNextUntap _ -> Nothing
-  Effect.Transform _ -> Nothing
-  Effect.Convert _ -> Nothing
-  Effect.Flip _ -> Nothing
-  Effect.Meld {} -> Nothing
-  Effect.PhaseOut _ -> Nothing
-  Effect.AddPhases _ -> Nothing
-  Effect.AddStep _ -> Nothing
-  Effect.EndTurn -> Nothing
-  Effect.EndCombatPhase -> Nothing
-  Effect.GainControl (GainControl.MkGainControl {}) -> Nothing
-  Effect.ExchangeControl _ -> Nothing
-  Effect.ArmDelayedTrigger {} -> Nothing
-  Effect.AffectPlayers {} -> Nothing
-  Effect.RequireBlock {} -> Nothing
-  Effect.Prohibit {} -> Nothing
-  Effect.ForbidAttack {} -> Nothing
-  Effect.ForbidBeingBlocked {} -> Nothing
-  Effect.WaiveRule {} -> Nothing
-  Effect.RequireAttack {} -> Nothing
-  Effect.CreateEmblem {} -> Nothing
-  Effect.BecomeMonarch {} -> Nothing
-  Effect.TakeTheInitiative {} -> Nothing
-  Effect.Designate (Designate.MkDesignate {}) -> Nothing
-  Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> Nothing
-  Effect.Undesignate _ -> Nothing
-  Effect.LoseEmblem {} -> Nothing
-  Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Nothing
-  Effect.CounterAndMark _ -> Nothing
-  Effect.Specialize _ -> Nothing
-  Effect.Combine _ -> Nothing
-  Effect.BecomeProtector _ -> Nothing
-  Effect.Mentor _ -> Nothing
-  Effect.Exploit -> Nothing
-  Effect.GiveGift -> Nothing
-  Effect.ItBecomes _ -> Nothing
-  Effect.ExileHaunting {} -> Nothing
-  Effect.Attach _ -> Nothing
-  Effect.AttachAsThoughCreature _ -> Nothing
-  Effect.AttachTarget {} -> Nothing
-  Effect.AttachTargetToEach {} -> Nothing
-  Effect.AttachBound {} -> Nothing
-  Effect.AttachAll {} -> Nothing
-  Effect.PlaySubgame _ -> Nothing
-  Effect.ChoosePlayer _ -> Nothing
-  Effect.ChoosePlayerAtRandom _ -> Nothing
-  Effect.ChooseDamageSource _ -> Nothing
-  Effect.ChooseCastSpell _ -> Nothing
-  Effect.ChoosePermanents _ -> Nothing
-  Effect.ChooseGroup _ -> Nothing
-  Effect.RollDie {} -> Nothing
-  Effect.FlipCoin {} -> Nothing
-  Effect.Guess {} -> Nothing
-  Effect.TakeExtraTurn {} -> Nothing
-  Effect.ShuffleIntoLibrary {} -> Nothing
-  Effect.Ante {} -> Nothing
-  Effect.PutSticker {} -> Nothing
-  Effect.SetOwner {} -> Nothing
-  Effect.ExchangeOwnership {} -> Nothing
-  Effect.Shuffle {} -> Nothing
-  Effect.OfferCast {} -> Nothing
-  Effect.OfferNamedCopy {} -> Nothing
-  Effect.OfferNotedCopy {} -> Nothing
-  Effect.GrantPlayFromExile {} -> Nothing
-  Effect.GrantCopyCast {} -> Nothing
   -- Descended into, unlike CR 615.5's rider above: rule 608.2f's body runs as
   -- part of THIS effect, so an AddMana in it would be mana this ability adds
   -- (CR 605.1a). listToMaybe and not a fold, because one effect answers with at
@@ -642,268 +333,30 @@ manaProduced effect = case effect of
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _ _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList body))
   Effect.Repeat (Repeat.MkRepeat _ body ifDone _ _ ifAgain _ _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (body <> ifDone <> ifAgain)))
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (process <> ifHolds)))
-  Effect.Heal _ -> Nothing
-  Effect.ChooseNewTargets _ -> Nothing
-  Effect.ChangeTargets _ -> Nothing
+  _ -> Nothing
 
 -- CR 608.2d: does this effect have its controller choose a player and bind the
 -- answer to a slot, and from which players? Mana.manaSuppliesGiven has to know
 -- before a mana ability is activated whether "that player" could be the payer.
 --
 -- A choice made at random (CR 701.9b) is no choice of the controller's, and one
--- inside a loop body binds per iteration, so neither answers here. Exhaustive,
--- not over Parun.Engine.Children: a classification, every arm judged by someone
+-- inside a loop body binds per iteration, so neither answers here. Not over
+-- Parun.Engine.Children: a classification, each named arm judged by someone
 -- reading it.
 playerChoice :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe ChoosePlayer.ChoosePlayer
 playerChoice effect = case effect of
-  Effect.AddMana _ -> Nothing
-  Effect.Firebend _ -> Nothing
-  Effect.ActivateManaAbilities {} -> Nothing
-  Effect.ActivateWithoutPaying {} -> Nothing
-  Effect.MoveMana {} -> Nothing
-  Effect.DealDamage {} -> Nothing
-  Effect.Fight {} -> Nothing
-  Effect.ModifyTarget {} -> Nothing
-  Effect.ChangeText {} -> Nothing
-  Effect.Search {} -> Nothing
-  Effect.ExileAllGraveyards -> Nothing
-  Effect.Proliferate _ -> Nothing
-  Effect.Rethrow -> Nothing
-  Effect.RerollStoredResults _ -> Nothing
-  Effect.ChooseCardName _ -> Nothing
-  Effect.ChooseQuality _ -> Nothing
-  Effect.FromOutsideTheGame _ -> Nothing
-  Effect.ExileThisSpell -> Nothing
-  Effect.Bolster _ -> Nothing
-  Effect.Adapt _ -> Nothing
-  Effect.Amass _ -> Nothing
-  Effect.Blight _ -> Nothing
-  Effect.Earthbend _ -> Nothing
-  Effect.Airbend _ -> Nothing
-  Effect.Assimilate _ -> Nothing
-  Effect.ResolveSpell _ -> Nothing
-  Effect.TemptWithTheRing -> Nothing
-  Effect.OpenAttraction -> Nothing
-  Effect.RollToVisit -> Nothing
-  Effect.Planeswalk {} -> Nothing
-  Effect.ChaosEnsues {} -> Nothing
-  Effect.RollPlanarDie -> Nothing
-  Effect.Abandon -> Nothing
-  Effect.ResetModes -> Nothing
-  Effect.SetInMotion _ -> Nothing
-  Effect.ClaimPrize -> Nothing
-  Effect.Forage -> Nothing
-  Effect.Populate _ -> Nothing
-  Effect.TimeTravel -> Nothing
-  Effect.HoldTurnEffect -> Nothing
-  Effect.Recruit -> Nothing
-  Effect.Discover _ -> Nothing
-  Effect.Learn -> Nothing
-  Effect.Cloak {} -> Nothing
-  Effect.ManifestDread {} -> Nothing
-  Effect.Venture {} -> Nothing
-  Effect.ExileHandThenDraw -> Nothing
-  Effect.Note {} -> Nothing
-  Effect.MarkTracker {} -> Nothing
-  Effect.PlayerSacrifices {} -> Nothing
-  Effect.Vote {} -> Nothing
-  Effect.Bid {} -> Nothing
-  Effect.RestartGame _ -> Nothing
-  Effect.ControlPlayerNext _ -> Nothing
-  Effect.ControlPlayerThisResolution _ -> Nothing
-  Effect.Destroy {} -> Nothing
-  Effect.Sacrifice _ -> Nothing
-  Effect.TurnFaceDown _ -> Nothing
-  Effect.TurnFaceUp _ -> Nothing
-  Effect.RemoveFromCombat _ -> Nothing
-  Effect.BlockAttacker _ -> Nothing
-  Effect.ReselectAttack _ -> Nothing
-  Effect.JoinAttack _ -> Nothing
-  Effect.BecomesBlocked _ -> Nothing
-  Effect.SwitchBlockers _ -> Nothing
-  Effect.ExchangeBlocks _ -> Nothing
-  Effect.MoveToZone {} -> Nothing
-  Effect.Draw {} -> Nothing
-  Effect.Mill {} -> Nothing
-  Effect.Reveal {} -> Nothing
-  Effect.LookAt {} -> Nothing
-  Effect.Arrange {} -> Nothing
-  Effect.Scry {} -> Nothing
-  Effect.Surveil {} -> Nothing
-  Effect.Fateseal {} -> Nothing
-  Effect.Clash {} -> Nothing
-  Effect.AsYouCascade {} -> Nothing
-  Effect.Explore {} -> Nothing
-  Effect.Assemble {} -> Nothing
-  Effect.Reassemble {} -> Nothing
-  Effect.Crank -> Nothing
-  Effect.Connive {} -> Nothing
-  Effect.Discard {} -> Nothing
-  Effect.LoseLife {} -> Nothing
-  Effect.GainLife {} -> Nothing
-  Effect.ExchangeLifeTotals _ -> Nothing
-  Effect.ExchangeValues _ -> Nothing
-  Effect.ExchangeZones _ -> Nothing
-  Effect.ExchangeCardZones _ -> Nothing
-  Effect.SetLifeTotal {} -> Nothing
-  Effect.LoseGame {} -> Nothing
-  Effect.WinGame {} -> Nothing
-  Effect.ResetCommanderTax {} -> Nothing
-  Effect.AddCompanions {} -> Nothing
-  Effect.GiveFromOutsideTheGame {} -> Nothing
-  Effect.BecomeStartingPlayer {} -> Nothing
-  Effect.RemoveCommanderDamage {} -> Nothing
-  Effect.RemoveFromGame {} -> Nothing
-  Effect.DrawGame {} -> Nothing
-  Effect.WinnerWinsMatch {} -> Nothing
-  Effect.ReverseTurnOrder {} -> Nothing
-  Effect.RedistributeLifeTotals -> Nothing
-  Effect.IncreaseSpeed {} -> Nothing
-  Effect.SetCoolness {} -> Nothing
-  Effect.DecreaseSpeed {} -> Nothing
-  Effect.Create {} -> Nothing
-  Effect.Conjure {} -> Nothing
-  Effect.CreateCopy {} -> Nothing
-  Effect.BecomeCopy {} -> Nothing
-  Effect.CopyStackObject {} -> Nothing
-  Effect.SetX {} -> Nothing
-  Effect.Replace {} -> Nothing
-  Effect.SkipPhase {} -> Nothing
-  Effect.PreventNextDamage {} -> Nothing
-  Effect.LaterPayment {} -> Nothing
-  Effect.PreventAllDamage {} -> Nothing
-  Effect.NextDamageInstance {} -> Nothing
-  Effect.RedirectDamage {} -> Nothing
-  Effect.Counter {} -> Nothing
-  Effect.PutCounters {} -> Nothing
-  Effect.Divide {} -> Nothing
-  Effect.PutCountersFrom {} -> Nothing
-  Effect.PutCounterOfEachKind {} -> Nothing
-  Effect.RemoveCounters {} -> Nothing
-  Effect.RemoveCountersAmong {} -> Nothing
-  Effect.MoveCounters {} -> Nothing
-  Effect.GainPlayerCounters {} -> Nothing
-  Effect.RemovePlayerCounters {} -> Nothing
-  Effect.PayAny _ -> Nothing
-  Effect.ChooseNumber _ -> Nothing
-  Effect.ChooseCounterKind _ -> Nothing
-  Effect.BindAmount _ -> Nothing
-  Effect.BindPlayers _ -> Nothing
-  Effect.BindObjects _ -> Nothing
-  Effect.BindLeaders _ -> Nothing
-  Effect.Tap _ -> Nothing
-  Effect.Untap _ -> Nothing
-  Effect.Unattach _ -> Nothing
-  Effect.Host _ -> Nothing
-  Effect.Detain _ -> Nothing
-  Effect.Goad {} -> Nothing
-  Effect.TriggerAbilityOf _ -> Nothing
-  Effect.ChooseSides _ -> Nothing
-  Effect.Pair _ -> Nothing
-  Effect.GrantLookAtExiled _ -> Nothing
-  Effect.MakePlotted _ -> Nothing
-  Effect.ChangeCommander _ -> Nothing
-  Effect.MakeForetold _ -> Nothing
-  Effect.MakeWarped _ -> Nothing
-  Effect.DoesNotUntapNext _ -> Nothing
-  Effect.ReturnDuringNextUntap _ -> Nothing
-  Effect.Transform _ -> Nothing
-  Effect.Convert _ -> Nothing
-  Effect.Flip _ -> Nothing
-  Effect.Meld {} -> Nothing
-  Effect.PhaseOut _ -> Nothing
-  Effect.AddPhases _ -> Nothing
-  Effect.AddStep _ -> Nothing
-  Effect.EndTurn -> Nothing
-  Effect.EndCombatPhase -> Nothing
-  Effect.GainControl {} -> Nothing
-  Effect.ExchangeControl _ -> Nothing
-  Effect.ArmDelayedTrigger {} -> Nothing
-  Effect.AffectPlayers {} -> Nothing
-  Effect.RequireBlock {} -> Nothing
-  Effect.Prohibit {} -> Nothing
-  Effect.ForbidAttack {} -> Nothing
-  Effect.ForbidBeingBlocked {} -> Nothing
-  Effect.WaiveRule {} -> Nothing
-  Effect.RequireAttack {} -> Nothing
-  Effect.CreateEmblem {} -> Nothing
-  Effect.BecomeMonarch {} -> Nothing
-  Effect.TakeTheInitiative {} -> Nothing
-  Effect.Designate {} -> Nothing
-  Effect.SetClassLevel {} -> Nothing
-  Effect.Undesignate _ -> Nothing
-  Effect.LoseEmblem {} -> Nothing
-  Effect.SetHalfLocked {} -> Nothing
-  Effect.CounterAndMark _ -> Nothing
-  Effect.Specialize _ -> Nothing
-  Effect.Combine _ -> Nothing
-  Effect.BecomeProtector _ -> Nothing
-  Effect.Mentor _ -> Nothing
-  Effect.Exploit -> Nothing
-  Effect.GiveGift -> Nothing
-  Effect.ItBecomes _ -> Nothing
-  Effect.ExileHaunting {} -> Nothing
-  Effect.Attach _ -> Nothing
-  Effect.AttachAsThoughCreature _ -> Nothing
-  Effect.AttachTarget {} -> Nothing
-  Effect.AttachTargetToEach {} -> Nothing
-  Effect.AttachBound {} -> Nothing
-  Effect.AttachAll {} -> Nothing
-  Effect.PlaySubgame _ -> Nothing
   Effect.ChoosePlayer choice -> Just choice
-  Effect.ChoosePlayerAtRandom _ -> Nothing
-  Effect.ChooseDamageSource _ -> Nothing
-  Effect.ChooseCastSpell _ -> Nothing
-  Effect.ChoosePermanents _ -> Nothing
-  Effect.ChooseGroup _ -> Nothing
-  Effect.RollDie {} -> Nothing
-  Effect.FlipCoin {} -> Nothing
-  Effect.Guess {} -> Nothing
-  Effect.TakeExtraTurn {} -> Nothing
-  Effect.ShuffleIntoLibrary {} -> Nothing
-  Effect.Ante {} -> Nothing
-  Effect.PutSticker {} -> Nothing
-  Effect.SetOwner {} -> Nothing
-  Effect.ExchangeOwnership {} -> Nothing
-  Effect.Shuffle {} -> Nothing
-  Effect.OfferCast {} -> Nothing
-  Effect.OfferNamedCopy {} -> Nothing
-  Effect.OfferNotedCopy {} -> Nothing
-  Effect.GrantPlayFromExile {} -> Nothing
-  Effect.GrantCopyCast {} -> Nothing
-  Effect.ForEach {} -> Nothing
-  Effect.ForEachNumber {} -> Nothing
-  Effect.Repeat {} -> Nothing
-  Effect.RepeatIf {} -> Nothing
-  Effect.Heal _ -> Nothing
-  Effect.ChooseNewTargets _ -> Nothing
-  Effect.ChangeTargets _ -> Nothing
+  _ -> Nothing
 
 -- CR 608.2c / 608.2d: what does this effect settle that a later mana addition
 -- of its ability can read (Parun.Types.Settled)?
 --
 -- Nothing where the effect settles nothing a mana addition in the pool reads,
 -- or settles it another way, so a yield reading such a slot is supplied as
--- offered, which only ever refuses a payment. Exhaustive, not over
--- Parun.Engine.Children: a classification, every arm judged by someone reading
--- it.
+-- offered, which only ever refuses a payment. Not over Parun.Engine.Children: a
+-- classification, each named arm judged by someone reading it.
 settles :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe Settled.Settled
 settles effect = case effect of
-  Effect.AddMana _ -> Nothing
-  Effect.Firebend _ -> Nothing
-  Effect.ActivateManaAbilities {} -> Nothing
-  Effect.ActivateWithoutPaying {} -> Nothing
-  Effect.MoveMana {} -> Nothing
-  Effect.DealDamage {} -> Nothing
-  Effect.Fight {} -> Nothing
-  Effect.ModifyTarget {} -> Nothing
-  Effect.ChangeText {} -> Nothing
-  Effect.Search {} -> Nothing
-  Effect.ExileAllGraveyards -> Nothing
-  Effect.Proliferate _ -> Nothing
-  Effect.Rethrow -> Nothing
-  Effect.RerollStoredResults _ -> Nothing
-  Effect.ChooseCardName _ -> Nothing
   Effect.ChooseQuality choice -> case ChooseQuality.quality choice of
     -- Unprinted: a mana ability confining the colors to a slot's objects.
     _ | Maybe.isJust (ChooseQuality.among choice) -> Nothing
@@ -922,217 +375,20 @@ settles effect = case effect of
     ChosenQuality.Keyword {} -> Nothing
     ChosenQuality.Printed _ -> Nothing
     ChosenQuality.RandomCard {} -> Nothing
-  Effect.FromOutsideTheGame _ -> Nothing
-  Effect.ExileThisSpell -> Nothing
-  Effect.Bolster _ -> Nothing
-  Effect.Adapt _ -> Nothing
-  Effect.Amass _ -> Nothing
-  Effect.Blight _ -> Nothing
-  Effect.Earthbend _ -> Nothing
-  Effect.Airbend _ -> Nothing
-  Effect.Assimilate _ -> Nothing
-  Effect.ResolveSpell _ -> Nothing
-  Effect.TemptWithTheRing -> Nothing
-  Effect.OpenAttraction -> Nothing
-  Effect.RollToVisit -> Nothing
-  Effect.Planeswalk {} -> Nothing
-  Effect.ChaosEnsues {} -> Nothing
-  Effect.RollPlanarDie -> Nothing
-  Effect.Abandon -> Nothing
-  Effect.ResetModes -> Nothing
-  Effect.SetInMotion _ -> Nothing
-  Effect.ClaimPrize -> Nothing
-  Effect.Forage -> Nothing
-  Effect.Populate _ -> Nothing
-  Effect.TimeTravel -> Nothing
-  Effect.HoldTurnEffect -> Nothing
-  Effect.Recruit -> Nothing
-  Effect.Discover _ -> Nothing
-  Effect.Learn -> Nothing
-  Effect.Cloak {} -> Nothing
-  Effect.ManifestDread {} -> Nothing
-  Effect.Venture {} -> Nothing
-  Effect.ExileHandThenDraw -> Nothing
-  Effect.Note {} -> Nothing
-  Effect.MarkTracker {} -> Nothing
-  Effect.PlayerSacrifices {} -> Nothing
-  Effect.Vote {} -> Nothing
-  Effect.Bid {} -> Nothing
-  Effect.RestartGame _ -> Nothing
-  Effect.ControlPlayerNext _ -> Nothing
-  Effect.ControlPlayerThisResolution _ -> Nothing
-  Effect.Destroy {} -> Nothing
-  Effect.Sacrifice _ -> Nothing
-  Effect.TurnFaceDown _ -> Nothing
-  Effect.TurnFaceUp _ -> Nothing
-  Effect.RemoveFromCombat _ -> Nothing
-  Effect.BlockAttacker _ -> Nothing
-  Effect.ReselectAttack _ -> Nothing
-  Effect.JoinAttack _ -> Nothing
-  Effect.BecomesBlocked _ -> Nothing
-  Effect.SwitchBlockers _ -> Nothing
-  Effect.ExchangeBlocks _ -> Nothing
   Effect.MoveToZone move -> fmap (\slot -> Settled.Objects slot (MoveToZone.ref move) False) (MoveToZone.slot move)
-  Effect.Draw {} -> Nothing
-  Effect.Mill {} -> Nothing
   Effect.Reveal (Reveal.MkReveal ref slot _) -> fmap (\named -> Settled.Objects named ref True) slot
   Effect.LookAt (LookAt.MkLookAt ref slot _) -> Just (Settled.Objects slot ref False)
-  Effect.Arrange {} -> Nothing
-  Effect.Scry {} -> Nothing
-  Effect.Surveil {} -> Nothing
-  Effect.Fateseal {} -> Nothing
-  Effect.Clash {} -> Nothing
-  Effect.AsYouCascade {} -> Nothing
-  Effect.Explore {} -> Nothing
-  Effect.Assemble {} -> Nothing
-  Effect.Reassemble {} -> Nothing
-  Effect.Crank -> Nothing
-  Effect.Connive {} -> Nothing
   Effect.Discard subject -> case subject of
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard player (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) discarded) ->
       fmap (\named -> Settled.Objects named (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player filter_ (HowMany.UpTo atMost) Nothing)) False) discarded
     -- No mana addition in the pool reads a slot either of these binds.
     Discard.Counted {} -> Nothing
     Discard.These {} -> Nothing
-  Effect.LoseLife {} -> Nothing
-  Effect.GainLife {} -> Nothing
-  Effect.ExchangeLifeTotals _ -> Nothing
-  Effect.ExchangeValues _ -> Nothing
-  Effect.ExchangeZones _ -> Nothing
-  Effect.ExchangeCardZones _ -> Nothing
-  Effect.SetLifeTotal {} -> Nothing
-  Effect.LoseGame {} -> Nothing
-  Effect.WinGame {} -> Nothing
-  Effect.ResetCommanderTax {} -> Nothing
-  Effect.AddCompanions {} -> Nothing
-  Effect.GiveFromOutsideTheGame {} -> Nothing
-  Effect.BecomeStartingPlayer {} -> Nothing
-  Effect.RemoveCommanderDamage {} -> Nothing
-  Effect.RemoveFromGame {} -> Nothing
-  Effect.DrawGame {} -> Nothing
-  Effect.WinnerWinsMatch {} -> Nothing
-  Effect.ReverseTurnOrder {} -> Nothing
-  Effect.RedistributeLifeTotals -> Nothing
-  Effect.IncreaseSpeed {} -> Nothing
-  Effect.SetCoolness {} -> Nothing
-  Effect.DecreaseSpeed {} -> Nothing
-  Effect.Create {} -> Nothing
-  Effect.Conjure {} -> Nothing
-  Effect.CreateCopy {} -> Nothing
-  Effect.BecomeCopy {} -> Nothing
-  Effect.CopyStackObject {} -> Nothing
-  Effect.SetX {} -> Nothing
-  Effect.Replace {} -> Nothing
-  Effect.SkipPhase {} -> Nothing
-  Effect.PreventNextDamage {} -> Nothing
-  Effect.LaterPayment {} -> Nothing
-  Effect.PreventAllDamage {} -> Nothing
-  Effect.NextDamageInstance {} -> Nothing
-  Effect.RedirectDamage {} -> Nothing
-  Effect.Counter {} -> Nothing
   Effect.PutCounters put -> Just (Settled.CountersPut put)
-  Effect.Divide {} -> Nothing
-  Effect.PutCountersFrom {} -> Nothing
-  Effect.PutCounterOfEachKind {} -> Nothing
   Effect.RemoveCounters removal -> Just (Settled.CountersRemoved removal)
-  Effect.RemoveCountersAmong {} -> Nothing
-  Effect.MoveCounters {} -> Nothing
-  Effect.GainPlayerCounters {} -> Nothing
-  Effect.RemovePlayerCounters {} -> Nothing
-  Effect.PayAny _ -> Nothing
-  Effect.ChooseNumber _ -> Nothing
-  Effect.ChooseCounterKind _ -> Nothing
-  Effect.BindAmount _ -> Nothing
-  Effect.BindPlayers _ -> Nothing
   Effect.BindObjects payload -> Just (Settled.Objects (BindObjects.slot payload) (BindObjects.objects payload) False)
-  Effect.BindLeaders _ -> Nothing
-  Effect.Tap _ -> Nothing
-  Effect.Untap _ -> Nothing
-  Effect.Unattach _ -> Nothing
-  Effect.Host _ -> Nothing
-  Effect.Detain _ -> Nothing
-  Effect.Goad {} -> Nothing
-  Effect.TriggerAbilityOf _ -> Nothing
-  Effect.ChooseSides _ -> Nothing
-  Effect.Pair _ -> Nothing
-  Effect.GrantLookAtExiled _ -> Nothing
-  Effect.MakePlotted _ -> Nothing
-  Effect.ChangeCommander _ -> Nothing
-  Effect.MakeForetold _ -> Nothing
-  Effect.MakeWarped _ -> Nothing
-  Effect.DoesNotUntapNext _ -> Nothing
-  Effect.ReturnDuringNextUntap _ -> Nothing
-  Effect.Transform _ -> Nothing
-  Effect.Convert _ -> Nothing
-  Effect.Flip _ -> Nothing
-  Effect.Meld {} -> Nothing
-  Effect.PhaseOut _ -> Nothing
-  Effect.AddPhases _ -> Nothing
-  Effect.AddStep _ -> Nothing
-  Effect.EndTurn -> Nothing
-  Effect.EndCombatPhase -> Nothing
-  Effect.GainControl {} -> Nothing
-  Effect.ExchangeControl _ -> Nothing
-  Effect.ArmDelayedTrigger {} -> Nothing
-  Effect.AffectPlayers {} -> Nothing
-  Effect.RequireBlock {} -> Nothing
-  Effect.Prohibit {} -> Nothing
-  Effect.ForbidAttack {} -> Nothing
-  Effect.ForbidBeingBlocked {} -> Nothing
-  Effect.WaiveRule {} -> Nothing
-  Effect.RequireAttack {} -> Nothing
-  Effect.CreateEmblem {} -> Nothing
-  Effect.BecomeMonarch {} -> Nothing
-  Effect.TakeTheInitiative {} -> Nothing
-  Effect.Designate {} -> Nothing
-  Effect.SetClassLevel {} -> Nothing
-  Effect.Undesignate _ -> Nothing
-  Effect.LoseEmblem {} -> Nothing
-  Effect.SetHalfLocked {} -> Nothing
-  Effect.CounterAndMark _ -> Nothing
-  Effect.Specialize _ -> Nothing
-  Effect.Combine _ -> Nothing
-  Effect.BecomeProtector _ -> Nothing
-  Effect.Mentor _ -> Nothing
-  Effect.Exploit -> Nothing
-  Effect.GiveGift -> Nothing
-  Effect.ItBecomes _ -> Nothing
-  Effect.ExileHaunting {} -> Nothing
-  Effect.Attach _ -> Nothing
-  Effect.AttachAsThoughCreature _ -> Nothing
-  Effect.AttachTarget {} -> Nothing
-  Effect.AttachTargetToEach {} -> Nothing
-  Effect.AttachBound {} -> Nothing
-  Effect.AttachAll {} -> Nothing
-  Effect.PlaySubgame _ -> Nothing
-  Effect.ChoosePlayer _ -> Nothing
-  Effect.ChoosePlayerAtRandom _ -> Nothing
-  Effect.ChooseDamageSource _ -> Nothing
-  Effect.ChooseCastSpell _ -> Nothing
-  Effect.ChoosePermanents _ -> Nothing
-  Effect.ChooseGroup _ -> Nothing
-  Effect.RollDie {} -> Nothing
-  Effect.FlipCoin {} -> Nothing
-  Effect.Guess {} -> Nothing
-  Effect.TakeExtraTurn {} -> Nothing
-  Effect.ShuffleIntoLibrary {} -> Nothing
-  Effect.Ante {} -> Nothing
   Effect.PutSticker put -> Just (Settled.StickerPut put)
-  Effect.SetOwner {} -> Nothing
-  Effect.ExchangeOwnership {} -> Nothing
-  Effect.Shuffle {} -> Nothing
-  Effect.OfferCast {} -> Nothing
-  Effect.OfferNamedCopy {} -> Nothing
-  Effect.OfferNotedCopy {} -> Nothing
-  Effect.GrantPlayFromExile {} -> Nothing
-  Effect.GrantCopyCast {} -> Nothing
-  Effect.ForEach {} -> Nothing
-  Effect.ForEachNumber {} -> Nothing
-  Effect.Repeat {} -> Nothing
-  Effect.RepeatIf {} -> Nothing
-  Effect.Heal _ -> Nothing
-  Effect.ChooseNewTargets _ -> Nothing
-  Effect.ChangeTargets _ -> Nothing
+  _ -> Nothing
 
 -- The slot an effect settles (settles): Right is exactly the objects an
 -- ObjectRef names, and whether it reveals them (CR 701.20a); Left is a number,
@@ -1165,8 +421,8 @@ takesLife effect = case effect of
 -- WITHIN a library is neither "to" nor "from" one, so Scry and Fateseal answer
 -- False (CR 701.22, 701.29). Surveil and Explore answer True because both have
 -- a branch that takes the card OUT (CR 701.25a, CR 701.44a), and CR 605.1a's
--- test is what the effect may do. Exhaustive, not over Parun.Engine.Children: a
--- classification, every arm judged by someone reading it.
+-- test is what the effect may do. Not over Parun.Engine.Children: a
+-- classification, each named arm judged by someone reading it.
 movesLibraryCard :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 movesLibraryCard effect = case effect of
   -- CR 121.1.
@@ -1193,15 +449,12 @@ movesLibraryCard effect = case effect of
   Effect.PutSticker {} -> False
   -- CR 108.3: an ownership write moves no card.
   Effect.SetOwner {} -> False
-  Effect.ExchangeOwnership {} -> False
   -- CR 701.12d.
   Effect.ExchangeCardZones x -> refReachesLibrary (ExchangeCardZones.one x) || refReachesLibrary (ExchangeCardZones.other x)
   -- CR 701.24a: WITHIN one library.
   Effect.Shuffle {} -> False
   -- The draw half.
   Effect.ExileHandThenDraw -> True
-  Effect.Note {} -> False
-  Effect.MarkTracker {} -> False
   -- CR 728.2 / 103.3: the restarted game shuffles each player's deck into their
   -- library.
   Effect.RestartGame _ -> True
@@ -1214,50 +467,10 @@ movesLibraryCard effect = case effect of
   -- CR 701.42a's destination is the battlefield, so only the "from" half is
   -- asked.
   Effect.Meld (Meld.MkMeld ref _ _) -> refReachesLibrary ref
-  Effect.AddMana _ -> False
-  Effect.Firebend _ -> False
-  Effect.ActivateManaAbilities {} -> False
-  Effect.ActivateWithoutPaying {} -> False
-  Effect.MoveMana {} -> False
-  Effect.DealDamage (DealDamage.MkDealDamage {}) -> False
-  Effect.Fight {} -> False
-  Effect.ModifyTarget {} -> False
-  Effect.ChangeText {} -> False
-  Effect.ExileAllGraveyards -> False
-  Effect.Proliferate _ -> False
-  Effect.Rethrow -> False
-  Effect.RerollStoredResults _ -> False
-  Effect.ChooseCardName _ -> False
-  Effect.ChooseQuality _ -> False
   -- CR 400.11: OUTSIDE THE GAME is not a zone, so not a library.
   Effect.FromOutsideTheGame _ -> False
   -- CR 608.2n: the stack to exile.
   Effect.ExileThisSpell -> False
-  Effect.Bolster _ -> False
-  Effect.Adapt _ -> False
-  Effect.Amass _ -> False
-  Effect.Blight _ -> False
-  Effect.Earthbend _ -> False
-  Effect.Airbend _ -> False
-  Effect.Assimilate _ -> False
-  Effect.ResolveSpell _ -> False
-  Effect.TemptWithTheRing -> False
-  Effect.OpenAttraction -> False
-  Effect.RollToVisit -> False
-  Effect.Assemble {} -> False
-  Effect.Reassemble {} -> False
-  Effect.Crank -> False
-  Effect.Planeswalk {} -> False
-  Effect.ChaosEnsues {} -> False
-  Effect.RollPlanarDie -> False
-  Effect.Abandon -> False
-  Effect.ResetModes -> False
-  Effect.SetInMotion _ -> False
-  Effect.ClaimPrize -> False
-  Effect.Forage -> False
-  Effect.Populate _ -> False
-  Effect.TimeTravel -> False
-  Effect.HoldTurnEffect -> False
   -- CR 701.70a draws a card.
   Effect.Recruit -> True
   -- CR 701.57a.
@@ -1269,55 +482,15 @@ movesLibraryCard effect = case effect of
   Effect.Cloak cloak -> maybe True refReachesLibrary (Cloak.cards cloak)
   -- CR 701.62a.
   Effect.ManifestDread {} -> True
-  Effect.Venture {} -> False
-  Effect.PlayerSacrifices {} -> False
-  Effect.Vote {} -> False
-  Effect.Bid {} -> False
-  Effect.ControlPlayerNext _ -> False
-  Effect.ControlPlayerThisResolution _ -> False
-  Effect.Destroy {} -> False
-  Effect.Sacrifice _ -> False
-  Effect.TurnFaceDown _ -> False
-  Effect.TurnFaceUp _ -> False
-  Effect.RemoveFromCombat _ -> False
-  Effect.BlockAttacker _ -> False
-  Effect.ReselectAttack _ -> False
-  Effect.JoinAttack _ -> False
-  Effect.BecomesBlocked _ -> False
-  Effect.SwitchBlockers _ -> False
-  Effect.ExchangeBlocks _ -> False
   -- CR 701.22 / 701.29: WITHIN one library.
   Effect.Scry {} -> False
-  Effect.Fateseal {} -> False
   -- CR 701.30a: WITHIN the library, top to bottom.
   Effect.Clash {} -> False
-  Effect.AsYouCascade {} -> False
-  Effect.Discard {} -> False
-  Effect.LoseLife {} -> False
-  Effect.GainLife {} -> False
-  Effect.ExchangeLifeTotals _ -> False
-  Effect.ExchangeValues _ -> False
   Effect.ExchangeZones x -> case ExchangeZones.zones x of
     ExchangedZones.Own pair ->
       let (one, other) = ZonePair.zones pair
        in one == Zone.Library || other == Zone.Library
     ExchangedZones.EachWith _ -> True
-  Effect.SetLifeTotal {} -> False
-  Effect.LoseGame {} -> False
-  Effect.WinGame {} -> False
-  Effect.ResetCommanderTax {} -> False
-  Effect.AddCompanions {} -> False
-  Effect.GiveFromOutsideTheGame {} -> False
-  Effect.BecomeStartingPlayer {} -> False
-  Effect.RemoveCommanderDamage {} -> False
-  Effect.RemoveFromGame {} -> False
-  Effect.DrawGame {} -> False
-  Effect.WinnerWinsMatch {} -> False
-  Effect.ReverseTurnOrder {} -> False
-  Effect.RedistributeLifeTotals -> False
-  Effect.IncreaseSpeed {} -> False
-  Effect.SetCoolness {} -> False
-  Effect.DecreaseSpeed {} -> False
   -- CR 111.1: a token is created rather than moved.
   Effect.Create {} -> False
   -- A READING: conjure is digital-only, so no rule says whether it "moves" a
@@ -1326,139 +499,43 @@ movesLibraryCard effect = case effect of
   -- The scenario "CR 605.1a conjuring into a library keeps an ability that adds
   -- mana off the mana path" proves it.
   Effect.Conjure (Conjure.MkConjure _ _ _ _ destination _ _ _ _) -> case destination of
-    ConjureDestination.Hand -> False
     ConjureDestination.Library _ -> True
-    ConjureDestination.Graveyard -> False
-    ConjureDestination.Battlefield _ -> False
-    ConjureDestination.Exile _ -> False
-    ConjureDestination.Command -> False
-  Effect.CreateCopy {} -> False
+    _ -> False
   -- CR 707.4: the permanent remains on the battlefield.
   Effect.BecomeCopy {} -> False
   -- CR 707.10's copy is put onto the stack, not moved there, and is no card (CR
   -- 112.1a).
   Effect.CopyStackObject {} -> False
-  Effect.SetX {} -> False
-  Effect.Replace {} -> False
-  Effect.SkipPhase {} -> False
   -- CR 615.5's rider is not descended into: this asks what the effect ITSELF
   -- does, and Resolve.runPreventionRider runs the rider later, against the
   -- effect's own source, rather than as part of this ability.
   Effect.PreventNextDamage {} -> False
-  Effect.LaterPayment {} -> False
-  Effect.PreventAllDamage {} -> False
-  Effect.NextDamageInstance {} -> False
-  Effect.RedirectDamage {} -> False
   -- CR 701.6: to a GRAVEYARD.
   Effect.Counter {} -> False
-  Effect.PutCounters {} -> False
-  Effect.Divide {} -> False
-  Effect.PutCountersFrom {} -> False
-  Effect.PutCounterOfEachKind {} -> False
-  Effect.RemoveCounters {} -> False
-  Effect.RemoveCountersAmong {} -> False
-  Effect.MoveCounters {} -> False
-  Effect.GainPlayerCounters {} -> False
-  Effect.RemovePlayerCounters {} -> False
-  Effect.PayAny _ -> False
-  Effect.ChooseNumber _ -> False
-  Effect.ChooseCounterKind _ -> False
-  Effect.BindAmount _ -> False
-  Effect.BindPlayers _ -> False
-  Effect.BindObjects _ -> False
-  Effect.BindLeaders _ -> False
-  Effect.Tap _ -> False
-  Effect.Untap _ -> False
-  Effect.Unattach _ -> False
-  Effect.Host _ -> False
-  Effect.Detain _ -> False
-  Effect.Goad {} -> False
-  Effect.TriggerAbilityOf _ -> False
-  Effect.ChooseSides _ -> False
-  Effect.Pair _ -> False
-  Effect.GrantLookAtExiled _ -> False
-  Effect.MakePlotted _ -> False
-  Effect.ChangeCommander _ -> False
-  Effect.MakeForetold _ -> False
-  Effect.MakeWarped _ -> False
-  Effect.DoesNotUntapNext _ -> False
-  Effect.ReturnDuringNextUntap _ -> False
-  Effect.Transform _ -> False
-  Effect.Convert _ -> False
-  Effect.Flip _ -> False
-  Effect.PhaseOut _ -> False
   -- CR 500.8 / 504.1: a draw step's draw is a turn-based action, not an effect
   -- of this ability. Same for the extra turn below.
   Effect.AddPhases _ -> False
-  Effect.AddStep _ -> False
-  Effect.EndTurn -> False
-  Effect.EndCombatPhase -> False
-  Effect.TakeExtraTurn {} -> False
-  Effect.GainControl (GainControl.MkGainControl {}) -> False
-  Effect.ExchangeControl _ -> False
   -- CR 603.7a: the armed ability is a SEPARATE one, so what it later does is
   -- not this effect's doing. The monarch's draw below is a separate triggered
   -- ability too (CR 726.2).
   Effect.ArmDelayedTrigger {} -> False
-  Effect.BecomeMonarch {} -> False
-  Effect.TakeTheInitiative {} -> False
   -- Every Parun.Types.PlayerEffect is a continuous modification of what a player
   -- may do; none moves a card.
   Effect.AffectPlayers {} -> False
-  Effect.RequireBlock {} -> False
-  Effect.Prohibit {} -> False
-  Effect.ForbidAttack {} -> False
-  Effect.ForbidBeingBlocked {} -> False
-  Effect.WaiveRule {} -> False
-  Effect.RequireAttack {} -> False
-  Effect.CreateEmblem {} -> False
-  Effect.Designate (Designate.MkDesignate {}) -> False
-  Effect.SetClassLevel (SetClassLevel.MkSetClassLevel _ _) -> False
-  Effect.Undesignate _ -> False
-  Effect.LoseEmblem {} -> False
-  Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> False
-  Effect.CounterAndMark _ -> False
-  Effect.Specialize _ -> False
-  Effect.Combine _ -> False
-  Effect.BecomeProtector _ -> False
-  Effect.Mentor _ -> False
-  Effect.Exploit -> False
-  Effect.GiveGift -> False
-  Effect.ItBecomes _ -> False
-  Effect.ExileHaunting {} -> False
-  Effect.Attach _ -> False
-  Effect.AttachAsThoughCreature _ -> False
-  Effect.AttachTarget {} -> False
-  Effect.AttachTargetToEach {} -> False
-  Effect.AttachBound {} -> False
-  Effect.AttachAll {} -> False
-  Effect.ChoosePlayer _ -> False
-  Effect.ChoosePlayerAtRandom _ -> False
-  Effect.ChooseDamageSource _ -> False
-  Effect.ChooseCastSpell _ -> False
-  Effect.ChoosePermanents _ -> False
-  Effect.ChooseGroup _ -> False
-  Effect.RollDie {} -> False
-  Effect.FlipCoin {} -> False
-  Effect.Guess {} -> False
   -- The card is wherever the slot bound it, which the opcode itself never
   -- states. Djinn of Wishes' is on a library, which CR 605.1a would count; no
   -- ability in the pool both adds mana and makes that offer.
   Effect.OfferCast {} -> False
   -- The copy is minted outside the game, never in a library.
   Effect.OfferNamedCopy {} -> False
-  Effect.OfferNotedCopy {} -> False
   -- A permission on objects an earlier effect already placed.
   Effect.GrantPlayFromExile {} -> False
-  Effect.GrantCopyCast {} -> False
   -- CR 608.2f: the body runs as part of THIS effect.
   Effect.ForEach loop -> Foldable.any movesLibraryCard (Children.loopBodies loop)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _ _) -> Foldable.any movesLibraryCard body
   Effect.Repeat (Repeat.MkRepeat _ body ifDone _ _ ifAgain _ _) -> Foldable.any movesLibraryCard (body <> ifDone <> ifAgain)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> Foldable.any movesLibraryCard (process <> ifHolds)
-  Effect.Heal _ -> False
-  Effect.ChooseNewTargets _ -> False
-  Effect.ChangeTargets _ -> False
+  _ -> False
 
 -- CR 605.1a's library clause of the cards a ref names: may they be IN one?
 refReachesLibrary :: ObjectRef.ObjectRef -> Bool
@@ -1477,21 +554,9 @@ refReachesLibrary ref = case ref of
   ObjectRef.EachCard _ -> True
   ObjectRef.EachCommander _ -> True
   ObjectRef.EachAnywhere _ -> True
-  ObjectRef.InSlot _ -> False
-  ObjectRef.EachMatching _ -> False
-  ObjectRef.EachCardInGraveyard {} -> False
-  ObjectRef.EachCardInYourHand -> False
-  ObjectRef.EachCardInExiledPile _ -> False
-  ObjectRef.EachCardEncodedOnSource {} -> False
-  ObjectRef.EachSpell _ -> False
-  ObjectRef.EachAbility _ -> False
-  ObjectRef.EachOnStack _ -> False
-  ObjectRef.Players _ -> False
-  ObjectRef.ChosenCardInGraveyard {} -> False
   -- FALSE: the position is in a GRAVEYARD. Soldevi Digger's own ability still
   -- answers True through the MoveToZone's DESTINATION.
   ObjectRef.TopOfGraveyard _ -> False
-  ObjectRef.ChosenCardInHand {} -> False
   -- TRUE: a group a look or a reveal bound is still in the LIBRARY it was shown
   -- from (CR 701.20b), so Commune with the Gods' move takes a card out of one
   -- while naming neither the zone nor a position in it. A group bound by a
@@ -1505,15 +570,10 @@ refReachesLibrary ref = case ref of
   ObjectRef.RandomCard random -> case RandomCard.zone random of
     HiddenZone.Hand -> False
     HiddenZone.Library -> True
-  ObjectRef.RandomCardInGraveyard _ -> False
   -- Whatever the pool it draws from reaches.
   ObjectRef.OneAmong _ inner -> refReachesLibrary inner
-  ObjectRef.ChosenPermanents _ -> False
-  ObjectRef.AttachedToBound _ -> False
-  ObjectRef.AttackedBy _ -> False
   -- What an enchant ability allows (CR 702.5a): no printed one names a library card.
   ObjectRef.HostOfBound _ -> False
-  ObjectRef.LastDamagerController _ -> False
   -- The sources as they dealt the damage, followed into no zone (CR 400.7).
   ObjectRef.DamageSources _ -> False
   -- TRUE: the object followed may be in a library by now.
@@ -1523,3 +583,4 @@ refReachesLibrary ref = case ref of
   -- A library's order is hidden (CR 401.2), so a card there is never followed by id.
   ObjectRef.Specific _ -> False
   ObjectRef.AllOf refs -> Foldable.any refReachesLibrary refs
+  _ -> False

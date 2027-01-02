@@ -186,9 +186,7 @@ viewFor viewpoint gs =
 viewerOf :: Viewpoint.Viewpoint -> Maybe PlayerId.PlayerId
 viewerOf viewpoint = case viewpoint of
   Viewpoint.Seat pid -> Just pid
-  Viewpoint.Public -> Nothing
-  Viewpoint.EverySeat -> Nothing
-  Viewpoint.Everything -> Nothing
+  _ -> Nothing
 
 -- | CR 500.8 / 500.9: whether the step under way is an extra one: begun after
 -- a step no earlier in the turn's order (Turn.turnRank) began this turn, the
@@ -312,10 +310,7 @@ knownHand pid gs seat =
       asDrawn cause = case cause of
         RevealCause.ForMiracle _ -> True
         RevealCause.AsDrawnUnder _ -> True
-        RevealCause.Ordinary -> False
-        RevealCause.LeavingFaceDown -> False
-        RevealCause.LeavingFaceDownComponent -> False
-        RevealCause.FaceDownSpell -> False
+        _ -> False
       -- One fewer of the copies this card may be, `others` aside. The sights left
       -- go to the copies left in order, so they don't tell which it was: the one
       -- dropped is the latest, first among those it matches unchanged.
@@ -439,9 +434,7 @@ objectView viewpoint gs oid = do
       isChosenPlayer which = case which of
         PlayerChoice.ChosenPlayer _ -> True
         PlayerChoice.OtherChosenPlayers _ -> True
-        PlayerChoice.Promised _ _ -> False
-        PlayerChoice.SecretChooser -> False
-        PlayerChoice.Targeted _ _ -> False
+        _ -> False
       chosen :: Chosen.Chosen a -> Map.Map Acquisition.Acquisition a
       chosen field = if public || seen then Map.withoutKeys (Game.choicesIn field (Object.chosen object)) secrets else Map.empty
       shown = showsCharacteristics viewpoint gs oid object
@@ -710,27 +703,7 @@ watchedOf gs oid row =
         ReplacementEffect.DamageR r -> when ReplacedEvent.Damage (damaged (DamageR.matching r))
         ReplacementEffect.DestructionR r -> when ReplacedEvent.Destruction (maybe (Replacement.scopes gs (DestructionR.rewrite r) (ActiveReplacement.source row) oid) requires (DestructionR.matching r))
         ReplacementEffect.ManaR r -> when ReplacedEvent.TappedForMana (requires (ManaR.matching r))
-        ReplacementEffect.EntryR _ -> []
-        ReplacementEffect.CounterR _ -> []
-        ReplacementEffect.TokenR _ -> []
-        ReplacementEffect.TurnUpR _ -> []
-        ReplacementEffect.AttachR _ -> []
-        ReplacementEffect.TransformR _ -> []
-        ReplacementEffect.SetInMotionR _ -> []
-        ReplacementEffect.UntapR _ -> []
-        ReplacementEffect.LifeLossR _ -> []
-        ReplacementEffect.LifeGainR _ -> []
-        ReplacementEffect.CounterLossR _ -> []
-        ReplacementEffect.DrawR _ -> []
-        ReplacementEffect.DrawCountR _ -> []
-        ReplacementEffect.InstructionR _ -> []
-        ReplacementEffect.DieRollR _ -> []
-        ReplacementEffect.PerformerR _ -> []
-        ReplacementEffect.BonusR _ -> []
-        ReplacementEffect.GameLossR _ -> []
-        ReplacementEffect.CounteringR _ -> []
-        ReplacementEffect.PlaneswalkR _ -> []
-        ReplacementEffect.PhaseR _ -> []
+        _ -> []
 
 -- | The name of an effect's source: as this viewpoint sees it, or for one that
 -- has left, as it last was (CR 113.7a), an ability having revealed its card (CR
@@ -902,13 +875,7 @@ abilityView viewpoint gs oid =
               Source.OfAbility a -> Just (StackedAbility.Activated (ActivatedAbilitySource.ability a))
               Source.OfTrigger t -> Just (StackedAbility.Triggered (TriggeredAbilitySource.ability t))
               Source.OfInherentTrigger t -> Just (StackedAbility.Triggered (InherentTriggerSource.ability t))
-              Source.OfCard _ -> Nothing
-              Source.OfMeld _ -> Nothing
-              Source.OfMerge _ -> Nothing
-              Source.OfToken _ -> Nothing
-              Source.OfEmblem _ -> Nothing
-              Source.OfSpellCopy _ -> Nothing
-              Source.OfCardCopy _ -> Nothing
+              _ -> Nothing
         pure $
           if concealedFrom viewpoint gs oid
             then AbilityView.MkAbilityView Nothing Nothing Nothing

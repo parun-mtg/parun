@@ -239,10 +239,8 @@ isIndirect status = case status of
 -- orphaned either -- CR 702.26n reschedules rule 702.26a's.
 isOrphaned :: PhasedOut.PhasedOut -> Bool
 isOrphaned status = case status of
-  PhasedOut.Directly _ -> False
-  PhasedOut.Indirectly _ -> False
   PhasedOut.Orphaned _ -> True
-  PhasedOut.Until {} -> False
+  _ -> False
 
 -- | CR 610.4: the second one-shot effect, for every Until row whose stated
 -- event has happened: each permanent phases in, and CR 702.26g's indirect

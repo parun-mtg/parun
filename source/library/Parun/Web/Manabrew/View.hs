@@ -158,9 +158,7 @@ gameView gameId deciding board =
 winner :: Result.Result -> Maybe PlayerId.PlayerId
 winner result = case result of
   Result.Won (pid :| []) -> Just pid
-  Result.Won _ -> Nothing
-  Result.TeamWon _ -> Nothing
-  Result.Drawn -> Nothing
+  _ -> Nothing
 
 daytime :: Daytime.Daytime -> String
 daytime d = case d of
@@ -268,11 +266,7 @@ playerCounter kind = case kind of
   PlayerCounterKind.Experience -> Just "experience"
   PlayerCounterKind.Rad -> Just "radiation"
   PlayerCounterKind.Ticket -> Just "ticket"
-  PlayerCounterKind.Point -> Nothing
-  PlayerCounterKind.Contract -> Nothing
-  PlayerCounterKind.Merch -> Nothing
-  PlayerCounterKind.Spark -> Nothing
-  PlayerCounterKind.Token -> Nothing
+  _ -> Nothing
 
 -- | The protocol's name for an object's counter.
 counter :: CounterKind.CounterKind Keyword.Keyword -> Text.Text

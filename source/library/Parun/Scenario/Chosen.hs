@@ -79,34 +79,12 @@ chosen namer thing response =
       shares :: (k -> Maybe R.Reply) -> Map.Map k Natural.Natural -> Maybe R.Reply
       shares spelled = fmap R.Array . traverse (\(to, n) -> fmap (\x -> R.Object [(Text.pack "to", x), (Text.pack "amount", R.Number (toInteger n))]) (spelled to)) . Map.toList
    in case response of
-        Response.ChoseAction {} -> Nothing
-        Response.Conceded {} -> Nothing
-        Response.Shuffled {} -> Nothing
-        Response.DeterminedFirstPlayer {} -> Nothing
-        Response.SelectedAtRandom {} -> Nothing
-        Response.SelectedPlayerAtRandom {} -> Nothing
-        Response.SelectedClauseAtRandom {} -> Nothing
-        Response.SelectedTargetAtRandom {} -> Nothing
-        Response.SelectedCardAtRandom {} -> Nothing
         Response.ChoseConjuredCard x -> word Codec.CardName.codec x
-        Response.RolledDie {} -> Nothing
-        Response.PickedRandomNumber {} -> Nothing
-        Response.LookedUpCard {} -> Nothing
-        Response.ReferenceCardNames {} -> Nothing
-        Response.PrintedInTable {} -> Nothing
-        Response.FlippedCoin {} -> Nothing
         Response.CalledCoin x -> word Codec.CoinFace.codec x
         Response.ChoseCoinResult x -> word Codec.CoinFace.codec x
         Response.ChoseDiscard x -> things x
-        Response.ChoseScry {} -> Nothing
-        Response.ChoseSurveil {} -> Nothing
-        Response.ChoseFateseal {} -> Nothing
         Response.ChoseExplore x -> word Codec.OptionalDecision.codec x
         Response.ChoseRethrow x -> word Codec.OptionalDecision.codec x
-        Response.ChoseRerolledDice {} -> Nothing
-        Response.ChoseRollAdjustment {} -> Nothing
-        Response.ChoseRollSwap {} -> Nothing
-        Response.ChoseRollModifier {} -> Nothing
         Response.ChoseDefender x -> seat x
         Response.ChoseManaSource x -> maybe (Just R.Null) thing x
         Response.ChoseExtraManaSource x -> maybe (Just R.Null) thing x
@@ -137,12 +115,6 @@ chosen namer thing response =
         Response.ChoseNumber x -> number x
         Response.ChoseReadAheadChapter x -> number x
         Response.ChoseDamageSource x -> thing x
-        Response.ChoseDelayedTriggerEvent {} -> Nothing
-        Response.ChoseTurnEffect {} -> Nothing
-        Response.ChoseTriggeredAbility {} -> Nothing
-        Response.ChoseActivatedAbility {} -> Nothing
-        Response.ChoseDieResult {} -> Nothing
-        Response.ChoseStoredRerolls {} -> Nothing
         Response.ChoseMovedCounter x -> counter x
         Response.ChoseEntryCounter x -> counter x
         Response.ChoseAnotherCounter x -> counter x
@@ -161,14 +133,10 @@ chosen namer thing response =
         Response.ChoseCardsFromAmong x -> things (Set.toList x)
         Response.ChoseCardsInHand x -> things (Set.toList x)
         Response.ChoseCardsInGraveyards x -> things (Set.toList x)
-        Response.ChoseDungeon {} -> Nothing
         Response.ChoseSticker x -> word Codec.StickerRef.codec x
         Response.ChoseStickerOrNone x -> maybe (Just R.Null) (word Codec.StickerRef.codec) x
         Response.ChoseNamePosition x -> number x
         Response.ChoseHostAbility x -> number x
-        Response.ChoseCompanion {} -> Nothing
-        Response.SelectedStickerSheetAtRandom {} -> Nothing
-        Response.ChoseFromOutsideTheGame {} -> Nothing
         Response.ChoseRoom x -> number (RoomIndex.unwrap x)
         Response.ChoseHalf x -> word Codec.CardName.codec x
         Response.ChoseLegend x -> thing x
@@ -181,22 +149,17 @@ chosen namer thing response =
         Response.ChoseExert x -> word Codec.OptionalDecision.codec x
         -- A creature blocking nothing is no block.
         Response.DeclaredBlockers x -> R.Array <$> traverse beside (Map.toList (fmap Set.toList (Map.filter (not . Set.null) x)))
-        Response.DividedPiles {} -> Nothing
         Response.AssignedCombatDamage x -> shares (recipient namer thing) x
         Response.ChoseTargets x -> recipients namer thing (foldMap Set.toList x)
         Response.AnnouncedTargets x -> R.Array <$> traverse number (Map.elems x)
         Response.ChoseWordSwap x -> R.Array <$> traverse (word Codec.TextWord.codec) [fst x, snd x]
         Response.ChoseSubtype x -> word Codec.Subtype.codec x
-        Response.ChoseSearchZones {} -> Nothing
         Response.Searched x -> things x
-        Response.CastWhileSearched {} -> Nothing
         Response.ActivatedWhileSearching x -> maybe (Just R.Null) thing x
         Response.ChoseX x -> case x of
           XDecision.Announces n -> number n
           XDecision.Withdraws -> Nothing
-        Response.ChoseModes {} -> Nothing
         Response.ChoseCopyTarget x -> maybe (Just R.Null) thing x
-        Response.ChoseEntryOption {} -> Nothing
         Response.ChoseRiot x -> word Codec.OptionalDecision.codec x
         Response.ChoseUnleash x -> word Codec.OptionalDecision.codec x
         Response.ChoseTribute x -> word Codec.OptionalDecision.codec x
@@ -205,7 +168,6 @@ chosen namer thing response =
         Response.ChoseRedirect x -> word Codec.OptionalDecision.codec x
         Response.ChoseCombatDamageOption x -> word Codec.OptionalDecision.codec x
         Response.ChoseSubstitute x -> word Codec.OptionalDecision.codec x
-        Response.ChoseTokenKind {} -> Nothing
         Response.ReversedManaAbilities x -> word Codec.OptionalDecision.codec x
         Response.PaidLifeForMana x -> word Codec.OptionalDecision.codec x
         Response.ChosePayLifeOnEntry x -> word Codec.OptionalDecision.codec x
@@ -231,23 +193,10 @@ chosen namer thing response =
         Response.ChoseProtector x -> seat x
         Response.ChosePlayer x -> seat x
         Response.ChoseActivePlayer x -> seat x
-        Response.OrderedTriggers {} -> Nothing
-        Response.AllocatedDamage {} -> Nothing
-        Response.OrderedCostComponents {} -> Nothing
-        Response.OrderedComponentCards {} -> Nothing
-        Response.ChoseTurnMarker {} -> Nothing
-        Response.ProposedShortcut {} -> Nothing
-        Response.ReviewedShortcut {} -> Nothing
-        Response.ChoseStickerKeeper {} -> Nothing
-        Response.OrderedForEach {} -> Nothing
         Response.ChoseLoopMembers x -> recipients namer thing (Set.toList x)
         Response.ChoseRepeat x -> word Codec.OptionalDecision.codec x
         Response.ChosePreventionRider x -> word Codec.OptionalDecision.codec x
         Response.ChosePrevention x -> word Codec.OptionalDecision.codec x
-        Response.OrderedTimestamps {} -> Nothing
-        Response.OrderedActivations {} -> Nothing
-        Response.OrderedEntries {} -> Nothing
-        Response.ChoseReplacement {} -> Nothing
         Response.ChoseSacrifices x -> things (Set.toList x)
         Response.ChoseExilesFromGraveyard x -> things (Set.toList x)
         Response.ChoseMaterials x -> things (Set.toList x)
@@ -266,14 +215,8 @@ chosen namer thing response =
         Response.ChoseCost x -> word (Codec.Cost.codec Codec.Keyword.codec) (CandidateCost.cost x)
         Response.ChosePlayPermission x -> maybe (Just R.Null) (thing . fst) x
         Response.ChoseHeldPermission x -> maybe (Just R.Null) (thing . ExilePlayPermission.source) x
-        Response.KeptHand {} -> Nothing
-        Response.DeclaredMulligan {} -> Nothing
         Response.PutOnBottom x -> things x
-        Response.TookMulliganAction {} -> Nothing
-        Response.TookOpeningHandAction {} -> Nothing
-        Response.TookDeckAction {} -> Nothing
         Response.ChoseOptional x -> word Codec.OptionalDecision.codec x
-        Response.ChoseClause {} -> Nothing
         Response.ChoseOfferedCast x -> word Codec.OptionalDecision.codec x
         Response.ChoseOfferedTokenCopy x -> word Codec.OptionalDecision.codec x
         Response.ChoseOfferedCastSpell x -> case x of (oid, _, _) -> thing oid
@@ -296,18 +239,14 @@ chosen namer thing response =
         Response.ReturnedCommander x -> shown x
         Response.ChoseCommandZoneOfferFirst x -> word Codec.OptionalDecision.codec x
         Response.ChoseLibraryEnd x -> shown x
-        Response.ArrangedLibraryArrivals {} -> Nothing
-        Response.ArrangedLibraryCards {} -> Nothing
-        Response.ArrangedHandCards {} -> Nothing
-        Response.ArrangedGraveyardCards {} -> Nothing
         Response.ChoseMutateSide x -> shown x
         Response.ChoseSide x -> shown x
         Response.ChoseForage x -> shown x
         Response.ChoseParity x -> shown x
         Response.ChoseWord x -> Just (R.Text x)
         Response.ChoseLearn x -> maybe (Just R.Null) shown x
-        Response.ChoseClash {} -> Nothing
         Response.ChoseTimeTravel x -> R.Array <$> traverse (\(oid, act) -> (\to as -> R.Object [(Text.pack "to", to), (Text.pack "as", as)]) <$> thing oid <*> shown act) (Map.toList x)
+        _ -> Nothing
 
 -- | A player, tagged as a recipient is.
 player :: Reply.Namer -> PlayerId.PlayerId -> R.Reply

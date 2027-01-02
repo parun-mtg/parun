@@ -55,28 +55,14 @@ rewrite pairs predicate = case predicate of
         predicate
 
 -- CR 612.1's word swap inside a COUNTER KIND: CR 122.1b's keyword counter
--- carries a keyword, and every other kind names no word to swap. Exhaustive, so
--- a later kind carrying a word fails to compile here.
+-- carries a keyword, and every other kind names no word to swap. A later kind
+-- carrying a word owes an arm here.
 rewriteCounterKind :: [(TextWord.TextWord, TextWord.TextWord)] -> CounterKind.CounterKind Keyword.Type.Keyword -> CounterKind.CounterKind Keyword.Type.Keyword
 rewriteCounterKind pairs kind = case kind of
   CounterKind.Keyword k -> CounterKind.Keyword (rewriteKeyword pairs k)
-  CounterKind.PlusOnePlusOne -> kind
-  CounterKind.MinusOneMinusOne -> kind
-  CounterKind.Loyalty -> kind
-  CounterKind.Lore -> kind
-  CounterKind.Defense -> kind
-  CounterKind.Time -> kind
-  CounterKind.Age -> kind
-  CounterKind.Fade -> kind
-  CounterKind.Shield -> kind
-  CounterKind.Finality -> kind
-  CounterKind.Stun -> kind
-  CounterKind.Level -> kind
-  CounterKind.Hone -> kind
-  CounterKind.BasePowerToughness _ _ -> kind
-  CounterKind.UnsafePowerToughness _ _ -> kind
   -- A counter's name is Text and never a TextWord, so no word swap reaches it.
   CounterKind.Named _ -> kind
+  _ -> kind
 
 -- CR 612.1's word swap INSIDE a keyword: the land type in swampwalk is a word
 -- in the text box (CR 702.14a).

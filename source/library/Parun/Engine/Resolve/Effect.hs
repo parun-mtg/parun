@@ -374,9 +374,7 @@ offerCastOnce runSubgame context fits dropped named caster optionality verb reta
         (outcome, answered) <- Replay.recording (offerCastAttempt runSubgame bare context fits dropped named caster optionality verb retake offer)
         let stood = case outcome of
               OfferOutcome.Reversed {} -> Nothing
-              OfferOutcome.Declined -> Just outcome
-              OfferOutcome.Played _ -> Just outcome
-              OfferOutcome.Cast _ _ -> Just outcome
+              _ -> Just outcome
         Common.payAgain failed answered stood (Maybe.fromMaybe outcome) (attempt bare)
    in do
         outcome <- attempt False Set.empty
@@ -1409,9 +1407,7 @@ runDamageRewriteEffect runSubgame pending = do
     -- Umbra's ruling of 2024-06-07; data/scenarios/cobra-trap's Hyena Umbra
     -- scenarios).
     PendingOrigin.UmbraArmor -> Event.causedBy (PendingReplacementEffect.replaced pending) (Event.destroy (settleWith runSubgame) Regenerability.Regenerable [src])
-    PendingOrigin.Ordinary -> run
-    PendingOrigin.ZoneChangeRider -> run
-    PendingOrigin.AsTransforms -> run
+    _ -> run
   State.modify' (spentOn wasSpent)
   State.modify' (ambient wasAmbient)
   State.modify' (substituting wasSubstituting)

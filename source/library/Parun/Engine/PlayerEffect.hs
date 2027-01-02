@@ -627,7 +627,6 @@ prohibitsCasting :: PlayerId.PlayerId -> ObjectId.ObjectId -> VariableChoice.Var
 prohibitsCasting pid oid variable gs =
   let prohibits (source, effect) = case effect of
         PlayerEffect.CantCastSpells -> True
-        PlayerEffect.CantActivateAbilities {} -> False
         -- The Filter names the spell asked about and the spells counted alike.
         --
         -- Unprinted: a cast limit whose Filter reads a quality an announcement
@@ -637,71 +636,14 @@ prohibitsCasting pid oid variable gs =
         -- of card data.
         PlayerEffect.CantCastMoreThan criterion limit counted ->
           matchesObjectFor pid source criterion oid gs && castsMatchingThisTurn pid source criterion (countedSince counted) gs >= limit
-        PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeKeywordCost {} -> False
         -- CR 305.1: a land is never cast.
         PlayerEffect.PlayAdditionalLands _ -> False
-        PlayerEffect.NoMaximumHandSize -> False
-        PlayerEffect.SetMaximumHandSize _ -> False
-        PlayerEffect.IncreaseMaximumHandSize _ -> False
-        PlayerEffect.IncreaseDevotion _ -> False
-        PlayerEffect.PoisonTolerance _ -> False
-        PlayerEffect.MultiplyCommanderDamage _ -> False
-        PlayerEffect.OneCommanderInCommandZone -> False
-        PlayerEffect.BargainsAnyPermanent -> False
-        PlayerEffect.KeepsJumpStartSpells -> False
-        PlayerEffect.MayChooseOneOrMoreModes -> False
-        PlayerEffect.SacrificesInterchangeably {} -> False
-        PlayerEffect.MaximumLifeTotal _ -> False
-        PlayerEffect.ReduceMaximumHandSize _ -> False
-        PlayerEffect.DontLoseUnspentMana {} -> False
-        PlayerEffect.LoseLifeForUnspentMana -> False
-        PlayerEffect.MayPayLifeForMana {} -> False
-        PlayerEffect.MayPayLifeForSymbol _ -> False
-        PlayerEffect.SpendManaAsThough _ -> False
         -- CR 702.18a / 702.11c restrict TARGETING, not casting.
         PlayerEffect.CantBeTargetedBy {} -> False
         -- CR 601.3b ALLOWS, and this is the prohibit half.
         PlayerEffect.CastAsThoughItHadFlash {} -> False
-        PlayerEffect.MayPlayAsThoughItHadFlash _ -> False
-        PlayerEffect.KeywordRiderGrant _ -> False
-        PlayerEffect.LoyaltyGrant _ -> False
-        PlayerEffect.MayTapForMana _ -> False
-        PlayerEffect.MayActivateAsController _ -> False
         -- CR 701.6a is about a spell or ability ALREADY on the stack.
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.SpellsYouCast _ _ -> False
-        PlayerEffect.AdaptIgnoringCounters _ -> False
-        PlayerEffect.RestrictTargeting _ -> False
-        PlayerEffect.TargetPastHexproof _ -> False
-        PlayerEffect.DamageCantBePrevented _ -> False
-        PlayerEffect.DamageCantBeRedirected _ -> False
-        PlayerEffect.DamageAsThoughSourceHad {} -> False
-        PlayerEffect.CantSearchLibraries _ -> False
-        PlayerEffect.SearchesTopOfLibraries _ -> False
-        PlayerEffect.HasProtectionFrom _ -> False
-        PlayerEffect.StateBasedActionDoesntApply _ _ -> False
-        PlayerEffect.CantSetSchemesInMotion -> False
-        PlayerEffect.PhasesReversed -> False
-        PlayerEffect.TurnEffectsDontEnd -> False
-        PlayerEffect.StackReversed -> False
-        PlayerEffect.BlankPlanarDieRollsAreChaos -> False
-        PlayerEffect.DrawsFrom _ -> False
-        PlayerEffect.TurnOrderReversed -> False
-        PlayerEffect.LibraryTurnedOver -> False
-        PlayerEffect.DrawsDuringDrawSteps _ -> False
-        PlayerEffect.EntriesTrigger _ -> False
-        PlayerEffect.BearersTrigger _ -> False
-        PlayerEffect.ControlledWhileSearching -> False
-        PlayerEffect.BlocksFromPiles -> False
-        PlayerEffect.TargetsAtRandom -> False
-        PlayerEffect.HasSubtype _ -> False
-        PlayerEffect.DeletesNameInitial -> False
-        PlayerEffect.YouChoose _ _ -> False
-        PlayerEffect.ExilesFoundWhileSearching -> False
-        PlayerEffect.CantAttackWithCreatures _ -> False
-        PlayerEffect.CostToAttack _ -> False
-        PlayerEffect.CostToBlock _ -> False
         -- Read off the proposal's projection, so it reaches the face a morph
         -- proposal shows, with CR 601.3a's LOOKAHEAD on top.
         --
@@ -712,7 +654,6 @@ prohibitsCasting pid oid variable gs =
         -- it has none of in a hand -- see castBanContext below.
         PlayerEffect.CantCastMatching criterion amount ->
           not (choiceCouldEscape (castBanContext pid source amount oid gs) criterion oid variable gs)
-        PlayerEffect.PutTappedAsYouCascade _ -> False
         -- CR 307.5. HERE and not in Cast.timingOk, which `castable` alone asks:
         -- `castableWhenOffered` omits it for CR 608.2g's cast and Panglacial
         -- Wurm's mid-search cast but keeps CR 601.3's PROHIBIT limb, which this
@@ -723,25 +664,11 @@ prohibitsCasting pid oid variable gs =
         -- stack; after the move the spell itself would make the empty-stack
         -- conjunct False.
         PlayerEffect.CastOnlyAtSorcerySpeed -> not (Turn.sorcerySpeedWindow pid gs)
-        PlayerEffect.MayForetellDuringAnyTurn -> False
         -- CR 305.1: a land is played and never cast.
         PlayerEffect.CantPlayLands _ -> False
-        PlayerEffect.PlayAsCopy _ -> False
         -- CR 601.3's other half: this arm ALLOWS a cast. mayCastFrom reads it.
         PlayerEffect.CastFrom _ -> False
-        PlayerEffect.PlayLandsFrom _ -> False
-        PlayerEffect.PlotFrom _ -> False
-        PlayerEffect.PayRatherThanManaCost _ -> False
-        PlayerEffect.CantGetCounters _ -> False
-        PlayerEffect.StateCoinFlip _ -> False
-        PlayerEffect.ModifyDieRoll _ -> False
-        PlayerEffect.AdditionalVotes _ -> False
-        PlayerEffect.AdditionalSurveilCards _ -> False
-        PlayerEffect.Cant _ -> False
-        PlayerEffect.RevealsDraw _ -> False
-        PlayerEffect.Precluded _ -> False
-        PlayerEffect.WinsOnceGone _ -> False
-        PlayerEffect.Shows _ -> False
+        _ -> False
    in Foldable.any prohibits (applying pid gs)
 
 -- CR 602.5 / 101.2: does an effect stop this player activating an ability with
@@ -776,95 +703,15 @@ prohibitsPlayingLand effects pid oid gs =
         -- CR 305.1: playing a land is never casting. The land play's own window
         -- is Action.legalActions' to ask.
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
-        PlayerEffect.MayForetellDuringAnyTurn -> False
         -- No CR 601.3a lookahead: a land play announces no choice that could
         -- move a characteristic (CR 305.1), and Cast.playAsCopyCandidates asks
         -- this of each random candidate of a play-as-copy.
         PlayerEffect.CantPlayLands criterion -> matchesObjectFor pid source criterion oid gs
-        PlayerEffect.PlayAsCopy _ -> False
-        PlayerEffect.CastFrom _ -> False
-        PlayerEffect.PlayLandsFrom _ -> False
-        PlayerEffect.PlotFrom _ -> False
-        -- CR 305.2's and CR 305.3's limits are asked by Action.legalActions.
-        -- Neither is a question about WHICH land, which is all this one asks.
-        PlayerEffect.CantCastSpells -> False
-        PlayerEffect.CantActivateAbilities {} -> False
-        PlayerEffect.CantCastMoreThan {} -> False
-        PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeKeywordCost {} -> False
         -- CR 305.2 raises HOW MANY lands may be played, never WHICH.
         PlayerEffect.PlayAdditionalLands _ -> False
-        PlayerEffect.NoMaximumHandSize -> False
-        PlayerEffect.SetMaximumHandSize _ -> False
-        PlayerEffect.IncreaseMaximumHandSize _ -> False
-        PlayerEffect.IncreaseDevotion _ -> False
-        PlayerEffect.PoisonTolerance _ -> False
-        PlayerEffect.MultiplyCommanderDamage _ -> False
-        PlayerEffect.OneCommanderInCommandZone -> False
-        PlayerEffect.BargainsAnyPermanent -> False
-        PlayerEffect.KeepsJumpStartSpells -> False
-        PlayerEffect.MayChooseOneOrMoreModes -> False
-        PlayerEffect.SacrificesInterchangeably {} -> False
-        PlayerEffect.MaximumLifeTotal _ -> False
-        PlayerEffect.ReduceMaximumHandSize _ -> False
-        PlayerEffect.DontLoseUnspentMana {} -> False
-        PlayerEffect.LoseLifeForUnspentMana -> False
-        PlayerEffect.MayPayLifeForMana {} -> False
-        PlayerEffect.MayPayLifeForSymbol _ -> False
-        PlayerEffect.SpendManaAsThough _ -> False
-        PlayerEffect.CantBeTargetedBy {} -> False
-        PlayerEffect.CastAsThoughItHadFlash {} -> False
-        PlayerEffect.MayPlayAsThoughItHadFlash _ -> False
-        PlayerEffect.KeywordRiderGrant _ -> False
-        PlayerEffect.LoyaltyGrant _ -> False
-        PlayerEffect.MayTapForMana _ -> False
-        PlayerEffect.MayActivateAsController _ -> False
-        PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.SpellsYouCast _ _ -> False
-        PlayerEffect.AdaptIgnoringCounters _ -> False
-        PlayerEffect.RestrictTargeting _ -> False
-        PlayerEffect.TargetPastHexproof _ -> False
-        PlayerEffect.DamageCantBePrevented _ -> False
-        PlayerEffect.DamageCantBeRedirected _ -> False
-        PlayerEffect.DamageAsThoughSourceHad {} -> False
-        PlayerEffect.CantSearchLibraries _ -> False
-        PlayerEffect.SearchesTopOfLibraries _ -> False
-        PlayerEffect.HasProtectionFrom _ -> False
-        PlayerEffect.StateBasedActionDoesntApply _ _ -> False
-        PlayerEffect.CantSetSchemesInMotion -> False
-        PlayerEffect.PhasesReversed -> False
-        PlayerEffect.TurnEffectsDontEnd -> False
-        PlayerEffect.StackReversed -> False
-        PlayerEffect.BlankPlanarDieRollsAreChaos -> False
-        PlayerEffect.DrawsFrom _ -> False
-        PlayerEffect.TurnOrderReversed -> False
-        PlayerEffect.LibraryTurnedOver -> False
-        PlayerEffect.DrawsDuringDrawSteps _ -> False
-        PlayerEffect.EntriesTrigger _ -> False
-        PlayerEffect.BearersTrigger _ -> False
-        PlayerEffect.ControlledWhileSearching -> False
-        PlayerEffect.BlocksFromPiles -> False
-        PlayerEffect.TargetsAtRandom -> False
-        PlayerEffect.HasSubtype _ -> False
-        PlayerEffect.DeletesNameInitial -> False
-        PlayerEffect.YouChoose _ _ -> False
-        PlayerEffect.ExilesFoundWhileSearching -> False
-        PlayerEffect.CantAttackWithCreatures _ -> False
-        PlayerEffect.CostToAttack _ -> False
-        PlayerEffect.CostToBlock _ -> False
-        PlayerEffect.CantCastMatching {} -> False
-        PlayerEffect.PutTappedAsYouCascade _ -> False
-        PlayerEffect.PayRatherThanManaCost _ -> False
-        PlayerEffect.CantGetCounters _ -> False
-        PlayerEffect.StateCoinFlip _ -> False
-        PlayerEffect.ModifyDieRoll _ -> False
-        PlayerEffect.AdditionalVotes _ -> False
-        PlayerEffect.AdditionalSurveilCards _ -> False
-        PlayerEffect.Cant _ -> False
-        PlayerEffect.RevealsDraw _ -> False
-        PlayerEffect.Precluded _ -> False
-        PlayerEffect.WinsOnceGone _ -> False
-        PlayerEffect.Shows _ -> False
+        -- CR 305.2's and CR 305.3's limits are asked by Action.legalActions.
+        -- Neither is a question about WHICH land, which is all this one asks.
+        _ -> False
    in Foldable.any prohibits effects
 
 -- Both of a CantSearchLibraries row's scopes, read from the searcher `pid`.
@@ -915,88 +762,9 @@ prohibitsSearching pid owner causeController gs =
         -- Who decides a search and where its finds go, never that it may not
         -- happen.
         PlayerEffect.ControlledWhileSearching -> False
-        PlayerEffect.BlocksFromPiles -> False
-        PlayerEffect.TargetsAtRandom -> False
-        PlayerEffect.HasSubtype _ -> False
-        PlayerEffect.DeletesNameInitial -> False
-        PlayerEffect.YouChoose _ _ -> False
-        PlayerEffect.ExilesFoundWhileSearching -> False
         -- CR 701.23's search is an action taken while FOLLOWING an instruction
         -- that has already resolved, so no other arm reaches it.
-        PlayerEffect.CantCastSpells -> False
-        PlayerEffect.CantActivateAbilities {} -> False
-        PlayerEffect.CantCastMoreThan {} -> False
-        PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeKeywordCost {} -> False
-        PlayerEffect.PlayAdditionalLands _ -> False
-        PlayerEffect.NoMaximumHandSize -> False
-        PlayerEffect.SetMaximumHandSize _ -> False
-        PlayerEffect.IncreaseMaximumHandSize _ -> False
-        PlayerEffect.IncreaseDevotion _ -> False
-        PlayerEffect.PoisonTolerance _ -> False
-        PlayerEffect.MultiplyCommanderDamage _ -> False
-        PlayerEffect.OneCommanderInCommandZone -> False
-        PlayerEffect.BargainsAnyPermanent -> False
-        PlayerEffect.KeepsJumpStartSpells -> False
-        PlayerEffect.MayChooseOneOrMoreModes -> False
-        PlayerEffect.SacrificesInterchangeably {} -> False
-        PlayerEffect.MaximumLifeTotal _ -> False
-        PlayerEffect.ReduceMaximumHandSize _ -> False
-        PlayerEffect.DontLoseUnspentMana {} -> False
-        PlayerEffect.LoseLifeForUnspentMana -> False
-        PlayerEffect.MayPayLifeForMana {} -> False
-        PlayerEffect.MayPayLifeForSymbol _ -> False
-        PlayerEffect.SpendManaAsThough _ -> False
-        PlayerEffect.CantBeTargetedBy {} -> False
-        PlayerEffect.CastAsThoughItHadFlash {} -> False
-        PlayerEffect.MayPlayAsThoughItHadFlash _ -> False
-        PlayerEffect.KeywordRiderGrant _ -> False
-        PlayerEffect.LoyaltyGrant _ -> False
-        PlayerEffect.MayTapForMana _ -> False
-        PlayerEffect.MayActivateAsController _ -> False
-        PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.SpellsYouCast _ _ -> False
-        PlayerEffect.AdaptIgnoringCounters _ -> False
-        PlayerEffect.RestrictTargeting _ -> False
-        PlayerEffect.TargetPastHexproof _ -> False
-        PlayerEffect.DamageCantBePrevented _ -> False
-        PlayerEffect.DamageCantBeRedirected _ -> False
-        PlayerEffect.DamageAsThoughSourceHad {} -> False
-        PlayerEffect.StateBasedActionDoesntApply _ _ -> False
-        PlayerEffect.CantSetSchemesInMotion -> False
-        PlayerEffect.PhasesReversed -> False
-        PlayerEffect.TurnEffectsDontEnd -> False
-        PlayerEffect.StackReversed -> False
-        PlayerEffect.BlankPlanarDieRollsAreChaos -> False
-        PlayerEffect.DrawsFrom _ -> False
-        PlayerEffect.TurnOrderReversed -> False
-        PlayerEffect.LibraryTurnedOver -> False
-        PlayerEffect.DrawsDuringDrawSteps _ -> False
-        PlayerEffect.EntriesTrigger _ -> False
-        PlayerEffect.BearersTrigger _ -> False
-        PlayerEffect.CantAttackWithCreatures _ -> False
-        PlayerEffect.CostToAttack _ -> False
-        PlayerEffect.CostToBlock _ -> False
-        PlayerEffect.CantCastMatching {} -> False
-        PlayerEffect.PutTappedAsYouCascade _ -> False
-        PlayerEffect.CastOnlyAtSorcerySpeed -> False
-        PlayerEffect.MayForetellDuringAnyTurn -> False
-        PlayerEffect.CantPlayLands _ -> False
-        PlayerEffect.PlayAsCopy _ -> False
-        PlayerEffect.CastFrom _ -> False
-        PlayerEffect.PlayLandsFrom _ -> False
-        PlayerEffect.PlotFrom _ -> False
-        PlayerEffect.PayRatherThanManaCost _ -> False
-        PlayerEffect.CantGetCounters _ -> False
-        PlayerEffect.StateCoinFlip _ -> False
-        PlayerEffect.ModifyDieRoll _ -> False
-        PlayerEffect.AdditionalVotes _ -> False
-        PlayerEffect.AdditionalSurveilCards _ -> False
-        PlayerEffect.Cant _ -> False
-        PlayerEffect.RevealsDraw _ -> False
-        PlayerEffect.Precluded _ -> False
-        PlayerEffect.WinsOnceGone _ -> False
-        PlayerEffect.Shows _ -> False
+        _ -> False
    in Foldable.any (prohibits . snd) (applying pid gs)
 
 -- CR 724.2 / 724.1a: who controls `pid` while they search their own library
@@ -1330,17 +1098,9 @@ moveRules move pid subjects (bearer, atBearer) effects board =
       -- Parun.CardSpec's "no card names an entrant for a life gain or a draw"
       -- keeps it out of card data.
       admitsSubjects source entries = case move of
-        TriggeringMove.Entering -> anySubject source entries
-        TriggeringMove.Dying -> anySubject source entries
-        TriggeringMove.Leaving -> anySubject source entries
-        TriggeringMove.Attacking -> anySubject source entries
         TriggeringMove.GainingLife -> True
-        TriggeringMove.CastingOrCopying -> anySubject source entries
         TriggeringMove.Drawing -> True
-        TriggeringMove.TurningFaceUp -> anySubject source entries
-        TriggeringMove.DealingCombatDamageToPlayer -> anySubject source entries
-        TriggeringMove.BeingDealtDamage -> anySubject source entries
-        TriggeringMove.BecomingTarget -> anySubject source entries
+        _ -> anySubject source entries
       anySubject source entries = Foldable.any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
    in Maybe.mapMaybe triggering (applying pid effects)
 
@@ -2011,14 +1771,10 @@ reducesNthActivation :: PlayerEffect.PlayerEffect -> Bool
 reducesNthActivation effect =
   let isActivations subject = case subject of
         CostSubject.Activations _ -> True
-        CostSubject.Spells -> False
-        CostSubject.SpecialActions _ -> False
-        CostSubject.KeywordCosts _ -> False
+        _ -> False
       isReduction change = case change of
         CostChange.Reduce _ -> True
-        CostChange.Increase _ -> False
-        CostChange.Add _ -> False
-        CostChange.AtLeast _ -> False
+        _ -> False
    in case effect of
         PlayerEffect.ModifyCost modifier -> Maybe.isJust (CostModifier.onlyNth modifier) && isActivations (CostModifier.subject modifier) && isReduction (CostModifier.change modifier)
         _ -> False
@@ -2411,94 +2167,12 @@ firstOf scope = TurnOrdinal.MkTurnOrdinal {TurnOrdinal.scope = scope, TurnOrdina
 
 -- CR 601.1a / 601.3b: the criterion a grant on the "as though it had flash"
 -- axis applies to a LAND PLAY, or Nothing. Only the play-scoped grant reaches a
--- land, which is never cast (CR 305.1). Exhaustive, so a new PlayerEffect is
--- named here by -Werror; castFlashGrant below leans on that.
+-- land, which is never cast (CR 305.1). A new PlayerEffect on that axis owes an
+-- arm here; castFlashGrant below leans on that.
 landPlayFlashGrant :: PlayerEffect.PlayerEffect -> Maybe FlashGrant
 landPlayFlashGrant effect = case effect of
   PlayerEffect.MayPlayAsThoughItHadFlash criterion -> Just (criterion, Nothing)
-  PlayerEffect.KeywordRiderGrant _ -> Nothing
-  PlayerEffect.LoyaltyGrant _ -> Nothing
-  PlayerEffect.MayTapForMana _ -> Nothing
-  PlayerEffect.MayActivateAsController _ -> Nothing
-  PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
-  PlayerEffect.CantCastSpells -> Nothing
-  PlayerEffect.CantActivateAbilities {} -> Nothing
-  PlayerEffect.CantCastMoreThan {} -> Nothing
-  PlayerEffect.ModifyCost {} -> Nothing
-  PlayerEffect.AlternativeKeywordCost {} -> Nothing
-  PlayerEffect.PlayAdditionalLands _ -> Nothing
-  PlayerEffect.NoMaximumHandSize -> Nothing
-  PlayerEffect.SetMaximumHandSize _ -> Nothing
-  PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
-  PlayerEffect.IncreaseDevotion _ -> Nothing
-  PlayerEffect.PoisonTolerance _ -> Nothing
-  PlayerEffect.MultiplyCommanderDamage _ -> Nothing
-  PlayerEffect.OneCommanderInCommandZone -> Nothing
-  PlayerEffect.BargainsAnyPermanent -> Nothing
-  PlayerEffect.KeepsJumpStartSpells -> Nothing
-  PlayerEffect.MayChooseOneOrMoreModes -> Nothing
-  PlayerEffect.SacrificesInterchangeably {} -> Nothing
-  PlayerEffect.MaximumLifeTotal _ -> Nothing
-  PlayerEffect.ReduceMaximumHandSize _ -> Nothing
-  PlayerEffect.DontLoseUnspentMana {} -> Nothing
-  PlayerEffect.LoseLifeForUnspentMana -> Nothing
-  PlayerEffect.MayPayLifeForMana {} -> Nothing
-  PlayerEffect.MayPayLifeForSymbol _ -> Nothing
-  PlayerEffect.SpendManaAsThough _ -> Nothing
-  PlayerEffect.CantBeTargetedBy {} -> Nothing
-  PlayerEffect.CantBeCountered _ -> Nothing
-  PlayerEffect.SpellsYouCast _ _ -> Nothing
-  PlayerEffect.AdaptIgnoringCounters _ -> Nothing
-  PlayerEffect.RestrictTargeting _ -> Nothing
-  PlayerEffect.TargetPastHexproof _ -> Nothing
-  PlayerEffect.DamageCantBePrevented _ -> Nothing
-  PlayerEffect.DamageCantBeRedirected _ -> Nothing
-  PlayerEffect.DamageAsThoughSourceHad {} -> Nothing
-  PlayerEffect.CantSearchLibraries _ -> Nothing
-  PlayerEffect.SearchesTopOfLibraries _ -> Nothing
-  PlayerEffect.HasProtectionFrom _ -> Nothing
-  PlayerEffect.StateBasedActionDoesntApply _ _ -> Nothing
-  PlayerEffect.CantSetSchemesInMotion -> Nothing
-  PlayerEffect.PhasesReversed -> Nothing
-  PlayerEffect.TurnEffectsDontEnd -> Nothing
-  PlayerEffect.StackReversed -> Nothing
-  PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
-  PlayerEffect.DrawsFrom _ -> Nothing
-  PlayerEffect.TurnOrderReversed -> Nothing
-  PlayerEffect.LibraryTurnedOver -> Nothing
-  PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
-  PlayerEffect.EntriesTrigger _ -> Nothing
-  PlayerEffect.BearersTrigger _ -> Nothing
-  PlayerEffect.ControlledWhileSearching -> Nothing
-  PlayerEffect.BlocksFromPiles -> Nothing
-  PlayerEffect.TargetsAtRandom -> Nothing
-  PlayerEffect.HasSubtype _ -> Nothing
-  PlayerEffect.DeletesNameInitial -> Nothing
-  PlayerEffect.YouChoose _ _ -> Nothing
-  PlayerEffect.ExilesFoundWhileSearching -> Nothing
-  PlayerEffect.CantAttackWithCreatures _ -> Nothing
-  PlayerEffect.CostToAttack _ -> Nothing
-  PlayerEffect.CostToBlock _ -> Nothing
-  PlayerEffect.CantCastMatching {} -> Nothing
-  PlayerEffect.PutTappedAsYouCascade _ -> Nothing
-  PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
-  PlayerEffect.MayForetellDuringAnyTurn -> Nothing
-  PlayerEffect.CantPlayLands _ -> Nothing
-  PlayerEffect.PlayAsCopy _ -> Nothing
-  PlayerEffect.CastFrom _ -> Nothing
-  PlayerEffect.PlayLandsFrom _ -> Nothing
-  PlayerEffect.PlotFrom _ -> Nothing
-  PlayerEffect.PayRatherThanManaCost _ -> Nothing
-  PlayerEffect.CantGetCounters _ -> Nothing
-  PlayerEffect.StateCoinFlip _ -> Nothing
-  PlayerEffect.ModifyDieRoll _ -> Nothing
-  PlayerEffect.AdditionalVotes _ -> Nothing
-  PlayerEffect.AdditionalSurveilCards _ -> Nothing
-  PlayerEffect.Cant _ -> Nothing
-  PlayerEffect.RevealsDraw _ -> Nothing
-  PlayerEffect.Precluded _ -> Nothing
-  PlayerEffect.WinsOnceGone _ -> Nothing
-  PlayerEffect.Shows _ -> Nothing
+  _ -> Nothing
 
 -- The same axis for a CAST: the cast-scoped grant, and -- CR 601.1a, casting
 -- being one way to play a card -- every grant landPlayFlashGrant admits. The
@@ -2695,92 +2369,14 @@ castFromGrantOf effect = case effect of
   PlayerEffect.CastFrom grant -> Just grant
   -- Names a TIME, and this question is about a ZONE.
   PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
-  PlayerEffect.MayPlayAsThoughItHadFlash _ -> Nothing
-  PlayerEffect.KeywordRiderGrant _ -> Nothing
-  PlayerEffect.LoyaltyGrant _ -> Nothing
-  PlayerEffect.MayTapForMana _ -> Nothing
-  PlayerEffect.MayActivateAsController _ -> Nothing
-  PlayerEffect.PlayAdditionalLands _ -> Nothing
-  PlayerEffect.CantCastSpells -> Nothing
-  PlayerEffect.CantActivateAbilities {} -> Nothing
-  PlayerEffect.CantCastMoreThan {} -> Nothing
-  PlayerEffect.ModifyCost {} -> Nothing
-  PlayerEffect.AlternativeKeywordCost {} -> Nothing
-  PlayerEffect.NoMaximumHandSize -> Nothing
-  PlayerEffect.SetMaximumHandSize _ -> Nothing
-  PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
-  PlayerEffect.IncreaseDevotion _ -> Nothing
-  PlayerEffect.PoisonTolerance _ -> Nothing
-  PlayerEffect.MultiplyCommanderDamage _ -> Nothing
-  PlayerEffect.OneCommanderInCommandZone -> Nothing
-  PlayerEffect.BargainsAnyPermanent -> Nothing
-  PlayerEffect.KeepsJumpStartSpells -> Nothing
-  PlayerEffect.MayChooseOneOrMoreModes -> Nothing
-  PlayerEffect.SacrificesInterchangeably {} -> Nothing
-  PlayerEffect.MaximumLifeTotal _ -> Nothing
-  PlayerEffect.ReduceMaximumHandSize _ -> Nothing
-  PlayerEffect.DontLoseUnspentMana {} -> Nothing
-  PlayerEffect.LoseLifeForUnspentMana -> Nothing
-  PlayerEffect.MayPayLifeForMana {} -> Nothing
-  PlayerEffect.MayPayLifeForSymbol _ -> Nothing
-  PlayerEffect.SpendManaAsThough _ -> Nothing
-  PlayerEffect.CantBeTargetedBy {} -> Nothing
-  PlayerEffect.CantBeCountered _ -> Nothing
-  PlayerEffect.SpellsYouCast _ _ -> Nothing
-  PlayerEffect.AdaptIgnoringCounters _ -> Nothing
-  PlayerEffect.RestrictTargeting _ -> Nothing
-  PlayerEffect.TargetPastHexproof _ -> Nothing
-  PlayerEffect.DamageCantBePrevented _ -> Nothing
-  PlayerEffect.DamageCantBeRedirected _ -> Nothing
-  PlayerEffect.DamageAsThoughSourceHad {} -> Nothing
-  PlayerEffect.CantSearchLibraries _ -> Nothing
-  PlayerEffect.SearchesTopOfLibraries _ -> Nothing
-  PlayerEffect.HasProtectionFrom _ -> Nothing
-  PlayerEffect.StateBasedActionDoesntApply _ _ -> Nothing
-  PlayerEffect.CantSetSchemesInMotion -> Nothing
-  PlayerEffect.PhasesReversed -> Nothing
-  PlayerEffect.TurnEffectsDontEnd -> Nothing
-  PlayerEffect.StackReversed -> Nothing
-  PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
-  PlayerEffect.DrawsFrom _ -> Nothing
-  PlayerEffect.TurnOrderReversed -> Nothing
-  PlayerEffect.LibraryTurnedOver -> Nothing
-  PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
-  PlayerEffect.EntriesTrigger _ -> Nothing
-  PlayerEffect.BearersTrigger _ -> Nothing
-  PlayerEffect.ControlledWhileSearching -> Nothing
-  PlayerEffect.BlocksFromPiles -> Nothing
-  PlayerEffect.TargetsAtRandom -> Nothing
-  PlayerEffect.HasSubtype _ -> Nothing
-  PlayerEffect.DeletesNameInitial -> Nothing
-  PlayerEffect.YouChoose _ _ -> Nothing
-  PlayerEffect.ExilesFoundWhileSearching -> Nothing
-  PlayerEffect.CantAttackWithCreatures _ -> Nothing
-  PlayerEffect.CostToAttack _ -> Nothing
-  PlayerEffect.CostToBlock _ -> Nothing
   -- A PROHIBITION, which CR 601.3 asks separately (prohibitsCasting).
   PlayerEffect.CantCastMatching {} -> Nothing
-  PlayerEffect.PutTappedAsYouCascade _ -> Nothing
-  PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
-  PlayerEffect.MayForetellDuringAnyTurn -> Nothing
-  PlayerEffect.CantPlayLands _ -> Nothing
-  PlayerEffect.PlayAsCopy _ -> Nothing
   -- Can name the same ZONE and still permits no cast: playing a land is a
   -- special action (CR 305.1).
   PlayerEffect.PlayLandsFrom _ -> Nothing
-  PlayerEffect.PlotFrom _ -> Nothing
   -- A COST and not a permission: CR 601.3's is still owed separately.
   PlayerEffect.PayRatherThanManaCost _ -> Nothing
-  PlayerEffect.CantGetCounters _ -> Nothing
-  PlayerEffect.StateCoinFlip _ -> Nothing
-  PlayerEffect.ModifyDieRoll _ -> Nothing
-  PlayerEffect.AdditionalVotes _ -> Nothing
-  PlayerEffect.AdditionalSurveilCards _ -> Nothing
-  PlayerEffect.Cant _ -> Nothing
-  PlayerEffect.RevealsDraw _ -> Nothing
-  PlayerEffect.Precluded _ -> Nothing
-  PlayerEffect.WinsOnceGone _ -> Nothing
-  PlayerEffect.Shows _ -> Nothing
+  _ -> Nothing
 
 -- Is a CR 601.3 CastFrom row printed or stored anywhere, whoever it reaches and
 -- whether or not its "as long as" clause holds (CR 611.3a)? A superset of every
@@ -3089,9 +2685,7 @@ permissionHolds pid oid gs permission = case permission of
     Just condition -> case Game.lookupObject oid gs of
       Nothing -> False
       Just _ -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs oid condition
-  CastingPermission.PlayFromGraveyard -> True
-  CastingPermission.CastFromLibraryWhileSearching -> True
-  CastingPermission.CastAsThoughItHadFlash {} -> True
+  _ -> True
 
 -- CR 702.170f: the (zone, owner) piles some PlotFrom grant opens to `pid`;
 -- which of their cards it covers is mayPlotFrom's per-card answer.
@@ -3151,96 +2745,19 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.PayRatherThanManaCost grant -> do
           budget <- freeCastBudget pid source grant gs
           if Foldable.all inTheirOwn (FreeCast.from grant) && freeCastAdmits variable pid source grant oid gs then Just (FreeCast.price grant, FreeCast.instead grant, budget, FreeCast.asThoughFlash grant) else Nothing
-        PlayerEffect.CantGetCounters _ -> Nothing
-        PlayerEffect.StateCoinFlip _ -> Nothing
-        PlayerEffect.ModifyDieRoll _ -> Nothing
-        PlayerEffect.AdditionalVotes _ -> Nothing
-        PlayerEffect.AdditionalSurveilCards _ -> Nothing
-        PlayerEffect.Cant _ -> Nothing
-        PlayerEffect.RevealsDraw _ -> Nothing
-        PlayerEffect.Precluded _ -> Nothing
-        PlayerEffect.WinsOnceGone _ -> Nothing
-        PlayerEffect.Shows _ -> Nothing
         -- The CR 601.3 permissions, which say WHERE a spell may be cast from and
         -- WHEN. Neither states a cost.
         PlayerEffect.CastFrom _ -> Nothing
         PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
         PlayerEffect.MayPlayAsThoughItHadFlash _ -> Nothing
-        PlayerEffect.KeywordRiderGrant _ -> Nothing
-        PlayerEffect.LoyaltyGrant _ -> Nothing
-        PlayerEffect.MayTapForMana _ -> Nothing
-        PlayerEffect.MayActivateAsController _ -> Nothing
-        PlayerEffect.PlayLandsFrom _ -> Nothing
-        PlayerEffect.PlotFrom _ -> Nothing
-        PlayerEffect.PlayAdditionalLands _ -> Nothing
-        PlayerEffect.CantCastSpells -> Nothing
-        PlayerEffect.CantActivateAbilities {} -> Nothing
-        PlayerEffect.CantCastMoreThan {} -> Nothing
         -- CR 118.7's increases and reductions change what a cost COMES TO; this
         -- arm supplies a different cost to start from (CR 118.9c). The two
         -- compose at Parun.Engine.Cost.total.
         PlayerEffect.ModifyCost {} -> Nothing
-        PlayerEffect.AlternativeKeywordCost {} -> Nothing
-        PlayerEffect.NoMaximumHandSize -> Nothing
-        PlayerEffect.SetMaximumHandSize _ -> Nothing
-        PlayerEffect.IncreaseMaximumHandSize _ -> Nothing
-        PlayerEffect.IncreaseDevotion _ -> Nothing
-        PlayerEffect.PoisonTolerance _ -> Nothing
-        PlayerEffect.MultiplyCommanderDamage _ -> Nothing
-        PlayerEffect.OneCommanderInCommandZone -> Nothing
-        PlayerEffect.BargainsAnyPermanent -> Nothing
-        PlayerEffect.KeepsJumpStartSpells -> Nothing
-        PlayerEffect.MayChooseOneOrMoreModes -> Nothing
-        PlayerEffect.SacrificesInterchangeably {} -> Nothing
-        PlayerEffect.MaximumLifeTotal _ -> Nothing
-        PlayerEffect.ReduceMaximumHandSize _ -> Nothing
-        PlayerEffect.DontLoseUnspentMana {} -> Nothing
-        PlayerEffect.LoseLifeForUnspentMana -> Nothing
-        PlayerEffect.MayPayLifeForMana {} -> Nothing
-        PlayerEffect.MayPayLifeForSymbol _ -> Nothing
-        PlayerEffect.SpendManaAsThough _ -> Nothing
-        PlayerEffect.CantBeTargetedBy {} -> Nothing
-        PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.SpellsYouCast _ _ -> Nothing
-        PlayerEffect.AdaptIgnoringCounters _ -> Nothing
-        PlayerEffect.RestrictTargeting _ -> Nothing
-        PlayerEffect.TargetPastHexproof _ -> Nothing
-        PlayerEffect.DamageCantBePrevented _ -> Nothing
-        PlayerEffect.DamageCantBeRedirected _ -> Nothing
-        PlayerEffect.DamageAsThoughSourceHad {} -> Nothing
-        PlayerEffect.CantSearchLibraries _ -> Nothing
-        PlayerEffect.SearchesTopOfLibraries _ -> Nothing
-        PlayerEffect.HasProtectionFrom _ -> Nothing
-        PlayerEffect.StateBasedActionDoesntApply _ _ -> Nothing
-        PlayerEffect.CantSetSchemesInMotion -> Nothing
-        PlayerEffect.PhasesReversed -> Nothing
-        PlayerEffect.TurnEffectsDontEnd -> Nothing
-        PlayerEffect.StackReversed -> Nothing
-        PlayerEffect.BlankPlanarDieRollsAreChaos -> Nothing
-        PlayerEffect.DrawsFrom _ -> Nothing
-        PlayerEffect.TurnOrderReversed -> Nothing
-        PlayerEffect.LibraryTurnedOver -> Nothing
-        PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
-        PlayerEffect.EntriesTrigger _ -> Nothing
-        PlayerEffect.BearersTrigger _ -> Nothing
-        PlayerEffect.ControlledWhileSearching -> Nothing
-        PlayerEffect.BlocksFromPiles -> Nothing
-        PlayerEffect.TargetsAtRandom -> Nothing
-        PlayerEffect.HasSubtype _ -> Nothing
-        PlayerEffect.DeletesNameInitial -> Nothing
-        PlayerEffect.YouChoose _ _ -> Nothing
-        PlayerEffect.ExilesFoundWhileSearching -> Nothing
-        PlayerEffect.CantAttackWithCreatures _ -> Nothing
-        PlayerEffect.CostToAttack _ -> Nothing
-        PlayerEffect.CostToBlock _ -> Nothing
         -- The PROHIBITIONS, read at their own gate (prohibitsCasting above):
         -- folding them here would let a permission outvote one (CR 101.2).
         PlayerEffect.CantCastMatching {} -> Nothing
-        PlayerEffect.PutTappedAsYouCascade _ -> Nothing
-        PlayerEffect.CastOnlyAtSorcerySpeed -> Nothing
-        PlayerEffect.MayForetellDuringAnyTurn -> Nothing
-        PlayerEffect.CantPlayLands _ -> Nothing
-        PlayerEffect.PlayAsCopy _ -> Nothing
+        _ -> Nothing
    in ListUtils.nubOrd (Maybe.mapMaybe allows (applying pid gs))
 
 -- CR 305.1: which piles may `pid` play a land from because an EFFECT says so?
@@ -3263,89 +2780,12 @@ playLandPiles effects pid gs =
         PlayerEffect.PlotFrom _ -> []
         -- CR 305.2's COUNT, which says nothing about a zone.
         PlayerEffect.PlayAdditionalLands _ -> []
-        PlayerEffect.CastAsThoughItHadFlash {} -> []
-        PlayerEffect.MayPlayAsThoughItHadFlash _ -> []
-        PlayerEffect.KeywordRiderGrant _ -> []
-        PlayerEffect.LoyaltyGrant _ -> []
-        PlayerEffect.MayTapForMana _ -> []
-        PlayerEffect.MayActivateAsController _ -> []
-        PlayerEffect.CantCastSpells -> []
-        PlayerEffect.CantActivateAbilities {} -> []
-        PlayerEffect.CantCastMoreThan {} -> []
-        PlayerEffect.ModifyCost {} -> []
-        PlayerEffect.AlternativeKeywordCost {} -> []
-        PlayerEffect.NoMaximumHandSize -> []
-        PlayerEffect.SetMaximumHandSize _ -> []
-        PlayerEffect.IncreaseMaximumHandSize _ -> []
-        PlayerEffect.IncreaseDevotion _ -> []
-        PlayerEffect.PoisonTolerance _ -> []
-        PlayerEffect.MultiplyCommanderDamage _ -> []
-        PlayerEffect.OneCommanderInCommandZone -> []
-        PlayerEffect.BargainsAnyPermanent -> []
-        PlayerEffect.KeepsJumpStartSpells -> []
-        PlayerEffect.MayChooseOneOrMoreModes -> []
-        PlayerEffect.SacrificesInterchangeably {} -> []
-        PlayerEffect.MaximumLifeTotal _ -> []
-        PlayerEffect.ReduceMaximumHandSize _ -> []
-        PlayerEffect.DontLoseUnspentMana {} -> []
-        PlayerEffect.LoseLifeForUnspentMana -> []
-        PlayerEffect.MayPayLifeForMana {} -> []
-        PlayerEffect.MayPayLifeForSymbol _ -> []
-        PlayerEffect.SpendManaAsThough _ -> []
-        PlayerEffect.CantBeTargetedBy {} -> []
-        PlayerEffect.CantBeCountered _ -> []
-        PlayerEffect.SpellsYouCast _ _ -> []
-        PlayerEffect.AdaptIgnoringCounters _ -> []
-        PlayerEffect.RestrictTargeting _ -> []
-        PlayerEffect.TargetPastHexproof _ -> []
-        PlayerEffect.DamageCantBePrevented _ -> []
-        PlayerEffect.DamageCantBeRedirected _ -> []
-        PlayerEffect.DamageAsThoughSourceHad {} -> []
-        PlayerEffect.CantSearchLibraries _ -> []
-        PlayerEffect.SearchesTopOfLibraries _ -> []
-        PlayerEffect.HasProtectionFrom _ -> []
-        PlayerEffect.StateBasedActionDoesntApply _ _ -> []
-        PlayerEffect.CantSetSchemesInMotion -> []
-        PlayerEffect.PhasesReversed -> []
-        PlayerEffect.TurnEffectsDontEnd -> []
-        PlayerEffect.StackReversed -> []
-        PlayerEffect.BlankPlanarDieRollsAreChaos -> []
-        PlayerEffect.DrawsFrom _ -> []
-        PlayerEffect.TurnOrderReversed -> []
-        PlayerEffect.LibraryTurnedOver -> []
-        PlayerEffect.DrawsDuringDrawSteps _ -> []
-        PlayerEffect.EntriesTrigger _ -> []
-        PlayerEffect.BearersTrigger _ -> []
-        PlayerEffect.ControlledWhileSearching -> []
-        PlayerEffect.BlocksFromPiles -> []
-        PlayerEffect.TargetsAtRandom -> []
-        PlayerEffect.HasSubtype _ -> []
-        PlayerEffect.DeletesNameInitial -> []
-        PlayerEffect.YouChoose _ _ -> []
-        PlayerEffect.ExilesFoundWhileSearching -> []
-        PlayerEffect.CantAttackWithCreatures _ -> []
-        PlayerEffect.CostToAttack _ -> []
-        PlayerEffect.CostToBlock _ -> []
         -- The PROHIBITIONS, read at their own gate (prohibitsPlayingLand above):
         -- folding them here would let a permission outvote one (CR 101.2).
         PlayerEffect.CantCastMatching {} -> []
-        PlayerEffect.PutTappedAsYouCascade _ -> []
-        PlayerEffect.CastOnlyAtSorcerySpeed -> []
-        PlayerEffect.MayForetellDuringAnyTurn -> []
-        PlayerEffect.CantPlayLands _ -> []
-        PlayerEffect.PlayAsCopy _ -> []
         -- A cost, not a zone (CR 118.9).
         PlayerEffect.PayRatherThanManaCost _ -> []
-        PlayerEffect.CantGetCounters _ -> []
-        PlayerEffect.StateCoinFlip _ -> []
-        PlayerEffect.ModifyDieRoll _ -> []
-        PlayerEffect.AdditionalVotes _ -> []
-        PlayerEffect.AdditionalSurveilCards _ -> []
-        PlayerEffect.Cant _ -> []
-        PlayerEffect.RevealsDraw _ -> []
-        PlayerEffect.Precluded _ -> []
-        PlayerEffect.WinsOnceGone _ -> []
-        PlayerEffect.Shows _ -> []
+        _ -> []
    in Foldable.concatMap (piles . snd) effects
 
 -- CR 702.18a / 702.11c: is `pid` protected from being the target of a spell or
@@ -3520,7 +2960,6 @@ votesAllowed :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 votesAllowed pid gs =
   let grantOf effect = case effect of
         PlayerEffect.AdditionalVotes (ExtraVotes.Mandatory extra) -> Just extra
-        PlayerEffect.AdditionalVotes (ExtraVotes.Optional _) -> Nothing
         _ -> Nothing
    in defaultVotes + Foldable.sum (Maybe.mapMaybe (grantOf . snd) (applying pid gs))
 
@@ -3532,7 +2971,6 @@ votesAllowed pid gs =
 offeredExtras :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, PlayerEffect.PlayerEffect)]
 offeredExtras pid gs =
   let offered effect = case effect of
-        PlayerEffect.AdditionalVotes (ExtraVotes.Mandatory _) -> False
         PlayerEffect.AdditionalVotes (ExtraVotes.Optional _) -> True
         PlayerEffect.AdditionalSurveilCards _ -> True
         _ -> False
@@ -3763,16 +3201,7 @@ prohibitsMore act count pid gs =
             )
       reaches forbidden = case forbidden of
         ForbiddenAct.MoreThanEachTurn limited limit -> limited == act && done + count > limit
-        ForbiddenAct.GainLife -> False
-        ForbiddenAct.LoseLife _ -> False
-        ForbiddenAct.PayToCastOrActivate {} -> False
-        ForbiddenAct.BecomeMonarch -> False
-        ForbiddenAct.RemovePlayerCounters _ -> False
-        ForbiddenAct.BecomeDaytime _ -> False
-        ForbiddenAct.CommitCrime -> False
-        ForbiddenAct.CastForAlternativeCost -> False
-        ForbiddenAct.CausedTo {} -> False
-        ForbiddenAct.BlockWithMoreThan _ -> False
+        _ -> False
    in forbids reaches pid gs
 
 -- CR 119.4b / 601.2h / 602.2b: does an effect say `pid` can't pay life toward
@@ -3785,17 +3214,7 @@ prohibitsPayingLife :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> Gam
 prohibitsPayingLife subject pid gs =
   let reaches forbidden = case forbidden of
         ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife which -> paymentReaches which subject
-        ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing _) _ -> False
-        ForbiddenAct.GainLife -> False
-        ForbiddenAct.LoseLife _ -> False
-        ForbiddenAct.MoreThanEachTurn {} -> False
-        ForbiddenAct.BecomeMonarch -> False
-        ForbiddenAct.RemovePlayerCounters _ -> False
-        ForbiddenAct.BecomeDaytime _ -> False
-        ForbiddenAct.CommitCrime -> False
-        ForbiddenAct.CastForAlternativeCost -> False
-        ForbiddenAct.CausedTo {} -> False
-        ForbiddenAct.BlockWithMoreThan _ -> False
+        _ -> False
    in forbids reaches pid gs
 
 -- CR 509.1b / 611.2a: the most creatures each effect in force lets `pid` block
@@ -3880,11 +3299,7 @@ paymentReaches which subject = case subject of
   PaymentSubject.Activating _ kind _ _ _ -> case which of
     Nothing -> True
     Just named -> named == kind
-  PaymentSubject.Unlocking _ -> False
-  PaymentSubject.TurningFaceUp {} -> False
-  PaymentSubject.Foretelling _ -> False
-  PaymentSubject.SettingAside _ _ -> False
-  PaymentSubject.ForNeither _ _ -> False
+  _ -> False
 
 -- CR 104.2b / 104.3: does an effect say this player can't win, or can't lose,
 -- the game? Not asked for CR 104.2a's win when every opponent has left, nor for
@@ -3952,11 +3367,7 @@ spendManaAsThoughForGiven :: [SpendManaAsThough.SpendManaAsThough] -> PlayerId.P
 spendManaAsThoughForGiven general pid subject gs = case subject of
   PaymentSubject.Casting oid _ -> spendManaAsThoughCasting (Projection.project oid gs) pid oid gs
   PaymentSubject.Activating oid _ named _ _ -> general <> spendManaAsThoughActivating (spendManaAsThoughRows pid gs) pid oid (Binding.acquiredSource =<< named) gs
-  PaymentSubject.Unlocking {} -> general
-  PaymentSubject.TurningFaceUp {} -> general
-  PaymentSubject.Foretelling {} -> general
-  PaymentSubject.SettingAside {} -> general
-  PaymentSubject.ForNeither _ _ -> general
+  _ -> general
 
 -- CR 202.3e / 609.4b: what the clauses about casting a spell among `effects`
 -- ask of it, for a gate to sample its X by (Cost.priceXs), the number a
@@ -4029,92 +3440,13 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.CantBeCountered prohibition ->
           matchesObjectFrom source (CounterProhibition.countered prohibition) oid gs
             && matchesObjectFor pid source (CounterProhibition.counterers prohibition) counterer gs
-        PlayerEffect.CantCastSpells -> False
-        PlayerEffect.CantActivateAbilities {} -> False
-        PlayerEffect.CantCastMoreThan {} -> False
-        PlayerEffect.ModifyCost {} -> False
-        PlayerEffect.AlternativeKeywordCost {} -> False
-        PlayerEffect.PlayAdditionalLands _ -> False
-        PlayerEffect.NoMaximumHandSize -> False
-        PlayerEffect.SetMaximumHandSize _ -> False
-        PlayerEffect.IncreaseMaximumHandSize _ -> False
-        PlayerEffect.IncreaseDevotion _ -> False
-        PlayerEffect.PoisonTolerance _ -> False
-        PlayerEffect.MultiplyCommanderDamage _ -> False
-        PlayerEffect.OneCommanderInCommandZone -> False
-        PlayerEffect.BargainsAnyPermanent -> False
-        PlayerEffect.KeepsJumpStartSpells -> False
-        PlayerEffect.MayChooseOneOrMoreModes -> False
-        PlayerEffect.SacrificesInterchangeably {} -> False
-        PlayerEffect.MaximumLifeTotal _ -> False
-        PlayerEffect.ReduceMaximumHandSize _ -> False
-        PlayerEffect.DontLoseUnspentMana {} -> False
-        PlayerEffect.LoseLifeForUnspentMana -> False
-        PlayerEffect.MayPayLifeForMana {} -> False
-        PlayerEffect.MayPayLifeForSymbol _ -> False
-        PlayerEffect.SpendManaAsThough _ -> False
-        PlayerEffect.CantBeTargetedBy {} -> False
-        PlayerEffect.CastAsThoughItHadFlash {} -> False
-        PlayerEffect.MayPlayAsThoughItHadFlash _ -> False
-        PlayerEffect.KeywordRiderGrant _ -> False
-        PlayerEffect.LoyaltyGrant _ -> False
-        PlayerEffect.MayTapForMana _ -> False
-        PlayerEffect.MayActivateAsController _ -> False
         -- It binds the spell this reads, and stops nothing.
         PlayerEffect.SpellsYouCast _ _ -> False
-        PlayerEffect.AdaptIgnoringCounters _ -> False
         -- CR 115 reads it at targeting.
         PlayerEffect.RestrictTargeting _ -> False
-        PlayerEffect.TargetPastHexproof _ -> False
         -- CR 615.12 and CR 614.9 are about a damage event.
         PlayerEffect.DamageCantBePrevented _ -> False
-        PlayerEffect.DamageCantBeRedirected _ -> False
-        PlayerEffect.DamageAsThoughSourceHad {} -> False
-        PlayerEffect.CantSearchLibraries _ -> False
-        PlayerEffect.SearchesTopOfLibraries _ -> False
-        PlayerEffect.HasProtectionFrom _ -> False
-        PlayerEffect.StateBasedActionDoesntApply _ _ -> False
-        PlayerEffect.CantSetSchemesInMotion -> False
-        PlayerEffect.PhasesReversed -> False
-        PlayerEffect.TurnEffectsDontEnd -> False
-        PlayerEffect.StackReversed -> False
-        PlayerEffect.BlankPlanarDieRollsAreChaos -> False
-        PlayerEffect.DrawsFrom _ -> False
-        PlayerEffect.TurnOrderReversed -> False
-        PlayerEffect.LibraryTurnedOver -> False
-        PlayerEffect.DrawsDuringDrawSteps _ -> False
-        PlayerEffect.EntriesTrigger _ -> False
-        PlayerEffect.BearersTrigger _ -> False
-        PlayerEffect.ControlledWhileSearching -> False
-        PlayerEffect.BlocksFromPiles -> False
-        PlayerEffect.TargetsAtRandom -> False
-        PlayerEffect.HasSubtype _ -> False
-        PlayerEffect.DeletesNameInitial -> False
-        PlayerEffect.YouChoose _ _ -> False
-        PlayerEffect.ExilesFoundWhileSearching -> False
-        PlayerEffect.CantAttackWithCreatures _ -> False
-        PlayerEffect.CostToAttack _ -> False
-        PlayerEffect.CostToBlock _ -> False
-        PlayerEffect.CantCastMatching {} -> False
-        PlayerEffect.PutTappedAsYouCascade _ -> False
-        PlayerEffect.CastOnlyAtSorcerySpeed -> False
-        PlayerEffect.MayForetellDuringAnyTurn -> False
-        PlayerEffect.CantPlayLands _ -> False
-        PlayerEffect.PlayAsCopy _ -> False
-        PlayerEffect.CastFrom _ -> False
-        PlayerEffect.PlayLandsFrom _ -> False
-        PlayerEffect.PlotFrom _ -> False
-        PlayerEffect.PayRatherThanManaCost _ -> False
-        PlayerEffect.CantGetCounters _ -> False
-        PlayerEffect.StateCoinFlip _ -> False
-        PlayerEffect.ModifyDieRoll _ -> False
-        PlayerEffect.AdditionalVotes _ -> False
-        PlayerEffect.AdditionalSurveilCards _ -> False
-        PlayerEffect.Cant _ -> False
-        PlayerEffect.RevealsDraw _ -> False
-        PlayerEffect.Precluded _ -> False
-        PlayerEffect.WinsOnceGone _ -> False
-        PlayerEffect.Shows _ -> False
+        _ -> False
    in Foldable.any stops (applying pid gs)
 
 -- CR 115 / 101.2 / 613.11: the targeting restrictions among one player's rows,
@@ -4370,99 +3702,20 @@ consume rows gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.pl
 -- Every PlayerRef this effect holds, traversed for both a READER (the slot
 -- report) and a WRITER (the bake at CR 611.2b).
 --
--- Exhaustive with no wildcard: a new arm carrying a reference has to say so
--- here, and @-Werror@ is what asks.
+-- A new arm carrying a reference has to say so here.
 overPlayerRefs :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> PlayerEffect.PlayerEffect -> f PlayerEffect.PlayerEffect
 overPlayerRefs f effect = case effect of
-  PlayerEffect.CantCastSpells -> pure effect
-  PlayerEffect.CantActivateAbilities {} -> pure effect
-  PlayerEffect.CantCastMoreThan {} -> pure effect
   -- A `perEach` is fixed whole at resolution (overResolutionQuantities), and a
   -- per-target count reads the later cast's own targets (CR 601.2c).
   PlayerEffect.ModifyCost {} -> pure effect
-  PlayerEffect.AlternativeKeywordCost _ -> pure effect
-  PlayerEffect.PlayAdditionalLands _ -> pure effect
-  PlayerEffect.NoMaximumHandSize -> pure effect
-  PlayerEffect.SetMaximumHandSize _ -> pure effect
-  PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
-  PlayerEffect.IncreaseDevotion _ -> pure effect
-  PlayerEffect.PoisonTolerance _ -> pure effect
-  PlayerEffect.MultiplyCommanderDamage _ -> pure effect
-  PlayerEffect.OneCommanderInCommandZone -> pure effect
-  PlayerEffect.BargainsAnyPermanent -> pure effect
-  PlayerEffect.KeepsJumpStartSpells -> pure effect
-  PlayerEffect.MayChooseOneOrMoreModes -> pure effect
-  PlayerEffect.SacrificesInterchangeably {} -> pure effect
-  PlayerEffect.MaximumLifeTotal _ -> pure effect
-  PlayerEffect.ReduceMaximumHandSize _ -> pure effect
-  PlayerEffect.DontLoseUnspentMana {} -> pure effect
-  PlayerEffect.LoseLifeForUnspentMana -> pure effect
-  PlayerEffect.MayPayLifeForMana {} -> pure effect
-  PlayerEffect.MayPayLifeForSymbol _ -> pure effect
-  PlayerEffect.SpendManaAsThough _ -> pure effect
-  PlayerEffect.CantBeTargetedBy {} -> pure effect
-  PlayerEffect.HasProtectionFrom _ -> pure effect
-  PlayerEffect.CastAsThoughItHadFlash {} -> pure effect
-  PlayerEffect.MayPlayAsThoughItHadFlash _ -> pure effect
-  PlayerEffect.KeywordRiderGrant _ -> pure effect
-  PlayerEffect.LoyaltyGrant _ -> pure effect
-  PlayerEffect.MayTapForMana _ -> pure effect
-  PlayerEffect.MayActivateAsController _ -> pure effect
-  PlayerEffect.CantBeCountered _ -> pure effect
-  PlayerEffect.SpellsYouCast _ _ -> pure effect
-  PlayerEffect.AdaptIgnoringCounters _ -> pure effect
-  PlayerEffect.RestrictTargeting _ -> pure effect
-  PlayerEffect.TargetPastHexproof _ -> pure effect
-  PlayerEffect.DamageCantBePrevented _ -> pure effect
-  PlayerEffect.DamageCantBeRedirected _ -> pure effect
-  PlayerEffect.DamageAsThoughSourceHad {} -> pure effect
-  PlayerEffect.CantSearchLibraries _ -> pure effect
-  PlayerEffect.SearchesTopOfLibraries _ -> pure effect
-  PlayerEffect.StateBasedActionDoesntApply _ _ -> pure effect
-  PlayerEffect.CantSetSchemesInMotion -> pure effect
-  PlayerEffect.PhasesReversed -> pure effect
-  PlayerEffect.TurnEffectsDontEnd -> pure effect
-  PlayerEffect.StackReversed -> pure effect
-  PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
-  PlayerEffect.DrawsFrom _ -> pure effect
-  PlayerEffect.TurnOrderReversed -> pure effect
-  PlayerEffect.LibraryTurnedOver -> pure effect
-  PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
-  PlayerEffect.EntriesTrigger _ -> pure effect
-  PlayerEffect.BearersTrigger _ -> pure effect
-  PlayerEffect.ControlledWhileSearching -> pure effect
-  PlayerEffect.BlocksFromPiles -> pure effect
-  PlayerEffect.TargetsAtRandom -> pure effect
-  PlayerEffect.HasSubtype _ -> pure effect
-  PlayerEffect.DeletesNameInitial -> pure effect
-  PlayerEffect.YouChoose _ _ -> pure effect
-  PlayerEffect.ExilesFoundWhileSearching -> pure effect
-  PlayerEffect.CantAttackWithCreatures _ -> pure effect
-  PlayerEffect.CostToAttack _ -> pure effect
-  PlayerEffect.CostToBlock _ -> pure effect
-  PlayerEffect.CantCastMatching {} -> pure effect
-  PlayerEffect.PutTappedAsYouCascade _ -> pure effect
-  PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
-  PlayerEffect.MayForetellDuringAnyTurn -> pure effect
-  PlayerEffect.CantPlayLands _ -> pure effect
-  PlayerEffect.PlayAsCopy _ -> pure effect
   PlayerEffect.CastFrom grant ->
     fmap (\from -> PlayerEffect.CastFrom grant {CastFromZone.from = from}) (traverse (\inZone -> fmap (\ref -> inZone {InZone.player = ref}) (f (InZone.player inZone))) (CastFromZone.from grant))
   PlayerEffect.PlayLandsFrom inZone ->
     fmap (\ref -> PlayerEffect.PlayLandsFrom inZone {InZone.player = ref}) (f (InZone.player inZone))
   PlayerEffect.PlotFrom grant ->
     fmap (\ref -> PlayerEffect.PlotFrom grant {PlotFromZone.from = (PlotFromZone.from grant) {InZone.player = ref}}) (f (InZone.player (PlotFromZone.from grant)))
-  PlayerEffect.PayRatherThanManaCost _ -> pure effect
-  PlayerEffect.CantGetCounters _ -> pure effect
-  PlayerEffect.StateCoinFlip _ -> pure effect
-  PlayerEffect.ModifyDieRoll _ -> pure effect
-  PlayerEffect.AdditionalVotes _ -> pure effect
-  PlayerEffect.AdditionalSurveilCards _ -> pure effect
-  PlayerEffect.Cant _ -> pure effect
-  PlayerEffect.RevealsDraw _ -> pure effect
-  PlayerEffect.Precluded _ -> pure effect
   PlayerEffect.WinsOnceGone gone -> fmap PlayerEffect.WinsOnceGone (traverse f gone)
-  PlayerEffect.Shows _ -> pure effect
+  _ -> pure effect
 
 -- CR 608.2h / 611.2d: the quantities a resolving spell or ability determines
 -- once, as it stores this effect. The reader is Parun.Engine.Resolve.Slots'
@@ -4494,94 +3747,12 @@ mapPlayerRefs f = Functor.runIdentity . overPlayerRefs (Functor.Identity . f)
 -- Applicative rather than a plain map, for the list instance: a pattern whose
 -- slot named several recipients yields one effect per recipient, and one whose
 -- slot named none yields no effect at all (CR 608.2b).
---
--- Exhaustive with no wildcard, for overPlayerRefs' reason.
 overDamagePatterns :: (Applicative f) => (DamagePattern.DamagePattern -> f DamagePattern.DamagePattern) -> PlayerEffect.PlayerEffect -> f PlayerEffect.PlayerEffect
 overDamagePatterns f effect = case effect of
-  PlayerEffect.CantCastSpells -> pure effect
-  PlayerEffect.CantActivateAbilities {} -> pure effect
-  PlayerEffect.CantCastMoreThan {} -> pure effect
-  PlayerEffect.ModifyCost {} -> pure effect
-  PlayerEffect.AlternativeKeywordCost _ -> pure effect
-  PlayerEffect.PlayAdditionalLands _ -> pure effect
-  PlayerEffect.NoMaximumHandSize -> pure effect
-  PlayerEffect.SetMaximumHandSize _ -> pure effect
-  PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
-  PlayerEffect.IncreaseDevotion _ -> pure effect
-  PlayerEffect.PoisonTolerance _ -> pure effect
-  PlayerEffect.MultiplyCommanderDamage _ -> pure effect
-  PlayerEffect.OneCommanderInCommandZone -> pure effect
-  PlayerEffect.BargainsAnyPermanent -> pure effect
-  PlayerEffect.KeepsJumpStartSpells -> pure effect
-  PlayerEffect.MayChooseOneOrMoreModes -> pure effect
-  PlayerEffect.SacrificesInterchangeably {} -> pure effect
-  PlayerEffect.MaximumLifeTotal _ -> pure effect
-  PlayerEffect.ReduceMaximumHandSize _ -> pure effect
-  PlayerEffect.DontLoseUnspentMana {} -> pure effect
-  PlayerEffect.LoseLifeForUnspentMana -> pure effect
-  PlayerEffect.MayPayLifeForMana {} -> pure effect
-  PlayerEffect.MayPayLifeForSymbol _ -> pure effect
-  PlayerEffect.SpendManaAsThough _ -> pure effect
-  PlayerEffect.CantBeTargetedBy {} -> pure effect
-  PlayerEffect.HasProtectionFrom _ -> pure effect
-  PlayerEffect.CastAsThoughItHadFlash {} -> pure effect
-  PlayerEffect.MayPlayAsThoughItHadFlash _ -> pure effect
-  PlayerEffect.KeywordRiderGrant _ -> pure effect
-  PlayerEffect.LoyaltyGrant _ -> pure effect
-  PlayerEffect.MayTapForMana _ -> pure effect
-  PlayerEffect.MayActivateAsController _ -> pure effect
-  PlayerEffect.CantBeCountered _ -> pure effect
-  PlayerEffect.SpellsYouCast _ _ -> pure effect
-  PlayerEffect.AdaptIgnoringCounters _ -> pure effect
-  PlayerEffect.RestrictTargeting _ -> pure effect
-  PlayerEffect.TargetPastHexproof _ -> pure effect
   PlayerEffect.DamageCantBePrevented pattern_ -> fmap PlayerEffect.DamageCantBePrevented (f pattern_)
   PlayerEffect.DamageCantBeRedirected pattern_ -> fmap PlayerEffect.DamageCantBeRedirected (f pattern_)
   PlayerEffect.DamageAsThoughSourceHad pattern_ keyword -> fmap (\x -> PlayerEffect.DamageAsThoughSourceHad x keyword) (f pattern_)
-  PlayerEffect.CantSearchLibraries _ -> pure effect
-  PlayerEffect.SearchesTopOfLibraries _ -> pure effect
-  PlayerEffect.StateBasedActionDoesntApply _ _ -> pure effect
-  PlayerEffect.CantSetSchemesInMotion -> pure effect
-  PlayerEffect.PhasesReversed -> pure effect
-  PlayerEffect.TurnEffectsDontEnd -> pure effect
-  PlayerEffect.StackReversed -> pure effect
-  PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
-  PlayerEffect.DrawsFrom _ -> pure effect
-  PlayerEffect.TurnOrderReversed -> pure effect
-  PlayerEffect.LibraryTurnedOver -> pure effect
-  PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
-  PlayerEffect.EntriesTrigger _ -> pure effect
-  PlayerEffect.BearersTrigger _ -> pure effect
-  PlayerEffect.ControlledWhileSearching -> pure effect
-  PlayerEffect.BlocksFromPiles -> pure effect
-  PlayerEffect.TargetsAtRandom -> pure effect
-  PlayerEffect.HasSubtype _ -> pure effect
-  PlayerEffect.DeletesNameInitial -> pure effect
-  PlayerEffect.YouChoose _ _ -> pure effect
-  PlayerEffect.ExilesFoundWhileSearching -> pure effect
-  PlayerEffect.CantAttackWithCreatures _ -> pure effect
-  PlayerEffect.CostToAttack _ -> pure effect
-  PlayerEffect.CostToBlock _ -> pure effect
-  PlayerEffect.CantCastMatching {} -> pure effect
-  PlayerEffect.PutTappedAsYouCascade _ -> pure effect
-  PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
-  PlayerEffect.MayForetellDuringAnyTurn -> pure effect
-  PlayerEffect.CantPlayLands _ -> pure effect
-  PlayerEffect.PlayAsCopy _ -> pure effect
-  PlayerEffect.CastFrom _ -> pure effect
-  PlayerEffect.PlayLandsFrom _ -> pure effect
-  PlayerEffect.PlotFrom _ -> pure effect
-  PlayerEffect.PayRatherThanManaCost _ -> pure effect
-  PlayerEffect.CantGetCounters _ -> pure effect
-  PlayerEffect.StateCoinFlip _ -> pure effect
-  PlayerEffect.ModifyDieRoll _ -> pure effect
-  PlayerEffect.AdditionalVotes _ -> pure effect
-  PlayerEffect.AdditionalSurveilCards _ -> pure effect
-  PlayerEffect.Cant _ -> pure effect
-  PlayerEffect.RevealsDraw _ -> pure effect
-  PlayerEffect.Precluded _ -> pure effect
-  PlayerEffect.WinsOnceGone _ -> pure effect
-  PlayerEffect.Shows _ -> pure effect
+  _ -> pure effect
 
 -- The SLOTS this effect's patterns name as their recipient
 -- (DamagePattern.boundRecipient), for the dataflow report

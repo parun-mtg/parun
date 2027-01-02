@@ -141,16 +141,11 @@ arm resolution targets controller source duration gs =
           { EventExpiry.controller = controller,
             EventExpiry.limit = limit,
             EventExpiry.event = case event of
-              DurationEvent.SourceTurnedFaceDown -> event
-              DurationEvent.Planeswalked _ -> event
-              DurationEvent.SourceExiledCard -> event
-              DurationEvent.SourceLeftBattlefield -> event
               DurationEvent.SpellCast criterion -> DurationEvent.SpellCast (Filter.bakeBound (Binding.playersIn targets) Map.empty Map.empty (const Nothing) criterion)
               -- CR 400.7. Left standing where the slot is unbound: the card
               -- never arrived, so no cast of it can end the effect.
               DurationEvent.BoundCardCast slot -> maybe event DurationEvent.CardCast (Map.lookup slot (Binding.objectsIn targets))
-              DurationEvent.CardCast _ -> event
-              DurationEvent.DieRolled _ -> event
+              _ -> event
           }
    in case duration of
         Duration.UntilEndOfTurn -> Just Expiry.AtCleanup
@@ -372,20 +367,8 @@ begun gs expiry = case expiry of
   -- AtEndOf as the phase it names begins, and that arm is the open one.
   Expiry.DuringAddedCombatPhase _ -> False
   Expiry.DuringCombatPhaseOfControllerOf _ -> False
-  Expiry.AtCleanup -> True
-  Expiry.Never -> True
-  Expiry.Perpetual _ -> True
-  Expiry.While {} -> True
-  Expiry.AtTurnOf _ -> True
-  Expiry.AtStepOf _ -> True
-  Expiry.AtStepOfControllerOf _ -> True
-  Expiry.AtEndOfTurnOf _ -> True
-  Expiry.AtEndOf _ -> True
-  Expiry.AtEndOfCombatOn _ -> True
-  Expiry.WhenPaid _ -> True
-  Expiry.WhenUsed _ _ -> True
-  Expiry.OnEvent _ -> True
   Expiry.Held held -> begun gs (Held.expiry held)
+  _ -> True
 
 -- CR 611.2b: a "for as long as" duration armed false, which only a later
 -- instruction of its resolution can begin (settleUnbegun).
@@ -995,10 +978,7 @@ rowExpiry edit kind row = case kind of
   StoredKind.DelayedTrigger -> case DelayedTrigger.expiry row of
     Nothing -> pure (Just row)
     Just e -> fmap (fmap (\e' -> row {DelayedTrigger.expiry = Just e'})) (edit (stamped (DelayedTrigger.source row) (DelayedTrigger.createdAt row)) {StatedEffect.objects = Set.fromList (Binding.referents (DelayedTrigger.bindings row))} e)
-  StoredKind.PendingPreventionRider -> pure (Just row)
-  StoredKind.PendingReplacementEffect -> pure (Just row)
-  StoredKind.PendingSkipEffect -> pure (Just row)
-  StoredKind.PendingEntryEffect -> pure (Just row)
+  _ -> pure (Just row)
 
 withExpiry :: (Functor f) => (StatedEffect.StatedEffect -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> (r -> StatedEffect.StatedEffect) -> (r -> Expiry.Expiry) -> (r -> Expiry.Expiry -> r) -> r -> f (Maybe r)
 withExpiry edit stated expiry set row = fmap (set row) <$> edit (stated row) (expiry row)

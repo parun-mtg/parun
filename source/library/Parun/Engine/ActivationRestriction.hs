@@ -183,30 +183,16 @@ relaxedBy :: RiderClause.RiderClause -> ActivationRestriction.ActivationRestrict
 relaxedBy clause restriction = case restriction of
   ActivationRestriction.SorcerySpeed -> case clause of
     RiderClause.InstantSpeed -> Just ActivationRestriction.InstantSpeed
-    RiderClause.TimesEachTurn _ -> Just restriction
-    RiderClause.AdditionalTime -> Just restriction
-    RiderClause.AsThoughNotActivated -> Just restriction
-  ActivationRestriction.DuringPhase _ -> Just restriction
-  ActivationRestriction.DuringTurn _ -> Just restriction
-  ActivationRestriction.AttackedThisStep -> Just restriction
-  ActivationRestriction.AfterBlockersDeclared -> Just restriction
-  ActivationRestriction.DuringCombatBefore _ -> Just restriction
-  ActivationRestriction.BeforeStep _ -> Just restriction
-  ActivationRestriction.OnlyIf _ -> Just restriction
+    _ -> Just restriction
   ActivationRestriction.TimesEver limit -> case clause of
     RiderClause.AdditionalTime -> Just (ActivationRestriction.TimesEver (limit + 1))
     RiderClause.AsThoughNotActivated -> Nothing
     RiderClause.InstantSpeed -> Just restriction
     RiderClause.TimesEachTurn _ -> Just restriction
   ActivationRestriction.TimesEachTurn limit -> case clause of
-    RiderClause.InstantSpeed -> Just restriction
     RiderClause.TimesEachTurn raised -> Just (ActivationRestriction.TimesEachTurn (max limit raised))
-    RiderClause.AdditionalTime -> Just restriction
-    RiderClause.AsThoughNotActivated -> Just restriction
-  ActivationRestriction.DuringThrow -> Just restriction
-  ActivationRestriction.SpendOnly _ -> Just restriction
-  ActivationRestriction.SpendOnlyOnX _ -> Just restriction
-  ActivationRestriction.InstantSpeed -> Just restriction
+    _ -> Just restriction
+  _ -> Just restriction
 
 -- CR 602.5: the ability's printed rider holds, or holds once every grant
 -- reaching it has relaxed its clause. Each relaxation only widens, so applying
@@ -365,19 +351,12 @@ logActivation asOf pid srcId ability kind targets gs =
 needsEmptyStack :: ActivationRestriction.ActivationRestriction -> Bool
 needsEmptyStack restriction = case restriction of
   ActivationRestriction.SorcerySpeed -> True
-  ActivationRestriction.DuringPhase _ -> False
-  ActivationRestriction.DuringTurn _ -> False
-  ActivationRestriction.AttackedThisStep -> False
-  ActivationRestriction.AfterBlockersDeclared -> False
-  ActivationRestriction.DuringCombatBefore _ -> False
-  ActivationRestriction.BeforeStep _ -> False
   -- A board condition reads no stack. What CR 601.2a's move does to the zone
   -- the card leaves, `restrictionMet` reads for itself (Game.withoutBeingCast).
   ActivationRestriction.OnlyIf _ -> False
   -- A record of past activations: CR 601.2a's and CR 602.2a's move spends none
   -- before the payment `restrictionsOk` gates, and ends no turn.
   ActivationRestriction.TimesEver _ -> False
-  ActivationRestriction.TimesEachTurn _ -> False
   -- A die roll's modification step opens inside a resolution, never at a
   -- payment's gate, and CR 601.2a's move takes no die off the battlefield, so
   -- no move between the two can close it.
@@ -386,6 +365,7 @@ needsEmptyStack restriction = case restriction of
   ActivationRestriction.SpendOnlyOnX _ -> False
   -- Not a stack question: `refusedMidPayment` is how the payment windows ask.
   ActivationRestriction.InstantSpeed -> False
+  _ -> False
 
 -- CR 601.2a: does this rider read the board after the move that puts a cast on
 -- the stack (Game.withoutBeingCast), where a cast's gate asks it one step
@@ -394,19 +374,7 @@ needsEmptyStack restriction = case restriction of
 readsCastMove :: ActivationRestriction.ActivationRestriction -> Bool
 readsCastMove restriction = case restriction of
   ActivationRestriction.OnlyIf _ -> True
-  ActivationRestriction.SorcerySpeed -> False
-  ActivationRestriction.InstantSpeed -> False
-  ActivationRestriction.DuringPhase _ -> False
-  ActivationRestriction.DuringTurn _ -> False
-  ActivationRestriction.AttackedThisStep -> False
-  ActivationRestriction.AfterBlockersDeclared -> False
-  ActivationRestriction.DuringCombatBefore _ -> False
-  ActivationRestriction.BeforeStep _ -> False
-  ActivationRestriction.TimesEver _ -> False
-  ActivationRestriction.TimesEachTurn _ -> False
-  ActivationRestriction.DuringThrow -> False
-  ActivationRestriction.SpendOnly _ -> False
-  ActivationRestriction.SpendOnlyOnX _ -> False
+  _ -> False
 
 -- CR 602.5e / 605.3a: may a mana ability with this rider NOT be activated
 -- inside a payment? "Activate only as an instant" keeps it to the priority
@@ -418,19 +386,7 @@ readsCastMove restriction = case restriction of
 refusedMidPayment :: ActivationRestriction.ActivationRestriction -> Bool
 refusedMidPayment restriction = case restriction of
   ActivationRestriction.InstantSpeed -> True
-  ActivationRestriction.SorcerySpeed -> False
-  ActivationRestriction.DuringPhase _ -> False
-  ActivationRestriction.DuringTurn _ -> False
-  ActivationRestriction.AttackedThisStep -> False
-  ActivationRestriction.AfterBlockersDeclared -> False
-  ActivationRestriction.DuringCombatBefore _ -> False
-  ActivationRestriction.BeforeStep _ -> False
-  ActivationRestriction.OnlyIf _ -> False
-  ActivationRestriction.TimesEver _ -> False
-  ActivationRestriction.TimesEachTurn _ -> False
-  ActivationRestriction.DuringThrow -> False
-  ActivationRestriction.SpendOnly _ -> False
-  ActivationRestriction.SpendOnlyOnX _ -> False
+  _ -> False
 
 -- The mana an activation under these restrictions may spend
 -- (PaymentSubject.Activating): every SpendOnly's narrowing, intersected, and

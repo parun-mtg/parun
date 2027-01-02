@@ -902,20 +902,8 @@ pricedCostSlots cost =
 readsPool :: (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), a) -> Bool
 readsPool (clause, _) =
   let poolProduction production = case production of
-        ManaProduction.OfType _ -> False
-        ManaProduction.OneOf _ -> False
-        ManaProduction.AnyColor _ -> False
-        ManaProduction.Chosen -> False
-        ManaProduction.SnowSymbol -> False
-        ManaProduction.Noted _ -> False
-        ManaProduction.CouldProduce _ -> False
         ManaProduction.Pooled _ -> True
-        ManaProduction.ProducedByTapped -> False
-        ManaProduction.InCommanderIdentity -> False
-        ManaProduction.Circled -> False
-        ManaProduction.NotedColors _ _ -> False
-        ManaProduction.ColorAmong _ -> False
-        ManaProduction.ManaCostOf _ -> False
+        _ -> False
    in Foldable.any (poolProduction . ManaAddition.production) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))
 
 -- CR 106.4: which players one AddMana's recipient reference names, for a mana
@@ -2648,11 +2636,7 @@ together each =
 removes :: Claim.Type.Claim -> Bool
 removes claim = case Claim.Type.axis claim of
   ClaimAxis.Removal _ -> True
-  ClaimAxis.Tapping -> False
-  ClaimAxis.Untapping -> False
-  ClaimAxis.Unattaching -> False
-  ClaimAxis.Controlling -> False
-  ClaimAxis.Staying -> False
+  _ -> False
 
 -- One source's contribution to the supply side, as the OPTIONS each of its
 -- GROUPS of mana abilities offers: each option is that group, read as one
@@ -3846,9 +3830,7 @@ sweepGiven capacity board@(Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.pr
       untapsItself ability = ManaAbility.isManaAbility ability && Foldable.elem CostComponent.UntapThis (Cost.components (ActivatedAbility.cost ability))
       cheapens change = case change of
         CostChange.Reduce _ -> True
-        CostChange.Increase _ -> False
-        CostChange.Add _ -> False
-        CostChange.AtLeast _ -> False
+        _ -> False
       -- One tapped only for another source's ability is no source by itself.
       others = Map.withoutKeys turning (Set.fromList swept)
       without gone =

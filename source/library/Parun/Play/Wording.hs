@@ -887,7 +887,6 @@ event naming reader view logged =
           MulliganDecision.Mulligan -> said [acts naming reader (MulliganDeclared.player d) "mulligans, bottoming", count (MulliganDeclared.bottomCount d) "card"]
         GameEvent.PickedToChooseStarter pid -> said [acts naming reader pid "is picked at random to choose who plays first"]
         GameEvent.StartingPlayerDetermined pid -> said [acts naming reader pid "plays first"]
-        GameEvent.StepBegan {} -> Nothing
         -- A placed trigger is told by its AbilityTriggered line, targets and
         -- all, unless the seat is not shown that.
         GameEvent.AbilityPutOntoStack p
@@ -895,21 +894,6 @@ event naming reader view logged =
             Maybe.isNothing (triggering view (AbilityPutOntoStack.ability p)) ->
               said [acts naming reader (AbilityPutOntoStack.controller p) "puts", Text.pack "a hidden ability on the stack"]
           | otherwise -> Nothing
-        GameEvent.GameBegan -> Nothing
-        GameEvent.CardArrived {} -> Nothing
-        GameEvent.KeptDrawUnrevealed {} -> Nothing
-        GameEvent.AttackersDeclared {} -> Nothing
-        GameEvent.BandDeclared {} -> Nothing
-        GameEvent.BecameAttacked {} -> Nothing
-        GameEvent.AttackerBlocked {} -> Nothing
-        GameEvent.AttackerUnblocked {} -> Nothing
-        GameEvent.BlocksDeclared {} -> Nothing
-        GameEvent.BecameTapped {} -> Nothing
-        GameEvent.TappedToPay {} -> Nothing
-        GameEvent.BecameUntapped {} -> Nothing
-        GameEvent.TappedForMana {} -> Nothing
-        GameEvent.ManaAdded {} -> Nothing
-        GameEvent.ManaAbilityResolved {} -> Nothing
         -- CR 603.3: a triggered ability put on the stack, with what it says; a
         -- sourceless one (TriggerSource.Sourceless) is told by what it does.
         GameEvent.AbilityTriggered t
@@ -919,17 +903,12 @@ event naming reader view logged =
                 Just text -> borne source t <> Text.pack "'s ability triggers: \"" <> text <> Text.pack "\""
                 Nothing -> borne source t <> Text.pack "'s ability triggers."
           | otherwise -> Nothing
-        GameEvent.ActivatedAbilityResolved {} -> Nothing
-        GameEvent.TriggeredAbilityResolved {} -> Nothing
-        GameEvent.TriggeredAbilityFinished _ -> Nothing
-        GameEvent.Resolving _ -> Nothing
         -- CR 603.3d: a triggered ability's targets, chosen as it is put on the
         -- stack, which no other entry tells; a spell's and an activated ability's
         -- are told after its cast or activation (announced).
         GameEvent.BecameTarget b
           | BecameTarget.kind b == StackObjectKind.TriggeredAbility -> said [triggeredBy (BecameTarget.source b), Text.pack "targets", recipient (BecameTarget.targeted b)]
           | otherwise -> Nothing
-        GameEvent.PermanentActed {} -> Nothing
         GameEvent.PlayerActed a -> playerActed naming reader (PlayerActed.player a) (PlayerActed.action a)
         GameEvent.CountedAct d -> case CountedAct.action d of
           PlayerAction.Discover -> said [acts naming reader (CountedAct.player d) "discovers", Text.pack (show (CountedAct.value d))]
@@ -1035,6 +1014,7 @@ event naming reader view logged =
                 <> foldMap (\won -> [Text.pack "and", conjugated reader (CoinFlipped.flipper c) (if won then "wins the flip" else "loses the flip")]) (CoinFlipped.won c)
             )
         GameEvent.StickerPut p -> said [acts naming reader (StickerPut.placer p) "puts", sticker (StickerPut.kind p), Text.pack "on", maybe (Text.pack "an object from outside the game") name (StickerPut.object p)]
+        _ -> Nothing
 
 -- | A player or object a damage event, an attachment or a target names, to
 -- a reader, as objective says.
@@ -1086,7 +1066,6 @@ playerActed naming reader pid action =
         PlayerAction.Scry -> does "scries"
         PlayerAction.Surveil -> does "surveils"
         PlayerAction.Proliferate -> does "proliferates"
-        PlayerAction.RollDice -> Nothing
         PlayerAction.OpenAttraction -> does "opens an Attraction"
         PlayerAction.ClaimPrize -> does "claims the prize"
         PlayerAction.TemptedByRing -> does "is tempted by the Ring"
@@ -1108,16 +1087,13 @@ playerActed naming reader pid action =
         PlayerAction.Investigate -> does "investigates"
         PlayerAction.Clash -> does "clashes"
         PlayerAction.WinClash -> does "wins the clash"
-        PlayerAction.Planeswalk -> Nothing
-        PlayerAction.FlipCoin -> Nothing
-        PlayerAction.DiscardAtRandom -> Nothing
         PlayerAction.SelectTargetAtRandom -> does "selects targets at random"
         PlayerAction.ChooseModeAtRandom -> does "chooses modes at random"
         PlayerAction.Conjure -> does "conjures"
         PlayerAction.Seek -> does "seeks"
         PlayerAction.LoseUnspentMana -> does "loses unspent mana"
-        PlayerAction.GainCardAdvantage -> Nothing
         PlayerAction.Donate -> does "donates a permanent"
+        _ -> Nothing
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made

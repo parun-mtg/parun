@@ -542,9 +542,7 @@ familyPermissionOpens family zone pid oid face gs =
 familyOfPermission :: CastingPermission.CastingPermission -> Maybe KeywordFamily.KeywordFamily
 familyOfPermission permission = case permission of
   CastingPermission.CastFrom own -> ZonePermission.using own
-  CastingPermission.PlayFromGraveyard -> Nothing
-  CastingPermission.CastFromLibraryWhileSearching -> Nothing
-  CastingPermission.CastAsThoughItHadFlash {} -> Nothing
+  _ -> Nothing
 
 -- CR 118.8 / 118.9 / 614.1d: a graveyard permission the card carries for itself
 -- that prices or adds to a cast made under it, and so is a way of its own
@@ -552,9 +550,7 @@ familyOfPermission permission = case permission of
 addsToItsCast :: CastingPermission.CastingPermission -> Bool
 addsToItsCast permission = case permission of
   CastingPermission.CastFrom own -> not (Foldable.null (ZonePermission.additionalCosts own)) || Maybe.isJust (ZonePermission.entersWith own) || Maybe.isJust (ZonePermission.alternativeCost own) || Maybe.isJust (ZonePermission.exiledInstead own)
-  CastingPermission.PlayFromGraveyard -> False
-  CastingPermission.CastFromLibraryWhileSearching -> False
-  CastingPermission.CastAsThoughItHadFlash {} -> False
+  _ -> False
 
 -- CR 712.8d / 613.1f: the keywords a double-faced card's FRONT face has where
 -- the card lies, granted and removed ones counted (Parun.TransformSpec's "CR
@@ -1458,16 +1454,12 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
           Source.OfMeld _ -> []
           -- CR 731.2: merged on the battlefield, so never announced.
           Source.OfMerge _ -> []
-          Source.OfToken _ -> []
-          Source.OfAbility _ -> []
-          Source.OfTrigger _ -> []
-          Source.OfEmblem _ -> []
           -- CR 707.10: "a copy of a spell isn't cast".
           Source.OfSpellCopy _ -> []
           -- A copy of a card is CAST (CR 707.12, 723.3c), so it is priced as a
           -- card is.
           Source.OfCardCopy printingId -> costsOfPrinting obj printingId
-          Source.OfInherentTrigger _ -> []
+          _ -> []
 
 -- CR 601.2f. `cost` arrives with X already substituted (CR 601.2b precedes
 -- 601.2f), and the mana part alone is adjusted: an added component is
@@ -2262,9 +2254,7 @@ loyaltyTogether :: [(Keyword.Substitute, Natural.Type.Natural)] -> [(Keyword.Sub
 loyaltyTogether substitutes =
   let spendsLoyalty substitute = case substitute of
         Keyword.SpendLoyalty _ -> True
-        Keyword.TapUntapped _ -> False
-        Keyword.TurnToConvoke _ _ -> False
-        Keyword.ExileFromGraveyard _ -> False
+        _ -> False
       (loyalty, others) = List.partition (spendsLoyalty . fst) substitutes
    in others <> Map.toAscList (Map.fromListWith (+) loyalty)
 
@@ -2272,17 +2262,13 @@ loyaltyTogether substitutes =
 exiles :: Keyword.Substitute -> Bool
 exiles substitute = case substitute of
   Keyword.ExileFromGraveyard _ -> True
-  Keyword.TurnToConvoke _ _ -> False
-  Keyword.TapUntapped _ -> False
-  Keyword.SpendLoyalty _ -> False
+  _ -> False
 
 -- CR 702.51c: does spending this substitute convoke the spell?
 convokes :: Keyword.Substitute -> Bool
 convokes substitute = case substitute of
   Keyword.TurnToConvoke _ _ -> True
-  Keyword.TapUntapped _ -> False
-  Keyword.SpendLoyalty _ -> False
-  Keyword.ExileFromGraveyard _ -> False
+  _ -> False
 
 -- A SUBSTITUTION's mana halves folded into a TOTALLING, the shape
 -- Mana.announce's `total` parameter takes. That offer asks which half of a
@@ -2596,13 +2582,11 @@ announcingFor cost subject = case subject of
 -- (`stayingOf`).
 actedOn :: PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId
 actedOn subject = case subject of
-  PaymentSubject.ForNeither _ _ -> Nothing
-  PaymentSubject.Casting _ _ -> Nothing
-  PaymentSubject.Activating {} -> Nothing
   PaymentSubject.Unlocking oid -> Just oid
   PaymentSubject.TurningFaceUp oid _ _ -> Just oid
   PaymentSubject.Foretelling oid -> Just oid
   PaymentSubject.SettingAside oid _ -> Just oid
+  _ -> Nothing
 
 -- CR 734.1: `actedOn`'s object claimed for the action, so that neither a mana
 -- ability nor a part of the cost is counted on to take it (CR 605.3a).
@@ -2669,9 +2653,9 @@ withManaBeside symbols cost = cost {Cost.mana = fmap (ManaCost.MkManaCost . (<> 
 demandGrowsWithX :: Cost.Cost Keyword.Type.Keyword -> Bool
 demandGrowsWithX cost = manaHasVariable cost || Foldable.any (componentDemandGrowsWith Binding.variableX) (Cost.components cost)
 
--- CostAmount.Engine.componentHasVariable's question sharpened, and exhaustive
--- for its reason: a new X-carrying component owes an answer here as well as
--- there. Asked of the variable named, X or a count announced beside it.
+-- CostAmount.Engine.componentHasVariable's question sharpened: a new X-carrying
+-- component owes an arm here as well as there. Asked of the variable named,
+-- X or a count announced beside it.
 componentDemandGrowsWith :: SlotName.SlotName -> CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 componentDemandGrowsWith slot component =
   let announced = CostAmount.Announced slot
@@ -2686,65 +2670,29 @@ componentDemandGrowsWith slot component =
         -- FALSE by CR 701.68b, which names no number of counters that is too
         -- many: only a card's own ceiling (CR 101.1) refuses.
         CostComponent.Blight _ -> False
-        CostComponent.PayComputedLife _ -> False
-        CostComponent.TapThis -> False
-        CostComponent.UntapThis -> False
-        CostComponent.ExertThis -> False
-        CostComponent.SacrificeThis -> False
-        CostComponent.ReturnThis -> False
         -- CR 701.21a: one permanent per sacrifice, so an X past the matching
         -- permanents the payer controls refuses. So does one past every measure
         -- a criterion requires to reach it, there being finitely many
         -- permanents.
         CostComponent.Sacrifice sacrifice ->
           Sacrifice.count sacrifice == ObjectCount.Exactly announced || criterionBounds
-        CostComponent.TapForTotalPower {} -> False
         -- One permanent per tap, Sacrifice's reason.
         CostComponent.TapPermanents tap -> TapPermanents.count tap == announced
         -- One permanent per return, Sacrifice's reason.
         CostComponent.ReturnPermanents ret -> ReturnPermanents.count ret == announced
-        CostComponent.ExilePermanents {} -> False
-        CostComponent.Unattach _ -> False
         -- One card per discard out of a finite hand, Sacrifice's reason,
         -- criterion included.
         CostComponent.DiscardCards discard -> DiscardCards.count discard == ObjectCount.Exactly announced || criterionBounds
-        CostComponent.DiscardThis _ -> False
-        CostComponent.RevealThis -> False
-        CostComponent.PutCardFromHandOntoBattlefield _ -> False
-        CostComponent.AddLoyaltyToThis _ -> False
         -- CR 606.6 measures the announced X against the loyalty counters.
         CostComponent.RemoveLoyaltyFromThis amount -> amount == announced
-        CostComponent.RemoveCountersFromThis _ -> False
         -- CR 118.3 measures the announced count against the counters the
         -- criterion admits between them.
         CostComponent.RemoveCounters remove -> CountersFromPermanents.count remove == ObjectCount.Exactly announced
-        CostComponent.PutCountersOnThis _ -> False
-        CostComponent.PutCountersOnPayer _ -> False
-        CostComponent.Forage _ -> False
-        CostComponent.RollDie _ -> False
-        CostComponent.FlipCoin -> False
-        CostComponent.ChooseOpponent _ -> False
-        CostComponent.PlayersAct _ -> False
-        CostComponent.AddMana _ -> False
-        CostComponent.GainControl _ -> False
-        CostComponent.ChooseQuality _ -> False
         -- False even when announced: the mana the announcement grows is the
         -- cost's own mana part, which `manaHasVariable` answers for.
         CostComponent.Waterbend _ -> False
-        CostComponent.WaterbendInstead _ -> False
-        CostComponent.InsteadOfMana _ -> False
-        CostComponent.VariableAtLeast _ -> False
-        CostComponent.VariableIs _ -> False
-        CostComponent.OneInstruction _ -> False
-        CostComponent.PayManaCostOf _ -> False
-        CostComponent.MoveThisFrom _ -> False
         -- One card per exile out of a finite graveyard, Sacrifice's reason.
         CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.count exile == ObjectCount.Exactly announced
-        CostComponent.ExileMaterials {} -> False
-        CostComponent.ExileTopFromGraveyard _ -> False
-        CostComponent.PutExiledIntoGraveyard _ -> False
-        CostComponent.CollectEvidence {} -> False
-        CostComponent.CollectEvidenceOfTargets -> False
         -- A finite pool's total refuses a big enough X, unless the total is a
         -- ceiling.
         CostComponent.ExileCardsTotalling exile -> ExileCardsTotalling.threshold exile == announced && Foldable.elem (ExileCardsTotalling.comparison exile) [Comparison.AtLeast, Comparison.Exactly, Comparison.GreaterThan]
@@ -2753,16 +2701,7 @@ componentDemandGrowsWith slot component =
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.count exile == announced || criterionBounds
         -- One distinct card per reveal out of a finite hand, the arm above's reason.
         CostComponent.RevealCardsFromHand reveal -> CardsFromHand.count reveal == ObjectCount.Exactly announced
-        CostComponent.Behold _ -> False
-        CostComponent.BeholdAndExile _ -> False
-        CostComponent.MoveTopOfLibrary _ -> False
-        CostComponent.RevealTopOfLibrary _ -> False
-        CostComponent.DrawCard -> False
-        CostComponent.RevealSecretChoice -> False
-        CostComponent.UnstoreResult _ -> False
-        CostComponent.GiveUpLandPlay -> False
-        CostComponent.GiveFromOutsideTheGame _ -> False
-        CostComponent.FromOutsideTheGame _ -> False
+        _ -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X,
 -- or Nothing. Less a layer-6 wipe reaching the spell (CR 113.6e,
@@ -3095,75 +3034,25 @@ combineLoyalty components =
 -- CR 609.1 / 101.2: the act a component makes its payer perform, or lets them,
 -- that an effect can say a spell or ability can't cause
 -- (Parun.Types.CausedAct). Read by withoutForbiddenPayments.
---
--- EXHAUSTIVE with no wildcard.
 causedActOf :: CostComponent.CostComponent keyword -> Maybe CausedAct.CausedAct
 causedActOf component = case component of
   CostComponent.SacrificeThis -> Just CausedAct.Sacrifice
   CostComponent.Sacrifice {} -> Just CausedAct.Sacrifice
   CostComponent.DiscardCards {} -> Just CausedAct.Discard
   CostComponent.DiscardThis _ -> Just CausedAct.Discard
-  CostComponent.RevealThis -> Nothing
   -- CR 701.61a's forage may sacrifice a Food; its three exiled cards are a
   -- graveyard's.
   CostComponent.Forage _ -> Just CausedAct.Sacrifice
-  CostComponent.TapThis -> Nothing
-  CostComponent.UntapThis -> Nothing
-  CostComponent.ExertThis -> Nothing
-  CostComponent.ReturnThis -> Nothing
-  CostComponent.PayLife _ -> Nothing
-  CostComponent.PayComputedLife _ -> Nothing
   CostComponent.TapForTotalPower payload -> case TapForTotalPower.act payload of
     TotalPowerAct.Tap -> Nothing
     TotalPowerAct.Sacrifice -> Just CausedAct.Sacrifice
-  CostComponent.TapPermanents {} -> Nothing
-  CostComponent.ReturnPermanents {} -> Nothing
   CostComponent.ExilePermanents {} -> Just CausedAct.Exile
-  CostComponent.Unattach _ -> Nothing
-  CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-  CostComponent.PayPlayerCounters _ _ -> Nothing
-  CostComponent.AddLoyaltyToThis _ -> Nothing
-  CostComponent.RemoveLoyaltyFromThis _ -> Nothing
-  CostComponent.RemoveCountersFromThis {} -> Nothing
-  CostComponent.RemoveCounters {} -> Nothing
-  CostComponent.PutCountersOnThis {} -> Nothing
-  CostComponent.PutCountersOnPayer {} -> Nothing
-  CostComponent.Blight _ -> Nothing
-  CostComponent.RollDie _ -> Nothing
-  CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom move -> if MoveThisFrom.destination move == CostDestination.Exile then Just CausedAct.Exile else Nothing
-  CostComponent.MoveCardsFromGraveyard {} -> Nothing
   -- CR 702.167a: only an activation pays it, which causes nothing.
   CostComponent.ExileMaterials {} -> Nothing
-  CostComponent.ExileTopFromGraveyard _ -> Nothing
-  CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.CollectEvidence {} -> Nothing
-  CostComponent.CollectEvidenceOfTargets -> Nothing
-  CostComponent.ExileCardsTotalling {} -> Nothing
-  CostComponent.MoveCardsFromHand {} -> Nothing
-  CostComponent.RevealCardsFromHand {} -> Nothing
-  CostComponent.Behold {} -> Nothing
   CostComponent.BeholdAndExile _ -> Just CausedAct.Exile
-  CostComponent.MoveTopOfLibrary _ -> Nothing
-  CostComponent.RevealTopOfLibrary _ -> Nothing
-  CostComponent.DrawCard -> Nothing
-  CostComponent.RevealSecretChoice -> Nothing
-  CostComponent.UnstoreResult _ -> Nothing
-  CostComponent.GiveUpLandPlay -> Nothing
-  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.FromOutsideTheGame payload -> if FromOutsideTheGame.destination payload == OutsideDestination.Exile then Just CausedAct.Exile else Nothing
-  CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.PlayersAct _ -> Nothing
-  CostComponent.AddMana _ -> Nothing
-  CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseQuality _ -> Nothing
-  CostComponent.Waterbend _ -> Nothing
-  CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.InsteadOfMana _ -> Nothing
-  CostComponent.VariableAtLeast _ -> Nothing
-  CostComponent.VariableIs _ -> Nothing
-  CostComponent.OneInstruction _ -> Nothing
-  CostComponent.PayManaCostOf _ -> Nothing
+  _ -> Nothing
 
 -- CR 118.8c: does this cost act on cards with a stated quality in a hidden
 -- zone? BOTH conjuncts: the zone is hidden (CR 400.2), and a STATED QUALITY
@@ -3205,61 +3094,15 @@ componentStatesHiddenQuality component = case component of
   CostComponent.RevealThis -> False
   -- Cards in PUBLIC zones (CR 400.2), however specific the filter.
   CostComponent.Sacrifice {} -> False
-  CostComponent.TapForTotalPower {} -> False
-  CostComponent.TapPermanents {} -> False
-  CostComponent.ReturnPermanents {} -> False
-  CostComponent.ExilePermanents {} -> False
-  CostComponent.Unattach _ -> False
-  CostComponent.MoveThisFrom _ -> False
-  CostComponent.MoveCardsFromGraveyard {} -> False
-  CostComponent.ExileMaterials {} -> False
-  CostComponent.ExileTopFromGraveyard _ -> False
-  CostComponent.PutExiledIntoGraveyard _ -> False
-  CostComponent.CollectEvidence {} -> False
-  CostComponent.CollectEvidenceOfTargets -> False
-  CostComponent.ExileCardsTotalling _ -> False
   -- No cards described.
   CostComponent.TapThis -> False
-  CostComponent.UntapThis -> False
-  CostComponent.ExertThis -> False
-  CostComponent.SacrificeThis -> False
   -- DiscardThis's reason: this names the object the cost is ON.
   CostComponent.ReturnThis -> False
-  CostComponent.PayLife _ -> False
-  CostComponent.PayComputedLife _ -> False
-  CostComponent.PayPlayerCounters _ _ -> False
-  CostComponent.AddLoyaltyToThis _ -> False
-  CostComponent.RemoveLoyaltyFromThis _ -> False
-  CostComponent.RemoveCountersFromThis _ -> False
-  CostComponent.RemoveCounters {} -> False
-  CostComponent.PutCountersOnThis _ -> False
-  CostComponent.PutCountersOnPayer _ -> False
-  CostComponent.Blight _ -> False
   -- Public zones (CR 400.2) on both halves of CR 701.61a.
   CostComponent.Forage _ -> False
-  CostComponent.RollDie _ -> False
-  CostComponent.FlipCoin -> False
-  CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersAct _ -> False
-  CostComponent.AddMana _ -> False
-  CostComponent.GainControl _ -> False
-  CostComponent.ChooseQuality _ -> False
-  CostComponent.Waterbend _ -> False
-  CostComponent.WaterbendInstead _ -> False
-  CostComponent.InsteadOfMana _ -> False
-  CostComponent.VariableAtLeast _ -> False
-  CostComponent.VariableIs _ -> False
-  CostComponent.OneInstruction _ -> False
-  CostComponent.PayManaCostOf _ -> False
   -- A hidden zone (CR 400.2), but no Filter to state a quality with.
   CostComponent.MoveTopOfLibrary _ -> False
-  CostComponent.RevealTopOfLibrary _ -> False
-  CostComponent.DrawCard -> False
-  CostComponent.RevealSecretChoice -> False
-  CostComponent.UnstoreResult _ -> False
-  CostComponent.GiveUpLandPlay -> False
-  CostComponent.GiveFromOutsideTheGame _ -> False
-  CostComponent.FromOutsideTheGame _ -> False
+  _ -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
 -- Binding.discardedCard off what ARRIVED in a public zone (CR 400.7j):
@@ -4140,8 +3983,6 @@ payNonManaActivation refused perform before onStack paying pid srcId ability sta
 -- MoveCardsFromGraveyard's other graveyards (Jötun Grunt), on objects no other
 -- pool holds. A `*This` arm whose component `canPayComponent` refuses answers
 -- an EMPTY pool rather than Nothing.
---
--- EXHAUSTIVE with no wildcard.
 claimOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Claim.Type.Claim
 claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid component =
   let claim a p n = Just (Claim.Type.MkClaim {Claim.Type.axis = a, Claim.Type.pool = p, Claim.Type.count = n, Claim.Type.selection = Nothing})
@@ -4279,12 +4120,6 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
           claim (ClaimAxis.Removal Zone.Library) (Set.fromList (Game.cardsIn Zone.Library pid gs)) (MoveTopOfLibrary.count move)
         -- CR 701.20b.
         CostComponent.RevealTopOfLibrary _ -> Nothing
-        CostComponent.DrawCard -> Nothing
-        CostComponent.RevealSecretChoice -> Nothing
-        CostComponent.UnstoreResult _ -> Nothing
-        CostComponent.GiveUpLandPlay -> Nothing
-        CostComponent.GiveFromOutsideTheGame _ -> Nothing
-        CostComponent.FromOutsideTheGame _ -> Nothing
         -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
         -- CR 107.6's {Q} spends TAPPED-ness, a third axis. Two such claims take
@@ -4347,18 +4182,11 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- captain-america-first-avenger-is-not-offered-when-its-mana-takes-his-only-equipment
         CostComponent.Unattach criterion ->
           claim ClaimAxis.Unattaching (Set.fromList (unattachCandidates board slots pid oid criterion)) 1
-        CostComponent.PayLife _ -> Nothing
-        CostComponent.PayComputedLife _ -> Nothing
-        CostComponent.PayPlayerCounters _ _ -> Nothing
-        CostComponent.AddLoyaltyToThis _ -> Nothing
-        CostComponent.RemoveLoyaltyFromThis _ -> Nothing
         -- CR 122.1: a counter is a marker, not an object. A FENCE: `repeatsOf`
         -- counts them through `counterClaimsOf`.
         CostComponent.RemoveCountersFromThis _ -> Nothing
         -- The same, though this one picks the object out of a pool.
         CostComponent.RemoveCounters {} -> Nothing
-        CostComponent.PutCountersOnThis _ -> Nothing
-        CostComponent.PutCountersOnPayer _ -> Nothing
         -- CR 701.68a takes nothing out of a zone, so two blights in one cost
         -- may choose the same creature.
         CostComponent.Blight _ -> Nothing
@@ -4367,12 +4195,8 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- component. A FENCE, no card in `data/cards/` printing two forages in
         -- one cost.
         CostComponent.Forage _ -> Nothing
-        CostComponent.RollDie _ -> Nothing
-        CostComponent.FlipCoin -> Nothing
         -- CR 702.174a.
         CostComponent.ChooseOpponent _ -> Nothing
-        CostComponent.PlayersAct _ -> Nothing
-        CostComponent.AddMana _ -> Nothing
         -- Its own axis: CR 613.1b moves nothing, but one permanent pays one
         -- gain (Herald of Leshrac's ruling), so a cost repeated per age
         -- counter needs that many distinct permanents.
@@ -4383,12 +4207,6 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- No claim: rule 701.67a's taps are a component of their own once the
         -- payer takes the offer (`manaSubstitutions`), and that one claims them.
         CostComponent.Waterbend _ -> Nothing
-        CostComponent.WaterbendInstead _ -> Nothing
-        CostComponent.InsteadOfMana _ -> Nothing
-        CostComponent.VariableAtLeast _ -> Nothing
-        CostComponent.VariableIs _ -> Nothing
-        CostComponent.OneInstruction _ -> Nothing
-        CostComponent.PayManaCostOf _ -> Nothing
         -- CR 701.20b leaves the card in the hand, and CR 701.20c lets one
         -- already revealed be revealed again.
         CostComponent.RevealCardsFromHand _ -> Nothing
@@ -4403,6 +4221,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- `data/cards/` printing this component beside a second one that draws
         -- on either zone.
         CostComponent.ExileMaterials {} -> Nothing
+        _ -> Nothing
 
 -- CR 118.3's "fully", asked of a cost's components TOGETHER: CR 601.2h pays
 -- them in any order, so the question is whether SOME assignment of distinct
@@ -4754,10 +4573,8 @@ shackles sources pid gs =
       stating oid = Foldable.any holdsBack (Projection.staticAbilitiesOf oid gs <> fmap snd (Projection.grantedStaticAbilitiesOf oid gs))
       standing = Set.intersection (Mana.takeable sources) (GameState.battlefield gs)
       raises change = case change of
-        CostChange.Increase _ -> True
-        CostChange.Add _ -> True
-        CostChange.AtLeast _ -> True
         CostChange.Reduce _ -> False
+        _ -> True
       -- One adding a part that can't be paid leaves its ability no source.
       ownRows = filter (Foldable.any (\oid -> Set.member oid standing) . RowSource.object . fst) (PlayerEffect.applying pid gs)
       taxing = if Foldable.null ownRows then Set.empty else foldMap (Set.fromList . Maybe.mapMaybe RowSource.object . (\oid -> PlayerEffect.manaActivationChangers raises ownRows pid oid gs)) (GameState.battlefield gs)
@@ -6056,34 +5873,11 @@ castMoveQuiet board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
 -- players or nothing.
 drawsOnCards :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 drawsOnCards component = case component of
-  CostComponent.TapThis -> False
-  CostComponent.UntapThis -> False
-  CostComponent.ExertThis -> False
-  CostComponent.SacrificeThis -> False
-  CostComponent.ReturnThis -> False
-  CostComponent.PayLife _ -> False
-  CostComponent.PayComputedLife _ -> False
-  CostComponent.Sacrifice _ -> False
-  CostComponent.TapForTotalPower _ -> False
-  CostComponent.TapPermanents _ -> False
-  CostComponent.ReturnPermanents _ -> False
-  CostComponent.ExilePermanents _ -> False
-  CostComponent.Unattach _ -> False
   CostComponent.DiscardCards _ -> True
   CostComponent.DiscardThis _ -> True
   CostComponent.RevealThis -> True
   CostComponent.PutCardFromHandOntoBattlefield _ -> True
-  CostComponent.PayPlayerCounters _ _ -> False
-  CostComponent.AddLoyaltyToThis _ -> False
-  CostComponent.RemoveLoyaltyFromThis _ -> False
-  CostComponent.RemoveCountersFromThis _ -> False
-  CostComponent.RemoveCounters _ -> False
-  CostComponent.PutCountersOnThis _ -> False
-  CostComponent.PutCountersOnPayer _ -> False
-  CostComponent.Blight _ -> False
   CostComponent.Forage _ -> True
-  CostComponent.RollDie _ -> False
-  CostComponent.FlipCoin -> False
   CostComponent.MoveThisFrom _ -> True
   CostComponent.MoveCardsFromGraveyard _ -> True
   CostComponent.ExileMaterials _ -> True
@@ -6099,23 +5893,7 @@ drawsOnCards component = case component of
   CostComponent.MoveTopOfLibrary _ -> True
   CostComponent.RevealTopOfLibrary _ -> True
   CostComponent.DrawCard -> True
-  CostComponent.RevealSecretChoice -> False
-  CostComponent.UnstoreResult _ -> False
-  CostComponent.GiveUpLandPlay -> False
-  CostComponent.GiveFromOutsideTheGame _ -> False
-  CostComponent.FromOutsideTheGame _ -> False
-  CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersAct _ -> False
-  CostComponent.AddMana _ -> False
-  CostComponent.GainControl _ -> False
-  CostComponent.ChooseQuality _ -> False
-  CostComponent.Waterbend _ -> False
-  CostComponent.WaterbendInstead _ -> False
-  CostComponent.InsteadOfMana _ -> False
-  CostComponent.VariableAtLeast _ -> False
-  CostComponent.VariableIs _ -> False
-  CostComponent.OneInstruction _ -> False
-  CostComponent.PayManaCostOf _ -> False
+  _ -> False
 
 -- The mana sources CR 605.3a OFFERS: every object whose mana ability this
 -- player could activate right now, whatever that activation itself costs. NOT
@@ -6249,8 +6027,6 @@ canPaySomeCompletionOn opened slots subject spending costClauses sources board@(
 -- graveyard or the payer's hand, so more of them there never make it harder to
 -- pay. Craft's materials and a forage draw on a graveyard beside the
 -- battlefield.
---
--- EXHAUSTIVE with no wildcard.
 costReads :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Zone.Zone
 costReads component = case component of
   CostComponent.Forage _ -> Just Zone.Graveyard
@@ -6272,54 +6048,8 @@ costReads component = case component of
   CostComponent.RevealCardsFromHand _ -> Just Zone.Hand
   CostComponent.Behold _ -> Just Zone.Hand
   CostComponent.BeholdAndExile _ -> Just Zone.Hand
-  -- These choose a card out of neither.
-  CostComponent.SacrificeThis -> Nothing
-  CostComponent.Sacrifice {} -> Nothing
-  CostComponent.DiscardThis _ -> Nothing
-  CostComponent.MoveTopOfLibrary _ -> Nothing
-  CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.MoveThisFrom _ -> Nothing
-  CostComponent.ReturnThis -> Nothing
-  CostComponent.ReturnPermanents {} -> Nothing
-  CostComponent.ExilePermanents {} -> Nothing
-  CostComponent.Unattach _ -> Nothing
-  CostComponent.RevealTopOfLibrary _ -> Nothing
-  CostComponent.DrawCard -> Nothing
-  CostComponent.RevealSecretChoice -> Nothing
-  CostComponent.UnstoreResult _ -> Nothing
-  CostComponent.GiveUpLandPlay -> Nothing
-  CostComponent.GiveFromOutsideTheGame _ -> Nothing
-  CostComponent.FromOutsideTheGame _ -> Nothing
-  CostComponent.RevealThis -> Nothing
-  CostComponent.TapThis -> Nothing
-  CostComponent.UntapThis -> Nothing
-  CostComponent.ExertThis -> Nothing
-  CostComponent.TapForTotalPower {} -> Nothing
-  CostComponent.TapPermanents {} -> Nothing
-  CostComponent.PayLife _ -> Nothing
-  CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.PayPlayerCounters _ _ -> Nothing
-  CostComponent.AddLoyaltyToThis _ -> Nothing
-  CostComponent.RemoveLoyaltyFromThis _ -> Nothing
-  CostComponent.RemoveCountersFromThis _ -> Nothing
-  CostComponent.RemoveCounters {} -> Nothing
-  CostComponent.PutCountersOnThis _ -> Nothing
-  CostComponent.PutCountersOnPayer _ -> Nothing
-  CostComponent.Blight _ -> Nothing
-  CostComponent.RollDie _ -> Nothing
-  CostComponent.FlipCoin -> Nothing
-  CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.PlayersAct _ -> Nothing
-  CostComponent.AddMana _ -> Nothing
-  CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseQuality _ -> Nothing
-  CostComponent.Waterbend _ -> Nothing
-  CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.InsteadOfMana _ -> Nothing
-  CostComponent.VariableAtLeast _ -> Nothing
-  CostComponent.VariableIs _ -> Nothing
-  CostComponent.OneInstruction _ -> Nothing
-  CostComponent.PayManaCostOf _ -> Nothing
+  -- Every other component chooses a card out of neither.
+  _ -> Nothing
 
 -- `costReads` asked of a graveyard, which `afterMana` fills.
 costReadsGraveyard :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
@@ -6373,10 +6103,7 @@ withoutForbiddenPayments slots subject pid oid gs cost =
       forbids act candidate = Foldable.any (Foldable.any (\reaches -> reaches candidate)) (Map.lookup act forbidden)
       among act = case act of
         CausedAct.Discard -> Game.cardsIn Zone.Hand pid gs
-        CausedAct.Sacrifice -> Set.toList (GameState.battlefield gs)
-        CausedAct.Exile -> Set.toList (GameState.battlefield gs)
-        CausedAct.Destroy -> Set.toList (GameState.battlefield gs)
-        CausedAct.Designate _ -> Set.toList (GameState.battlefield gs)
+        _ -> Set.toList (GameState.battlefield gs)
       without act criterion
         | Map.member act forbidden = Filter.Type.And [criterion, Filter.Type.Not (Filter.Type.Or (fmap Filter.Type.IsObject (filter (forbids act) (among act))))]
         | otherwise = criterion
@@ -6452,142 +6179,29 @@ fixComputed slots gs component
 fixComputedIn :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
 fixComputedIn slots gs cost = cost {Cost.components = fmap (fixComputed slots gs) (Cost.components cost)}
 
--- Is this component's amount computed from the targets? EXHAUSTIVE with no
--- wildcard: a new such component owes an answer here, or neither readsBoundSlot
--- nor fixComputed sees it.
+-- Is this component's amount computed from the targets? A new such component
+-- owes an arm here, or neither readsBoundSlot nor fixComputed sees it.
 targetComputed :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 targetComputed component = case component of
   CostComponent.CollectEvidenceOfTargets -> True
-  CostComponent.CollectEvidence {} -> False
-  CostComponent.ExileCardsTotalling _ -> False
-  CostComponent.TapThis -> False
-  CostComponent.UntapThis -> False
-  CostComponent.ExertThis -> False
-  CostComponent.SacrificeThis -> False
-  CostComponent.ReturnThis -> False
-  CostComponent.PayLife _ -> False
-  CostComponent.PayComputedLife _ -> False
-  CostComponent.Sacrifice _ -> False
-  CostComponent.TapForTotalPower _ -> False
-  CostComponent.TapPermanents _ -> False
-  CostComponent.ReturnPermanents _ -> False
-  CostComponent.ExilePermanents _ -> False
-  CostComponent.Unattach _ -> False
-  CostComponent.DiscardCards _ -> False
-  CostComponent.DiscardThis _ -> False
-  CostComponent.RevealThis -> False
-  CostComponent.PutCardFromHandOntoBattlefield _ -> False
-  CostComponent.PayPlayerCounters _ _ -> False
-  CostComponent.AddLoyaltyToThis _ -> False
-  CostComponent.RemoveLoyaltyFromThis _ -> False
-  CostComponent.RemoveCountersFromThis _ -> False
-  CostComponent.RemoveCounters _ -> False
-  CostComponent.PutCountersOnThis _ -> False
-  CostComponent.PutCountersOnPayer _ -> False
-  CostComponent.Blight _ -> False
-  CostComponent.Forage _ -> False
-  CostComponent.RollDie _ -> False
-  CostComponent.FlipCoin -> False
-  CostComponent.MoveThisFrom _ -> False
-  CostComponent.MoveCardsFromGraveyard _ -> False
-  CostComponent.ExileMaterials _ -> False
-  CostComponent.ExileTopFromGraveyard _ -> False
-  CostComponent.PutExiledIntoGraveyard _ -> False
-  CostComponent.MoveCardsFromHand {} -> False
-  CostComponent.RevealCardsFromHand _ -> False
-  CostComponent.Behold _ -> False
-  CostComponent.BeholdAndExile _ -> False
-  CostComponent.MoveTopOfLibrary _ -> False
-  CostComponent.RevealTopOfLibrary _ -> False
-  CostComponent.DrawCard -> False
-  CostComponent.RevealSecretChoice -> False
-  CostComponent.UnstoreResult _ -> False
-  CostComponent.GiveUpLandPlay -> False
-  CostComponent.GiveFromOutsideTheGame _ -> False
-  CostComponent.FromOutsideTheGame _ -> False
-  CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersAct _ -> False
-  CostComponent.AddMana _ -> False
-  CostComponent.GainControl _ -> False
-  CostComponent.ChooseQuality _ -> False
-  CostComponent.Waterbend _ -> False
-  CostComponent.WaterbendInstead _ -> False
-  CostComponent.InsteadOfMana _ -> False
-  CostComponent.VariableAtLeast _ -> False
-  CostComponent.VariableIs _ -> False
-  CostComponent.OneInstruction _ -> False
-  CostComponent.PayManaCostOf _ -> False
+  _ -> False
 
 -- | CR 601.2b: the reserved slot a payment of this component binds for a later
 -- "if" to read through Quantity.WasBound, known from the announcement alone --
 -- what CR 700.2's mode count and CR 601.2f's total ask of a cost not yet paid
--- (selfReductions). Must agree with `payComponent`'s arms. EXHAUSTIVE with no
--- wildcard, so a new recording component answers here.
+-- (selfReductions). Must agree with `payComponent`'s arms. A new recording
+-- component owes an arm here.
 announcedRecord :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe SlotName.SlotName
 announcedRecord component = case component of
   CostComponent.CollectEvidenceOfTargets -> Just Binding.collectedEvidence
   CostComponent.CollectEvidence CostRole.Additional _ -> Just Binding.collectedEvidence
   CostComponent.CollectEvidence CostRole.Alternative _ -> Nothing
-  CostComponent.ExileCardsTotalling _ -> Nothing
-  CostComponent.TapThis -> Nothing
-  CostComponent.UntapThis -> Nothing
-  CostComponent.ExertThis -> Nothing
-  CostComponent.SacrificeThis -> Nothing
-  CostComponent.ReturnThis -> Nothing
-  CostComponent.PayLife _ -> Nothing
-  CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.Sacrifice _ -> Nothing
-  CostComponent.TapForTotalPower _ -> Nothing
-  CostComponent.TapPermanents _ -> Nothing
-  CostComponent.ReturnPermanents _ -> Nothing
-  CostComponent.ExilePermanents _ -> Nothing
-  CostComponent.Unattach _ -> Nothing
-  CostComponent.DiscardCards _ -> Nothing
-  CostComponent.DiscardThis _ -> Nothing
-  CostComponent.RevealThis -> Nothing
-  CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-  CostComponent.PayPlayerCounters _ _ -> Nothing
-  CostComponent.AddLoyaltyToThis _ -> Nothing
-  CostComponent.RemoveLoyaltyFromThis _ -> Nothing
-  CostComponent.RemoveCountersFromThis _ -> Nothing
-  CostComponent.RemoveCounters _ -> Nothing
-  CostComponent.PutCountersOnThis _ -> Nothing
-  CostComponent.PutCountersOnPayer _ -> Nothing
   CostComponent.Blight blight
     | Maybe.isNothing (BlightCost.plain blight) -> Just Binding.blightCost
     | otherwise -> Nothing
-  CostComponent.Forage _ -> Nothing
-  CostComponent.RollDie _ -> Nothing
-  CostComponent.FlipCoin -> Nothing
-  CostComponent.MoveThisFrom _ -> Nothing
-  CostComponent.MoveCardsFromGraveyard _ -> Nothing
-  CostComponent.ExileMaterials _ -> Nothing
-  CostComponent.ExileTopFromGraveyard _ -> Nothing
-  CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.MoveCardsFromHand {} -> Nothing
-  CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Just Binding.beheldObject
-  CostComponent.BeholdAndExile _ -> Nothing
-  CostComponent.MoveTopOfLibrary _ -> Nothing
-  CostComponent.RevealTopOfLibrary _ -> Nothing
-  CostComponent.DrawCard -> Nothing
-  CostComponent.RevealSecretChoice -> Nothing
-  CostComponent.UnstoreResult _ -> Nothing
-  CostComponent.GiveUpLandPlay -> Nothing
-  CostComponent.GiveFromOutsideTheGame _ -> Nothing
-  CostComponent.FromOutsideTheGame _ -> Nothing
-  CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.PlayersAct _ -> Nothing
-  CostComponent.AddMana _ -> Nothing
-  CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Just Binding.waterbendCost
-  CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.InsteadOfMana _ -> Nothing
-  CostComponent.VariableAtLeast _ -> Nothing
-  CostComponent.VariableIs _ -> Nothing
-  CostComponent.OneInstruction _ -> Nothing
-  CostComponent.PayManaCostOf _ -> Nothing
+  _ -> Nothing
 
 -- | `announcedRecord` over a whole cost.
 announcedRecords :: Cost.Cost Keyword.Type.Keyword -> Set.Set SlotName.SlotName
@@ -6972,11 +6586,6 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- its own, and the mana it scopes is the cost's own mana part, which the mana
   -- half gates.
   CostComponent.Waterbend amount -> payableAnnounced amount (const True)
-  CostComponent.WaterbendInstead _ -> True
-  CostComponent.InsteadOfMana _ -> True
-  CostComponent.VariableAtLeast _ -> True
-  CostComponent.VariableIs _ -> True
-  CostComponent.OneInstruction _ -> True
   -- CR 118.6: withManaCostsOf folds it into the mana part before any gate; one
   -- left unfolded names no mana cost, so it is unpayable. An amount still to be
   -- announced spends nothing yet: substituteCounts folds it once announced, and
@@ -7008,6 +6617,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   CostComponent.GiveFromOutsideTheGame criterion -> not (Map.null (Event.givable criterion oid pid gs)) && not (Foldable.null (Players.offer pid gs PlayerRelation.Opponent))
   -- CR 118.3: cards enough, sharing and differing as stated.
   CostComponent.FromOutsideTheGame payload -> not (Event.outsideFallsShort payload oid pid gs)
+  _ -> True
 
 -- CR 601.2b: a component BEFORE X is announced names no amount to measure, so
 -- it is unpayable (CR 601.2). Unreachable from every cast and activation path,
@@ -7211,8 +6821,8 @@ onlyExcludesTargets criterion =
    in Foldable.all (Set.null . BoundSlots.boundSlots) rest
 
 -- Every criterion a cost component carries, as the Filters a slot name could
--- hide in. EXHAUSTIVE with no wildcard: a new component with a criterion has to
--- answer here or `readsBoundSlot` stops seeing it.
+-- hide in. A new component with a criterion has to answer here or
+-- `readsBoundSlot` stops seeing it.
 criteriaOf :: CostComponent.CostComponent Keyword.Type.Keyword -> [Filter.Type.Filter Keyword.Type.Keyword]
 criteriaOf component = case component of
   CostComponent.Sacrifice sacrifice -> [Sacrifice.whichPermanents sacrifice]
@@ -7238,51 +6848,18 @@ criteriaOf component = case component of
   -- No criterion: rule 701.59a describes the cards by a TOTAL and by nothing
   -- else.
   CostComponent.CollectEvidence {} -> []
-  CostComponent.CollectEvidenceOfTargets -> []
-  CostComponent.TapThis -> []
-  CostComponent.UntapThis -> []
-  CostComponent.ExertThis -> []
-  CostComponent.SacrificeThis -> []
-  CostComponent.ReturnThis -> []
-  CostComponent.PayLife _ -> []
-  CostComponent.PayComputedLife _ -> []
-  CostComponent.DiscardThis _ -> []
-  CostComponent.RevealThis -> []
-  CostComponent.PayPlayerCounters _ _ -> []
-  CostComponent.AddLoyaltyToThis _ -> []
-  CostComponent.RemoveLoyaltyFromThis _ -> []
-  CostComponent.RemoveCountersFromThis _ -> []
-  CostComponent.PutCountersOnThis _ -> []
-  CostComponent.PutCountersOnPayer _ -> []
   -- The Foods' narrowing, which only withoutForbiddenPayments writes.
   CostComponent.Forage foods -> [foods]
-  CostComponent.RollDie _ -> []
-  CostComponent.FlipCoin -> []
-  CostComponent.ChooseOpponent _ -> []
-  CostComponent.PlayersAct _ -> []
-  CostComponent.AddMana _ -> []
   CostComponent.GainControl criterion -> [criterion]
-  CostComponent.ChooseQuality _ -> []
   -- The criterion the licence leads to is MINTED by `waterbendCriterion` rather
   -- than printed, so CR 612.2 has no word of a card's to swap.
   CostComponent.Waterbend _ -> []
-  CostComponent.WaterbendInstead _ -> []
   -- PRINTED, unlike the two above, so CR 612.2 has a word to swap in it.
   CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent criterion) -> [criterion]
   CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty criterion) -> [criterion]
-  CostComponent.VariableAtLeast _ -> []
-  CostComponent.VariableIs _ -> []
-  CostComponent.OneInstruction _ -> []
-  CostComponent.PayManaCostOf _ -> []
-  CostComponent.MoveThisFrom _ -> []
-  CostComponent.MoveTopOfLibrary _ -> []
-  CostComponent.RevealTopOfLibrary _ -> []
-  CostComponent.DrawCard -> []
-  CostComponent.RevealSecretChoice -> []
-  CostComponent.UnstoreResult _ -> []
-  CostComponent.GiveUpLandPlay -> []
   CostComponent.GiveFromOutsideTheGame criterion -> [criterion]
   CostComponent.FromOutsideTheGame payload -> [FromOutsideTheGame.filter payload]
+  _ -> []
 
 -- CR 734.1: put back what an action the player could not legally complete did.
 --
@@ -8349,8 +7926,8 @@ lifeOrderObservable slots pid parts gs =
 -- CR 601.2h: is this part paid in the SECOND pass, the random elements and the
 -- moves from the library to a public zone?
 --
--- EXHAUSTIVE with no wildcard. Asked of the board and the payer because
--- PutExiledIntoGraveyard is random for one payer and not another (CR 406.4).
+-- Asked of the board and the payer because PutExiledIntoGraveyard is random for
+-- one payer and not another (CR 406.4).
 paidInSecondPass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 paidInSecondPass slots pid oid gs component = case component of
   -- CR 701.17a, 406.2: out of the library to a public zone (CR 400.2).
@@ -8359,53 +7936,12 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   -- CR 121.1: into the hand, a hidden zone (CR 400.2).
   CostComponent.DrawCard -> False
-  CostComponent.RevealSecretChoice -> False
-  CostComponent.UnstoreResult _ -> False
-  CostComponent.GiveUpLandPlay -> False
-  CostComponent.GiveFromOutsideTheGame _ -> False
-  CostComponent.FromOutsideTheGame _ -> False
-  CostComponent.RevealThis -> False
   -- Only at random. Proved by the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ CardSelection.AtRandom _ _) -> True
-  CostComponent.DiscardCards {} -> False
-  -- A hand, a graveyard, a battlefield and a stack are not libraries, so every
-  -- other component that moves an object stays in the first pass.
-  CostComponent.DiscardThis _ -> False
-  CostComponent.PutCardFromHandOntoBattlefield _ -> False
-  CostComponent.SacrificeThis -> False
-  CostComponent.Sacrifice {} -> False
-  CostComponent.ReturnThis -> False
-  CostComponent.ReturnPermanents {} -> False
-  CostComponent.ExilePermanents {} -> False
-  CostComponent.Unattach _ -> False
-  CostComponent.MoveThisFrom _ -> False
-  CostComponent.MoveCardsFromGraveyard {} -> False
-  CostComponent.ExileMaterials {} -> False
-  CostComponent.ExileTopFromGraveyard _ -> False
-  CostComponent.CollectEvidence {} -> False
-  CostComponent.CollectEvidenceOfTargets -> False
-  CostComponent.ExileCardsTotalling _ -> False
-  CostComponent.MoveCardsFromHand {} -> False
   -- CR 406.4: random where the payer would draw out of a pile (Parun.CostSpec's
   -- "CR 601.2h a draw out of a face-down pile is paid after a chosen discard").
   CostComponent.PutExiledIntoGraveyard criterion -> drawsFromPile slots pid oid criterion gs
-  -- These move no object at all.
-  CostComponent.TapThis -> False
-  CostComponent.UntapThis -> False
-  CostComponent.ExertThis -> False
-  CostComponent.TapForTotalPower {} -> False
-  CostComponent.TapPermanents {} -> False
-  CostComponent.PayLife _ -> False
-  CostComponent.PayComputedLife _ -> False
-  CostComponent.PayPlayerCounters _ _ -> False
-  CostComponent.AddLoyaltyToThis _ -> False
-  CostComponent.RemoveLoyaltyFromThis _ -> False
-  CostComponent.RemoveCountersFromThis _ -> False
-  CostComponent.RemoveCounters {} -> False
-  CostComponent.PutCountersOnThis _ -> False
-  CostComponent.PutCountersOnPayer _ -> False
-  CostComponent.Blight _ -> False
   -- CR 701.61a: no card leaves a library.
   CostComponent.Forage _ -> False
   -- CR 706.1: random. A fence: Clay Golem's cost has no other component to pay
@@ -8415,23 +7951,16 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.FlipCoin -> True
   -- CR 702.174a: moves no object and is not random.
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersAct _ -> False
-  CostComponent.AddMana _ -> False
-  CostComponent.GainControl _ -> False
-  CostComponent.ChooseQuality _ -> False
-  CostComponent.Waterbend _ -> False
-  CostComponent.WaterbendInstead _ -> False
-  CostComponent.InsteadOfMana _ -> False
-  CostComponent.VariableAtLeast _ -> False
-  CostComponent.VariableIs _ -> False
-  CostComponent.OneInstruction _ -> False
-  CostComponent.PayManaCostOf _ -> False
   -- CR 701.20b: moves no card.
   CostComponent.RevealCardsFromHand _ -> False
   -- CR 701.4a: moves nothing.
   CostComponent.Behold _ -> False
   -- Out of a hand or off the battlefield, not out of a library.
   CostComponent.BeholdAndExile _ -> False
+  -- Every other component moves no object at all, or moves one between a hand,
+  -- a graveyard, a battlefield and a stack, none a library: it stays in the
+  -- first pass.
+  _ -> False
 
 -- One pass's parts, paid in this order, and the slots they bind.
 --
@@ -8629,8 +8158,6 @@ sourceTouch components =
 -- Does this part touch only the cost's source: Just True where it moves the
 -- source out of its zone, Just False where it leaves it there, Nothing where it
 -- reaches another object or none.
---
--- EXHAUSTIVE with no wildcard.
 sourceOnly :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Bool
 sourceOnly component = case component of
   CostComponent.SacrificeThis -> Just True
@@ -8645,54 +8172,9 @@ sourceOnly component = case component of
   CostComponent.RemoveLoyaltyFromThis _ -> Just False
   CostComponent.RemoveCountersFromThis _ -> Just False
   CostComponent.PutCountersOnThis _ -> Just False
-  CostComponent.PutCountersOnPayer _ -> Nothing
-  CostComponent.Sacrifice {} -> Nothing
-  CostComponent.ReturnPermanents {} -> Nothing
-  CostComponent.ExilePermanents {} -> Nothing
-  CostComponent.Unattach _ -> Nothing
-  CostComponent.DiscardCards {} -> Nothing
-  CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-  CostComponent.MoveCardsFromGraveyard {} -> Nothing
-  CostComponent.ExileMaterials {} -> Nothing
-  CostComponent.ExileTopFromGraveyard _ -> Nothing
-  CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.CollectEvidence {} -> Nothing
-  CostComponent.CollectEvidenceOfTargets -> Nothing
-  CostComponent.ExileCardsTotalling _ -> Nothing
-  CostComponent.MoveCardsFromHand {} -> Nothing
-  CostComponent.RevealCardsFromHand _ -> Nothing
-  CostComponent.Behold _ -> Nothing
-  CostComponent.BeholdAndExile _ -> Nothing
-  CostComponent.TapForTotalPower {} -> Nothing
-  CostComponent.TapPermanents {} -> Nothing
-  CostComponent.RemoveCounters {} -> Nothing
-  CostComponent.Blight _ -> Nothing
-  CostComponent.Forage _ -> Nothing
-  CostComponent.RollDie _ -> Nothing
-  CostComponent.FlipCoin -> Nothing
-  CostComponent.ChooseOpponent _ -> Nothing
-  CostComponent.PlayersAct _ -> Nothing
-  CostComponent.AddMana _ -> Nothing
-  CostComponent.GainControl _ -> Nothing
-  CostComponent.ChooseQuality _ -> Nothing
-  CostComponent.Waterbend _ -> Nothing
-  CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.InsteadOfMana _ -> Nothing
-  CostComponent.VariableAtLeast _ -> Nothing
-  CostComponent.VariableIs _ -> Nothing
-  CostComponent.OneInstruction _ -> Nothing
-  CostComponent.PayManaCostOf _ -> Nothing
-  CostComponent.MoveTopOfLibrary _ -> Nothing
-  CostComponent.RevealTopOfLibrary _ -> Nothing
-  CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
   CostComponent.UnstoreResult _ -> Just False
-  CostComponent.GiveUpLandPlay -> Nothing
-  CostComponent.GiveFromOutsideTheGame _ -> Nothing
-  CostComponent.FromOutsideTheGame _ -> Nothing
-  CostComponent.PayLife _ -> Nothing
-  CostComponent.PayComputedLife _ -> Nothing
-  CostComponent.PayPlayerCounters _ _ -> Nothing
+  _ -> Nothing
 
 -- Does a part of this cost need its source where it is, no part moving it
 -- (Activations.rooted)?
@@ -8706,34 +8188,18 @@ rootedIn components =
 
 -- Can paying this part change what another part of the same cost can pay with?
 -- True for every part that moves an object out of a zone, taps or untaps one,
--- or changes the counters on one; False for the per-player scalars. EXHAUSTIVE
--- with no wildcard. Asked WITHIN one of CR 601.2h's passes
--- (`paidInSecondPass`).
+-- or changes the counters on one; False for the per-player scalars. Asked
+-- WITHIN one of CR 601.2h's passes (`paidInSecondPass`).
 orderSensitive :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 orderSensitive component = case component of
-  CostComponent.Sacrifice {} -> True
-  CostComponent.SacrificeThis -> True
   -- Paid beside a blight; proved by
   -- activate/cr-101-1-601-2c-whole-card-blighted-nightmare-at-x-3-returns-the-mana-value-3-ca
   CostComponent.ReturnThis -> True
   -- Paid beside a {T}; proved by
   -- master-transmuter-returns-an-artifact-to-put-an-artifact-card-from-hand-onto-the-battlefield
   CostComponent.ReturnPermanents {} -> True
-  CostComponent.ExilePermanents {} -> True
-  CostComponent.Unattach _ -> True
-  CostComponent.DiscardCards {} -> True
-  CostComponent.DiscardThis _ -> True
   -- CR 701.20b: the card stays in the hand.
   CostComponent.RevealThis -> False
-  CostComponent.PutCardFromHandOntoBattlefield _ -> True
-  CostComponent.MoveCardsFromGraveyard {} -> True
-  CostComponent.ExileMaterials {} -> True
-  CostComponent.ExileTopFromGraveyard _ -> True
-  CostComponent.PutExiledIntoGraveyard _ -> True
-  CostComponent.CollectEvidence {} -> True
-  CostComponent.CollectEvidenceOfTargets -> True
-  CostComponent.ExileCardsTotalling _ -> True
-  CostComponent.MoveCardsFromHand {} -> True
   -- FALSE though it chooses objects: CR 701.20b leaves the card where it was.
   CostComponent.RevealCardsFromHand _ -> False
   -- FALSE likewise: CR 701.4a leaves the card in the hand and the permanent on
@@ -8742,24 +8208,15 @@ orderSensitive component = case component of
   -- TRUE, unlike Behold: the exile takes the object out of a pool another part
   -- could draw on.
   CostComponent.BeholdAndExile _ -> True
-  CostComponent.MoveThisFrom _ -> True
-  CostComponent.TapThis -> True
-  CostComponent.UntapThis -> True
   -- CR 701.43a changes only the permanent's next untap step.
   CostComponent.ExertThis -> False
-  CostComponent.TapForTotalPower {} -> True
-  CostComponent.TapPermanents {} -> True
-  CostComponent.AddLoyaltyToThis _ -> True
   -- A FENCE: Barkhide Troll's cost has no second order-sensitive part, and no
   -- board in the suite reads the order beside Hickory Woodlot's {T}.
   CostComponent.RemoveCountersFromThis _ -> True
   -- A FENCE: Zameck Guildmage's cost's other part is mana, which is no
   -- component, so `orderObservable` is False either way.
   CostComponent.RemoveCounters {} -> True
-  CostComponent.RemoveLoyaltyFromThis _ -> True
-  CostComponent.PutCountersOnThis _ -> True
   CostComponent.PutCountersOnPayer _ -> False
-  CostComponent.Blight _ -> True
   -- CR 701.61a: either the three cards or the Food could have paid another
   -- part. Thornvault Forager's "{T}, Forage" is asked its order on this answer,
   -- though no board in the suite reads that order.
@@ -8806,10 +8263,10 @@ orderSensitive component = case component of
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.GiveFromOutsideTheGame _ -> False
-  CostComponent.FromOutsideTheGame _ -> True
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
   CostComponent.PayPlayerCounters _ _ -> False
+  _ -> True
 
 -- CR 601.2g: the chance to activate mana abilities before a mana payment.
 -- Reached from an ability too, by CR 602.2b.
@@ -9898,11 +9355,7 @@ payingToward pid subject = case subject of
           AbilityKind.NonManaAbility -> Mana.setApart
           AbilityKind.ManaAbility -> id
      in framed . Event.payingFor (Just (Cause.MkCause pid source (Keyword.familyOf =<< keyword) stacked))
-  PaymentSubject.ForNeither _ _ -> id
-  PaymentSubject.Unlocking _ -> id
-  PaymentSubject.TurningFaceUp {} -> id
-  PaymentSubject.Foretelling _ -> id
-  PaymentSubject.SettingAside _ _ -> id
+  _ -> id
 
 -- One printed instruction of a cost: its lone component, or the several a
 -- CostComponent.OneInstruction groups, paid as ONE event

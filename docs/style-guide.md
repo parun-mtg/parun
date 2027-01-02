@@ -91,8 +91,10 @@ neither tool can state, or cannot state in full. Code compiles under
   compare .)` is not).
 - Prefer functions to operators, a `Fields` record's `<$>`/`<*>` aside.
 - Avoid multi-layered nesting of `case`: pull one value out at a time.
-- A `case` that answers for a few constructors of a large sum names those
-  and ends in a wildcard (`Parun.Engine.Game.castOf`). Name every constructor
-  only where a new one owes an answer, and say so in a comment at the site.
+- A `case` names the constructors it answers for and ends in a wildcard for
+  the rest (`Parun.Engine.Game.castOf`). An arm answering what the wildcard
+  answers stays only to carry a comment. Where a new constructor would owe an
+  arm, a comment at the site says so: the build does not. A `case` on a
+  `Prompt r` whose answer's type follows `r` cannot take one.
 - Avoid duplicate guards: `y | p y -> a | q y -> b`, not two `y | ...` arms.
 - `g $ f x` over `g (f x)`.

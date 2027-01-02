@@ -590,9 +590,7 @@ isMainPhase :: Phase.Phase -> Bool
 isMainPhase phase = case phase of
   Phase.PrecombatMain -> True
   Phase.PostcombatMain -> True
-  Phase.Beginning _ -> False
-  Phase.Combat _ -> False
-  Phase.Ending _ -> False
+  _ -> False
 
 -- CR 122: the holder, count before and count after of a counter event moving
 -- the trigger's kind its way; Nothing for every other event. CR 122.6: a
@@ -1117,104 +1115,26 @@ gameAfter :: EventGroup.EventGroup -> GameState.GameState -> GameState.GameState
 gameAfter group live = Map.findWithDefault live group (Snapshots.boardAfterEvent (GameState.snapshots live))
 
 -- CR 603.2: can any trigger condition read this event? A new GameEvent
--- constructor stops the build here and nowhere else, since the arms of
+-- constructor a condition reads owes an arm here, since the arms of
 -- matchesTriggerGiven fall through on events they don't read. An arm added for
 -- a False event never fires until this changes.
 anyTriggerReads :: GameEvent.GameEvent -> Bool
 anyTriggerReads event = case event of
-  GameEvent.Moved {} -> True
-  GameEvent.CardArrived {} -> True
-  GameEvent.DamageDealt {} -> True
-  GameEvent.DamagePrevented {} -> True
-  GameEvent.Regenerated {} -> True
-  GameEvent.StepBegan {} -> True
-  GameEvent.SpellCast {} -> True
-  GameEvent.SpellCopied {} -> True
-  GameEvent.AbilityPutOntoStack {} -> True
-  GameEvent.BecameMonarch {} -> True
-  GameEvent.TookInitiative {} -> True
   GameEvent.MulliganDeclared {} -> False
   GameEvent.PickedToChooseStarter {} -> False
   GameEvent.StartingPlayerDetermined {} -> False
-  GameEvent.Discarded {} -> True
-  GameEvent.Milled {} -> True
-  GameEvent.Drew {} -> True
-  GameEvent.AttackerDeclared {} -> True
-  GameEvent.BecameAttacked {} -> True
-  GameEvent.AttackersDeclared {} -> True
-  GameEvent.BandDeclared {} -> True
-  GameEvent.BecameBlocking {} -> True
-  GameEvent.AttackerBlocked {} -> True
-  GameEvent.AttackerUnblocked {} -> True
-  GameEvent.BlocksDeclared {} -> True
-  GameEvent.Revealed {} -> True
-  GameEvent.KeptDrawUnrevealed {} -> True
   GameEvent.Looked {} -> False
   GameEvent.Voted {} -> False
-  GameEvent.VoteFinished {} -> True
   GameEvent.ChoseSecretly {} -> False
   GameEvent.Announced {} -> False
   GameEvent.ChoiceRevealed {} -> False
-  GameEvent.SpellCountered {} -> True
-  GameEvent.AbilityCountered {} -> True
-  GameEvent.LifeLost {} -> True
-  GameEvent.LifeGained {} -> True
-  GameEvent.AbilityActivated {} -> True
-  GameEvent.CountersPut {} -> True
-  GameEvent.PlayerCountersPut {} -> True
   GameEvent.PlayerCountersRemoved {} -> False
-  GameEvent.CountersRemoved {} -> True
-  GameEvent.HalfUnlocked {} -> True
-  GameEvent.TurnedFaceUp {} -> True
-  GameEvent.Transformed {} -> True
-  GameEvent.BecameDesignated {} -> True
-  GameEvent.Mentored {} -> True
-  GameEvent.Exploited {} -> True
   GameEvent.Convoked {} -> False
-  GameEvent.BecameCrewed {} -> True
-  GameEvent.TappedForKeyword {} -> True
-  GameEvent.Enlisted {} -> True
-  GameEvent.PermanentSacrificed {} -> True
-  GameEvent.AbilityTriggered {} -> True
-  GameEvent.ControlChanged {} -> True
-  GameEvent.VentureMarkerEntered {} -> True
-  GameEvent.BecameTarget {} -> True
-  GameEvent.BecameAttached {} -> True
-  GameEvent.BecameUnattached {} -> True
-  GameEvent.LeftTheGame {} -> True
   GameEvent.ArrivedUnseen {} -> False
-  GameEvent.LostTheGame {} -> True
-  GameEvent.LandPlayed {} -> True
-  GameEvent.ManifestedDread {} -> True
-  GameEvent.Instructed {} -> True
-  GameEvent.CommittedCrime {} -> True
-  GameEvent.Expended {} -> True
-  GameEvent.CostAnswered {} -> True
-  GameEvent.DieResultSettled {} -> True
-  GameEvent.RolledToVisit {} -> True
-  GameEvent.PlanarDieRolled {} -> True
-  GameEvent.TurnedUpOffDeck {} -> True
-  GameEvent.ChaosEnsued {} -> True
-  GameEvent.DaytimeChanged {} -> True
-  GameEvent.GameBegan -> True
-  GameEvent.ClassLevelSet {} -> True
-  GameEvent.TrackerChanged {} -> True
-  GameEvent.Plotted {} -> True
-  GameEvent.BecameTapped {} -> True
-  GameEvent.TappedToPay {} -> True
-  GameEvent.BecameUntapped {} -> True
-  GameEvent.TappedForMana {} -> True
-  GameEvent.ManaAdded {} -> True
-  GameEvent.ManaAbilityResolved {} -> True
-  GameEvent.CoinFlipped {} -> True
   GameEvent.ActivatedAbilityResolved {} -> False
   GameEvent.TriggeredAbilityResolved {} -> False
-  GameEvent.TriggeredAbilityFinished {} -> True
   GameEvent.Resolving _ -> False
-  GameEvent.PermanentActed {} -> True
-  GameEvent.PlayerActed {} -> True
-  GameEvent.CountedAct {} -> True
-  GameEvent.StickerPut {} -> True
+  _ -> True
 
 -- Whether the condition matches, given the slot environment its Bound subjects
 -- read. `gameAfter group` is for a condition's "while" (CR 603.2): CR 704.3's
@@ -1677,14 +1597,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
             let admits (recipient, amount) =
                   amount > 0 && case recipient of
                     Recipient.ToPlayer pid -> PlayerRelation.holds (Game.teams gs) relation you pid
-                    Recipient.ToCreature _ -> False
-                    Recipient.ToPlaneswalker _ -> False
-                    Recipient.ToBattle _ -> False
-                    Recipient.ToObject _ -> False
                     -- Unreachable: CR 406.4's pile is only a target candidate
                     -- (CR 601.2c), never dealt damage, nor is a tracker.
                     Recipient.ToPile _ -> False
-                    Recipient.ToTracker _ -> False
+                    _ -> False
              in Foldable.any (Foldable.any admits . Map.toList) (DamagePrevented.amounts prevented)
           _ -> False
         -- CR 615.13: prevented by an effect the bearer's own card prints. The

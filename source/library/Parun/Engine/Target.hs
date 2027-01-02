@@ -504,7 +504,7 @@ lastKnownAdmits perspective source slot host gs =
 -- Which pools could have held an object that no longer exists, judged from its
 -- last known card types (CR 110.4). Not optional: an enchant ability keeps its
 -- "creature" in the POOL, so matching only the filter would let a departed LAND
--- be enchanted by "enchant creature". No wildcard: a new Pool must answer here.
+-- be enchanted by "enchant creature". A new Pool must answer here.
 --
 -- Answering False for every pool is caught (data/scenarios/aura's "CR 608.2h
 -- whole card: an Auratouched Mage killed in response still finds the Aura and
@@ -525,19 +525,12 @@ poolHeldLastKnown pool view =
         Pool.PlayersAndPlaneswalkers -> hasType CardType.Planeswalker
         -- The permanent half; for an exiled partner, CR 400.7's answer below.
         Pool.PermanentsAnd _ -> Foldable.any Card.isPermanentType (Set.toList types)
-        Pool.Players -> False
-        Pool.Spells -> False
-        Pool.Abilities -> False
-        Pool.SpellsAndAbilities -> False
-        Pool.CardsInGraveyard _ -> False
-        Pool.CardsInExile -> False
-        Pool.CardsInAnte -> False
-        Pool.CardsInHand -> False
         -- The battlefield half; neither card half is a permanent.
         Pool.CardsInGraveyardAnd partner _ -> case partner of
           GraveyardPartner.BattlefieldCreatures -> hasType CardType.Creature
           GraveyardPartner.ExiledCards -> False
           GraveyardPartner.SpellsAndPermanents -> Foldable.any Card.isPermanentType (Set.toList types)
+        _ -> False
 
 -- CR 702.18a (shroud), CR 702.11b/702.11d (hexproof) and CR 702.16b
 -- (protection): THE targeting-restriction gate, asked of a candidate the slot
@@ -1703,21 +1696,9 @@ dependsOnSlot = Maybe.isJust . scopeSlot
 -- The slot whose answer scopes this pool's candidates, if one does.
 scopeSlot :: Pool.Pool -> Maybe SlotName.SlotName
 scopeSlot pool = case pool of
-  Pool.Creatures -> Nothing
-  Pool.Players -> Nothing
-  Pool.AnyTarget -> Nothing
-  Pool.Permanents -> Nothing
-  Pool.Spells -> Nothing
-  Pool.Abilities -> Nothing
-  Pool.SpellsAndPermanents -> Nothing
-  Pool.SpellsAndAbilities -> Nothing
-  Pool.PlayersAndPlaneswalkers -> Nothing
-  Pool.PermanentsAnd _ -> Nothing
   Pool.CardsInGraveyard scope -> zoneScopeSlot scope
-  Pool.CardsInExile -> Nothing
-  Pool.CardsInAnte -> Nothing
-  Pool.CardsInHand -> Nothing
   Pool.CardsInGraveyardAnd _ scope -> zoneScopeSlot scope
+  _ -> Nothing
 
 -- The slot a ZoneScope names, if it names one.
 zoneScopeSlot :: ZoneScope.ZoneScope -> Maybe SlotName.SlotName
@@ -3081,19 +3062,7 @@ bakePerPlayer name pid slot =
       bakePool pool = case pool of
         Pool.CardsInGraveyard scope -> Pool.CardsInGraveyard (bakeScope scope)
         Pool.CardsInGraveyardAnd partner scope -> Pool.CardsInGraveyardAnd partner (bakeScope scope)
-        Pool.Creatures -> pool
-        Pool.Players -> pool
-        Pool.AnyTarget -> pool
-        Pool.Permanents -> pool
-        Pool.Spells -> pool
-        Pool.Abilities -> pool
-        Pool.SpellsAndPermanents -> pool
-        Pool.SpellsAndAbilities -> pool
-        Pool.PlayersAndPlaneswalkers -> pool
-        Pool.PermanentsAnd _ -> pool
-        Pool.CardsInExile -> pool
-        Pool.CardsInAnte -> pool
-        Pool.CardsInHand -> pool
+        _ -> pool
    in baked {TargetSlot.pool = bakePool (TargetSlot.pool baked), TargetSlot.perPlayer = Nothing}
 
 -- bakeSlots over a whole modal payload, for the caller that must bake BEFORE the

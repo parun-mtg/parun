@@ -640,10 +640,7 @@ settlePromises oid gs = case Game.lookupObject oid gs of
            in (settledPaid, Map.union rekeyed unpromised)
         isPromiseOf something key = case key of
           PlayerChoice.Promised g _ -> g == something
-          PlayerChoice.ChosenPlayer _ -> False
-          PlayerChoice.OtherChosenPlayers _ -> False
-          PlayerChoice.SecretChooser -> False
-          PlayerChoice.Targeted {} -> False
+          _ -> False
         (paid', promises') = Foldable.foldl' settle (Object.paidCosts obj, promises) gifts
         settledObject = obj {Object.paidCosts = paid'}
      in if Foldable.null gifts then gs else Game.recordChoice Chosen.Players acquisition (const (Just promises')) oid (gs {GameState.objects = Map.insert oid settledObject (GameState.objects gs)})
@@ -677,9 +674,7 @@ functionsOnBattlefield subtypes modification = case modification of
     GrantedAbility.Replacement replacement -> Projection.functionsFromZoneOfRow Zone.Battlefield replacement
     GrantedAbility.Rules _ -> True
     GrantedAbility.Player _ -> True
-    GrantedAbility.SelfCostReduction _ -> False
-    GrantedAbility.SelfAlternativeCost _ -> False
-    GrantedAbility.SelfSpendManaAsThough _ -> False
+    _ -> False
   _ -> False
 
 -- What a spell's Object.castUsing record buys the permanent it becomes: CR

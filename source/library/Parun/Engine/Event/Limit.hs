@@ -170,10 +170,8 @@ sharedOnce =
 spentByTriggering :: TriggeredAbility.TriggeredAbility card ability -> Bool
 spentByTriggering ability = case TriggeredAbility.limit ability of
   TriggerLimit.PerTurn (SpentOn.Triggering _) -> True
-  TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> False
   TriggerLimit.OncePerGame -> True
-  TriggerLimit.SharedByBearers -> False
-  TriggerLimit.Unlimited -> False
+  _ -> False
 
 -- How often one instance may spend its rider inside the rider's window. An
 -- ability without a rider is never asked (limitedKey).
@@ -181,10 +179,7 @@ spentByTriggering ability = case TriggeredAbility.limit ability of
 allowance :: TriggeredAbility.TriggeredAbility card ability -> Natural.Type.Natural
 allowance ability = case TriggeredAbility.limit ability of
   TriggerLimit.PerTurn (SpentOn.Triggering times) -> times
-  TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> 1
-  TriggerLimit.OncePerGame -> 1
-  TriggerLimit.SharedByBearers -> 1
-  TriggerLimit.Unlimited -> 1
+  _ -> 1
 
 -- CR 612.1: a pending trigger's ability as printed where a text change rewrote
 -- it, and Nothing for a sourceless one, which no text change reaches.

@@ -496,133 +496,61 @@ evadingAttackers attackers gs active =
   let context = Projection.sourceContext gs (Just (ActiveEvasion.controller active)) (ActiveEvasion.source active)
    in filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (ActiveEvasion.affected active)) attackers
 
--- The selectors, written out rather than with a wildcard, so that a new arm is
--- a compile error at every site that would have to decide about it.
+-- The selectors.
 attacking :: CombatRestriction.CombatRestriction -> Maybe Affected.Affected
 attacking cr = case cr of
   CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless a _ _ _) -> Just a
-  CombatRestriction.CantBlock {} -> Nothing
-  CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 blocking :: CombatRestriction.CombatRestriction -> Maybe Affected.Affected
 blocking cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
   CombatRestriction.CantBlock (AffectedUnless.MkAffectedUnless a _ _ _) -> Just a
-  CombatRestriction.CantBeAttacked {} -> Nothing
   -- The Affected here names ATTACKERS: answering Just would take the Ring-bearer
   -- off CR 509.1a's candidate list, the opposite of what CR 701.54c says.
   CombatRestriction.CantBeBlockedBy {} -> Nothing
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 -- The permanents a restriction says can't be ATTACKED (CR 508.1b-c): the
 -- object half of an announcement, where every selector above names its subject.
 unattackable :: CombatRestriction.CombatRestriction -> Maybe Affected.Affected
 unattackable cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
-  CombatRestriction.CantBlock {} -> Nothing
   CombatRestriction.CantBeAttacked (AffectedUnless.MkAffectedUnless a _ _ _) -> Just a
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 -- The two "alone" selectors answer the whole record, since the company it wants
 -- is half of what the sentence says.
 attackingAlone :: CombatRestriction.CombatRestriction -> Maybe AloneUnless.AloneUnless
 attackingAlone cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
-  CombatRestriction.CantBlock {} -> Nothing
-  CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
   CombatRestriction.CantAttackAlone a -> Just a
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 blockingAlone :: CombatRestriction.CombatRestriction -> Maybe AloneUnless.AloneUnless
 blockingAlone cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
-  CombatRestriction.CantBlock {} -> Nothing
-  CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone a -> Just a
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 -- The PAIRWISE selector: an Affected, the Filter describing the blockers barred
 -- from it, and the object that Filter is read from. The Affected alone would
 -- say "this creature can't be blocked" full stop.
 blockedBy :: CombatRestriction.CombatRestriction -> Maybe (Affected.Affected, Filter.Type.Filter Keyword.Type.Keyword, PairwiseFrame.PairwiseFrame)
 blockedBy cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
-  CombatRestriction.CantBlock {} -> Nothing
-  CombatRestriction.CantBeAttacked {} -> Nothing
   CombatRestriction.CantBeBlockedBy (CantBeBlockedBy.MkCantBeBlockedBy a f frame _ _ _) -> Just (a, f, frame)
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 -- `blockedBy`'s mirror: the blockers restricted and the attackers they may not
 -- block.
 blocksNot :: CombatRestriction.CombatRestriction -> Maybe (Affected.Affected, Filter.Type.Filter Keyword.Type.Keyword)
 blocksNot cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
-  CombatRestriction.CantBlock {} -> Nothing
-  CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
   CombatRestriction.CantBlockCreatures (CantBlockCreatures.MkCantBlockCreatures a f _ _) -> Just (a, f)
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 -- The other PAIRWISE selector: an Affected, the players those creatures may not
 -- be announced against, and which of CR 506.3's kinds of announcement at that
 -- seat are barred.
 attackingPlayer :: CombatRestriction.CombatRestriction -> Maybe (Affected.Affected, PlayerScope.PlayerScope, Set.Set AttackTargetKind.AttackTargetKind)
 attackingPlayer cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
-  CombatRestriction.CantBlock {} -> Nothing
-  CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
-  CombatRestriction.CantBlockCreatures {} -> Nothing
   CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer a scope kinds _ _) -> Just (a, scope, kinds)
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 -- The bound selectors, which answer a NUMBER (on the blocking side an interval
 -- of them) and the scope beside it: the attacking one what CR 802.3a's bound
@@ -630,31 +558,13 @@ attackingPlayer cr = case cr of
 -- counts against.
 attackingMoreThan :: CombatRestriction.CombatRestriction -> Maybe (Natural.Natural, Maybe AttackLimitScope.AttackLimitScope)
 attackingMoreThan cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
-  CombatRestriction.CantBlock {} -> Nothing
-  CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless n scope _) -> Just (n, scope)
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 blockingBound :: CombatRestriction.CombatRestriction -> Maybe (Comparison.Comparison, Quantity.Type.Quantity, Maybe Affected.Affected, Maybe Affected.Affected)
 blockingBound cr = case cr of
-  CombatRestriction.CantAttack {} -> Nothing
-  CombatRestriction.CantBlock {} -> Nothing
-  CombatRestriction.CantBeAttacked {} -> Nothing
-  CombatRestriction.CantBeBlockedBy {} -> Nothing
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless n comparison attackers counting _) -> Just (comparison, n, attackers, counting)
+  _ -> Nothing
 
 -- CR 509.1b: a gathered row's bound as an interval, keyed by the battlefield
 -- creatures it counts, with the attackers it is counted against. The limit and
@@ -701,13 +611,7 @@ amountOf cr = case cr of
   CombatRestriction.CantBlock x -> AffectedUnless.amount x
   CombatRestriction.CantBeAttacked x -> AffectedUnless.amount x
   CombatRestriction.CantBeBlockedBy x -> CantBeBlockedBy.amount x
-  CombatRestriction.CantBlockCreatures {} -> Nothing
-  CombatRestriction.CantAttackPlayer {} -> Nothing
-  CombatRestriction.CantAttackAlone {} -> Nothing
-  CombatRestriction.CantBlockAlone {} -> Nothing
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 -- The Context an affected set (or a pairwise row's blockers) of one row is
 -- matched through, with that row's amount evaluated into Filter.slotAmount for
@@ -776,26 +680,11 @@ gathered gs =
           || Maybe.isJust (Projection.fullTextOf oid gs)
       -- CR 122.1b: the keyword a keyword counter grants, asked of the counters
       -- themselves, since projecting the permanent is the work this
-      -- short-circuit skips. No wildcard, so a later kind that grants a keyword
-      -- fails to compile here instead of silently granting nothing.
+      -- short-circuit skips. A later kind that grants a keyword owes an arm
+      -- here, or it silently grants nothing.
       countedKeywordMints kind = case kind of
         CounterKind.Keyword kw -> Keyword.mintsCombatRestriction kw
-        CounterKind.PlusOnePlusOne -> False
-        CounterKind.MinusOneMinusOne -> False
-        CounterKind.Loyalty -> False
-        CounterKind.Lore -> False
-        CounterKind.Defense -> False
-        CounterKind.Time -> False
-        CounterKind.Age -> False
-        CounterKind.Fade -> False
-        CounterKind.Shield -> False
-        CounterKind.Finality -> False
-        CounterKind.Stun -> False
-        CounterKind.Level -> False
-        CounterKind.Hone -> False
-        CounterKind.BasePowerToughness _ _ -> False
-        CounterKind.UnsafePowerToughness _ _ -> False
-        CounterKind.Named _ -> False
+        _ -> False
       -- CR 701.60c: a suspected permanent "can't block", and so a soospected one
       -- (The Miniaturizer's reminder text). The keyword half is in
       -- Parun.Engine.Projection.designationGathered.
@@ -1026,9 +915,7 @@ subjectOf cr = case cr of
   CombatRestriction.CantAttackPlayer (CantAttackPlayer.MkCantAttackPlayer a _ _ _ _) -> Just a
   CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless a _ _ _ _) -> Just a
   CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless a _ _ _ _) -> Just a
-  CombatRestriction.CantAttackMoreThan {} -> Nothing
-  CombatRestriction.CantAttackOddly {} -> Nothing
-  CombatRestriction.CantBlockMoreThan {} -> Nothing
+  _ -> Nothing
 
 -- CR 509.1b's PAIRWISE restrictions: which (blocker, attacker) pairs an effect
 -- in force right now forbids.

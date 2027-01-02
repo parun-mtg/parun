@@ -731,8 +731,8 @@ participants event =
         GameEvent.TriggeredAbilityResolved t -> one (TriggeredAbilitySource.source t)
 
 -- CR 603.10a-g: is this one of the conditions the game "looks back in time"
--- for? TOTAL, so a new condition is read against the rules' closed list; one
--- not on it takes CR 603.10's first sentence.
+-- for? A condition not on the rules' closed list takes CR 603.10's first
+-- sentence.
 --
 -- Decides whether a bearer that left the battlefield in the event's OWN group
 -- is offered for this ability, and at which moment one still standing must have
@@ -746,29 +746,12 @@ looksBack condition = case condition of
   -- watching for itself: its act is the event that takes it out of the graveyard
   -- (CR 603.10a).
   TriggerCondition.PlayerActs t -> PlayerActsTrigger.cards t == ActedCards.Itself
-  TriggerCondition.PlayerPlaysLand _ -> False
-  TriggerCondition.PlayerManifestsDread _ -> False
-  TriggerCondition.PlayerFacesDilemma _ -> False
-  TriggerCondition.PlayerCommitsCrime _ -> False
-  TriggerCondition.PlayerExpends _ -> False
-  TriggerCondition.CostAnswered _ -> False
-  TriggerCondition.SelfBecomesPlotted -> False
   -- A permanent acts where it stands, whatever cards the act moved; only
   -- phasing out looks back (CR 603.10b).
   TriggerCondition.PermanentActs watched -> PermanentActed.action (PermanentActsTrigger.acted watched) == PermanentAction.PhaseOut
-  TriggerCondition.PlacesSticker _ -> False
-  TriggerCondition.PlayerRollsResult _ -> False
-  TriggerCondition.Visit -> False
-  TriggerCondition.ChaosEnsues -> False
-  TriggerCondition.DaytimeChanges _ -> False
-  TriggerCondition.PlayersFinishVoting -> False
-  TriggerCondition.GameBegins -> False
-  TriggerCondition.PlayerRollsPlanarDie _ -> False
-  TriggerCondition.TurnedUpOffDeck _ -> False
   -- CR 603.10g; eventTriggersGiven's `walkedAwayFrom` is the source it decides
   -- for.
   TriggerCondition.SelfPlaneswalkedAwayFrom -> True
-  TriggerCondition.FlipsCoin _ -> False
   -- CR 603.10c names the Unattaches direction alone; an attachment leaving the
   -- battlefield counts (CR 701.3d).
   TriggerCondition.AttachmentChanges t -> AttachmentTrigger.direction t == AttachDirection.Unattaches
@@ -789,10 +772,6 @@ looksBack condition = case condition of
   -- could see the object (Parun.LeavesTriggerSpec's "CR 603.10a an exiled
   -- Seeker looks back at" cases).
   TriggerCondition.PutIntoZone t -> Match.putIntoZoneLooksBack t
-  TriggerCondition.BecomesTapState _ -> False
-  TriggerCondition.TappedForMana _ -> False
-  TriggerCondition.AbilityAddsMana {} -> False
-  TriggerCondition.SelfManaAbilityResolves -> False
   -- CR 603.10a's sacrifice family.
   TriggerCondition.PermanentSacrificed {} -> True
   -- CR 603.1b: looks back if ANY disjunct does. One that does not is
@@ -801,33 +780,13 @@ looksBack condition = case condition of
   TriggerCondition.CausedBy narrowed -> looksBack (CausedBy.condition narrowed)
   -- The permanent stays where it is (CR 708.8, CR 712.15, CR 702.112b).
   TriggerCondition.TurnedFaceUp _ -> False
-  TriggerCondition.Transforms _ -> False
-  TriggerCondition.PermanentBecomesDesignated {} -> False
-  TriggerCondition.AttachedCreatureMentors -> False
   -- CR 603.10a's sacrifice family (CR 702.110b), the bearer sacrificed included
   -- (Colonel Autumn's ruling, 2024-03-08;
   -- data/scenarios/card-trigger's "CR 603.10a Skull Skaab exploiting itself
   -- still triggers").
   TriggerCondition.Exploits {} -> True
-  TriggerCondition.Crews _ -> False
   -- CR 603.6a: checked AFTER the event.
   TriggerCondition.Enters _ -> False
-  TriggerCondition.StepBegins {} -> False
-  TriggerCondition.StateIs _ -> False
-  TriggerCondition.DealsDamage _ -> False
-  TriggerCondition.IsDealtDamage _ -> False
-  TriggerCondition.PlayerIsDealtDamage _ -> False
-  TriggerCondition.PermanentsDealDamageToPlayer _ -> False
-  TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> False
-  TriggerCondition.CreaturesDealtCombatDamageToInitiative -> False
-  TriggerCondition.PlayerTookInitiative -> False
-  TriggerCondition.SelfRevealedForMiracle -> False
-  TriggerCondition.RevealedThisWay _ -> False
-  TriggerCondition.Discards _ -> False
-  TriggerCondition.Mills _ -> False
-  TriggerCondition.PlayerDrawsNthCard {} -> False
-  TriggerCondition.Attacks _ -> False
-  TriggerCondition.Blocks _ -> False
   -- CR 603.6c, which CR 603.10a names first. A Bound subject's bearer is a CR
   -- 603.7 delayed entry the store keeps, matched by the bound id.
   TriggerCondition.Leaves t -> case LeavesTrigger.permanent t of
@@ -836,21 +795,6 @@ looksBack condition = case condition of
   -- CR 603.10e names this one, and False is unobservable: CR 701.6a moves no
   -- permanent, so no bearer leaves in the counter's own group.
   TriggerCondition.Countered _ -> False
-  TriggerCondition.DamageToPlayerPrevented _ -> False
-  TriggerCondition.SelfPreventsDamage _ -> False
-  TriggerCondition.SelfRegenerates -> False
-  TriggerCondition.LifeChanges _ -> False
-  TriggerCondition.CountersChange _ -> False
-  TriggerCondition.SelfBecomesClassLevel _ -> False
-  TriggerCondition.TrackerChanges _ -> False
-  TriggerCondition.SpellCast {} -> False
-  TriggerCondition.AbilityActivated _ -> False
-  TriggerCondition.PutOntoStack _ -> False
-  TriggerCondition.BecomesTargeted {} -> False
-  TriggerCondition.SelfHalfUnlocked _ -> False
-  TriggerCondition.RoomFullyUnlocked _ -> False
-  TriggerCondition.AbilityWatch _ -> False
-  TriggerCondition.PlayerBecomesMonarch _ -> False
   -- CR 603.10d: the bearer may be among the permanents taken, and answers to
   -- its controller before (Zidane, Tantalus Thief's ruling). A Bound subject's
   -- bearer is a CR 603.7 delayed entry the store keeps.
@@ -862,6 +806,7 @@ looksBack condition = case condition of
       ControlSubject.Matching _ -> True
   -- No event fires a reflexive, and its bearer is a CR 603.7 delayed entry.
   TriggerCondition.Reflexive -> False
+  _ -> False
 
 -- The condition less its look-back ones (looksBack), an AnyOf keeping its other
 -- disjuncts (CR 603.1b); Nothing where none is left.
@@ -904,8 +849,7 @@ acrossEvent before after =
 -- CR 603.2c: is the whole Parun.Types.EventGroup this condition's one trigger
 -- event ("whenever one or more ... die"), or is each occurrence in it?
 -- matchesTriggerGiven sees one event at a time and answers the same for both,
--- so every gatherer must ask this. TOTAL, so a new condition must be
--- classified.
+-- so every gatherer must ask this. A new condition owes a classification here.
 --
 -- CR 603.1b: of an AnyOf, only the branches `matches`, the matcher over the one
 -- event asked about, admits have a say, and an event answering to a
@@ -913,31 +857,11 @@ acrossEvent before after =
 -- also answers to (data/scenarios's "Lo and Li, Royal Advisors" scenarios).
 batchScoped :: (TriggerCondition.TriggerCondition -> Bool) -> TriggerCondition.TriggerCondition -> Bool
 batchScoped matches condition = case condition of
-  TriggerCondition.RoomEntered _ -> False
   -- One Effect.RollDie's throw records one roll however many dice (CR 706.1),
   -- and a reroll (CR 706.2b) is a separate one. An instruction doing two of the
   -- named things is two occurrences
   -- (docs/decisions/how-often-chira-triggers-for-one-instruction-doing-two-of-the-things-it-names.md).
   TriggerCondition.PlayerActs _ -> False
-  TriggerCondition.PlayerLosesGame _ -> False
-  TriggerCondition.PlacesSticker _ -> False
-  TriggerCondition.PlayerPlaysLand _ -> False
-  TriggerCondition.PlayerManifestsDread _ -> False
-  TriggerCondition.PlayerFacesDilemma _ -> False
-  TriggerCondition.PlayerCommitsCrime _ -> False
-  TriggerCondition.PlayerExpends _ -> False
-  TriggerCondition.CostAnswered _ -> False
-  TriggerCondition.SelfBecomesPlotted -> False
-  TriggerCondition.PlayerRollsResult _ -> False
-  TriggerCondition.Visit -> False
-  TriggerCondition.ChaosEnsues -> False
-  TriggerCondition.DaytimeChanges _ -> False
-  TriggerCondition.PlayersFinishVoting -> False
-  TriggerCondition.GameBegins -> False
-  TriggerCondition.PlayerRollsPlanarDie _ -> False
-  TriggerCondition.TurnedUpOffDeck _ -> False
-  TriggerCondition.SelfPlaneswalkedAwayFrom -> False
-  TriggerCondition.FlipsCoin _ -> False
   -- CR 701.3d; no printing reads a batch of them.
   TriggerCondition.AttachmentChanges _ -> False
   -- CR 603.2c: "one or more cards leave your graveyard" names the whole CR
@@ -964,16 +888,7 @@ batchScoped matches condition = case condition of
   TriggerCondition.PermanentSacrificed t -> SacrificeTrigger.batching t == Batching.OneOrMore
   TriggerCondition.AnyOf conditions -> Foldable.all (batchScoped matches) (filter matches conditions)
   TriggerCondition.CausedBy narrowed -> batchScoped matches (CausedBy.condition narrowed)
-  TriggerCondition.TurnedFaceUp _ -> False
-  TriggerCondition.FaceDownPermanentLeavesRevealed -> False
-  TriggerCondition.Transforms _ -> False
-  TriggerCondition.PermanentBecomesDesignated {} -> False
-  TriggerCondition.AttachedCreatureMentors -> False
-  TriggerCondition.Exploits {} -> False
-  TriggerCondition.Crews _ -> False
   TriggerCondition.Enters t -> EntersTrigger.batching t == Batching.OneOrMore
-  TriggerCondition.StepBegins {} -> False
-  TriggerCondition.StateIs _ -> False
   -- CR 603.2c: naming no recipient, one occurrence per damage event and
   -- damager, its amount summed by batchBindings and split by batchPartition;
   -- naming one, one per recipient. "For the first time each turn" and OneOrMore
@@ -996,9 +911,6 @@ batchScoped matches condition = case condition of
   -- CR 727.2's "one or more creatures", split per damagers' controller by
   -- batchPartition.
   TriggerCondition.CreaturesDealtCombatDamageToInitiative -> True
-  TriggerCondition.PlayerTookInitiative -> False
-  TriggerCondition.SelfRevealedForMiracle -> False
-  TriggerCondition.RevealedThisWay _ -> False
   -- A whole CR 608.2f / 601.2h discard, split per discarder by batchPartition.
   -- Every caller discarding several cards at once must bracket them -- a cost,
   -- Effect.Discard, connive, the cleanup discard -- or each card gets a group
@@ -1008,7 +920,6 @@ batchScoped matches condition = case condition of
   -- (The Wise Mothman's ruling); otherwise batchPartition splits it per miller.
   -- EachOccurrence is one per card (`eventOccurrences`).
   TriggerCondition.Mills t -> MillTrigger.batching t == Batching.OneOrMore
-  TriggerCondition.PlayerDrawsNthCard {} -> False
   -- CR 508.3b / 805.10b: Parun.Engine.Combat records one
   -- GameEvent.BecameAttacked per (attacking player, target) pair, bracketed as
   -- one group. "Is attacked" names no attacking player, so the group is the
@@ -1020,7 +931,6 @@ batchScoped matches condition = case condition of
   -- ruling), split by batchPartition; Combat.declareBlockers brackets the
   -- declaration's records as one group.
   TriggerCondition.Attacks (AttackTrigger.Unblocked t) -> UnblockedTrigger.batching t == Batching.OneOrMore
-  TriggerCondition.Attacks _ -> False
   -- CR 509.3e's "one or more" is minted once per declaration by
   -- Parun.Engine.Combat, so it is EachOccurrence here. OneOrMore is CR 603.2c's
   -- batch over CREATURES: the whole group Combat.declareBlockers brackets, or
@@ -1030,8 +940,6 @@ batchScoped matches condition = case condition of
   -- CR 603.2c: OneOrMore names a whole CR 608.2f / 704.3 batch, which
   -- Parun.Engine.Resolve brackets as one Parun.Types.EventGroup.
   TriggerCondition.Leaves t -> LeavesTrigger.batching t == Batching.OneOrMore
-  TriggerCondition.Countered _ -> False
-  TriggerCondition.DamageToPlayerPrevented _ -> False
   -- One record per applying instance already (groupPreventions), so CR 615.13's
   -- "one or more simultaneous damage events" is spent before this is asked.
   TriggerCondition.SelfPreventsDamage _ -> False
@@ -1049,23 +957,13 @@ batchScoped matches condition = case condition of
     CounterGrouping.EachBatch -> True
     CounterGrouping.EachPermanent -> True
     CounterGrouping.EachCounter -> False
-  TriggerCondition.SelfBecomesClassLevel _ -> False
-  TriggerCondition.TrackerChanges _ -> False
-  TriggerCondition.SpellCast {} -> False
-  TriggerCondition.AbilityActivated _ -> False
-  TriggerCondition.PutOntoStack _ -> False
   -- CR 603.2c: OneOrMore names the whole CR 601.2c announcement. Relies on
   -- Event.becameTarget BRACKETING its per-recipient loop, since oncePerBatch
   -- collapses only within one Parun.Types.EventGroup
   -- (data/scenarios/leaves-trigger's "CR 603.2c one activation naming two of
   -- your creatures draws once").
   TriggerCondition.BecomesTargeted c -> BecomesTargetedTrigger.batching c == Batching.OneOrMore
-  TriggerCondition.SelfHalfUnlocked _ -> False
-  TriggerCondition.RoomFullyUnlocked _ -> False
-  TriggerCondition.AbilityWatch _ -> False
-  TriggerCondition.PlayerBecomesMonarch _ -> False
-  TriggerCondition.ControlChanges _ -> False
-  TriggerCondition.Reflexive -> False
+  _ -> False
 
 -- The log cut into its CR 704.3 / CR 608.2f events: one block per
 -- Parun.Types.EventGroup, in log order.
@@ -1939,7 +1837,6 @@ enchantedObjectLeaves condition = case condition of
   TriggerCondition.Leaves t -> LeavesTrigger.permanent t == LeavingPermanent.Attached
   -- The attachment link again, but the enchanted permanent does not leave.
   TriggerCondition.BecomesTapState _ -> False
-  TriggerCondition.TappedForMana _ -> False
   TriggerCondition.AnyOf conditions -> Foldable.any enchantedObjectLeaves conditions
   TriggerCondition.CausedBy narrowed -> enchantedObjectLeaves (CausedBy.condition narrowed)
   _ -> False
@@ -2020,25 +1917,14 @@ zonesTriggeredFrom cond =
         -- CR 113.6k: a card collected as evidence is in the graveyard (CR 701.59a);
         -- eventTriggersGiven's `leftSame` serves it.
         TriggerCondition.PlayerActs t -> if PlayerActsTrigger.cards t == ActedCards.Itself then Set.singleton Zone.Graveyard else battlefield
-        TriggerCondition.PlayerPlaysLand _ -> battlefield
-        TriggerCondition.PlayerManifestsDread _ -> battlefield
-        TriggerCondition.PlayerFacesDilemma _ -> battlefield
-        TriggerCondition.PlayerCommitsCrime _ -> battlefield
-        TriggerCondition.PlayerExpends _ -> battlefield
-        TriggerCondition.CostAnswered _ -> battlefield
-        TriggerCondition.PlayerLosesGame _ -> battlefield
         -- An exerted Self bearer is on the battlefield (CR 701.43c).
         TriggerCondition.PermanentActs _ -> battlefield
         -- A Good Day to Pie's graveyard is CR 113.6m's.
         -- (data/scenarios/sticker's cr-113-6m-a-good-day-to-pie-* pair)
         TriggerCondition.PlacesSticker _ -> battlefield
-        TriggerCondition.PlayerRollsPlanarDie _ -> battlefield
-        TriggerCondition.PlayerRollsResult _ -> battlefield
         -- CR 311.7 / 901.7: a chaos ability triggers from the face-up plane, or
         -- from a permanent that has the plane's abilities.
         TriggerCondition.ChaosEnsues -> Set.fromList [Zone.Battlefield, Zone.Command]
-        TriggerCondition.DaytimeChanges _ -> battlefield
-        TriggerCondition.PlayersFinishVoting -> battlefield
         -- A vanguard's reaches the command zone by CR 902.7
         -- (Vanguard.functionsFromCommandZone).
         TriggerCondition.GameBegins -> battlefield
@@ -2046,18 +1932,12 @@ zonesTriggeredFrom cond =
         TriggerCondition.TurnedUpOffDeck _ -> Set.singleton Zone.Command
         -- CR 901.7: from the card as it stood face up (CR 603.10g).
         TriggerCondition.SelfPlaneswalkedAwayFrom -> Set.singleton Zone.Command
-        TriggerCondition.Visit -> battlefield
-        TriggerCondition.FlipsCoin _ -> battlefield
         -- The battlefield for Unattaches too, though the bearer may have left it
         -- (CR 701.3d): CR 603.10c is what still offers that one.
         TriggerCondition.AttachmentChanges _ -> battlefield
         -- CR 702.170b exiles the card as it becomes plotted. eventTriggers' exile
         -- scan is gated on this answer.
         TriggerCondition.SelfBecomesPlotted -> Set.singleton Zone.Exile
-        TriggerCondition.Enters _ -> battlefield
-        TriggerCondition.StepBegins {} -> battlefield
-        TriggerCondition.SelfHalfUnlocked _ -> battlefield
-        TriggerCondition.RoomFullyUnlocked _ -> battlefield
         -- CR 113.6k's second sentence. No double fire: `functionsIn` hands each
         -- zone's scan only the conditions that function there.
         --
@@ -2067,30 +1947,9 @@ zonesTriggeredFrom cond =
           [] -> battlefield
           _ -> Set.unions (fmap zonesTriggeredFrom conditions)
         TriggerCondition.CausedBy narrowed -> zonesTriggeredFrom (CausedBy.condition narrowed)
-        TriggerCondition.TurnedFaceUp _ -> battlefield
-        TriggerCondition.Transforms _ -> battlefield
-        TriggerCondition.FaceDownPermanentLeavesRevealed -> battlefield
-        TriggerCondition.PermanentBecomesDesignated {} -> battlefield
-        TriggerCondition.AttachedCreatureMentors -> battlefield
-        TriggerCondition.BecomesTapState _ -> battlefield
-        TriggerCondition.TappedForMana _ -> battlefield
-        TriggerCondition.AbilityAddsMana {} -> battlefield
-        TriggerCondition.SelfManaAbilityResolves -> battlefield
-        TriggerCondition.Exploits {} -> battlefield
-        TriggerCondition.Crews _ -> battlefield
-        TriggerCondition.PermanentSacrificed {} -> battlefield
         -- CR 603.8: not an event trigger; stateTriggersOn gathers it, from the
         -- battlefield and, for CR 113.6p's objects, the command zone.
         TriggerCondition.StateIs _ -> battlefield
-        TriggerCondition.DealsDamage _ -> battlefield
-        TriggerCondition.IsDealtDamage _ -> battlefield
-        TriggerCondition.PlayerIsDealtDamage _ -> battlefield
-        TriggerCondition.PermanentsDealDamageToPlayer _ -> battlefield
-        TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> battlefield
-        TriggerCondition.CreaturesDealtCombatDamageToInitiative -> battlefield
-        TriggerCondition.PlayerTookInitiative -> battlefield
-        TriggerCondition.Attacks _ -> battlefield
-        TriggerCondition.Blocks _ -> battlefield
         -- CR 603.10a's look-back lets a self subject trigger from the
         -- battlefield: `leftBattlefield` serves it, and neither graveyard source
         -- may, or the graveyard card's owner would be credited. Haunted is CR
@@ -2102,7 +1961,6 @@ zonesTriggeredFrom cond =
         -- CR 702.94a's reveal leaves the card in the hand (CR 701.20b).
         -- eventTriggers' `revealedInHand` serves it.
         TriggerCondition.SelfRevealedForMiracle -> Set.singleton Zone.Hand
-        TriggerCondition.RevealedThisWay _ -> battlefield
         -- CR 701.9a discards from a HAND, so a Self discard triggers from the
         -- zone the card winds up in: the graveyard, or the exile, library or
         -- command zone (CR 903.9b) a replacement sent it to (Quagnoth's
@@ -2118,7 +1976,6 @@ zonesTriggeredFrom cond =
           DiscardSubject.Discarder _ -> battlefield
         -- Infesting Radroach's graveyard is TriggeredAbility.functionsFrom's.
         TriggerCondition.Mills _ -> battlefield
-        TriggerCondition.PlayerDrawsNthCard {} -> battlefield
         -- A Self arrival has no look-back (CR 603.6c's last sentence), so the
         -- bearer is the card that arrived. CR 608.2n's cause has put it there by
         -- the time the ability is gathered.
@@ -2130,28 +1987,17 @@ zonesTriggeredFrom cond =
         TriggerCondition.LeavesZone t -> case LeavesZoneTrigger.card t of
           ActingPermanent.Self -> Set.singleton (LeavesZoneTrigger.from t)
           ActingPermanent.Matching _ -> battlefield
-        TriggerCondition.Countered _ -> battlefield
-        TriggerCondition.DamageToPlayerPrevented _ -> battlefield
-        TriggerCondition.SelfPreventsDamage _ -> battlefield
-        TriggerCondition.SelfRegenerates -> battlefield
-        TriggerCondition.LifeChanges _ -> battlefield
         -- "While it's exiled" is the ability stating its zone
         -- (TriggeredAbility.functionsFrom, CR 113.6b), read ahead of this.
         -- (data/scenarios/special-action/cr-113-6b-a-suspended-benalish-*.json)
         TriggerCondition.CountersChange _ -> battlefield
-        TriggerCondition.SelfBecomesClassLevel _ -> battlefield
-        TriggerCondition.TrackerChanges _ -> battlefield
         -- A Self subject is on the stack (CR 601.2a); eventTriggers' `spellCast`
         -- serves it.
         TriggerCondition.SpellCast c -> case SpellCast.spell c of
           ActingPermanent.Self -> Set.singleton Zone.Stack
           ActingPermanent.Matching _ -> battlefield
-        TriggerCondition.AbilityActivated _ -> battlefield
-        TriggerCondition.PutOntoStack _ -> battlefield
         -- A bearer on the stack could watch too, and no card in the pool does.
         TriggerCondition.BecomesTargeted {} -> battlefield
-        TriggerCondition.AbilityWatch _ -> battlefield
-        TriggerCondition.PlayerBecomesMonarch _ -> battlefield
         -- A Self bearer losing control by leaving is offered from last known
         -- information (Event.Match's leftUnder). A Bound subject never consults
         -- this: its only carrier is a CR 603.7 delayed entry.
@@ -2159,6 +2005,7 @@ zonesTriggeredFrom cond =
         -- Never consulted: a reflexive's only carrier is a delayed entry (CR
         -- 603.12), and it watches no zone.
         TriggerCondition.Reflexive -> Set.empty
+        _ -> battlefield
 
 -- CR 603.8: state triggers. Each StateIs ability whose condition is currently
 -- TRUE -- once for the bearer, or once per watched permanent meeting it -- and
@@ -2772,7 +2619,7 @@ triggersOn event gs =
 -- (Parun.RangeOfInfluenceSpec's Thelonite Hermit board) WHICH snapshot the
 -- re-read hands on is unobserved.
 --
--- A TOTAL case: a new event carrying a snapshot must be read here, not kept.
+-- A new event carrying a snapshot must be read here, not kept.
 resnapshot :: GameState.GameState -> GameState.GameState -> GameEvent.GameEvent -> Maybe GameEvent.GameEvent
 resnapshot gs without event =
   let reread = rereadBy Projection.project

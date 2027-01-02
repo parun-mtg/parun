@@ -4,8 +4,9 @@
 -- applicative function: collected with a constant functor, or replaced by the
 -- objects standing in their place (CR 400.7).
 --
--- Every constructor and payload is matched positionally, with no wildcard arm,
--- so a new constructor or field is a build error here.
+-- Every payload is matched positionally, so a new field is a build error here.
+-- An answer naming no object falls to a wildcard, so a new one that names one
+-- owes an arm here.
 --
 -- Unprinted: a chosen activated or mana ability granted with an object baked
 -- into its text (Parun.Types.ObjectRef's Specific) would need that text
@@ -51,7 +52,6 @@ import qualified Parun.Types.TriggerSource as TriggerSource
 -- | Each object an action names, in order, through `f`.
 action :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Action.Action -> f Action.Action
 action f chosen = case chosen of
-  Action.Pass -> pure chosen
   Action.Play oid face -> (\x -> Action.Play x face) <$> f oid
   Action.Cast oid face facing -> (\x -> Action.Cast x face facing) <$> f oid
   Action.Activate oid ability -> (\x -> Action.Activate x ability) <$> f oid
@@ -71,51 +71,26 @@ action f chosen = case chosen of
   Action.CastAsAnother oid src -> Action.CastAsAnother <$> f oid <*> f src
   Action.Motivate oid -> Action.Motivate <$> f oid
   Action.SuperHaste oid -> Action.SuperHaste <$> f oid
-  Action.PayLifeForMana _ _ -> pure chosen
-  Action.RollPlanarDie -> pure chosen
-  Action.RepeatPass -> pure chosen
-  Action.PassAhead -> pure chosen
   Action.RerollShownDie die modifier -> Action.RerollShownDie <$> f die <*> f modifier
+  _ -> pure chosen
 
 -- | Each object an answer names, in order, through `f`.
 response :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Response.Response -> f Response.Response
 response f answer = case answer of
   Response.ChoseAction x -> fmap Response.ChoseAction (action f x)
-  Response.Conceded _ -> pure answer
   Response.Shuffled x -> fmap Response.Shuffled (traverse f x)
-  Response.DeterminedFirstPlayer _ -> pure answer
   Response.SelectedAtRandom x -> fmap Response.SelectedAtRandom (f x)
-  Response.SelectedPlayerAtRandom _ -> pure answer
-  Response.SelectedClauseAtRandom _ -> pure answer
   Response.SelectedTargetAtRandom x -> fmap Response.SelectedTargetAtRandom (recipient f x)
-  Response.SelectedCardAtRandom _ -> pure answer
-  Response.ChoseConjuredCard _ -> pure answer
-  Response.RolledDie _ -> pure answer
-  Response.PickedRandomNumber _ -> pure answer
-  Response.LookedUpCard _ -> pure answer
-  Response.ReferenceCardNames _ -> pure answer
-  Response.PrintedInTable _ -> pure answer
-  Response.FlippedCoin _ -> pure answer
-  Response.CalledCoin _ -> pure answer
-  Response.ChoseCoinResult _ -> pure answer
   Response.ChoseDiscard x -> fmap Response.ChoseDiscard (traverse f x)
   Response.ChoseScry x -> fmap Response.ChoseScry (Bitraversable.bitraverse (traverse f) (traverse f) x)
   Response.ChoseSurveil x -> fmap Response.ChoseSurveil (Bitraversable.bitraverse (traverse f) (traverse f) x)
   Response.ChoseFateseal x -> fmap Response.ChoseFateseal (Bitraversable.bitraverse (traverse f) (traverse f) x)
-  Response.ChoseExplore _ -> pure answer
-  Response.ChoseRethrow _ -> pure answer
-  Response.ChoseRerolledDice _ -> pure answer
-  Response.ChoseRollAdjustment _ -> pure answer
-  Response.ChoseRollSwap _ -> pure answer
-  Response.ChoseRollModifier _ -> pure answer
-  Response.ChoseDefender _ -> pure answer
   Response.ChoseManaSource x -> fmap Response.ChoseManaSource (traverse f x)
   Response.ChoseExtraManaSource x -> fmap Response.ChoseExtraManaSource (traverse f x)
   Response.ChoseManaYield x -> fmap Response.ChoseManaYield (manaOption f x)
   Response.ChoseManaToSpend x -> fmap Response.ChoseManaToSpend (manaUnit f x)
   Response.ChoseManaSpentOnX x -> fmap Response.ChoseManaSpentOnX (mana f x)
   Response.ChoseProliferation x -> fmap Response.ChoseProliferation (Bitraversable.bitraverse (Children.traverseSet f) pure x)
-  Response.ChoseRedistribution _ -> pure answer
   Response.ChoseRingBearer x -> fmap Response.ChoseRingBearer (f x)
   Response.ChoseBolster x -> fmap Response.ChoseBolster (f x)
   Response.ChoseAmass x -> fmap Response.ChoseAmass (f x)
@@ -128,80 +103,30 @@ response f answer = case answer of
   Response.ChoseDistribution x -> fmap Response.ChoseDistribution (entries f pure x)
   Response.ChoseDivision x -> fmap Response.ChoseDivision (entries (recipient f) pure x)
   Response.ChoseMixedCounterRemoval x -> fmap Response.ChoseMixedCounterRemoval (entries f pure x)
-  Response.ChosePlayerCounterRemoval _ -> pure answer
   Response.ChoseVote x -> fmap Response.ChoseVote (traverse (traverse f) x)
-  Response.ChosePaidEnergy _ -> pure answer
-  Response.ChoseNumber _ -> pure answer
-  Response.ChoseReadAheadChapter _ -> pure answer
   Response.ChoseDamageSource x -> fmap Response.ChoseDamageSource (f x)
-  Response.ChoseDelayedTriggerEvent _ -> pure answer
-  Response.ChoseTurnEffect _ -> pure answer
-  Response.ChoseTriggeredAbility _ -> pure answer
-  Response.ChoseActivatedAbility _ -> pure answer
-  Response.ChoseDieResult _ -> pure answer
-  Response.ChoseStoredRerolls _ -> pure answer
-  Response.ChoseMovedCounter _ -> pure answer
-  Response.ChoseEntryCounter _ -> pure answer
-  Response.ChoseAnotherCounter _ -> pure answer
-  Response.ChoseAnotherPlayerCounter _ -> pure answer
-  Response.ChosePlacedCounter _ -> pure answer
-  Response.ChoseCopiedCounter _ -> pure answer
-  Response.ChoseNamedCounter _ -> pure answer
-  Response.ChoseMovedCounters _ -> pure answer
-  Response.ChoseMovedCountersAtLeastOne _ -> pure answer
   Response.ChoseDistributedMovedCounters spread x -> fmap (Response.ChoseDistributedMovedCounters spread) (entries f pure x)
-  Response.ChoseMovedCounterOrNone _ -> pure answer
-  Response.ChosePlacedCounterOrNone _ -> pure answer
   Response.ChoseCardInGraveyard x -> fmap Response.ChoseCardInGraveyard (f x)
   Response.ChoseCardInHand x -> fmap Response.ChoseCardInHand (f x)
   Response.ChoseCardFromAmong x -> fmap Response.ChoseCardFromAmong (f x)
   Response.ChoseCardsFromAmong x -> fmap Response.ChoseCardsFromAmong (Children.traverseSet f x)
   Response.ChoseCardsInHand x -> fmap Response.ChoseCardsInHand (Children.traverseSet f x)
   Response.ChoseCardsInGraveyards x -> fmap Response.ChoseCardsInGraveyards (Children.traverseSet f x)
-  Response.ChoseDungeon _ -> pure answer
-  Response.ChoseSticker _ -> pure answer
-  Response.ChoseStickerOrNone _ -> pure answer
-  Response.ChoseNamePosition _ -> pure answer
-  Response.ChoseHostAbility _ -> pure answer
   Response.ChoseCompanion x -> fmap Response.ChoseCompanion (traverse (outsideCard f) x)
-  Response.SelectedStickerSheetAtRandom _ -> pure answer
   Response.ChoseFromOutsideTheGame x -> fmap Response.ChoseFromOutsideTheGame (traverse (outsideCard f) x)
-  Response.ChoseRoom _ -> pure answer
-  Response.ChoseHalf _ -> pure answer
   Response.ChoseLegend x -> fmap Response.ChoseLegend (f x)
   Response.DeclaredAttackers x -> fmap Response.DeclaredAttackers (traverse f x)
   Response.ChoseAttackTarget x -> fmap Response.ChoseAttackTarget (attackTarget f x)
   Response.DeclaredBands x -> fmap Response.DeclaredBands (traverse (Children.traverseSet f) x)
-  Response.ChoseExert _ -> pure answer
   Response.DeclaredBlockers x -> fmap Response.DeclaredBlockers (entries f (Children.traverseSet f) x)
   Response.DividedPiles x -> fmap Response.DividedPiles (traverse (Children.traverseSet f) x)
   Response.AssignedCombatDamage x -> fmap Response.AssignedCombatDamage (entries (recipient f) pure x)
   Response.ChoseTargets x -> fmap Response.ChoseTargets (traverse (Children.traverseSet (recipient f)) x)
-  Response.AnnouncedTargets _ -> pure answer
-  Response.ChoseWordSwap _ -> pure answer
-  Response.ChoseSubtype _ -> pure answer
-  Response.ChoseSearchZones _ -> pure answer
   Response.Searched x -> fmap Response.Searched (traverse f x)
   Response.CastWhileSearched x -> fmap Response.CastWhileSearched (traverse (offer f) x)
   Response.ActivatedWhileSearching x -> fmap Response.ActivatedWhileSearching (traverse f x)
-  Response.ChoseX _ -> pure answer
-  Response.ChoseModes _ -> pure answer
   Response.ChoseCopyTarget x -> fmap Response.ChoseCopyTarget (traverse f x)
-  Response.ChoseEntryOption _ -> pure answer
-  Response.ChoseRiot _ -> pure answer
-  Response.ChoseUnleash _ -> pure answer
-  Response.ChoseTribute _ -> pure answer
   Response.ChoseDredge x -> fmap Response.ChoseDredge (traverse (Bitraversable.bitraverse f pure) x)
-  Response.ChoseLandOrNonland _ -> pure answer
-  Response.ChoseRedirect _ -> pure answer
-  Response.ChoseCombatDamageOption _ -> pure answer
-  Response.ChoseCombatDamageMeasure _ -> pure answer
-  Response.ChoseSubstitute _ -> pure answer
-  Response.ChoseTokenKind _ -> pure answer
-  Response.ReversedManaAbilities _ -> pure answer
-  Response.PaidLifeForMana _ -> pure answer
-  Response.ChosePayLifeOnEntry _ -> pure answer
-  Response.ChosePutExiledOnEntry _ -> pure answer
   Response.ChoseRevealOnEntry x -> fmap Response.ChoseRevealOnEntry (traverse f x)
   Response.ChoseEnlist x -> fmap Response.ChoseEnlist (traverse f x)
   Response.ChoseEncode x -> fmap Response.ChoseEncode (traverse f x)
@@ -210,36 +135,7 @@ response f answer = case answer of
           RerolledDie.Shown oid -> fmap RerolledDie.Shown (f oid)
           RerolledDie.FurtherOut _ _ -> pure die
      in fmap Response.ChoseRerolledDie (traverse within x)
-  Response.ChoseTurnUpAttachment _ -> pure answer
-  Response.ChoseColor _ -> pure answer
-  Response.ChoseDesignation _ -> pure answer
-  Response.ChoseManaType _ -> pure answer
-  Response.ChoseCardType _ -> pure answer
-  Response.ChoseKeyword _ -> pure answer
-  Response.ChoseCardName _ -> pure answer
-  Response.NamedToken _ -> pure answer
-  Response.ChoseGuess _ -> pure answer
-  Response.ChoseOpponent _ -> pure answer
-  Response.ChoseProtector _ -> pure answer
-  Response.ChosePlayer _ -> pure answer
-  Response.ChoseActivePlayer _ -> pure answer
-  Response.OrderedTriggers _ -> pure answer
-  Response.AllocatedDamage _ -> pure answer
-  Response.OrderedCostComponents _ -> pure answer
-  Response.OrderedComponentCards _ -> pure answer
-  Response.ChoseTurnMarker _ -> pure answer
-  Response.ProposedShortcut _ -> pure answer
-  Response.ReviewedShortcut _ -> pure answer
-  Response.ChoseStickerKeeper _ -> pure answer
-  Response.OrderedForEach _ -> pure answer
   Response.ChoseLoopMembers x -> fmap Response.ChoseLoopMembers (Children.traverseSet (recipient f) x)
-  Response.ChoseRepeat _ -> pure answer
-  Response.ChosePreventionRider _ -> pure answer
-  Response.ChosePrevention _ -> pure answer
-  Response.OrderedTimestamps _ -> pure answer
-  Response.OrderedActivations _ -> pure answer
-  Response.OrderedEntries _ -> pure answer
-  Response.ChoseReplacement _ -> pure answer
   Response.ChoseSacrifices x -> fmap Response.ChoseSacrifices (Children.traverseSet f x)
   Response.ChoseExilesFromGraveyard x -> fmap Response.ChoseExilesFromGraveyard (Children.traverseSet f x)
   Response.ChoseMaterials x -> fmap Response.ChoseMaterials (Children.traverseSet f x)
@@ -258,46 +154,14 @@ response f answer = case answer of
   Response.ChoseCost x -> fmap Response.ChoseCost (candidateCost f x)
   Response.ChosePlayPermission x -> fmap Response.ChosePlayPermission (traverse (Bitraversable.bitraverse f (castFromZone f)) x)
   Response.ChoseHeldPermission x -> fmap Response.ChoseHeldPermission (traverse (permission f) x)
-  Response.KeptHand _ -> pure answer
-  Response.DeclaredMulligan _ -> pure answer
   Response.PutOnBottom x -> fmap Response.PutOnBottom (traverse f x)
   Response.TookMulliganAction x -> fmap Response.TookMulliganAction (traverse (Bitraversable.bitraverse f pure) x)
   Response.TookOpeningHandAction x -> fmap Response.TookOpeningHandAction (traverse (Bitraversable.bitraverse f pure) x)
   Response.TookDeckAction x -> fmap Response.TookDeckAction (traverse (Bitraversable.bitraverse f pure) x)
-  Response.ChoseOptional _ -> pure answer
-  Response.ChoseClause _ -> pure answer
-  Response.ChoseOfferedCast _ -> pure answer
-  Response.ChoseOfferedTokenCopy _ -> pure answer
   Response.ChoseOfferedCastSpell x -> fmap Response.ChoseOfferedCastSpell (offer f x)
-  Response.ChoseMiracleReveal _ -> pure answer
-  Response.ChoseExtra _ -> pure answer
-  Response.ChoseToPay _ -> pure answer
-  Response.AnnouncedPhyrexianPayment _ -> pure answer
-  Response.AnnouncedHybridPayment _ -> pure answer
-  Response.AnnouncedHybridHalf _ -> pure answer
-  Response.ChoseHybridHalf _ -> pure answer
-  Response.ChoseReducedCost _ -> pure answer
-  Response.AnnouncedEntwine _ -> pure answer
-  Response.AnnouncedKicker _ -> pure answer
-  Response.AnnouncedBuyback _ -> pure answer
   Response.AnnouncedSplice x -> fmap Response.AnnouncedSplice (traverse f x)
-  Response.ChoseAssistant _ -> pure answer
-  Response.ChoseAssistAmount _ -> pure answer
-  Response.ReturnedCommander _ -> pure answer
-  Response.ChoseCommandZoneOfferFirst _ -> pure answer
-  Response.ChoseLibraryEnd _ -> pure answer
-  Response.ArrangedLibraryArrivals _ -> pure answer
-  Response.ArrangedLibraryCards _ -> pure answer
-  Response.ArrangedHandCards _ -> pure answer
-  Response.ArrangedGraveyardCards _ -> pure answer
-  Response.ChoseMutateSide _ -> pure answer
-  Response.ChoseSide _ -> pure answer
-  Response.ChoseForage _ -> pure answer
-  Response.ChoseParity _ -> pure answer
-  Response.ChoseWord _ -> pure answer
-  Response.ChoseLearn _ -> pure answer
-  Response.ChoseClash _ -> pure answer
   Response.ChoseTimeTravel x -> fmap Response.ChoseTimeTravel (entries f pure x)
+  _ -> pure answer
 
 pick :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> ShortcutPick.ShortcutPick -> f ShortcutPick.ShortcutPick
 pick f chosen =
@@ -307,14 +171,9 @@ pick f chosen =
    in case chosen of
         ShortcutPick.Triggers triggers -> fmap ShortcutPick.Triggers (traverse (\entry -> fmap (\x -> entry {TriggerEntry.source = x}) (triggerSource (TriggerEntry.source entry))) triggers)
         ShortcutPick.Replacement entry -> fmap (\x -> ShortcutPick.Replacement entry {ReplacementEntry.source = x}) (f (ReplacementEntry.source entry))
-        ShortcutPick.Modes _ _ -> pure chosen
-        ShortcutPick.Branch {} -> pure chosen
         ShortcutPick.Recipients xs -> fmap ShortcutPick.Recipients (traverse (recipient f) xs)
         ShortcutPick.Objects xs -> fmap ShortcutPick.Objects (traverse f xs)
-        ShortcutPick.CostParts _ -> pure chosen
-        ShortcutPick.Shape _ -> pure chosen
-        ShortcutPick.TokenKind _ -> pure chosen
-        ShortcutPick.Printings _ -> pure chosen
+        _ -> pure chosen
 
 -- | A map's keys and values, each through a visitor; entries whose keys are
 -- mapped together keep the last.
@@ -326,10 +185,8 @@ recipient f chosen = case chosen of
   Recipient.ToCreature oid -> Recipient.ToCreature <$> f oid
   Recipient.ToPlaneswalker oid -> Recipient.ToPlaneswalker <$> f oid
   Recipient.ToBattle oid -> Recipient.ToBattle <$> f oid
-  Recipient.ToPlayer _ -> pure chosen
   Recipient.ToObject oid -> Recipient.ToObject <$> f oid
-  Recipient.ToPile _ -> pure chosen
-  Recipient.ToTracker _ -> pure chosen
+  _ -> pure chosen
 
 attackTarget :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> AttackTarget.AttackTarget -> f AttackTarget.AttackTarget
 attackTarget f target = case target of

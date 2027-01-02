@@ -257,10 +257,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 Aggregation.LongestRun quantity -> talliesWhatHappened quantity
                 Aggregation.Total quantity -> talliesWhatHappened quantity
                 Aggregation.Members -> Filter.talliesWhatHappened predicate
-                Aggregation.Distinct _ -> False
-                Aggregation.MostSharing _ -> False
-                Aggregation.DistinctNames -> False
-                Aggregation.OneOfEach _ -> False
+                _ -> False
           pids <- (if tallied || ref == PlayerRef.LostTheGame then historyPlayersFor else playersFor) viewOf context gs ref
           -- The predicate is baked per candidate (bakePerspective), where the
           -- board is.
@@ -283,13 +280,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               -- (data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json).
               shared = case aggregation of
                 Aggregation.Total quantity -> candidateCounters quantity
-                Aggregation.Greatest _ -> []
-                Aggregation.LongestRun _ -> []
-                Aggregation.Members -> []
-                Aggregation.Distinct _ -> []
-                Aggregation.MostSharing _ -> []
-                Aggregation.DistinctNames -> []
-                Aggregation.OneOfEach _ -> []
+                _ -> []
               onePerSharers kind = Foldable.foldl' (\chosen member -> if Foldable.any (\earlier -> Foldable.elem (fst member) (Game.counterSharers kind (fst earlier) gs)) chosen then chosen else chosen <> [member]) [] matching
               folded how members = aggregate quantityOf (Filter.evaluatedView context) how (fmap ((,) Nothing . snd) members)
           pure
@@ -1120,16 +1111,6 @@ snapshotView viewOf context gs shape event = case event of
               entered = maybe (asArrived gs (ZoneChange.object zc) current) (\arrived -> asSnapshotted gs arrived current) arrivedAs
            in Just entered {Filter.faceDown = ZoneChange.to zc == Zone.Battlefield && not seenArriving, Filter.putter = putter}
         else Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.CountersMoved -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.TappedToPay -> Nothing
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    EventShape.Countered {} -> Nothing
     -- CR 701.8a / 609.1: a destruction a spell or ability made, judged by its
     -- controller as the effect was applied; a CR 704.5g/h destruction has no
     -- cause and counts under no relation. The permanent as it last existed, so
@@ -1138,6 +1119,7 @@ snapshotView viewOf context gs shape event = case event of
       if removal == Just Removal.Destruction && Foldable.any (PlayerRelation.holdsFor (Game.teams gs) relation (Filter.perspective context) . Just . Cause.controller) causer
         then Just (departedView viewOf gs zc snapshot)
         else Nothing
+    _ -> Nothing
   -- CR 120.1 / 608.2i: the source as it dealt the damage, off the event's
   -- deal-time riders, so one that has since died or changed hands still counts
   -- under the player who controlled it then (Excess's ruling, 2022-04-29).
@@ -1165,22 +1147,9 @@ snapshotView viewOf context gs shape event = case event of
     -- CR 120.3 / 608.2i: the permanent as it is or last was, seen as it was
     -- dealt the damage (dealtToView). damagedObject drops an event of 0 (CR 120.8).
     EventShape.PermanentDealtDamage -> fmap (dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    EventShape.CardArrivedIn {} -> Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.CountersMoved -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.TappedToPay -> Nothing
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.Countered {} -> Nothing
-    EventShape.Destroyed _ -> Nothing
+    _ -> Nothing
   -- CR 615.13's record snapshots no characteristics for a Filter to look at.
   GameEvent.DamagePrevented {} -> Nothing
-  GameEvent.Regenerated {} -> Nothing
-  GameEvent.StepBegan {} -> Nothing
   -- CR 601.2i's cast, read from the snapshot the event took as the spell became
   -- cast rather than off the stack, which it has usually left by the time a
   -- look-back count folds the log. What the snapshot cannot carry, the
@@ -1225,26 +1194,14 @@ snapshotView viewOf context gs shape event = case event of
           EventShape.PermanentDealtDamage -> Nothing
           EventShape.Countered {} -> Nothing
           EventShape.Destroyed _ -> Nothing
-  GameEvent.BecameMonarch _ -> Nothing
-  GameEvent.TookInitiative _ -> Nothing
-  GameEvent.MulliganDeclared _ -> Nothing
-  GameEvent.PickedToChooseStarter _ -> Nothing
-  GameEvent.StartingPlayerDetermined _ -> Nothing
   -- The Moved event the same discard emits carries the snapshot.
   GameEvent.Discarded {} -> Nothing
-  GameEvent.Drew {} -> Nothing
-  GameEvent.KeptDrawUnrevealed {} -> Nothing
   -- A reveal DOES carry a characteristics snapshot and is still Nothing here:
   -- no EventShape names revealing. This becomes a real view the day one does
   -- (#162).
   GameEvent.Revealed {} -> Nothing
   -- A look (CR 701.20e) likewise: no EventShape names looking.
   GameEvent.Looked {} -> Nothing
-  GameEvent.Voted {} -> Nothing
-  GameEvent.VoteFinished {} -> Nothing
-  GameEvent.ChoseSecretly {} -> Nothing
-  GameEvent.Announced {} -> Nothing
-  GameEvent.ChoiceRevealed {} -> Nothing
   -- CR 508.1a / 608.2i: the attacker as it was declared, off the event's
   -- snapshot
   -- (avengers-assemble-draws-at-the-end-step-after-a-hero-attacked-and-stopped-being-one),
@@ -1270,23 +1227,7 @@ snapshotView viewOf context gs shape event = case event of
               }
         )
         (orLastKnown viewOf gs (AttackerDeclared.attacker declared))
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    EventShape.CardArrivedIn {} -> Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.CountersMoved -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.TappedToPay -> Nothing
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    EventShape.Countered {} -> Nothing
-    EventShape.Destroyed _ -> Nothing
-  GameEvent.BecameBlocking {} -> Nothing
-  GameEvent.BlocksDeclared {} -> Nothing
-  GameEvent.AttackerBlocked {} -> Nothing
-  GameEvent.AttackerUnblocked _ -> Nothing
+    _ -> Nothing
   -- CR 701.6a / 608.2h: the countered spell as it last existed, under
   -- EventShape.Countered alone; the Moved event beside this one answers the
   -- zone shapes (data/scenarios/summoning-trap).
@@ -1296,7 +1237,6 @@ snapshotView viewOf context gs shape event = case event of
   -- "no card writes a look-back over countered abilities" keeps it out of
   -- card data.
   GameEvent.AbilityCountered _ -> Nothing
-  GameEvent.HalfUnlocked {} -> Nothing
   -- CR 708.7 / 608.2i: the permanent as it is or last was, controlled by the
   -- player who turned it, who need not control it. The event snapshots no
   -- characteristics.
@@ -1305,50 +1245,13 @@ snapshotView viewOf context gs shape event = case event of
       fmap
         (\view -> view {Filter.controller = Just (TurnedFaceUp.player turned)})
         (orLastKnown viewOf gs (TurnedFaceUp.object turned))
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    EventShape.CardArrivedIn {} -> Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.CountersMoved -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.TappedToPay -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    EventShape.Countered {} -> Nothing
-    EventShape.Destroyed _ -> Nothing
+    _ -> Nothing
   GameEvent.PermanentActed acted -> actedView viewOf gs shape acted
-  GameEvent.Transformed {} -> Nothing
-  GameEvent.BecameDesignated {} -> Nothing
-  GameEvent.Mentored {} -> Nothing
-  GameEvent.Exploited {} -> Nothing
-  GameEvent.BecameCrewed _ -> Nothing
-  GameEvent.Convoked _ -> Nothing
-  GameEvent.TappedForKeyword _ -> Nothing
-  GameEvent.Enlisted {} -> Nothing
   -- CR 701.21a / 608.2h: the permanent as it last existed on the battlefield.
   -- Its controller there is the player who sacrificed it (CR 701.21a).
   GameEvent.PermanentSacrificed sacrificed -> case shape of
     EventShape.Sacrificed -> orLastKnown viewOf gs (PermanentWasSacrificed.permanent sacrificed)
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    EventShape.CardArrivedIn {} -> Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.CountersMoved -> Nothing
-    EventShape.TappedToPay -> Nothing
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    EventShape.Countered {} -> Nothing
-    EventShape.Destroyed _ -> Nothing
-  GameEvent.AbilityTriggered {} -> Nothing
-  GameEvent.AbilityActivated _ -> Nothing
-  GameEvent.LifeLost {} -> Nothing
-  GameEvent.LifeGained {} -> Nothing
+    _ -> Nothing
   -- CR 122.6 / 608.2i: the object as the counters landed, off the event's
   -- snapshot (lasting-tarfire-counts-a-creature-its-counter-killed). This one
   -- placement stands in for the object's whole turn of moves, so
@@ -1366,22 +1269,9 @@ snapshotView viewOf context gs shape event = case event of
             (\view -> (asSnapshotted gs (CountersPlaced.snapshot placed) view) {Filter.countersMovedThisTurn = Map.singleton (Right (CountersPlaced.putter placed), CountersPlaced.kind placed) (Natural.Extra.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))})
             (orLastKnown viewOf gs (CountersPlaced.object placed))
       | otherwise -> Nothing
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    EventShape.CardArrivedIn {} -> Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.TappedToPay -> Nothing
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    EventShape.Countered {} -> Nothing
-    EventShape.Destroyed _ -> Nothing
+    _ -> Nothing
   -- CR 122.1's counters on a player name no object.
   GameEvent.PlayerCountersPut {} -> Nothing
-  GameEvent.PlayerCountersRemoved {} -> Nothing
   -- CR 122 / 608.2i: the object as the counters left, under the controller it
   -- had then
   -- (churning-reservoir-stays-inactive-after-an-opponent-s-oil-counter-is-removed-even-once-stolen).
@@ -1395,26 +1285,11 @@ snapshotView viewOf context gs shape event = case event of
             (\view -> (asSnapshotted gs (CounterChange.snapshot change) view) {Filter.countersMovedThisTurn = Map.singleton (Left (CounterChange.remover change), CounterChange.kind change) (Natural.Extra.minusSaturating (CounterChange.before change) (CounterChange.after change))})
             (orLastKnown viewOf gs (CounterChange.object change))
       | otherwise -> Nothing
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    EventShape.CardArrivedIn {} -> Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.TappedToPay -> Nothing
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    EventShape.Countered {} -> Nothing
-    EventShape.Destroyed _ -> Nothing
+    _ -> Nothing
   -- Snapshots no characteristics, and no EventShape names it.
   GameEvent.ControlChanged {} -> Nothing
-  GameEvent.VentureMarkerEntered {} -> Nothing
   -- CR 601.2c's targeting snapshots no characteristics.
   GameEvent.BecameTarget {} -> Nothing
-  GameEvent.BecameAttached {} -> Nothing
-  GameEvent.BecameUnattached {} -> Nothing
   -- CR 701.17a names its cards by id and snapshots no characteristics.
   GameEvent.Milled {} -> Nothing
   -- CR 603.6c / 730.4a: this event answers MovedFrom the zone it records and
@@ -1423,31 +1298,9 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.LeftTheGame l@(LeftTheGame.MkLeftTheGame oid from _ _) -> case shape of
     EventShape.MovedFrom zone | zone == from, Game.leftItsZone l -> fmap (lastKnownView viewOf oid gs) (Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)))
     _ -> Nothing
-  GameEvent.PlayerActed _ -> Nothing
-  GameEvent.CountedAct _ -> Nothing
   -- CR 702.26b: read by CR 903.9a alone.
   GameEvent.ArrivedUnseen _ -> Nothing
   GameEvent.LandPlayed played -> playedLandView viewOf context gs shape played
-  GameEvent.LostTheGame _ -> Nothing
-  GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.Instructed {} -> Nothing
-  GameEvent.CommittedCrime {} -> Nothing
-  GameEvent.Expended {} -> Nothing
-  GameEvent.CostAnswered {} -> Nothing
-  GameEvent.DieResultSettled _ -> Nothing
-  GameEvent.RolledToVisit _ -> Nothing
-  GameEvent.PlanarDieRolled _ -> Nothing
-  GameEvent.TurnedUpOffDeck _ -> Nothing
-  GameEvent.ChaosEnsued _ -> Nothing
-  GameEvent.DaytimeChanged _ -> Nothing
-  GameEvent.GameBegan -> Nothing
-  GameEvent.ClassLevelSet _ -> Nothing
-  GameEvent.TrackerChanged _ -> Nothing
-  GameEvent.Plotted _ -> Nothing
-  GameEvent.BecameAttacked _ -> Nothing
-  GameEvent.AttackersDeclared _ -> Nothing
-  GameEvent.BandDeclared _ -> Nothing
-  GameEvent.BecameTapped _ -> Nothing
   -- CR 601.2h / 608.2i: the permanent as it was tapped, off the event's
   -- snapshot (adrestia-draws-*), with this one payment as its turn's.
   GameEvent.TappedToPay paid -> case shape of
@@ -1455,31 +1308,7 @@ snapshotView viewOf context gs shape event = case event of
       fmap
         (\view -> (maybe id (asSnapshotted gs) (TappedToPay.snapshot paid) view) {Filter.tappedToPayThisTurn = Set.singleton (TappedToPay.source paid, TappedToPay.keyword paid)})
         (orLastKnown viewOf gs (TappedToPay.permanent paid))
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    EventShape.CardArrivedIn {} -> Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.CountersMoved -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    EventShape.Countered {} -> Nothing
-    EventShape.Destroyed _ -> Nothing
-  GameEvent.BecameUntapped _ -> Nothing
-  GameEvent.TappedForMana _ -> Nothing
-  GameEvent.ManaAdded _ -> Nothing
-  GameEvent.ManaAbilityResolved _ -> Nothing
-  GameEvent.CoinFlipped {} -> Nothing
-  GameEvent.SpellCopied _ -> Nothing
-  GameEvent.AbilityPutOntoStack _ -> Nothing
-  GameEvent.StickerPut _ -> Nothing
-  GameEvent.ActivatedAbilityResolved _ -> Nothing
-  GameEvent.TriggeredAbilityResolved _ -> Nothing
-  GameEvent.TriggeredAbilityFinished _ -> Nothing
-  GameEvent.Resolving _ -> Nothing
+    _ -> Nothing
   -- CR 713.8e: every arrival after the leading one. Read under the card shape
   -- alone: MovedBetween would see a melded creature three times.
   --
@@ -1503,19 +1332,8 @@ snapshotView viewOf context gs shape event = case event of
                 Nothing -> fmap (lastKnownView viewOf (ZoneChange.departed zc) gs) (Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)))
            in fmap (\view -> view {Filter.putter = Game.putterOf (ZoneChange.object zc) gs}) viewed
         else Nothing
-    EventShape.MovedBetween {} -> Nothing
-    EventShape.MovedFrom {} -> Nothing
-    EventShape.SpellCast _ -> Nothing
-    EventShape.Played -> Nothing
-    EventShape.AttackerDeclared _ -> Nothing
-    EventShape.CountersMoved -> Nothing
-    EventShape.Sacrificed -> Nothing
-    EventShape.TappedToPay -> Nothing
-    EventShape.PermanentActed _ -> Nothing
-    EventShape.SourceDealtDamage {} -> Nothing
-    EventShape.PermanentDealtDamage -> Nothing
-    EventShape.Countered {} -> Nothing
-    EventShape.Destroyed _ -> Nothing
+    _ -> Nothing
+  _ -> Nothing
 
 -- CR 305.1 / 608.2i: snapshotView's arm for a land played: as it entered, off its
 -- arrival's own event, or as it is or last was where a replacement stopped it
@@ -1530,37 +1348,13 @@ playedLandView viewOf context gs shape played = case shape of
           _ -> Nothing
         entered = Maybe.listToMaybe (Maybe.mapMaybe (entry . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
      in fmap (\view -> view {Filter.controller = Just (LandPlayed.player played)}) (entered Applicative.<|> orLastKnown viewOf gs land)
-  EventShape.MovedBetween {} -> Nothing
-  EventShape.MovedFrom {} -> Nothing
-  EventShape.CardArrivedIn {} -> Nothing
-  EventShape.SpellCast _ -> Nothing
-  EventShape.AttackerDeclared _ -> Nothing
-  EventShape.CountersMoved -> Nothing
-  EventShape.Sacrificed -> Nothing
-  EventShape.TappedToPay -> Nothing
-  EventShape.PermanentActed _ -> Nothing
-  EventShape.SourceDealtDamage {} -> Nothing
-  EventShape.PermanentDealtDamage -> Nothing
-  EventShape.Countered {} -> Nothing
-  EventShape.Destroyed _ -> Nothing
+  _ -> Nothing
 
 -- CR 701.6a: snapshotView's countered-spell arm.
 counteredView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
 counteredView viewOf context gs shape event = case shape of
   EventShape.Countered trigger -> countering (Game.teams gs) (Filter.perspective context) trigger event >>= orLastKnown viewOf gs . Countering.countered
-  EventShape.MovedBetween {} -> Nothing
-  EventShape.MovedFrom {} -> Nothing
-  EventShape.CardArrivedIn {} -> Nothing
-  EventShape.SpellCast _ -> Nothing
-  EventShape.Played -> Nothing
-  EventShape.AttackerDeclared _ -> Nothing
-  EventShape.CountersMoved -> Nothing
-  EventShape.Sacrificed -> Nothing
-  EventShape.TappedToPay -> Nothing
-  EventShape.PermanentActed _ -> Nothing
-  EventShape.SourceDealtDamage {} -> Nothing
-  EventShape.PermanentDealtDamage -> Nothing
-  EventShape.Destroyed _ -> Nothing
+  _ -> Nothing
 
 -- CR 603.2 / 608.2i: snapshotView's arm for a permanent that acted: as it is or
 -- last was, under the player the act names (CR 701.44a's controller).
@@ -1575,19 +1369,7 @@ actedView viewOf gs shape acted = case shape of
           (\view -> view {Filter.controller = Foldable.asum [Maybe.listToMaybe (PermanentActed.payer acted), Filter.controller view]})
           (orLastKnown viewOf gs (PermanentActed.permanent acted))
     | otherwise -> Nothing
-  EventShape.MovedBetween {} -> Nothing
-  EventShape.MovedFrom {} -> Nothing
-  EventShape.CardArrivedIn {} -> Nothing
-  EventShape.SpellCast _ -> Nothing
-  EventShape.Played -> Nothing
-  EventShape.AttackerDeclared _ -> Nothing
-  EventShape.CountersMoved -> Nothing
-  EventShape.Sacrificed -> Nothing
-  EventShape.TappedToPay -> Nothing
-  EventShape.SourceDealtDamage {} -> Nothing
-  EventShape.PermanentDealtDamage -> Nothing
-  EventShape.Countered {} -> Nothing
-  EventShape.Destroyed _ -> Nothing
+  _ -> Nothing
 
 -- | CR 701.6a: the countering this event records, where it is of the kind
 -- `trigger` names, by a spell or ability a player it relates to `you`
@@ -1642,18 +1424,9 @@ oncePerObject :: EventShape.EventShape keyword -> Bool
 oncePerObject shape = case shape of
   EventShape.SourceDealtDamage {} -> True
   EventShape.PermanentDealtDamage -> True
-  EventShape.MovedBetween {} -> False
-  EventShape.MovedFrom {} -> False
-  EventShape.CardArrivedIn {} -> False
-  EventShape.SpellCast _ -> False
-  EventShape.Played -> False
   EventShape.AttackerDeclared _ -> True
-  EventShape.CountersMoved -> False
-  EventShape.Sacrificed -> False
   EventShape.TappedToPay -> True
-  EventShape.PermanentActed _ -> False
-  EventShape.Countered {} -> False
-  EventShape.Destroyed _ -> False
+  _ -> False
 
 -- CR 110.2 / 608.2i: an arrival under the controller it entered under: the
 -- `before` of its first control change, else the view's own controller. A move

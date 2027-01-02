@@ -959,9 +959,6 @@ reserve pending = do
 -- of its effect.
 perGameRecord :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe AbilityTriggered.AbilityTriggered
 perGameRecord gs pending = case TriggeredAbility.limit (PendingTrigger.ability pending) of
-  TriggerLimit.Unlimited -> Nothing
-  TriggerLimit.PerTurn _ -> Nothing
-  TriggerLimit.SharedByBearers -> Nothing
   TriggerLimit.OncePerGame ->
     Just
       AbilityTriggered.MkAbilityTriggered
@@ -975,6 +972,7 @@ perGameRecord gs pending = case TriggeredAbility.limit (PendingTrigger.ability p
           AbilityTriggered.audience = PendingTrigger.audience pending,
           AbilityTriggered.firedIn = Nothing
         }
+  _ -> Nothing
 
 -- CR 807.5b: put `pending` on the stack its controller chooses, asked only when
 -- they hold priority in another running turn's window and no object on a stack

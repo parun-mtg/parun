@@ -81,9 +81,7 @@ codec =
       -- CR 113.2c: a family would reach another instance the source was granted.
       wholeKeyword designator = case designator of
         KeywordDesignator.OfKeyword _ -> True
-        KeywordDesignator.OfFamily _ -> False
-        KeywordDesignator.Printed _ -> False
-        KeywordDesignator.OfInstance _ _ -> False
+        _ -> False
       onlyNthCheck modifier = case (CostModifier.subject modifier, CostModifier.onlyNth modifier) of
         (CostSubject.Type.SpecialActions _, _) -> specialActionCheck modifier
         (CostSubject.Type.KeywordCosts family, _) -> keywordCostCheck family modifier

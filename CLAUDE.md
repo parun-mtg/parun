@@ -310,8 +310,8 @@ project-specific rules it doesn't cover:
 
 - A new `Parun.Types.Keyword` constructor that CARRIES A PAYLOAD owes a
   matching `Parun.Types.KeywordFamily` constructor ("a creature with toxic")
-  in the same change; `-Werror` forces the `Parun.Engine.Keyword.familyOf` arm
-  but not the family, since `Nothing` compiles.
+  in the same change, and a `Parun.Engine.Keyword.familyOf` arm naming it;
+  nothing forces either, since `familyOf`'s wildcard answers `Nothing`.
 
 ## Adding a module
 

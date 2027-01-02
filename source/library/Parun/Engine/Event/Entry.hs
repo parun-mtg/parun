@@ -93,10 +93,7 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
         paid = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\which _ -> granted which)) (Object.paidCosts obj))
         promise choice = case choice of
           PlayerChoice.Promised _ which -> granted which
-          PlayerChoice.ChosenPlayer _ -> True
-          PlayerChoice.OtherChosenPlayers _ -> True
-          PlayerChoice.SecretChooser -> True
-          PlayerChoice.Targeted {} -> True
+          _ -> True
         promises = fmap (Map.filterWithKey (\choice _ -> promise choice)) (ObjectChoices.players (Object.chosen obj))
         -- A payment naming no instance was for the spell's own: nothing grants
         -- the other keywords linksCastPayment lists with a part that functions
@@ -285,8 +282,8 @@ storeEntryEffect entered gs (source, modification) =
 -- CR 400.7: an object put into the zone it is already in stays the object it
 -- was. The per-player piles compare the HOLDER against the owner (CR 400.3):
 -- after CR 701.12a's ownership exchange a card can sit in a graveyard that is
--- not its owner's, and that move is a real one. No wildcard, so a new zone has
--- to answer.
+-- not its owner's, and that move is a real one. A new shared zone owes an arm
+-- here.
 --
 -- Staying in a library still puts the card where the instruction said
 -- (stayPut). Exile and the command zone answer False and keep the move, the
@@ -296,14 +293,12 @@ alreadyIn :: ObjectId.ObjectId -> Object.Object -> Zone.Zone -> GameState.GameSt
 alreadyIn oid obj dest gs =
   let heldByOwner = Game.pileHolderOf oid gs == Just (Object.owner obj)
    in Object.zone obj == dest && case dest of
-        Zone.Graveyard -> heldByOwner
-        Zone.Hand -> heldByOwner
-        Zone.Library -> heldByOwner
         Zone.Battlefield -> True
         Zone.Stack -> True
         Zone.Ante -> True
         Zone.Exile -> False
         Zone.Command -> False
+        _ -> heldByOwner
 
 -- CR 400.7's answer for an object put into the zone it is already in
 -- (alreadyIn): nothing is logged, and outside a library it stays the object it

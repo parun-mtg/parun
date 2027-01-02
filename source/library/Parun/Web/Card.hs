@@ -535,9 +535,7 @@ targetedBy view oid =
         Recipient.ToPlaneswalker x -> x == target
         Recipient.ToBattle x -> x == target
         Recipient.ToObject x -> x == target
-        Recipient.ToPlayer _ -> False
-        Recipient.ToPile _ -> False
-        Recipient.ToTracker _ -> False
+        _ -> False
    in do
         item <- PlayerView.stack view
         Monad.guard (Foldable.any (aims oid) (ObjectView.targets item))
@@ -681,11 +679,8 @@ layerWord layer = case layer of
   Layer.Type -> "type"
   Layer.Color -> "color"
   Layer.Ability -> "abilities"
-  Layer.CharacteristicPT -> "power and toughness"
-  Layer.SetPT -> "power and toughness"
-  Layer.ModifyPT -> "power and toughness"
-  Layer.SwitchPT -> "power and toughness"
   Layer.Rules -> "rules"
+  _ -> "power and toughness"
 
 -- | The objects linked to `oid` either way, which the board marks while
 -- `oid`'s sheet is open or previewed.

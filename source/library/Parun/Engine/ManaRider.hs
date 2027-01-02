@@ -48,9 +48,7 @@ uncounterable oid gs = case Game.lookupObject oid gs of
   Just object ->
     let stops rider = case ManaRider.effect rider of
           ManaRiderEffect.CantBeCountered -> matchesCondition oid gs rider
-          ManaRiderEffect.GainsKeyword {} -> False
-          ManaRiderEffect.SetsBasePowerToughness {} -> False
-          ManaRiderEffect.EntersWithCounters {} -> False
+          _ -> False
      in Foldable.any (maybe False stops . ManaUnit.rider) (Mana.unwrap (Object.manaSpent object))
 
 -- | CR 106.6a: the CR 611.2 effects that spending mana creates, one per

@@ -46,10 +46,7 @@ bare =
    in codec
         { Codec.encode = \x -> case x of
             ControllerRelation.Related relation -> Codec.encode PlayerRelation.codec relation
-            ControllerRelation.NamedBySource {} -> Codec.encode codec x
-            ControllerRelation.InSlot {} -> Codec.encode codec x
-            ControllerRelation.Among {} -> Codec.encode codec x
-            ControllerRelation.Neighbor {} -> Codec.encode codec x,
+            _ -> Codec.encode codec x,
           Codec.decode = \value -> case value of
             Value.String _ -> Codec.decode codec . Common.nullary . Text.unpack =<< Common.asText value
             _ -> Codec.decode codec value,

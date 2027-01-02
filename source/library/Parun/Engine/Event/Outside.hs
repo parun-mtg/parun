@@ -767,10 +767,8 @@ arrivalOf destination = case destination of
 -- CR 701.24a: whether a destination shuffles the library once the cards are in.
 arrivalShuffles :: OutsideDestination.OutsideDestination -> Bool
 arrivalShuffles destination = case destination of
-  OutsideDestination.Hand -> False
-  OutsideDestination.LibraryTop -> False
   OutsideDestination.LibraryShuffled -> True
-  OutsideDestination.Exile -> False
+  _ -> False
 
 -- CR 400.11b: take one copy of this printing out of the player's pool and mint
 -- the card where the destination says, revealing nothing.

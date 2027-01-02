@@ -149,14 +149,8 @@ renderable card = do
       alone = case Card.layout card of
         Layout.Normal -> True
         Layout.Meld _ -> True
-        Layout.Split -> False
         Layout.Room half -> Maybe.isJust half
-        Layout.Flip -> False
-        Layout.Adventure -> False
-        Layout.Omen -> False
-        Layout.Preparation -> False
-        Layout.Transforming -> False
-        Layout.ModalDoubleFaced -> False
+        _ -> False
   Monad.guard (single == alone)
   Just (Card.faces card)
 

@@ -410,16 +410,8 @@ secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.Subtype choice -> fmap AnnouncedChoice.MkSubtype (subtypesOffered choice acquisition oid gs)
   ChosenQuality.Number ordinal least (Just most) _ distinct -> fmap AnnouncedChoice.MkNumber (filter (\n -> Set.notMember n (numbersExcluded ordinal distinct acquisition oid gs)) [least .. most])
   ChosenQuality.Number _ _ Nothing _ _ -> []
-  ChosenQuality.Colors {} -> []
-  ChosenQuality.CardType {} -> []
-  ChosenQuality.Parity -> []
   ChosenQuality.Word offered -> fmap AnnouncedChoice.MkWord (NonEmpty.toList offered)
-  ChosenQuality.Letter {} -> []
-  ChosenQuality.ExiledCard {} -> []
-  ChosenQuality.CardName _ -> []
-  ChosenQuality.Keyword _ -> []
-  ChosenQuality.Printed _ -> []
-  ChosenQuality.RandomCard _ -> []
+  _ -> []
 
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
 -- above where Nothing) for `oid`, less those in `except`: Nothing where none is

@@ -150,7 +150,6 @@ import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
-import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorWording as ColorWording
@@ -216,7 +215,6 @@ import qualified Parun.Types.CounterSubject as CounterSubject
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.CounteringR as CounteringR
-import qualified Parun.Types.CounteringTrigger as CounteringTrigger
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersInstead as CountersInstead
 import qualified Parun.Types.CountersOnThis as CountersOnThis
@@ -569,7 +567,6 @@ import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollExtreme as RollExtreme
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
-import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -684,10 +681,11 @@ import qualified Parun.Types.ZonePermission as ZonePermission
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- | One visitor per kind of child a DSL tree holds. The traversals below are
--- the ONE place that matches each constructor positionally, so a new
--- constructor or field is a build error there and nowhere else; a structural
--- walk is a traversal run with the visitors it has an opinion about, plus an
--- override arm for each constructor it answers itself.
+-- the ONE place that matches each constructor's payload positionally, so a new
+-- field is a build error there and nowhere else. A constructor with no child
+-- falls to a traversal's wildcard, so a new one holding a child owes its arm
+-- there. A structural walk is a traversal run with the visitors it has an
+-- opinion about, plus an override arm for each constructor it answers itself.
 data Children keyword f = MkChildren
   { -- | An operand of And, Or, Not or Unwritten, judged of the same candidate.
     connective :: Filter.Filter keyword -> f (Filter.Filter keyword),
@@ -750,87 +748,41 @@ descendingQuantities recur = leaves {term = recur, member = recur, redirected = 
 -- | A Filter's immediate children, each through its visitor.
 filterChildren :: (Applicative f) => Children keyword f -> Filter.Filter keyword -> f (Filter.Filter keyword)
 filterChildren children predicate = case predicate of
-  Filter.HasCardType _ -> pure predicate
-  Filter.HasSupertype _ -> pure predicate
-  Filter.HasColor _ -> pure predicate
   Filter.Shares trait anchor -> fmap (Filter.Shares trait) (anchorChildren children anchor)
-  Filter.HasSubtype _ -> pure predicate
   Filter.ProducesColorOf name -> fmap Filter.ProducesColorOf (slot children SlotArity.One name)
-  Filter.CouldProduceTypeOf (ProducedType.OfType _) -> pure predicate
   Filter.CouldProduceTypeOf (ProducedType.OfSlot name) -> fmap (Filter.CouldProduceTypeOf . ProducedType.OfSlot) (slot children SlotArity.One name)
-  Filter.HasName _ -> pure predicate
-  Filter.HasNameOriginallyPrintedIn _ -> pure predicate
-  Filter.NameContains _ _ -> pure predicate
-  Filter.TextHasWord _ -> pure predicate
-  Filter.NameAlliterates -> pure predicate
-  Filter.NameHasChosenLetter _ -> pure predicate
-  Filter.NameBeginsWithAny _ -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
-  Filter.HasKeywordFamily _ -> pure predicate
-  Filter.HasEnchant _ -> pure predicate
-  Filter.HasProtectionFrom _ -> pure predicate
   Filter.Measures measures -> fmap Filter.Measures (measuresChildren children measures)
-  Filter.MeasureParity {} -> pure predicate
-  Filter.ManaCostRepeatsSymbol -> pure predicate
   Filter.ManaCostHasSymbol kind -> fmap Filter.ManaCostHasSymbol (manaSymbolKindChildren (colorWord children) kind)
-  Filter.HasNumeral _ -> pure predicate
-  Filter.HasManaCost _ -> pure predicate
   -- ONE: a neighbor of the one player the slot binds.
   Filter.HeldBy holder (ControllerRelation.Neighbor neighbor (Just name)) -> fmap (Filter.HeldBy holder . ControllerRelation.Neighbor neighbor . Just) (slot children SlotArity.One name)
-  Filter.HeldBy _ _ -> pure predicate
-  Filter.ControllerIs _ -> pure predicate
-  Filter.ControlledByRole _ -> pure predicate
   -- ONE: `matches` answers it off a slot naming exactly one player.
   Filter.HeldByBound holder name -> fmap (Filter.HeldByBound holder) (slot children SlotArity.One name)
-  Filter.HeldByPlayer _ _ -> pure predicate
-  Filter.HeldByRecipient _ -> pure predicate
   Filter.HeldByMatching holder f -> fmap (Filter.HeldByMatching holder) (nest children f)
-  Filter.IsSource -> pure predicate
-  Filter.BecameSource -> pure predicate
-  Filter.PaidWithManaFromSource -> pure predicate
   Filter.IsObject oid -> fmap Filter.IsObject (object children oid)
-  Filter.TargetsSource -> pure predicate
   Filter.TargetsOnlyOne f -> fmap Filter.TargetsOnlyOne (nest children f)
   Filter.TargetsMatching f -> fmap Filter.TargetsMatching (nest children f)
   Filter.TargetedBy f -> fmap Filter.TargetedBy (nest children f)
   Filter.WouldDestroy f -> fmap Filter.WouldDestroy (nest children f)
-  Filter.TargetsPlayer _ -> pure predicate
   -- MANY: the whole bound set, so a group is every one of its members.
   Filter.IsBound name -> fmap Filter.IsBound (slot children SlotArity.Many name)
   Filter.AmountBound name -> fmap Filter.AmountBound (slot children SlotArity.Amount name)
-  Filter.IsTarget -> pure predicate
   -- ONE: the slot holds the one spell or ability whose targets are asked of.
   Filter.CouldBeTargetedBy name -> fmap Filter.CouldBeTargetedBy (slot children SlotArity.One name)
   -- MANY: under a host hop, a group answers with every member's host's
   -- controller.
   Filter.ControllerRelatesToBound relation hop name -> fmap (Filter.ControllerRelatesToBound relation hop) (slot children SlotArity.Many name)
-  Filter.HasChosenName _ -> pure predicate
   Filter.HasChosenColor anchor -> fmap Filter.HasChosenColor (traverse (anchorChildren children) anchor)
-  Filter.Noted _ -> pure predicate
-  Filter.HasChosenSubtype _ -> pure predicate
-  Filter.HasChosenCardType _ -> pure predicate
-  Filter.HasChosenPrinted _ -> pure predicate
-  Filter.IsExiledWithSource _ -> pure predicate
-  Filter.IsLastExiledWithSource -> pure predicate
-  Filter.IsChosenObject -> pure predicate
-  Filter.OfChosenPlayer -> pure predicate
-  Filter.NameStartsLikeCarrierSticker -> pure predicate
-  Filter.OfRelatedPlayer _ -> pure predicate
-  Filter.OfSpecificPlayer _ -> pure predicate
   -- ONE: the one player the slot names, HeldByBound's reading.
   Filter.OfBoundPlayer name -> fmap Filter.OfBoundPlayer (slot children SlotArity.One name)
   -- ONE: HeldBy's neighbor above.
   Filter.IsPlayer (ControllerRelation.Neighbor neighbor (Just name)) -> fmap (Filter.IsPlayer . ControllerRelation.Neighbor neighbor . Just) (slot children SlotArity.One name)
   Filter.IsPlayer (ControllerRelation.InSlot name) -> fmap (Filter.IsPlayer . ControllerRelation.InSlot) (slot children SlotArity.One name)
-  Filter.IsPlayer _ -> pure predicate
-  Filter.IsPlayerInRole _ -> pure predicate
   -- ONE: the controller of the one object the slot names (CR 608.2h), read
   -- through Parun.Engine.Filter.soleInSlot.
   Filter.IsControllerOfBound name -> fmap Filter.IsControllerOfBound (slot children SlotArity.One name)
   Filter.Controls margin f -> fmap (Filter.Controls margin) (nest children f)
   Filter.CardsInZone zone margin f -> fmap (Filter.CardsInZone zone margin) (nest children f)
-  Filter.HasLife _ -> pure predicate
-  Filter.HasPlayerCounters {} -> pure predicate
   -- A nest rather than a connective: the same candidate, but under another "you".
   Filter.FromPerspective (FilterPerspective.OfBound name) f -> liftA2 (Filter.FromPerspective . FilterPerspective.OfBound) (slot children SlotArity.One name) (nest children f)
   Filter.FromPerspective whose@(FilterPerspective.OfHolder _) f -> fmap (Filter.FromPerspective whose) (nest children f)
@@ -838,123 +790,55 @@ filterChildren children predicate = case predicate of
   Filter.HoldsBoundAtLeast (HoldsBound.MkHoldsBound holder reading n name f) -> Filter.HoldsBoundAtLeast <$> liftA2 (HoldsBound.MkHoldsBound holder reading n) (slot children SlotArity.Many name) (nest children f)
   Filter.TappedForManaThisTurn f -> fmap Filter.TappedForManaThisTurn (nest children f)
   Filter.IsAttackedBy f -> fmap Filter.IsAttackedBy (nest children f)
-  Filter.IsAttacking _ -> pure predicate
   -- ONE: an InSlot relation names the one player the slot binds.
   Filter.IsAttackingPlayer (ControllerRelation.InSlot name) -> fmap (Filter.IsAttackingPlayer . ControllerRelation.InSlot) (slot children SlotArity.One name)
-  Filter.IsAttackingPlayer _ -> pure predicate
-  Filter.IsAttackingPlaneswalker _ -> pure predicate
-  Filter.IsAttackingBattle _ _ -> pure predicate
   -- MANY: `matches` asks whether any of the slot's players declared it.
   Filter.DeclaredAttackedThisCombat name -> fmap Filter.DeclaredAttackedThisCombat (traverse (slot children SlotArity.Many) name)
   Filter.IsBlocking f -> fmap Filter.IsBlocking (traverse (nest children) f)
-  Filter.HasBlockStatus _ -> pure predicate
-  Filter.DeclaredAttackerThisCombat -> pure predicate
-  Filter.DeclaredBlockerThisCombat -> pure predicate
-  Filter.HadToAttackThisCombat -> pure predicate
-  Filter.IsGoaded -> pure predicate
   Filter.DeclaredThisTurn window role -> fmap (Filter.DeclaredThisTurn window) $ case role of
     DeclaredRole.Attacked kind defender attackingPlayer -> pure (DeclaredRole.Attacked kind defender attackingPlayer)
     DeclaredRole.Blocked partner -> fmap DeclaredRole.Blocked (traverse (nest children) partner)
     DeclaredRole.BlockedBy partner -> fmap DeclaredRole.BlockedBy (traverse (traverse (nest children)) partner)
     DeclaredRole.Enlisted -> pure DeclaredRole.Enlisted
-  Filter.CouldAttackThisTurn -> pure predicate
-  Filter.LeftLibraryThisTurn _ -> pure predicate
-  Filter.CantPayKeywordCost _ -> pure predicate
   Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> fmap (Filter.ActedOnThisTurn . ActedOn.MkActedOn action) (actorChildren children actor)
-  Filter.ConvokedSourceThisTurn -> pure predicate
   Filter.TappedToPaySourceThisTurn paying named -> Filter.TappedToPaySourceThisTurn paying <$> traverse (slot children SlotArity.Many) named
   Filter.DealtDamageThisTurn kind by excess n window -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n window) (traverse (nest children) by)
-  Filter.LostLifeThisTurn -> pure predicate
-  Filter.ActivatedThisTurn -> pure predicate
-  Filter.ActedThisTurn _ -> pure predicate
   Filter.DealtDamageTo asked -> fmap Filter.DealtDamageTo (dealtDamageToChildren children asked)
-  Filter.EnteredThisTurn _ -> pure predicate
   Filter.CountersMovedThisTurn motion kind -> fmap (Filter.CountersMovedThisTurn motion) (traverse (counterKindChildren children) kind)
-  Filter.ControlledSinceTurnBegan -> pure predicate
-  Filter.AttackedInControllersLastTurn -> pure predicate
   Filter.AttachedTo f -> fmap Filter.AttachedTo (nest children f)
   Filter.BeforeMove f -> fmap Filter.BeforeMove (nest children f)
   Filter.HasAttached f -> fmap Filter.HasAttached (nest children f)
   Filter.IsAttachedTo anchor -> fmap Filter.IsAttachedTo (anchorChildren children anchor)
-  Filter.IsEvaluated -> pure predicate
-  Filter.IsHostOfSource -> pure predicate
-  Filter.LinkedToSource _ -> pure predicate
   Filter.CounterLinkedToSource moved -> fmap Filter.CounterLinkedToSource (counterLinkedChildren children moved)
-  Filter.AttachedNoLaterThanSource -> pure predicate
-  Filter.CanHostSubject -> pure predicate
-  Filter.CanAttachToSubject -> pure predicate
-  Filter.CanEnterBattlefield -> pure predicate
-  Filter.HostOfSubjectHasCardType _ -> pure predicate
-  Filter.IsToken -> pure predicate
-  Filter.IsCard -> pure predicate
-  Filter.IsCommander -> pure predicate
-  Filter.IsUnCard -> pure predicate
   Filter.IsActivatedAbility criteria -> fmap Filter.IsActivatedAbility (activationCriteriaChildren children criteria)
-  Filter.IsAbility -> pure predicate
-  Filter.IsEmblem -> pure predicate
   Filter.FromSource f -> fmap Filter.FromSource (nest children f)
-  Filter.IsTapped -> pure predicate
-  Filter.IsFaceDown -> pure predicate
   Filter.RepresentedByCard side f -> fmap (Filter.RepresentedByCard side) (nest children f)
-  Filter.IsExiledFaceDown -> pure predicate
-  Filter.HasExileMark _ -> pure predicate
-  Filter.Transformed -> pure predicate
-  Filter.IsDoubleFaced -> pure predicate
-  Filter.IsCombined -> pure predicate
-  Filter.Printed _ -> pure predicate
   Filter.CreatesToken token -> fmap Filter.CreatesToken (traverse (nest children) token)
-  Filter.IsRingBearer -> pure predicate
-  Filter.IsPaired -> pure predicate
-  Filter.IsHaunted -> pure predicate
   Filter.IsPairedWith anchor -> fmap Filter.IsPairedWith (anchorChildren children anchor)
   Filter.IsBlockPartnerOf anchor role -> fmap (\x -> Filter.IsBlockPartnerOf x role) (anchorChildren children anchor)
-  Filter.BandmateOfSource -> pure predicate
-  Filter.HasDesignation _ -> pure predicate
-  Filter.OnSideOfSource _ -> pure predicate
   Filter.HasCounters comparison operand kind -> Filter.HasCounters comparison <$> operandChildren children operand <*> counterKindChildren children kind
-  Filter.HasCountersOfAnyKind -> pure predicate
-  Filter.HasSticker _ -> pure predicate
-  Filter.Stickered -> pure predicate
-  Filter.HasActivatedAbility _ _ -> pure predicate
-  Filter.HasAbility _ -> pure predicate
-  Filter.IsInZone _ -> pure predicate
-  Filter.WasCastFrom _ -> pure predicate
-  Filter.TagWasSpent _ -> pure predicate
   Filter.Paid designator -> fmap Filter.Paid (designatorChildren children designator)
   Filter.EnteredUsing designator -> fmap Filter.EnteredUsing (designatorChildren children designator)
-  Filter.IsPrototyped -> pure predicate
-  Filter.IsPreparedSpell -> pure predicate
-  Filter.IsModal -> pure predicate
-  Filter.WouldCounterSpell -> pure predicate
-  Filter.HasInsetFrame _ -> pure predicate
   Filter.And fs -> fmap Filter.And (traverse (connective children) fs)
   Filter.Or fs -> fmap Filter.Or (traverse (connective children) fs)
   Filter.Not f -> fmap Filter.Not (connective children f)
   Filter.Unwritten f -> fmap Filter.Unwritten (connective children f)
+  _ -> pure predicate
 
 -- | An anchor's children: its slot, read at MANY (the whole set it names), or
 -- the Filter it nests and the slot its pool ranges over.
 anchorChildren :: (Applicative f) => Children keyword f -> Anchor.Anchor (Filter.Filter keyword) -> f (Anchor.Anchor (Filter.Filter keyword))
 anchorChildren children anchor = case anchor of
   Anchor.Bound held name -> fmap (Anchor.Bound held) (slot children SlotArity.Many name)
-  Anchor.Evaluated -> pure anchor
-  Anchor.Source -> pure anchor
   Anchor.AnyObject quantifier pool inclusion group -> Anchor.AnyObject quantifier <$> anchorPoolChildren children pool <*> pure inclusion <*> nest children group
-  Anchor.YourCommander -> pure anchor
-  Anchor.Host -> pure anchor
-  Anchor.SpentMana -> pure anchor
   Anchor.Spliced name -> fmap Anchor.Spliced (slot children SlotArity.Many name)
+  _ -> pure anchor
 
 -- | A group anchor's pool's children: the slot it ranges over, read at MANY.
 anchorPoolChildren :: (Applicative f) => Children keyword f -> AnchorPool.AnchorPool -> f AnchorPool.AnchorPool
 anchorPoolChildren children pool = case pool of
-  AnchorPool.Permanents -> pure pool
-  AnchorPool.ExiledCards -> pure pool
-  AnchorPool.GraveyardCards -> pure pool
-  AnchorPool.LibraryTops -> pure pool
-  AnchorPool.LibraryCards -> pure pool
-  AnchorPool.SpellsCastThisTurn -> pure pool
   AnchorPool.BoundAt name -> fmap AnchorPool.BoundAt (slot children SlotArity.Many name)
+  _ -> pure pool
 
 measuresChildren :: (Applicative f) => Children keyword f -> Measures.Measures -> f Measures.Measures
 measuresChildren children measures = case measures of
@@ -962,20 +846,13 @@ measuresChildren children measures = case measures of
 
 operandChildren :: (Applicative f) => Children keyword f -> Operand.Operand -> f Operand.Operand
 operandChildren children operand = case operand of
-  Operand.Literal _ -> pure operand
-  Operand.OfSource _ -> pure operand
-  Operand.OfSourceCounters _ -> pure operand
-  Operand.Own _ -> pure operand
   -- ONE: CR 208.1's comparison wants one object's number, and
   -- Parun.Engine.Projection.framedBySlots declines a slot that names several.
   Operand.OfBound bound -> case bound of
     BoundMeasure.MkBoundMeasure name measure -> fmap (\renamed -> Operand.OfBound (BoundMeasure.MkBoundMeasure renamed measure)) (slot children SlotArity.One name)
   -- AMOUNT: the slot holds a number (Context's boundAmounts), never a recipient.
   Operand.AmountInSlot name -> fmap Operand.AmountInSlot (slot children SlotArity.Amount name)
-  Operand.EnclosingAmount -> pure operand
-  Operand.OfEachOtherCandidate _ -> pure operand
-  Operand.Yours _ -> pure operand
-  Operand.ChosenNumber -> pure operand
+  _ -> pure operand
 
 -- | A damage look-back's children: the slots its party and its dealer read,
 -- at MANY (membership, IsBound's reading).
@@ -984,12 +861,7 @@ dealtDamageToChildren children asked = case asked of
   DealtDamageTo.MkDealtDamageTo party kind window dealer ->
     let partyChildren = case party of
           DamagedParty.InSlot name -> fmap DamagedParty.InSlot (slot children SlotArity.Many name)
-          DamagedParty.Related _ -> pure party
-          DamagedParty.Source -> pure party
-          DamagedParty.Anyone -> pure party
-          DamagedParty.HolderOfCandidate _ -> pure party
-          DamagedParty.Another _ -> pure party
-          DamagedParty.Candidate -> pure party
+          _ -> pure party
      in (\party' dealer' -> DealtDamageTo.MkDealtDamageTo party' kind window dealer') <$> partyChildren <*> actorChildren children dealer
 
 -- | A relation atom's actor's children: the slot an InSlot actor reads, at MANY
@@ -1009,22 +881,7 @@ counterLinkedChildren children moved = case moved of
 counterKindChildren :: (Applicative f) => Children keyword f -> CounterKind.CounterKind keyword -> f (CounterKind.CounterKind keyword)
 counterKindChildren children kind = case kind of
   CounterKind.Keyword k -> fmap CounterKind.Keyword (keyword children k)
-  CounterKind.PlusOnePlusOne -> pure kind
-  CounterKind.MinusOneMinusOne -> pure kind
-  CounterKind.Loyalty -> pure kind
-  CounterKind.Lore -> pure kind
-  CounterKind.Defense -> pure kind
-  CounterKind.Time -> pure kind
-  CounterKind.Fade -> pure kind
-  CounterKind.Age -> pure kind
-  CounterKind.Shield -> pure kind
-  CounterKind.Finality -> pure kind
-  CounterKind.Stun -> pure kind
-  CounterKind.Level -> pure kind
-  CounterKind.Hone -> pure kind
-  CounterKind.BasePowerToughness _ _ -> pure kind
-  CounterKind.UnsafePowerToughness _ _ -> pure kind
-  CounterKind.Named _ -> pure kind
+  _ -> pure kind
 
 designatorChildren :: (Applicative f) => Children keyword f -> KeywordDesignator.KeywordDesignator keyword -> f (KeywordDesignator.KeywordDesignator keyword)
 designatorChildren children designator = case designator of
@@ -1063,43 +920,24 @@ manaInsteadChildren onColorWord instead = case instead of
 
 manaSpentChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaSpent.ManaSpent -> f ManaSpent.ManaSpent
 manaSpentChildren onColorWord spent = case spent of
-  ManaSpent.Total -> pure spent
   ManaSpent.OfType manaType portion wording -> fmap (\visited -> ManaSpent.OfType visited portion wording) (wordedManaTypeChildren onColorWord wording manaType)
-  ManaSpent.Colors -> pure spent
-  ManaSpent.Tagged _ -> pure spent
+  _ -> pure spent
 
 -- | A kind of mana symbol, whose colour is stated as a word (Light from Within's
 -- "each white mana symbol") unless the symbol itself is named, which is no word
 -- (CR 612.2, Managorger Phoenix).
 manaSymbolKindChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaSymbolKind.ManaSymbolKind -> f ManaSymbolKind.ManaSymbolKind
 manaSymbolKindChildren onColorWord kind = case kind of
-  ManaSymbolKind.VariableSymbol -> pure kind
-  ManaSymbolKind.PlainSymbol _ -> pure kind
-  ManaSymbolKind.PhyrexianSymbol -> pure kind
-  ManaSymbolKind.HybridSymbol -> pure kind
   ManaSymbolKind.ColoredSymbol color -> fmap ManaSymbolKind.ColoredSymbol (traverse onColorWord color)
+  _ -> pure kind
 
 -- | A Quantity's immediate children, each through its visitor.
 quantityChildren :: (Applicative f) => Children Keyword.Keyword f -> Quantity.Quantity -> f Quantity.Quantity
 quantityChildren children quantity =
   let turnTallyChildren tally = case tally of
         TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way f which) -> fmap (\visited -> TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally way visited which)) (nest children f)
-        TurnTally.CardsDrawn _ -> pure tally
-        TurnTally.ActionsDone _ -> pure tally
-        TurnTally.DilemmasFaced -> pure tally
-        TurnTally.CrimesCommitted -> pure tally
-        TurnTally.PlanarDieRolls -> pure tally
-        TurnTally.DiceRolled _ -> pure tally
-        TurnTally.AttractionsVisited -> pure tally
-        TurnTally.LandsPlayed _ -> pure tally
-        TurnTally.CountersLost _ -> pure tally
-        TurnTally.PermanentsTapped _ -> pure tally
-        TurnTally.LifeGains -> pure tally
+        _ -> pure tally
    in case quantity of
-        Quantity.Literal _ -> pure quantity
-        Quantity.Measure _ -> pure quantity
-        Quantity.Intensity -> pure quantity
-        Quantity.GenericMana -> pure quantity
         Quantity.ManaSymbolCount kind -> fmap Quantity.ManaSymbolCount (manaSymbolKindChildren (colorWord children) kind)
         -- AMOUNT, for each of the six: the slot's number (Binding.amountOf), its
         -- division (CR 601.2d), whether it is bound at all (CR 701.4b), or a tally,
@@ -1110,13 +948,6 @@ quantityChildren children quantity =
         Quantity.BoundCount name -> fmap Quantity.BoundCount (slot children SlotArity.Amount name)
         Quantity.UniqueVowelsOnSticker name -> fmap Quantity.UniqueVowelsOnSticker (slot children SlotArity.Amount name)
         Quantity.VotesReceived (VotesReceived.MkVotesReceived name ref) -> fmap Quantity.VotesReceived (VotesReceived.MkVotesReceived <$> slot children SlotArity.Amount name <*> player children ref)
-        Quantity.LettersOnNameStickers _ -> pure quantity
-        Quantity.LettersInName _ -> pure quantity
-        Quantity.ComponentsNamed _ -> pure quantity
-        Quantity.NameStickers _ -> pure quantity
-        Quantity.PowerOfStickers -> pure quantity
-        Quantity.ToughnessOfStickers -> pure quantity
-        Quantity.Star -> pure quantity
         Quantity.Arithmetic arithmetic -> fmap Quantity.Arithmetic (traverse (term children) arithmetic)
         Quantity.AtMost atMost -> fmap Quantity.AtMost (traverse (term children) atMost)
         Quantity.Count c -> fmap Quantity.Count (countChildren children c)
@@ -1136,26 +967,13 @@ quantityChildren children quantity =
         Quantity.NamedOutsideTheGame name ref -> fmap (Quantity.NamedOutsideTheGame name) (player children ref)
         Quantity.IsActivePlayer ref -> fmap Quantity.IsActivePlayer (player children ref)
         Quantity.TurnsBegun kind since ref -> fmap (Quantity.TurnsBegun kind since) (player children ref)
-        Quantity.TurnIs _ -> pure quantity
         Quantity.Devotion (Devotion.MkDevotion ref colors) -> fmap (\renamed -> Quantity.Devotion (Devotion.MkDevotion renamed colors)) (player children ref)
         Quantity.PartySize ref -> fmap Quantity.PartySize (player children ref)
         Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally ref kind) -> fmap (\renamed -> Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally renamed kind)) (player children ref)
         Quantity.ObjectCounters kind -> fmap Quantity.ObjectCounters (counterKindChildren children kind)
-        Quantity.ObjectCountersOfAnyKind -> pure quantity
         Quantity.CountersMovedThisTurn motion kind -> fmap (Quantity.CountersMovedThisTurn motion) (traverse (counterKindChildren children) kind)
-        Quantity.HasDesignation _ -> pure quantity
-        Quantity.DesignationValue _ -> pure quantity
-        Quantity.StoredResultsOfSameValue -> pure quantity
-        Quantity.ItsDieResult -> pure quantity
-        Quantity.ClassLevel -> pure quantity
-        Quantity.WasForetold -> pure quantity
-        Quantity.TributeWasPaid -> pure quantity
         Quantity.TimesPaid designator -> fmap Quantity.TimesPaid (designatorChildren children designator)
         Quantity.CastUsing designator -> fmap Quantity.CastUsing (designatorChildren children designator)
-        Quantity.TagWasSpent _ -> pure quantity
-        Quantity.TagWasSpentOfOwnColor _ -> pure quantity
-        Quantity.ChosenColorsItIs -> pure quantity
-        Quantity.ChosenSubtypes -> pure quantity
         Quantity.ChosenNumber ordinal chooser -> fmap (Quantity.ChosenNumber ordinal) (traverse (player children) chooser)
         Quantity.NotedNumber reading -> case reading of
           NoteReading.Latest -> pure quantity
@@ -1163,18 +981,11 @@ quantityChildren children quantity =
           NoteReading.GreatestThisTurn -> pure quantity
         Quantity.Tracked place -> fmap Quantity.Tracked (Bitraversable.bitraverse (player children) (term children) place)
         Quantity.ManaSpent spent -> fmap Quantity.ManaSpent (manaSpentChildren (colorWord children) spent)
-        Quantity.WasToken -> pure quantity
-        Quantity.LaterPaymentsOffered -> pure quantity
-        Quantity.WasAttacking _ -> pure quantity
-        Quantity.WasBlocking _ -> pure quantity
-        Quantity.WasBlockedThisTurn -> pure quantity
-        Quantity.Convokers -> pure quantity
         Quantity.ControlGained window ref -> fmap (Quantity.ControlGained window) (player children ref)
         Quantity.PlayedBy ref -> fmap Quantity.PlayedBy (player children ref)
         Quantity.MotivatedBy ref -> fmap Quantity.MotivatedBy (player children ref)
         Quantity.OpponentsAttacked window ref -> fmap (Quantity.OpponentsAttacked window) (player children ref)
         Quantity.AttackersDeclaredThisTurn ref -> fmap Quantity.AttackersDeclaredThisTurn (player children ref)
-        Quantity.AttackersDeclaredThisCombat -> pure quantity
         Quantity.DeclaredDuring during declarations ref -> fmap (Quantity.DeclaredDuring during declarations) (player children ref)
         Quantity.AttackersInTheirLastTurn attackers ref -> Quantity.AttackersInTheirLastTurn <$> player children attackers <*> player children ref
         -- CR 608.2i: a discard tally's filter is judged of each discarded card.
@@ -1184,36 +995,24 @@ quantityChildren children quantity =
         Quantity.DamageDealtToPlayersThisTurn dealt -> fmap Quantity.DamageDealtToPlayersThisTurn (dealtDamageChildren children dealt)
         Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to extent excess) -> (\visited renamed -> Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction visited kind renamed extent excess)) <$> traverse (nest children) by <*> traverse (player children) to
         Quantity.SpellsCast (SpellTally.MkSpellTally ref turn) -> fmap (\renamed -> Quantity.SpellsCast (SpellTally.MkSpellTally renamed turn)) (player children ref)
-        Quantity.TimesHappened _ -> pure quantity
         Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn ref source criteria) -> fmap Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn <$> player children ref <*> nest children source <*> activationCriteriaChildren children criteria)
         Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn ref total) -> fmap Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn <$> player children ref <*> term children total)
-        Quantity.PermanentsDiedThisTurn -> pure quantity
-        Quantity.MostSourcesOnStack -> pure quantity
-        Quantity.DamagePreventedThisWay -> pure quantity
-        Quantity.CardsExiledWithSource -> pure quantity
-        Quantity.SpellsCastUsingThisTurn _ -> pure quantity
-        Quantity.InstructedThisTurn _ -> pure quantity
-        Quantity.PhasesBegunThisTurn _ -> pure quantity
-        Quantity.SubgamesThisMatch -> pure quantity
         Quantity.Recorded record ref -> fmap (Quantity.Recorded record) (player children ref)
         Quantity.CommanderColors (CommanderColors.MkCommanderColors ref colors) -> fmap (\renamed -> Quantity.CommanderColors (CommanderColors.MkCommanderColors renamed colors)) (player children ref)
         Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon ref name) -> fmap (\renamed -> Quantity.CompletedDungeon (CompletedDungeon.MkCompletedDungeon renamed name)) (player children ref)
         Quantity.NoteTally (NoteTally.MkNoteTally ref list fold) -> fmap (\renamed -> Quantity.NoteTally (NoteTally.MkNoteTally renamed list fold)) (player children ref)
-        Quantity.EnteredThisTurn -> pure quantity
         Quantity.PlaneswalkedTo ref -> fmap Quantity.PlaneswalkedTo (player children ref)
         Quantity.EnteredFrom from -> fmap Quantity.EnteredFrom (inZoneChildren children from)
         Quantity.WasCastFrom (CastFrom.MkCastFrom caster from ordinal) -> fmap Quantity.WasCastFrom (CastFrom.MkCastFrom <$> player children caster <*> traverse (inZoneChildren children) from <*> pure ordinal)
-        Quantity.BlockersBeyond _ -> pure quantity
         -- ONE: the payload is read against the one object the slot names, through
         -- Filter.soleInSlot, which declines a slot naming several.
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot name inner) -> fmap Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot <$> slot children SlotArity.One name <*> redirected children inner)
         -- CR 607.2a's pile is a relation on the board, named by no slot.
         Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile criterion inner) -> fmap Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile <$> nest children criterion <*> redirected children inner)
         Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> fmap Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith <$> nest children criterion <*> redirected children inner)
-        Quantity.StationMeasure -> pure quantity
-        Quantity.ControllerGranted _ -> pure quantity
         Quantity.AsCast inner -> Quantity.AsCast <$> term children inner
         Quantity.AsLastIn zone inner -> Quantity.AsLastIn zone <$> redirected children inner
+        _ -> pure quantity
 
 countChildren :: (Applicative f) => Children Keyword.Keyword f -> Count.Count Quantity.Quantity -> f (Count.Count Quantity.Quantity)
 countChildren children c = case c of
@@ -1233,14 +1032,11 @@ scopeChildren visitScope visitPlayer visitFilter over = case over of
 
 aggregationChildren :: (Applicative f) => Children keyword f -> Aggregation.Aggregation Quantity.Quantity -> f (Aggregation.Aggregation Quantity.Quantity)
 aggregationChildren children aggregation = case aggregation of
-  Aggregation.Members -> pure aggregation
-  Aggregation.Distinct _ -> pure aggregation
-  Aggregation.MostSharing _ -> pure aggregation
-  Aggregation.DistinctNames -> pure aggregation
   Aggregation.OneOfEach subtypes -> fmap Aggregation.OneOfEach (traverseSet (subtypeWord children) subtypes)
   Aggregation.Greatest q -> fmap Aggregation.Greatest (member children q)
   Aggregation.LongestRun q -> fmap Aggregation.LongestRun (member children q)
   Aggregation.Total q -> fmap Aggregation.Total (member children q)
+  _ -> pure aggregation
 
 dealtDamageChildren :: (Applicative f) => Children keyword f -> DealtDamage.DealtDamage PlayerRef.PlayerRef -> f (DealtDamage.DealtDamage PlayerRef.PlayerRef)
 dealtDamageChildren children dealt = case dealt of
@@ -1433,7 +1229,6 @@ effectChildren c effect = case effect of
           <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> onQuantity c weight <*> onQuantity c most) total
           <*> pure sharing
       )
-  Effect.ExileAllGraveyards -> pure effect
   Effect.RestartGame exempt -> fmap Effect.RestartGame (traverse (onObjectRef c) exempt)
   Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext named during decider) -> fmap Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext <$> onSlot c named <*> pure during <*> onPlayer c decider)
   Effect.ControlPlayerThisResolution (ControlPlayer.MkControlPlayer named landsOnly) -> fmap (\renamed -> Effect.ControlPlayerThisResolution (ControlPlayer.MkControlPlayer renamed landsOnly)) (onSlot c named)
@@ -1455,7 +1250,6 @@ effectChildren c effect = case effect of
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
   Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown selection sharing intoCommanderGames mSlot) ->
     (\rewritten named -> Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown selection sharing intoCommanderGames named)) <$> onFilter c filter_ <*> traverse (onSlot c) mSlot
-  Effect.ExileThisSpell -> pure effect
   Effect.LookAt (LookAt.MkLookAt ref named looker) -> fmap Effect.LookAt (LookAt.MkLookAt <$> onObjectRef c ref <*> onSlot c named <*> onPlayer c looker)
   Effect.Arrange (Arrange.MkArrange ref chooser end named selection shuffler) -> fmap Effect.Arrange (Arrange.MkArrange <$> onObjectRef c ref <*> onPlayer c chooser <*> pure end <*> traverse (onSlot c) named <*> pure selection <*> traverse (onPlayer c) shuffler)
   Effect.Scry x -> fmap Effect.Scry (playerQuantityChildren c x)
@@ -1480,7 +1274,6 @@ effectChildren c effect = case effect of
   Effect.LoseGame who -> fmap Effect.LoseGame (onPlayer c who)
   Effect.WinGame who -> fmap Effect.WinGame (onPlayer c who)
   Effect.ResetCommanderTax who -> fmap Effect.ResetCommanderTax (onPlayer c who)
-  Effect.AddCompanions _ -> pure effect
   Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame filter_ recipient given) -> fmap Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame <$> onFilter c filter_ <*> onSlot c recipient <*> onSlot c given)
   Effect.BecomeStartingPlayer who -> fmap Effect.BecomeStartingPlayer (onPlayer c who)
   Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) -> fmap Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage <$> onObjectRef c commanders <*> onPlayer c from)
@@ -1488,10 +1281,6 @@ effectChildren c effect = case effect of
     RemoveFromGame.Objects ref -> fmap RemoveFromGame.Objects (onObjectRef c ref)
     RemoveFromGame.ChosenName -> pure removal
     RemoveFromGame.FromSideboard owner count -> fmap (\rewritten -> RemoveFromGame.FromSideboard rewritten count) (onPlayer c owner)
-  Effect.DrawGame -> pure effect
-  Effect.WinnerWinsMatch -> pure effect
-  Effect.ReverseTurnOrder -> pure effect
-  Effect.RedistributeLifeTotals -> pure effect
   Effect.IncreaseSpeed x -> fmap Effect.IncreaseSpeed (playerQuantityChildren c x)
   Effect.SetCoolness x -> fmap Effect.SetCoolness (playerQuantityChildren c x)
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease who quantity floor_) -> fmap Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease <$> onPlayer c who <*> onQuantity c quantity <*> pure floor_)
@@ -1638,10 +1427,6 @@ effectChildren c effect = case effect of
      in fmap Effect.JoinAttack (JoinAttack.MkJoinAttack <$> onObjectRef c creature <*> onJoined attacked)
   Effect.SwitchBlockers named -> fmap Effect.SwitchBlockers (onSlot c named)
   Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks first second) -> fmap Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks <$> onSlot c first <*> onSlot c second)
-  Effect.AddPhases _ -> pure effect
-  Effect.AddStep _ -> pure effect
-  Effect.EndTurn -> pure effect
-  Effect.EndCombatPhase -> pure effect
   Effect.GainControl (GainControl.MkGainControl duration ref named to) -> fmap Effect.GainControl (GainControl.MkGainControl <$> onDuration c duration <*> onObjectRef c ref <*> traverse (onSlot c) named <*> onPlayer c to)
   Effect.ExchangeControl sides -> fmap Effect.ExchangeControl (controlSidesChildren c sides)
   Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger name onset duration ability boon) ->
@@ -1662,7 +1447,6 @@ effectChildren c effect = case effect of
   Effect.CreateEmblem (CreateEmblem.MkCreateEmblem card who) -> fmap Effect.CreateEmblem (CreateEmblem.MkCreateEmblem <$> onCard c card <*> onPlayer c who)
   Effect.LoseEmblem ref -> fmap Effect.LoseEmblem (onObjectRef c ref)
   Effect.BecomeMonarch (Crowned.MkCrowned crown target) -> fmap (Effect.BecomeMonarch . Crowned.MkCrowned crown) (monarchTargetChildren c target)
-  Effect.TakeTheInitiative _ -> pure effect
   Effect.BecomeProtector named -> fmap Effect.BecomeProtector (onSlot c named)
   Effect.Designate (Designate.MkDesignate designation named value) -> fmap Effect.Designate (Designate.MkDesignate designation <$> onSlot c named <*> traverse (onQuantity c) value)
   Effect.SetClassLevel (SetClassLevel.MkSetClassLevel level named) -> fmap (Effect.SetClassLevel . SetClassLevel.MkSetClassLevel level) (onSlot c named)
@@ -1673,9 +1457,6 @@ effectChildren c effect = case effect of
   Effect.Combine (Combine.MkCombine card host origin as) -> fmap Effect.Combine (Combine.MkCombine <$> onObjectRef c card <*> onObjectRef c host <*> pure origin <*> pure as)
   Effect.Mentor named -> fmap Effect.Mentor (onSlot c named)
   Effect.Firebend addition -> fmap Effect.Firebend (onManaAddition c addition)
-  Effect.Exploit -> pure effect
-  Effect.GiveGift -> pure effect
-  Effect.ItBecomes _ -> pure effect
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host duration) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host <*> traverse (onMoveDuration c) duration)
   Effect.PlaySubgame (PlaySubgame.MkPlaySubgame winner life onBattlefield) -> fmap (\named -> Effect.PlaySubgame (PlaySubgame.MkPlaySubgame named life onBattlefield)) (onSlot c winner)
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> traverse (onSlot c) attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
@@ -1701,7 +1482,6 @@ effectChildren c effect = case effect of
           <*> pure emptying
           <*> traverse (onSlot c) natural
       )
-  Effect.Rethrow -> pure effect
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
   Effect.FlipCoin (FlipCoin.MkFlipCoin count reading named misses flipper each) ->
     fmap Effect.FlipCoin (FlipCoin.MkFlipCoin <$> (case count of FlipCount.Coins coins -> FlipCount.Coins <$> onQuantity c coins; FlipCount.UntilLoss (FlipStop.AtLossOrCount coins) -> FlipCount.UntilLoss . FlipStop.AtLossOrCount <$> onQuantity c coins; FlipCount.UntilLoss stop -> pure (FlipCount.UntilLoss stop)) <*> pure reading <*> onSlot c named <*> traverse (onSlot c) misses <*> onPlayer c flipper <*> traverse (onObjectRef c) each)
@@ -1720,7 +1500,6 @@ effectChildren c effect = case effect of
           <*> onPlayer c guesser
           <*> onSlot c right
       )
-  Effect.ExileHandThenDraw -> pure effect
   Effect.MarkTracker mark -> fmap Effect.MarkTracker (traverse (onQuantity c) mark)
   Effect.Note kind ->
     fmap
@@ -1758,29 +1537,15 @@ effectChildren c effect = case effect of
   Effect.Airbend ref -> fmap Effect.Airbend (onObjectRef c ref)
   Effect.Assimilate ref -> fmap Effect.Assimilate (onObjectRef c ref)
   Effect.ResolveSpell ref -> fmap Effect.ResolveSpell (onObjectRef c ref)
-  Effect.TemptWithTheRing -> pure effect
-  Effect.OpenAttraction -> pure effect
-  Effect.RollToVisit -> pure effect
   Effect.Assemble ref -> fmap Effect.Assemble (traverse (onObjectRef c) ref)
   Effect.Reassemble ref -> fmap Effect.Reassemble (onObjectRef c ref)
-  Effect.Crank -> pure effect
   Effect.Planeswalk p -> fmap (\to -> Effect.Planeswalk p {Planeswalk.to = to}) (traverse (onObjectRef c) (Planeswalk.to p))
   Effect.ChaosEnsues ref -> fmap Effect.ChaosEnsues (traverse (onObjectRef c) ref)
-  Effect.RollPlanarDie -> pure effect
-  Effect.Abandon -> pure effect
-  Effect.ResetModes -> pure effect
   Effect.SetInMotion ref -> fmap Effect.SetInMotion (onObjectRef c ref)
-  Effect.ClaimPrize -> pure effect
-  Effect.Forage -> pure effect
   Effect.Populate named -> fmap Effect.Populate (traverse (onSlot c) named)
-  Effect.Learn -> pure effect
-  Effect.TimeTravel -> pure effect
-  Effect.HoldTurnEffect -> pure effect
-  Effect.Recruit -> pure effect
   Effect.Discover (Discover.MkDiscover who quantity named) -> fmap Effect.Discover (Discover.MkDiscover <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Cloak (Cloak.MkCloak who cards shuffled tapped named) -> fmap Effect.Cloak (Cloak.MkCloak <$> onPlayer c who <*> traverse (onObjectRef c) cards <*> pure shuffled <*> pure tapped <*> traverse (onSlot c) named)
   Effect.ManifestDread (ManifestDread.MkManifestDread who quantity named) -> fmap Effect.ManifestDread (ManifestDread.MkManifestDread <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named)
-  Effect.Venture _ -> pure effect
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity permanents buried selection) ->
     fmap Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices <$> onPlayer c players <*> traverse (onFilter c) who <*> onFilter c filter_ <*> traverse (onFilter c) also <*> onQuantity c quantity <*> traverse (onSlot c) permanents <*> traverse (onSlot c) buried <*> pure selection)
   Effect.Vote (Vote.MkVote starter choices secret upToOne) -> fmap Effect.Vote (Vote.MkVote <$> onPlayer c starter <*> voteChoicesChildren c choices <*> pure secret <*> pure upToOne)
@@ -1850,6 +1615,7 @@ effectChildren c effect = case effect of
   Effect.Heal ref -> fmap Effect.Heal (onObjectRef c ref)
   Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets objects chooser) -> fmap Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets <$> onObjectRef c objects <*> onPlayer c chooser)
   Effect.ChangeTargets (ChangeTargets.MkChangeTargets objects count onto barred selection) -> fmap Effect.ChangeTargets (ChangeTargets.MkChangeTargets <$> onObjectRef c objects <*> pure count <*> traverse (recipientRefChildren c) onto <*> traverse (recipientRefChildren c) barred <*> pure selection)
+  _ -> pure effect
 
 -- | A damage clause's children: its recipients and its amount (CR 120.1).
 damagePartChildren :: (Applicative f) => EffectChildren card ability f -> DamagePart.DamagePart -> f DamagePart.DamagePart
@@ -1919,17 +1685,13 @@ conjureCardsChildren c cards = case cards of
 -- by the slot visit, and the counters it enters with (CR 122.6a).
 conjureDestinationChildren :: (Applicative f) => EffectChildren card ability f -> ConjureDestination.ConjureDestination -> f ConjureDestination.ConjureDestination
 conjureDestinationChildren c destination = case destination of
-  ConjureDestination.Hand -> pure destination
-  ConjureDestination.Library _ -> pure destination
-  ConjureDestination.Graveyard -> pure destination
-  ConjureDestination.Exile _ -> pure destination
-  ConjureDestination.Command -> pure destination
   ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host counters) ->
     ConjureDestination.Battlefield
       <$> ( ConjureEntry.MkConjureEntry tapped attacking
               <$> traverse (onSlot c) host
               <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
           )
+  _ -> pure destination
 
 -- | A copy's original: the object it is read off, a name, a card the effect
 -- defines, or a reference pick (CR 707.2).
@@ -1998,10 +1760,8 @@ recipientRefChildren c defender = case defender of
 -- | Who becomes the monarch: a slot, where one names them (CR 726).
 monarchTargetChildren :: (Applicative f) => EffectChildren card ability f -> MonarchTarget.MonarchTarget -> f MonarchTarget.MonarchTarget
 monarchTargetChildren c target = case target of
-  MonarchTarget.TheController -> pure target
-  MonarchTarget.ControllerOfSource -> pure target
   MonarchTarget.InSlot named -> fmap MonarchTarget.InSlot (onSlot c named)
-  MonarchTarget.Nobody -> pure target
+  _ -> pure target
 
 -- | The groups a choice is among: the piles' slots (CR 700.3).
 groupingChildren :: (Applicative f) => EffectChildren card ability f -> Grouping.Grouping -> f Grouping.Grouping
@@ -2130,10 +1890,6 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerIsDealtDamage (PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching turn) -> fmap (TriggerCondition.PlayerIsDealtDamage . PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching) (triggerTurn c turn)
   TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer filter_ kind recipient oneOrMore anyController orBattle while_) ->
     fmap TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer <$> triggerFilter c filter_ <*> pure kind <*> pure recipient <*> pure oneOrMore <*> pure anyController <*> pure orBattle <*> traverse (triggerState c) while_)
-  TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> pure condition
-  TriggerCondition.CreaturesDealtCombatDamageToInitiative -> pure condition
-  TriggerCondition.PlayerTookInitiative -> pure condition
-  TriggerCondition.SelfRevealedForMiracle -> pure condition
   TriggerCondition.RevealedThisWay (RevealedThisWay.MkRevealedThisWay card timing) -> fmap (\renamed -> TriggerCondition.RevealedThisWay (RevealedThisWay.MkRevealedThisWay renamed timing)) (triggerFilter c card)
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger subject way batching frequency) ->
     (\renamed frequency' -> TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger renamed way batching frequency'))
@@ -2164,12 +1920,9 @@ triggerConditionChildren c condition = case condition of
       TriggerCondition.Leaves
       ( LeavesTrigger.MkLeavesTrigger
           <$> ( case permanent of
-                  LeavingPermanent.Self -> pure permanent
                   LeavingPermanent.Matching filter_ -> fmap LeavingPermanent.Matching (triggerFilter c filter_)
-                  LeavingPermanent.Attached -> pure permanent
-                  LeavingPermanent.Haunted -> pure permanent
                   LeavingPermanent.Bound slot_ -> fmap LeavingPermanent.Bound (triggerSlot c slot_)
-                  LeavingPermanent.Chosen -> pure permanent
+                  _ -> pure permanent
               )
           <*> pure destinations
           <*> pure excluded
@@ -2194,11 +1947,7 @@ triggerConditionChildren c condition = case condition of
           <*> triggerMana c mana
       )
   TriggerCondition.AbilityAddsMana (AbilityAddsMana.MkAbilityAddsMana who source mana) -> fmap TriggerCondition.AbilityAddsMana (AbilityAddsMana.MkAbilityAddsMana who <$> triggerFilter c source <*> triggerMana c mana)
-  TriggerCondition.SelfManaAbilityResolves -> pure condition
-  TriggerCondition.Countered (CounteringTrigger.MkCounteringTrigger {}) -> pure condition
-  TriggerCondition.DamageToPlayerPrevented _ -> pure condition
   TriggerCondition.SelfPreventsDamage filter_ -> fmap TriggerCondition.SelfPreventsDamage (triggerFilter c filter_)
-  TriggerCondition.SelfRegenerates -> pure condition
   TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction who turn batching frequency exactly whichCause playerWho) ->
     fmap
       TriggerCondition.LifeChanges
@@ -2231,8 +1980,6 @@ triggerConditionChildren c condition = case condition of
           <*> triggerFrequency c HistoryRead.CounterMoves frequency
           <*> triggerTurn c turn
       )
-  TriggerCondition.SelfBecomesClassLevel _ -> pure condition
-  TriggerCondition.TrackerChanges _ -> pure condition
   TriggerCondition.SpellCast (SpellCast.MkSpellCast spell turn zone ordinal comparison phase copies while_ thisWay additionalCost) ->
     fmap TriggerCondition.SpellCast (SpellCast.MkSpellCast <$> actingChildren c spell <*> triggerTurn c turn <*> pure zone <*> traverse (triggerOrdinal c HistoryRead.Casts) ordinal <*> pure comparison <*> pure phase <*> pure copies <*> traverse (triggerState c) while_ <*> pure thisWay <*> pure additionalCost)
   TriggerCondition.AbilityActivated filter_ -> fmap TriggerCondition.AbilityActivated (triggerFilter c filter_)
@@ -2249,17 +1996,13 @@ triggerConditionChildren c condition = case condition of
       <*> triggerFrequency c HistoryRead.Targetings frequency
       <*> traverse (triggerFilter c) sourceFilter
       <*> traverse (triggerFilter c) exceptChangedBy
-  TriggerCondition.SelfHalfUnlocked _ -> pure condition
-  TriggerCondition.RoomFullyUnlocked _ -> pure condition
   TriggerCondition.AnyOf conditions -> fmap TriggerCondition.AnyOf (traverse (triggerNested c) conditions)
   TriggerCondition.CausedBy (CausedBy.MkCausedBy controller toController sourceKeyword sourceKind sourceFilter narrowed) ->
     fmap TriggerCondition.CausedBy (CausedBy.MkCausedBy controller toController sourceKeyword sourceKind <$> traverse (triggerFilter c) sourceFilter <*> triggerNested c narrowed)
   TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger permanent turner) -> fmap (\renamed -> TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger renamed turner)) (actingChildren c permanent)
   TriggerCondition.Transforms (TransformTrigger.MkTransformTrigger permanent intoItself) -> fmap (\renamed -> TriggerCondition.Transforms (TransformTrigger.MkTransformTrigger renamed intoItself)) (actingChildren c permanent)
-  TriggerCondition.FaceDownPermanentLeavesRevealed -> pure condition
   TriggerCondition.PermanentBecomesDesignated (PermanentBecomesDesignated.MkPermanentBecomesDesignated designation filter_) ->
     fmap (TriggerCondition.PermanentBecomesDesignated . PermanentBecomesDesignated.MkPermanentBecomesDesignated designation) (triggerFilter c filter_)
-  TriggerCondition.AttachedCreatureMentors -> pure condition
   TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger exploiter exploited) -> fmap TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger <$> actingChildren c exploiter <*> triggerFilter c exploited)
   TriggerCondition.Crews role -> case role of
     CrewRole.Vehicle frequency -> fmap (TriggerCondition.Crews . CrewRole.Vehicle) (triggerFrequency c (HistoryRead.PairedActs PairedAction.Crew) frequency)
@@ -2271,37 +2014,22 @@ triggerConditionChildren c condition = case condition of
     WatchedAbility.CausedByOwnAttack -> pure watched
     WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry entrant bearer) -> fmap (\renamed -> WatchedAbility.CausedByEntry (CausingEntry.MkCausingEntry renamed bearer)) (triggerFilter c entrant)
     WatchedAbility.OfBearer frequency -> WatchedAbility.OfBearer <$> triggerFrequency c HistoryRead.AbilityUses frequency
-  TriggerCondition.PlayerBecomesMonarch _ -> pure condition
   TriggerCondition.ControlChanges (ControlTrigger.MkControlTrigger direction subject) ->
     let rebuild = TriggerCondition.ControlChanges . ControlTrigger.MkControlTrigger direction
      in case subject of
           ControlSubject.Self -> pure condition
           ControlSubject.Bound slot_ -> fmap (rebuild . ControlSubject.Bound) (triggerSlot c slot_)
           ControlSubject.Matching acts -> fmap (rebuild . ControlSubject.Matching) (playerActsOnChildren c acts)
-  TriggerCondition.RoomEntered _ -> pure condition
   TriggerCondition.PlayerLosesGame loser -> fmap TriggerCondition.PlayerLosesGame (triggerPlayer c loser)
   TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand who from filter_ thisWay) -> fmap (\renamed -> TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand who from renamed thisWay)) (triggerFilter c filter_)
-  TriggerCondition.PlayerManifestsDread _ -> pure condition
-  TriggerCondition.PlayerFacesDilemma _ -> pure condition
-  TriggerCondition.PlayerCommitsCrime _ -> pure condition
   TriggerCondition.CostAnswered answered -> pure (TriggerCondition.CostAnswered answered)
   TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends who amount) -> fmap (TriggerCondition.PlayerExpends . PlayerExpends.MkPlayerExpends who) (triggerOrdinal c HistoryRead.Expenditures amount)
-  TriggerCondition.ChaosEnsues -> pure condition
-  TriggerCondition.DaytimeChanges _ -> pure condition
-  TriggerCondition.PlayersFinishVoting -> pure condition
-  TriggerCondition.GameBegins -> pure condition
-  TriggerCondition.PlayerRollsPlanarDie _ -> pure condition
   TriggerCondition.TurnedUpOffDeck subject -> fmap TriggerCondition.TurnedUpOffDeck (actingChildren c subject)
-  TriggerCondition.SelfPlaneswalkedAwayFrom -> pure condition
-  TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger {}) -> pure condition
-  TriggerCondition.Visit -> pure condition
-  TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger _ _) -> pure condition
-  TriggerCondition.SelfBecomesPlotted -> pure condition
   TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger end direction other) -> (\renamed qualified -> TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger renamed direction qualified)) <$> attachmentEndChildren c end <*> triggerFilter c other
-  TriggerCondition.Reflexive -> pure condition
   TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action permanent revealed () payer linked) batching) -> (\p r -> TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action p r () payer linked) batching)) <$> actingChildren c permanent <*> traverse (triggerFilter c) revealed
   TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _ ()) frequency cards) -> fmap (\often -> TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted often cards)) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
   TriggerCondition.PlacesSticker (PlacesSticker.MkPlacesSticker placer kinds stickered) -> fmap (TriggerCondition.PlacesSticker . PlacesSticker.MkPlacesSticker placer kinds) (triggerFilter c stickered)
+  _ -> pure condition
 
 attackTriggerChildren :: (Applicative f) => TriggerChildren f -> AttackTrigger.AttackTrigger -> f AttackTrigger.AttackTrigger
 attackTriggerChildren c trigger = case trigger of
@@ -2329,10 +2057,8 @@ attackTriggerChildren c trigger = case trigger of
       AttackTrigger.Attacked
       ( AttackedTrigger.MkAttackedTrigger who
           <$> ( case attacked of
-                  AttackedSubject.Related _ _ -> pure attacked
-                  AttackedSubject.NamedBySource _ _ -> pure attacked
-                  AttackedSubject.Source -> pure attacked
                   AttackedSubject.PlayerWho condition -> fmap AttackedSubject.PlayerWho (triggerState c condition)
+                  _ -> pure attacked
               )
           <*> traverse (attackCountChildren c) attackers
       )
@@ -2415,189 +2141,92 @@ keywordLeaves =
 -- keyword is handed to keywordNested and not descended here.
 keywordChildren :: (Applicative f) => KeywordChildren f -> Keyword.Keyword -> f Keyword.Keyword
 keywordChildren c keyword_ = case keyword_ of
-  Keyword.Deathtouch -> pure keyword_
-  Keyword.Defender -> pure keyword_
-  Keyword.DoubleStrike -> pure keyword_
   Keyword.Equip (Equip.MkEquip cost choices defined quality onto limit) -> fmap Keyword.Equip (Equip.MkEquip <$> keywordCost c cost <*> traverse (traverse (keywordCost c)) choices <*> pure defined <*> traverse (keywordFilter c) quality <*> pure onto <*> pure limit)
-  Keyword.FirstStrike -> pure keyword_
-  Keyword.LastStrike -> pure keyword_
-  Keyword.TripleStrike -> pure keyword_
-  Keyword.AlphaStrike -> pure keyword_
-  Keyword.Flash -> pure keyword_
-  Keyword.Flying -> pure keyword_
-  Keyword.Haste -> pure keyword_
   Keyword.Hexproof quality -> fmap Keyword.Hexproof (traverse (keywordFilter c) quality)
-  Keyword.Indestructible -> pure keyword_
-  Keyword.Intimidate -> pure keyword_
   Keyword.Landwalk filter_ -> fmap Keyword.Landwalk (keywordFilter c filter_)
-  Keyword.Lifelink -> pure keyword_
-  Keyword.Tantrum -> pure keyword_
-  Keyword.Deworded -> pure keyword_
-  Keyword.Nimble -> pure keyword_
-  Keyword.Thoughtweft -> pure keyword_
-  Keyword.CommanderEnchantment -> pure keyword_
-  Keyword.LivingMetal -> pure keyword_
   Keyword.MoreThanMeetsTheEye cost -> fmap Keyword.MoreThanMeetsTheEye (keywordCost c cost)
   Keyword.Protection (Protection.MkProtection quality spares) -> fmap Keyword.Protection (Protection.MkProtection <$> keywordFilter c quality <*> traverse (keywordFilter c) spares)
-  Keyword.Reach -> pure keyword_
-  Keyword.Shroud -> pure keyword_
-  Keyword.Trample -> pure keyword_
-  Keyword.TrampleOverPlaneswalkers -> pure keyword_
-  Keyword.Vigilance -> pure keyword_
   Keyword.Ward (Ward.MkWard cost perEach) -> fmap Keyword.Ward (Ward.MkWard <$> traverse (keywordCost c) cost <*> traverse (keywordCountChildren c) perEach)
-  Keyword.Aggressive -> pure keyword_
-  Keyword.Banding -> pure keyword_
   Keyword.BandsWithOther quality -> fmap Keyword.BandsWithOther (keywordFilter c quality)
   Keyword.Rampage _natural -> pure keyword_
   Keyword.CumulativeUpkeep cost -> fmap Keyword.CumulativeUpkeep (keywordCost c cost)
-  Keyword.Flanking -> pure keyword_
-  Keyword.Phasing -> pure keyword_
   Keyword.Buyback cost -> fmap Keyword.Buyback (keywordCost c cost)
-  Keyword.Shadow -> pure keyword_
   Keyword.Cycling (Cycling.MkCycling cost searchFor) -> fmap Keyword.Cycling (Cycling.MkCycling <$> keywordCost c cost <*> traverse (keywordFilter c) searchFor)
   Keyword.Echo (Echo.MkEcho cost definedX) -> fmap Keyword.Echo (Echo.MkEcho <$> keywordCost c cost <*> traverse (keywordCountChildren c) definedX)
-  Keyword.Horsemanship -> pure keyword_
-  Keyword.SuperHaste -> pure keyword_
   Keyword.Fading _natural -> pure keyword_
   Keyword.Kicker cost -> fmap Keyword.Kicker (keywordCost c cost)
   Keyword.Multikicker cost -> fmap Keyword.Multikicker (keywordCost c cost)
   Keyword.StickerKicker cost -> fmap Keyword.StickerKicker (keywordCost c cost)
   Keyword.Flashback cost -> fmap Keyword.Flashback (keywordCost c cost)
   Keyword.Flashforward cost -> fmap Keyword.Flashforward (keywordCost c cost)
-  Keyword.Fear -> pure keyword_
   Keyword.Morph (Morph.MkMorph cost variant) -> fmap (\paid -> Keyword.Morph (Morph.MkMorph paid variant)) (keywordCost c cost)
   Keyword.Amplify _natural -> pure keyword_
-  Keyword.Provoke -> pure keyword_
   Keyword.Storm -> keyword_ <$ keywordLooksBack c HistoryRead.Casts
   Keyword.Affinity filter_ -> fmap Keyword.Affinity (keywordFilter c filter_)
   Keyword.Entwine cost -> fmap Keyword.Entwine (keywordCost c cost)
   Keyword.Modular _natural -> pure keyword_
-  Keyword.Sunburst -> pure keyword_
   Keyword.Bushido n -> fmap Keyword.Bushido (keywordCountChildren c n)
   Keyword.Soulshift n -> fmap Keyword.Soulshift (keywordCountChildren c n)
   Keyword.Splice (Splice.MkSplice onto cost) -> fmap Keyword.Splice (Splice.MkSplice <$> keywordFilter c onto <*> keywordCost c cost)
   Keyword.Offering filter_ -> fmap Keyword.Offering (keywordFilter c filter_)
   Keyword.Ninjutsu (Ninjutsu.MkNinjutsu cost variant) -> fmap (\paid -> Keyword.Ninjutsu (Ninjutsu.MkNinjutsu paid variant)) (keywordCost c cost)
-  Keyword.Epic -> pure keyword_
-  Keyword.Paradigm -> pure keyword_
-  Keyword.Convoke _ -> pure keyword_
   Keyword.Dredge _natural -> pure keyword_
   Keyword.Bloodthirst _natural -> keyword_ <$ keywordLooksBack c HistoryRead.Damage
-  Keyword.Haunt -> pure keyword_
   Keyword.Replicate cost -> fmap Keyword.Replicate (keywordCost c cost)
   Keyword.Graft _natural -> pure keyword_
   Keyword.Recover cost -> fmap Keyword.Recover (keywordCost c cost)
   Keyword.Ripple _natural -> pure keyword_
-  Keyword.SplitSecond -> pure keyword_
   Keyword.Suspend suspend -> fmap Keyword.Suspend (traverse (\(Suspend.MkSuspend counters cost zones) -> fmap (\price -> Suspend.MkSuspend counters price zones) (keywordCost c cost)) suspend)
   Keyword.Vanishing _natural -> pure keyword_
   Keyword.Absorb _natural -> pure keyword_
   Keyword.AuraSwap cost -> fmap Keyword.AuraSwap (keywordCost c cost)
-  Keyword.Delve -> pure keyword_
   Keyword.Fortify cost -> fmap Keyword.Fortify (keywordCost c cost)
   Keyword.Frenzy _natural -> pure keyword_
   Keyword.Gravestorm -> keyword_ <$ keywordLooksBack c HistoryRead.Deaths
   Keyword.Poisonous _natural -> pure keyword_
   Keyword.Champion filter_ -> fmap Keyword.Champion (keywordFilter c filter_)
-  Keyword.Changeling -> pure keyword_
   Keyword.Evoke cost -> fmap Keyword.Evoke (keywordCost c cost)
   Keyword.Hideaway _natural -> pure keyword_
   Keyword.Prowl cost -> keywordLooksBack c HistoryRead.Damage *> fmap Keyword.Prowl (keywordCost c cost)
   Keyword.Reinforce (Reinforce.MkReinforce amount cost) -> fmap (Keyword.Reinforce . Reinforce.MkReinforce amount) (keywordCost c cost)
-  Keyword.Conspire -> pure keyword_
-  Keyword.Persist -> pure keyword_
-  Keyword.Wither -> pure keyword_
   Keyword.Devour (Devour.MkDevour quality count) -> fmap (\narrowed -> Keyword.Devour (Devour.MkDevour narrowed count)) (traverse (keywordFilter c) quality)
-  Keyword.Exalted -> pure keyword_
   Keyword.Unearth cost -> fmap Keyword.Unearth (keywordCost c cost)
   Keyword.Fossilize cost -> fmap Keyword.Fossilize (keywordCost c cost)
-  Keyword.Cascade -> pure keyword_
   Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp (LevelUp.MkLevelUp cost splitSecond) -> fmap (\x -> Keyword.LevelUp (LevelUp.MkLevelUp x splitSecond)) (keywordCost c cost)
-  Keyword.Infect -> pure keyword_
-  Keyword.Squirrellink -> pure keyword_
-  Keyword.Proliferatelink -> pure keyword_
-  Keyword.Onionfect -> pure keyword_
-  Keyword.BattleCry -> pure keyword_
-  Keyword.LivingWeapon -> pure keyword_
-  Keyword.Undying -> pure keyword_
   Keyword.Miracle (KeywordCost.Stated cost) -> fmap (Keyword.Miracle . KeywordCost.Stated) (keywordCost c cost)
-  Keyword.Miracle (KeywordCost.ManaCostReducedBy _) -> pure keyword_
-  Keyword.Soulbond -> pure keyword_
-  Keyword.Battlebond -> pure keyword_
   Keyword.Overload cost -> fmap Keyword.Overload (keywordCost c cost)
-  Keyword.Unleash -> pure keyword_
-  Keyword.Cipher -> pure keyword_
-  Keyword.Evolve -> pure keyword_
-  Keyword.Extort -> pure keyword_
-  Keyword.Fuse -> pure keyword_
   Keyword.Tribute _natural -> pure keyword_
-  Keyword.Dethrone -> pure keyword_
-  Keyword.HiddenAgenda -> pure keyword_
-  Keyword.DoubleAgenda -> pure keyword_
   Keyword.Outlast cost -> fmap Keyword.Outlast (keywordCost c cost)
-  Keyword.Prowess -> pure keyword_
   Keyword.Dash cost -> fmap Keyword.Dash (keywordCost c cost)
-  Keyword.Exploit -> pure keyword_
-  Keyword.Menace -> pure keyword_
   Keyword.Renown _natural -> pure keyword_
   Keyword.Awaken cost -> fmap Keyword.Awaken (keywordCost c cost)
-  Keyword.Devoid -> pure keyword_
-  Keyword.Ingest -> pure keyword_
-  Keyword.Myriad -> pure keyword_
   Keyword.Surge cost -> keywordLooksBack c HistoryRead.Casts *> fmap Keyword.Surge (keywordCost c cost)
-  Keyword.Skulk -> pure keyword_
-  Keyword.SpaceSculptor -> pure keyword_
   Keyword.Emerge (Emerge.MkEmerge cost quality) -> fmap Keyword.Emerge (Emerge.MkEmerge <$> keywordCost c cost <*> traverse (keywordFilter c) quality)
   Keyword.Escalate cost -> fmap Keyword.Escalate (keywordCost c cost)
-  Keyword.Melee -> pure keyword_
   Keyword.Crew _crew -> pure keyword_
   Keyword.Fabricate _natural -> pure keyword_
-  Keyword.Partner -> pure keyword_
   Keyword.PartnerText _partnerText -> pure keyword_
   Keyword.PartnerWith _cardName -> pure keyword_
-  Keyword.ChooseABackground -> pure keyword_
-  Keyword.DoctorsCompanion -> pure keyword_
-  Keyword.Undaunted -> pure keyword_
-  Keyword.Improvise -> pure keyword_
-  Keyword.Aftermath -> pure keyword_
   Keyword.Embalm cost -> fmap Keyword.Embalm (keywordCost c cost)
   Keyword.Eternalize cost -> fmap Keyword.Eternalize (keywordCost c cost)
   Keyword.Afflict _natural -> pure keyword_
-  Keyword.Ascend -> pure keyword_
-  Keyword.Assist -> pure keyword_
-  Keyword.JumpStart -> pure keyword_
-  Keyword.Mentor -> pure keyword_
   Keyword.Afterlife _natural -> pure keyword_
-  Keyword.Riot -> pure keyword_
   Keyword.Spectacle cost -> keywordLooksBack c HistoryRead.LifeLosses *> fmap Keyword.Spectacle (keywordCost c cost)
   Keyword.Escape cost -> fmap Keyword.Escape (keywordCost c cost)
-  Keyword.Companion _ (CompanionCondition.CardsOverMinimum _) -> pure keyword_
   Keyword.Companion use (CompanionCondition.EachCard filter_) -> fmap (Keyword.Companion use . CompanionCondition.EachCard) (keywordFilter c filter_)
   Keyword.Companion use (CompanionCondition.DifferentNames filter_) -> fmap (Keyword.Companion use . CompanionCondition.DifferentNames) (keywordFilter c filter_)
   Keyword.Companion use (CompanionCondition.SharedCardType filter_) -> fmap (Keyword.Companion use . CompanionCondition.SharedCardType) (keywordFilter c filter_)
   Keyword.Foretell (KeywordCost.Stated cost) -> fmap (Keyword.Foretell . KeywordCost.Stated) (keywordCost c cost)
-  Keyword.Foretell (KeywordCost.ManaCostReducedBy _) -> pure keyword_
-  Keyword.Demonstrate -> pure keyword_
-  Keyword.Daybound -> pure keyword_
-  Keyword.Nightbound -> pure keyword_
-  Keyword.Decayed -> pure keyword_
   Keyword.Cleave cost -> fmap Keyword.Cleave (keywordCost c cost)
-  Keyword.Training -> pure keyword_
-  Keyword.Compleated -> pure keyword_
   Keyword.Reconfigure costs -> fmap Keyword.Reconfigure (traverse (keywordCost c) costs)
   Keyword.Blitz cost -> fmap Keyword.Blitz (keywordCost c cost)
   Keyword.Casualty _casualty -> pure keyword_
   Keyword.ReadAhead -> keyword_ <$ keywordLooksBack c HistoryRead.Entries
-  Keyword.BedtimeStory -> pure keyword_
-  Keyword.FlipAhead -> pure keyword_
-  Keyword.Ravenous -> pure keyword_
   Keyword.Squad (PaidCopies.MkPaidCopies cost nonlegendary) -> fmap (\paid -> Keyword.Squad (PaidCopies.MkPaidCopies paid nonlegendary)) (keywordCost c cost)
   Keyword.Prototype _prototype -> pure keyword_
-  Keyword.ForMirrodin -> pure keyword_
   Keyword.Toxic _natural -> pure keyword_
   Keyword.Backup (Backup.MkBackup count kind printedAbove) -> (\kind' above -> Keyword.Backup (Backup.MkBackup count kind' (Set.fromList above))) <$> keywordCounterKind c kind <*> traverse (keywordNested c) (Set.toList printedAbove)
-  Keyword.Bargain -> pure keyword_
   Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials count orMore whichObjects oneEach sharing)) -> fmap Keyword.Craft (Craft.MkCraft <$> keywordCost c cost <*> (ExileMaterials.MkExileMaterials count orMore <$> keywordFilter c whichObjects <*> traverse (keywordFilter c) oneEach <*> pure sharing))
   Keyword.Specialize (Specialize.MkSpecialize cost forms condition fromGraveyard) -> fmap (\cost' -> Keyword.Specialize (Specialize.MkSpecialize cost' forms condition fromGraveyard)) (keywordCost c cost)
   Keyword.Augment (Augment.MkAugment cost instantSpeed) -> fmap (\rewritten -> Keyword.Augment (Augment.MkAugment rewritten instantSpeed)) (keywordCost c cost)
@@ -2608,7 +2237,6 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.ReverseMiracle cost -> fmap Keyword.ReverseMiracle (keywordCost c cost)
   Keyword.Scrycast cost -> fmap Keyword.Scrycast (keywordCost c cost)
   Keyword.Saddle _natural -> pure keyword_
-  Keyword.Spree -> pure keyword_
   Keyword.Offspring (PaidCopies.MkPaidCopies cost nonlegendary) -> fmap (\paid -> Keyword.Offspring (PaidCopies.MkPaidCopies paid nonlegendary)) (keywordCost c cost)
   Keyword.Gift (Gift.TappedFish subtype) -> fmap (Keyword.Gift . Gift.TappedFish) (keywordSubtype c subtype)
   Keyword.Gift (Gift.Octopus subtype) -> fmap (Keyword.Gift . Gift.Octopus) (keywordSubtype c subtype)
@@ -2619,34 +2247,20 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Gift (Gift.Conjured _name) -> pure keyword_
   Keyword.Freerunning cost -> keywordLooksBack c HistoryRead.Damage *> fmap Keyword.Freerunning (keywordCost c cost)
   Keyword.Impending (Impending.MkImpending counters cost) -> fmap (Keyword.Impending . Impending.MkImpending counters) (keywordCost c cost)
-  Keyword.Exhaust -> pure keyword_
   Keyword.Spark -> keyword_ <$ keywordLooksBack c HistoryRead.Activations
   Keyword.Boast -> keyword_ <$ keywordLooksBack c HistoryRead.Attacks
   Keyword.PowerUp -> keyword_ <$ keywordLooksBack c HistoryRead.Entries
   Keyword.ClassLevel _classLevel -> pure keyword_
-  Keyword.Forecast -> pure keyword_
-  Keyword.StartYourEngines -> pure keyword_
-  Keyword.JobSelect -> pure keyword_
-  Keyword.Tiered -> pure keyword_
   Keyword.Exert (Exert.MkExert gate linked) -> fmap (\g -> Keyword.Exert (Exert.MkExert g linked)) (traverse (keywordFilter c) gate)
-  Keyword.Enlist -> pure keyword_
   Keyword.Bestow cost -> fmap Keyword.Bestow (keywordCost c cost)
-  Keyword.Station -> pure keyword_
   Keyword.Mutate cost -> fmap Keyword.Mutate (keywordCost c cost)
-  Keyword.UmbraArmor -> pure keyword_
-  Keyword.Retrace -> pure keyword_
   Keyword.Mayhem cost -> keywordLooksBack c HistoryRead.Discards *> fmap Keyword.Mayhem (traverse (keywordCost c) cost)
   Keyword.Madness (KeywordCost.Stated cost) -> fmap (Keyword.Madness . KeywordCost.Stated) (keywordCost c cost)
-  Keyword.Madness (KeywordCost.ManaCostReducedBy _) -> pure keyword_
-  Keyword.Rebound -> pure keyword_
-  Keyword.Bank -> pure keyword_
   Keyword.Scavenge cost -> fmap Keyword.Scavenge (keywordCost c cost)
   Keyword.Encore cost -> fmap Keyword.Encore (keywordCost c cost)
   Keyword.Teamwork _natural -> pure keyword_
   Keyword.WebSlinging cost -> fmap Keyword.WebSlinging (keywordCost c cost)
   Keyword.Sneak cost -> fmap Keyword.Sneak (keywordCost c cost)
-  Keyword.Increment -> pure keyword_
-  Keyword.Storied -> pure keyword_
   Keyword.Mobilize n -> fmap Keyword.Mobilize (keywordCountChildren c n)
   Keyword.Firebending n -> fmap Keyword.Firebending (keywordCountChildren c n)
   Keyword.Transmute cost -> fmap Keyword.Transmute (keywordCost c cost)
@@ -2656,6 +2270,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Disturb cost -> fmap Keyword.Disturb (keywordCost c cost)
   Keyword.Harmonize cost -> fmap Keyword.Harmonize (keywordCost c cost)
   Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp cost unreturnable) -> fmap Keyword.BeamMeUp (BeamMeUp.MkBeamMeUp <$> keywordCost c cost <*> traverse (keywordFilter c) unreturnable)
+  _ -> pure keyword_
 
 -- | A keyword's N (CR 702.21b, 702.30a, 702.86a, 702.181a, 702.189a): only a
 -- printed number and the object's own power hold no children.
@@ -2711,18 +2326,11 @@ costChildren c (Cost.MkCost mana components) = Cost.MkCost mana <$> traverse (co
 -- | A CostComponent's children, its payload matched positionally.
 costComponentChildren :: (Applicative f) => CostChildren keyword f -> CostComponent.CostComponent keyword -> f (CostComponent.CostComponent keyword)
 costComponentChildren c component = case component of
-  CostComponent.TapThis -> pure component
-  CostComponent.UntapThis -> pure component
-  CostComponent.ExertThis -> pure component
-  CostComponent.SacrificeThis -> pure component
-  CostComponent.ReturnThis -> pure component
   CostComponent.PayLife amount -> CostComponent.PayLife <$> costAmountChildren c amount
   CostComponent.PayComputedLife computed ->
     CostComponent.PayComputedLife <$> case computed of
       ComputedLife.PerCounterOnThis (LifePerCounter.MkLifePerCounter life kind) -> ComputedLife.PerCounterOnThis . LifePerCounter.MkLifePerCounter life <$> costCounterKind c kind
-      ComputedLife.HalfLife _ -> pure computed
-      ComputedLife.CommanderColorCount -> pure computed
-      ComputedLife.CardsInHand -> pure computed
+      _ -> pure computed
   CostComponent.Sacrifice (Sacrifice.MkSacrifice n criterion apart) -> fmap CostComponent.Sacrifice (Sacrifice.MkSacrifice <$> objectCountChildren c n <*> costFilter c criterion <*> pure apart)
   CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower power criterion family act) -> fmap CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower power <$> costFilter c criterion <*> pure family <*> pure act)
   CostComponent.TapPermanents (TapPermanents.MkTapPermanents n criterion sharing becoming) -> fmap CostComponent.TapPermanents (TapPermanents.MkTapPermanents <$> costAmountChildren c n <*> costFilter c criterion <*> pure sharing <*> pure becoming)
@@ -2730,8 +2338,6 @@ costComponentChildren c component = case component of
   CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents n criterion zone) -> fmap CostComponent.ExilePermanents ((\criterion' -> ExilePermanents.MkExilePermanents n criterion' zone) <$> costFilter c criterion)
   CostComponent.Unattach criterion -> CostComponent.Unattach <$> costFilter c criterion
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards n criterion selection sharing apart) -> fmap CostComponent.DiscardCards (DiscardCards.MkDiscardCards <$> objectCountChildren c n <*> costFilter c criterion <*> pure selection <*> pure sharing <*> pure apart)
-  CostComponent.DiscardThis _ -> pure component
-  CostComponent.RevealThis -> pure component
   CostComponent.PutCardFromHandOntoBattlefield criterion -> CostComponent.PutCardFromHandOntoBattlefield <$> costFilter c criterion
   CostComponent.PayPlayerCounters kind amount -> CostComponent.PayPlayerCounters kind <$> costAmountChildren c amount
   -- CR 606.3: once per turn, so paying reads the turn's loyalty activations.
@@ -2740,35 +2346,22 @@ costComponentChildren c component = case component of
   CostComponent.RemoveCountersFromThis counters -> CostComponent.RemoveCountersFromThis <$> countersOnThisChildren c counters
   CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents n which criterion spread partner) -> fmap CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents <$> objectCountChildren c n <*> whichCountersChildren c which <*> costFilter c criterion <*> pure spread <*> pure partner)
   CostComponent.PutCountersOnThis counters -> CostComponent.PutCountersOnThis <$> countersOnThisChildren c counters
-  CostComponent.PutCountersOnPayer _ -> pure component
   CostComponent.Blight (BlightCost.MkBlightCost amount plain) -> fmap CostComponent.Blight (BlightCost.MkBlightCost <$> costAmountChildren c amount <*> traverse (chosenCountersChildren c) plain)
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
-  CostComponent.RollDie _ -> pure component
-  CostComponent.FlipCoin -> pure component
   CostComponent.PlayersAct acting -> (\action players -> CostComponent.PlayersAct acting {PlayersActCost.action = action, PlayersActCost.players = players}) <$> playerCostActionChildren c (PlayersActCost.action acting) <*> costPlayer c (PlayersActCost.players acting)
-  CostComponent.AddMana _ -> pure component
   CostComponent.GainControl criterion -> CostComponent.GainControl <$> costFilter c criterion
-  CostComponent.MoveThisFrom _ -> pure component
   CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard n criterion end players sharing) -> fmap CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard <$> objectCountChildren c n <*> costFilter c criterion <*> pure end <*> pure players <*> pure sharing)
   CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach sharing) -> fmap CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore <$> costFilter c criterion <*> traverse (costFilter c) oneEach <*> pure sharing)
   CostComponent.ExileTopFromGraveyard (ExileTopFromGraveyard.MkExileTopFromGraveyard n criterion) -> CostComponent.ExileTopFromGraveyard . ExileTopFromGraveyard.MkExileTopFromGraveyard n <$> costFilter c criterion
   CostComponent.PutExiledIntoGraveyard criterion -> CostComponent.PutExiledIntoGraveyard <$> costFilter c criterion
   CostComponent.CollectEvidence role amount -> CostComponent.CollectEvidence role <$> costAmountChildren c amount
-  CostComponent.CollectEvidenceOfTargets -> pure component
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling threshold comparison fewest tally criterion zone) -> fmap CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling <$> costAmountChildren c threshold <*> pure comparison <*> pure fewest <*> cardTallyChildren c tally <*> costFilter c criterion <*> pure zone)
   CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand n criterion destination) -> fmap CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure destination)
   CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand n criterion sharing) -> fmap CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand <$> objectCountChildren c n <*> costFilter c criterion <*> pure sharing)
   CostComponent.Behold (Behold.MkBehold n criterion chosen zone) -> fmap CostComponent.Behold ((\f -> Behold.MkBehold n f chosen zone) <$> costFilter c criterion)
   CostComponent.BeholdAndExile criterion -> CostComponent.BeholdAndExile <$> costFilter c criterion
-  CostComponent.MoveTopOfLibrary _ -> pure component
-  CostComponent.RevealTopOfLibrary _ -> pure component
-  CostComponent.DrawCard -> pure component
-  CostComponent.RevealSecretChoice -> pure component
-  CostComponent.UnstoreResult _ -> pure component
-  CostComponent.GiveUpLandPlay -> pure component
   CostComponent.GiveFromOutsideTheGame criterion -> CostComponent.GiveFromOutsideTheGame <$> costFilter c criterion
   CostComponent.FromOutsideTheGame payload -> (\criterion -> CostComponent.FromOutsideTheGame payload {FromOutsideTheGame.filter = criterion}) <$> costFilter c (FromOutsideTheGame.filter payload)
-  CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, left as written rather than through
   -- costSubtype. Parun.Codec.CostComponent refuses it.
   CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costColor c) (costFilter c) quality
@@ -2776,15 +2369,13 @@ costComponentChildren c component = case component of
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
   CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent criterion) -> CostComponent.InsteadOfMana . ManaSubstitute.TapPermanent <$> costFilter c criterion
   CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty criterion) -> CostComponent.InsteadOfMana . ManaSubstitute.SpendLoyalty <$> costFilter c criterion
-  CostComponent.VariableAtLeast _ -> pure component
-  CostComponent.VariableIs _ -> pure component
-  CostComponent.OneInstruction _ -> pure component
   CostComponent.PayManaCostOf source ->
     CostComponent.PayManaCostOf <$> case source of
       ManaCostSource.PerCounterOnThis kind -> ManaCostSource.PerCounterOnThis <$> costCounterKind c kind
       ManaCostSource.OfObject _ -> pure source
       ManaCostSource.OfMovedCard -> pure source
       ManaCostSource.Amount amount -> ManaCostSource.Amount <$> costAmountChildren c amount
+  _ -> pure component
 
 playerCostActionChildren :: (Applicative f) => CostChildren keyword f -> PlayerCostAction.PlayerCostAction -> f PlayerCostAction.PlayerCostAction
 playerCostActionChildren c action = case action of
@@ -2895,7 +2486,6 @@ playerEffectLeaves =
 
 playerEffectChildren :: (Applicative f) => PlayerEffectChildren f -> PlayerEffect.PlayerEffect -> f PlayerEffect.PlayerEffect
 playerEffectChildren c effect = case effect of
-  PlayerEffect.CantCastSpells -> pure effect
   PlayerEffect.CantActivateAbilities filter_ criteria -> PlayerEffect.CantActivateAbilities <$> playerFilter c filter_ <*> playerActivations c criteria
   -- CR 601.3's limit counts the turn's casts.
   PlayerEffect.CantCastMoreThan criterion limit counted -> PlayerEffect.CantCastMoreThan <$> playerFilter c criterion <*> pure limit <*> pure counted <* playerLooksBack c HistoryRead.Casts
@@ -2906,23 +2496,8 @@ playerEffectChildren c effect = case effect of
     PlayerEffect.PlayAdditionalLands <$> case allowance of
       LandAllowance.Additional extra -> LandAllowance.Additional <$> playerQuantity c extra
       LandAllowance.AnyNumber -> pure allowance
-  PlayerEffect.NoMaximumHandSize -> pure effect
   PlayerEffect.SetMaximumHandSize limit -> PlayerEffect.SetMaximumHandSize <$> playerQuantity c limit
-  PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
-  PlayerEffect.IncreaseDevotion _ -> pure effect
-  PlayerEffect.PoisonTolerance _ -> pure effect
-  PlayerEffect.MultiplyCommanderDamage _ -> pure effect
-  PlayerEffect.OneCommanderInCommandZone -> pure effect
-  PlayerEffect.BargainsAnyPermanent -> pure effect
-  PlayerEffect.KeepsJumpStartSpells -> pure effect
-  PlayerEffect.MayChooseOneOrMoreModes -> pure effect
-  PlayerEffect.SacrificesInterchangeably {} -> pure effect
-  PlayerEffect.MaximumLifeTotal _ -> pure effect
-  PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana which becomes -> PlayerEffect.DontLoseUnspentMana <$> playerManaFilter c which <*> traverse (manaTypeChildren (playerColor c)) becomes
-  PlayerEffect.LoseLifeForUnspentMana -> pure effect
-  PlayerEffect.MayPayLifeForMana _ _ -> pure effect
-  PlayerEffect.MayPayLifeForSymbol _ -> pure effect
   PlayerEffect.SpendManaAsThough clause -> PlayerEffect.SpendManaAsThough <$> playerSpending c clause
   PlayerEffect.CantBeTargetedBy players quality kind -> (\q -> PlayerEffect.CantBeTargetedBy players q kind) <$> traverse (playerFilter c) quality
   PlayerEffect.HasProtectionFrom quality -> PlayerEffect.HasProtectionFrom <$> playerFilter c quality
@@ -2951,35 +2526,15 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.DamageCantBePrevented damage -> PlayerEffect.DamageCantBePrevented <$> playerDamage c damage
   PlayerEffect.DamageCantBeRedirected damage -> PlayerEffect.DamageCantBeRedirected <$> playerDamage c damage
   PlayerEffect.DamageAsThoughSourceHad damage lent -> PlayerEffect.DamageAsThoughSourceHad <$> playerDamage c damage <*> playerKeyword c lent
-  PlayerEffect.CantSearchLibraries _ -> pure effect
-  PlayerEffect.SearchesTopOfLibraries _ -> pure effect
   PlayerEffect.StateBasedActionDoesntApply action exempted -> PlayerEffect.StateBasedActionDoesntApply action <$> playerFilter c exempted
-  PlayerEffect.CantSetSchemesInMotion -> pure effect
-  PlayerEffect.PhasesReversed -> pure effect
-  PlayerEffect.TurnEffectsDontEnd -> pure effect
-  PlayerEffect.StackReversed -> pure effect
-  PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
-  PlayerEffect.DrawsFrom _ -> pure effect
-  PlayerEffect.TurnOrderReversed -> pure effect
-  PlayerEffect.LibraryTurnedOver -> pure effect
-  PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger entrants bearers move triggering tapping) ->
     fmap PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger <$> playerFilter c entrants <*> playerFilter c bearers <*> pure move <*> pure triggering <*> traverse (playerFilter c) tapping)
   PlayerEffect.BearersTrigger (BearersTrigger.MkBearersTrigger bearers abilities triggering) ->
     fmap PlayerEffect.BearersTrigger (BearersTrigger.MkBearersTrigger <$> playerFilter c bearers <*> traverse (playerDesignator c) abilities <*> pure triggering)
-  PlayerEffect.ControlledWhileSearching -> pure effect
-  PlayerEffect.YouChoose _ _ -> pure effect
-  PlayerEffect.BlocksFromPiles -> pure effect
-  PlayerEffect.TargetsAtRandom -> pure effect
   PlayerEffect.HasSubtype subtype -> fmap PlayerEffect.HasSubtype (playerCreatureSubtype c subtype)
-  PlayerEffect.DeletesNameInitial -> pure effect
-  PlayerEffect.ExilesFoundWhileSearching -> pure effect
-  PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
   PlayerEffect.CostToBlock cost -> PlayerEffect.CostToBlock <$> playerBlockCost c cost
   PlayerEffect.CantCastMatching filter_ amount -> PlayerEffect.CantCastMatching <$> playerFilter c filter_ <*> traverse (playerQuantity c) amount
-  PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
-  PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_
   PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs limit) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs <*> pure limit)
   PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly intoCommanderGames) ->
@@ -2989,33 +2544,21 @@ playerEffectChildren c effect = case effect of
     fmap PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone <$> playerZone c from <*> playerFilter c matching)
   PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast spells price instead amount from onlyNth limit asThoughFlash) ->
     fmap PlayerEffect.PayRatherThanManaCost (FreeCast.MkFreeCast <$> playerFilter c spells <*> pure price <*> traverse (playerCostComponent c) instead <*> traverse (playerQuantity c) amount <*> pure from <*> traverse (onlyNthChildren c HistoryRead.Casts) onlyNth <*> pure limit <*> pure asThoughFlash)
-  PlayerEffect.CantGetCounters _ -> pure effect
   -- CR 705.3: "the first coin you flip each turn" counts the turn's flips.
   PlayerEffect.StateCoinFlip (StatedFlip.MkStatedFlip _ _ firstEachTurn) -> effect <$ Monad.when firstEachTurn (playerLooksBack c HistoryRead.CoinFlips)
   PlayerEffect.ModifyDieRoll (ModifiedRoll.MkModifiedRoll sides natural modifier cost limit) ->
     fmap PlayerEffect.ModifyDieRoll (ModifiedRoll.MkModifiedRoll sides natural modifier <$> traverse (playerCost c) cost <*> pure limit)
-  PlayerEffect.AdditionalVotes _ -> pure effect
-  PlayerEffect.AdditionalSurveilCards _ -> pure effect
   PlayerEffect.PutTappedAsYouCascade filter_ -> PlayerEffect.PutTappedAsYouCascade <$> playerFilter c filter_
   PlayerEffect.Cant forbidden -> case forbidden of
     ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing criterion) which ->
       (\f -> PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing f) which)) <$> playerFilter c criterion
     ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife _ -> pure effect
-    ForbiddenAct.GainLife -> pure effect
-    ForbiddenAct.LoseLife _ -> pure effect
-    ForbiddenAct.MoreThanEachTurn {} -> pure effect
-    ForbiddenAct.BecomeMonarch -> pure effect
-    ForbiddenAct.RemovePlayerCounters _ -> pure effect
-    ForbiddenAct.BecomeDaytime _ -> pure effect
-    ForbiddenAct.CommitCrime -> pure effect
-    ForbiddenAct.CastForAlternativeCost -> pure effect
-    ForbiddenAct.BlockWithMoreThan _ -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
       PlayerEffect.Cant . ForbiddenAct.CausedTo . ForbiddenCausing.MkForbiddenCausing act cause kind <$> playerFilter c matching
-  PlayerEffect.Precluded _ -> pure effect
+    _ -> pure effect
   PlayerEffect.WinsOnceGone gone -> fmap PlayerEffect.WinsOnceGone (traverse (playerPlayer c) gone)
   PlayerEffect.Shows grant -> (\matching -> PlayerEffect.Shows grant {Shows.matching = matching}) <$> traverse (playerFilter c) (Shows.matching grant)
-  PlayerEffect.RevealsDraw _ -> pure effect
+  _ -> pure effect
 
 -- | An "only the first (or nth) each turn" limit's children: the turn it
 -- counts over, and the events it counts.
@@ -3052,10 +2595,8 @@ costSubjectHistory subject = case subject of
 
 costSubjectChildren :: (Applicative f) => PlayerEffectChildren f -> CostSubject.CostSubject -> f CostSubject.CostSubject
 costSubjectChildren c subject = case subject of
-  CostSubject.Spells -> pure subject
   CostSubject.Activations criteria -> CostSubject.Activations <$> playerActivations c criteria
-  CostSubject.SpecialActions _ -> pure subject
-  CostSubject.KeywordCosts _ -> pure subject
+  _ -> pure subject
 
 -- | How a cost modifier counts targets (CR 601.2f).
 perTargetChildren :: (Applicative f) => PlayerEffectChildren f -> PerTarget.PerTarget -> f PerTarget.PerTarget
@@ -3191,13 +2732,11 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.ChoiceOf options -> EntryRewrite.ChoiceOf <$> traverse (entryOptionChildren c) options
   EntryRewrite.ChoiceByCoinFlip (EntryFlip.MkEntryFlip heads tails) -> fmap EntryRewrite.ChoiceByCoinFlip (EntryFlip.MkEntryFlip <$> entryOptionChildren c heads <*> entryOptionChildren c tails)
   EntryRewrite.ChooseQuality chooser quality -> EntryRewrite.ChooseQuality chooser <$> chosenQualityChildren (replacementSubtype c) (replacementColor c) (replacementFilter c) quality
-  EntryRewrite.ChoosePlayer {} -> pure rewrite
   EntryRewrite.ChooseCardNames names -> EntryRewrite.ChooseCardNames <$> replacementFilter c names
   EntryRewrite.WithCounters counters -> EntryRewrite.WithCounters <$> replacementCounters c counters
   EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters pool count) -> EntryRewrite.ChoiceOfCounters <$> (ChoiceOfCounters.MkChoiceOfCounters <$> replacementCounters c pool <*> pure count)
   EntryRewrite.EntersWith (EntersWith.MkEntersWith counters keywords abilities creatureTypes) ->
     fmap EntryRewrite.EntersWith (EntersWith.MkEntersWith <$> traverse (replacementCounters c) counters <*> traverseSet (replacementKeyword c) keywords <*> traverse (replacementAbility c) abilities <*> traverseSet (replacementSubtype c) creatureTypes)
-  EntryRewrite.UnderControlOf _ -> pure rewrite
   EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents filter_ kind each act extent size) ->
     fmap EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents <$> replacementFilter c filter_ <*> traverse (replacementCounterKind c) kind <*> replacementQuantity c each <*> pure act <*> pure extent <*> traverse (characteristicPTChildren (replacementQuantity c)) size)
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter count filter_ by) -> fmap EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter count <$> replacementFilter c filter_ <*> pure by)
@@ -3206,26 +2745,14 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.WithCounterOfEachKind filter_ -> EntryRewrite.WithCounterOfEachKind <$> replacementFilter c filter_
   EntryRewrite.EntersAttachedTo filter_ -> EntryRewrite.EntersAttachedTo <$> replacementFilter c filter_
   EntryRewrite.MergeInto filter_ -> EntryRewrite.MergeInto <$> replacementFilter c filter_
-  EntryRewrite.NameIt _ -> pure rewrite
-  EntryRewrite.Riot -> pure rewrite
-  EntryRewrite.ReadAhead -> pure rewrite
-  EntryRewrite.Unleash -> pure rewrite
-  EntryRewrite.ChooseSide -> pure rewrite
-  EntryRewrite.Sunburst -> pure rewrite
-  EntryRewrite.ModularSunburst -> pure rewrite
   -- CR 702.54a: bloodthirst reads whether an opponent was dealt damage this turn.
   EntryRewrite.Bloodthirst _ -> rewrite <$ replacementLooksBack c HistoryRead.Damage
   EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber filter_ each coEntering) -> fmap EntryRewrite.RevealAnyNumber (RevealAnyNumber.MkRevealAnyNumber <$> replacementFilter c filter_ <*> pure each <*> pure coEntering)
-  EntryRewrite.Tribute _ -> pure rewrite
-  EntryRewrite.Compleated _ -> pure rewrite
-  EntryRewrite.EntersTapState _ -> pure rewrite
-  EntryRewrite.Prepared -> pure rewrite
-  EntryRewrite.EntersAttacking -> pure rewrite
   EntryRewrite.OrTapped (OrTapped.MkOrTapped price unless_ counters) -> fmap EntryRewrite.OrTapped (OrTapped.MkOrTapped <$> entryPriceChildren c price <*> traverse (replacementCondition c) unless_ <*> traverse (replacementCounters c) counters)
   EntryRewrite.PayAnyLife cap -> EntryRewrite.PayAnyLife <$> traverse (replacementQuantity c) cap
-  EntryRewrite.EntersTransformed -> pure rewrite
   EntryRewrite.RunEffects run effects -> EntryRewrite.RunEffects run <$> traverse (replacementEffect c) effects
   EntryRewrite.InOrder optional rewrites -> EntryRewrite.InOrder optional <$> traverse (entryRewriteChildren c) rewrites
+  _ -> pure rewrite
 
 qualityChooserChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> QualityChooser.QualityChooser -> f QualityChooser.QualityChooser
 qualityChooserChildren onSeat chooser = case chooser of
@@ -3239,16 +2766,11 @@ chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtyp
 chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Colors range colorless among selection -> (\x -> ChosenQuality.Colors range colorless x selection) <$> traverse (traverse onListedColor) among
   ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among selection) -> fmap ChosenQuality.Subtype $ SubtypeChoice.MkSubtypeChoice ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among <*> pure selection
-  ChosenQuality.CardType {} -> pure quality
-  ChosenQuality.Number {} -> pure quality
-  ChosenQuality.Parity -> pure quality
-  ChosenQuality.Word _ -> pure quality
-  ChosenQuality.Letter {} -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
   ChosenQuality.Keyword holders -> ChosenQuality.Keyword <$> onCards holders
-  ChosenQuality.Printed _ -> pure quality
   ChosenQuality.RandomCard cards -> ChosenQuality.RandomCard <$> onCards cards
+  _ -> pure quality
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption ability -> f (EntryOption.EntryOption ability)
@@ -3267,39 +2789,24 @@ entryPriceChildren c price = case price of
 -- | What a damage replacement or prevention does (CR 614.1a, 615.1a).
 damageRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> DamageRewrite.DamageRewrite effect -> f (DamageRewrite.DamageRewrite effect)
 damageRewriteChildren c rewrite = case rewrite of
-  DamageRewrite.PreventAll -> pure rewrite
-  DamageRewrite.PreventRemovingShieldCounter -> pure rewrite
   DamageRewrite.PreventRemovingCounters kind -> DamageRewrite.PreventRemovingCounters <$> replacementCounterKind c kind
-  DamageRewrite.PreventNext _ -> pure rewrite
-  DamageRewrite.PreventAllBut _ -> pure rewrite
-  DamageRewrite.PreventHalf _ -> pure rewrite
   DamageRewrite.PreventUpTo span_ least most -> DamageRewrite.PreventUpTo span_ least <$> replacementQuantity c most
   DamageRewrite.Scale scaling -> DamageRewrite.Scale <$> scalingChildren c scaling
   DamageRewrite.Redirect destination -> DamageRewrite.Redirect <$> traverse (replacementRecipient c) destination
   DamageRewrite.RedirectNext amount destination -> DamageRewrite.RedirectNext amount <$> traverse (replacementRecipient c) destination
   DamageRewrite.RedirectMatching filter_ -> DamageRewrite.RedirectMatching <$> replacementFilter c filter_
   DamageRewrite.RunEffects effects ifCant -> DamageRewrite.RunEffects <$> traverse (replacementEffect c) effects <*> traverse (replacementEffect c) ifCant
-  DamageRewrite.TurnFaceUp -> pure rewrite
-  DamageRewrite.AlsoToSourceController -> pure rewrite
-  DamageRewrite.AddDieRoll _ -> pure rewrite
-  DamageRewrite.HealSourceFirst -> pure rewrite
+  _ -> pure rewrite
 
 -- | What a draw replacement does (CR 614.1a).
 drawRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> DrawRewrite.DrawRewrite effect -> f (DrawRewrite.DrawRewrite effect)
 drawRewriteChildren c rewrite = case rewrite of
-  DrawRewrite.GainLife _ -> pure rewrite
   DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown selection sharing intoCommanderGames mSlot) ->
     fmap (\rewritten -> DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown selection sharing intoCommanderGames mSlot)) (replacementFilter c filter_)
-  DrawRewrite.Dredge _ -> pure rewrite
-  DrawRewrite.YouDraw -> pure rewrite
-  DrawRewrite.OthersMayPayLife _ -> pure rewrite
-  DrawRewrite.UnlessPays _ -> pure rewrite
   DrawRewrite.FromGraveyardOrLose filter_ destination -> fmap (\rewritten -> DrawRewrite.FromGraveyardOrLose rewritten destination) (replacementFilter c filter_)
-  DrawRewrite.RevealUntilChosenKind _ -> pure rewrite
-  DrawRewrite.DrawInstead _ -> pure rewrite
-  DrawRewrite.DiscardThenDrawOrMill -> pure rewrite
   DrawRewrite.KeepOneOfTopThenDraw keep -> DrawRewrite.KeepOneOfTopThenDraw <$> traverse (replacementQuantity c) keep
   DrawRewrite.RunEffects optional effects -> DrawRewrite.RunEffects optional <$> traverse (replacementEffect c) effects
+  _ -> pure rewrite
 
 -- | What a turn-up replacement does (CR 614.1e).
 turnUpRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> TurnUpRewrite.TurnUpRewrite ability effect -> f (TurnUpRewrite.TurnUpRewrite ability effect)
@@ -3341,12 +2848,9 @@ untapRewriteChildren c rewrite = case rewrite of
 -- | What a life loss replacement does (CR 614.1a).
 lifeLossRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> LifeLossRewrite.LifeLossRewrite effect -> f (LifeLossRewrite.LifeLossRewrite effect)
 lifeLossRewriteChildren c rewrite = case rewrite of
-  LifeLossRewrite.LeaveAtLeast _ -> pure rewrite
   LifeLossRewrite.Scaled scaling -> LifeLossRewrite.Scaled <$> scalingChildren c scaling
-  LifeLossRewrite.ExileFromTopOfYourLibrary -> pure rewrite
-  LifeLossRewrite.GainInstead -> pure rewrite
   LifeLossRewrite.RunEffects effects ifCant -> LifeLossRewrite.RunEffects <$> traverse (replacementEffect c) effects <*> traverse (replacementEffect c) ifCant
-  LifeLossRewrite.TransformSourceOrLose _ -> pure rewrite
+  _ -> pure rewrite
 
 -- | What a life gain replacement does (CR 614.1a).
 lifeGainRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> LifeGainRewrite.LifeGainRewrite -> f LifeGainRewrite.LifeGainRewrite
@@ -3359,12 +2863,8 @@ lifeGainRewriteChildren c rewrite = case rewrite of
 instructionRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> InstructionRewrite.InstructionRewrite -> f InstructionRewrite.InstructionRewrite
 instructionRewriteChildren c rewrite = case rewrite of
   InstructionRewrite.Scaled scaling -> InstructionRewrite.Scaled <$> scalingChildren c scaling
-  InstructionRewrite.DrawInstead -> pure rewrite
-  InstructionRewrite.RollD20Instead -> pure rewrite
-  InstructionRewrite.PerformFirst _ -> pure rewrite
-  InstructionRewrite.ReturnSourceInstead -> pure rewrite
-  InstructionRewrite.SetTo _ -> pure rewrite
   InstructionRewrite.PutCountersInstead (CountersInstead.MkCountersInstead kind filter_) -> fmap InstructionRewrite.PutCountersInstead (CountersInstead.MkCountersInstead <$> replacementCounterKind c kind <*> replacementFilter c filter_)
+  _ -> pure rewrite
 
 -- | What a planeswalk replacement does (CR 701.31).
 planeswalkRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> PlaneswalkRewrite.PlaneswalkRewrite effect -> f (PlaneswalkRewrite.PlaneswalkRewrite effect)
@@ -3390,11 +2890,9 @@ tokenPlusChildren c plus = case plus of
 -- | How a replacement resizes an event (CR 614.1a): only a quantity holds a child.
 scalingChildren :: (Applicative f) => ReplacementChildren card ability effect f -> Scaling.Scaling -> f Scaling.Scaling
 scalingChildren c scaling = case scaling of
-  Scaling.Multiply _ -> pure scaling
   Scaling.AddMore addend -> Scaling.AddMore <$> replacementQuantity c addend
-  Scaling.Subtract _ -> pure scaling
-  Scaling.Halve -> pure scaling
   Scaling.Exactly quantity -> Scaling.Exactly <$> replacementQuantity c quantity
+  _ -> pure scaling
 
 -- | Who puts the counters a counter replacement watches: only a player relation is a child.
 counterSubjectChildren :: (Applicative f) => ReplacementChildren card ability effect f -> CounterSubject.CounterSubject -> f CounterSubject.CounterSubject
@@ -3467,36 +2965,23 @@ durationLeaves =
 
 durationChildren :: (Applicative f) => DurationChildren f -> Duration.Duration -> f Duration.Duration
 durationChildren c duration = case duration of
-  Duration.UntilEndOfTurn -> pure duration
-  Duration.Indefinite -> pure duration
-  Duration.Perpetual -> pure duration
   Duration.UntilNextTurnOf whose -> Duration.UntilNextTurnOf <$> durationPlayer c whose
   Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step whose edge) -> fmap Duration.UntilNextStepOf ((\x -> NextStepOf.MkNextStepOf step x edge) <$> durationPlayer c whose)
-  Duration.UntilEndOfYourNextTurn -> pure duration
-  Duration.UntilEndOfNextTurn -> pure duration
   Duration.UntilEndOfNextTurnOf whose -> Duration.UntilEndOfNextTurnOf <$> durationPlayer c whose
   Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window whose) -> fmap Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window <$> durationPlayer c whose)
-  Duration.DuringYourNextTurn -> pure duration
-  Duration.DuringThatExtraTurn -> pure duration
-  Duration.DuringThatCombatPhase _ -> pure duration
   Duration.ForAsLongAs condition limit -> (\x -> Duration.ForAsLongAs x limit) <$> durationCondition c condition
-  Duration.UntilEndOfCombat -> pure duration
-  Duration.UntilEndOfCombatOnYourNextTurn -> pure duration
   Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost orEvent) -> fmap Duration.UntilPaid (UntilPaid.MkUntilPaid <$> durationPlayer c payer <*> traverse (durationCost c) cost <*> traverse (durationEventChildren c) orEvent)
   Duration.UntilUsed used limit -> flip Duration.UntilUsed limit <$> traverse (durationSlot c) used
   Duration.UntilEvent event limit -> flip Duration.UntilEvent limit <$> durationEventChildren c event
+  _ -> pure duration
 
 -- | The event that ends a duration (CR 611.2a): a filter, a slot or a baked card.
 durationEventChildren :: (Applicative f) => DurationChildren f -> DurationEvent.DurationEvent -> f DurationEvent.DurationEvent
 durationEventChildren c event = case event of
-  DurationEvent.SourceTurnedFaceDown -> pure event
   DurationEvent.SpellCast criterion -> DurationEvent.SpellCast <$> durationFilter c criterion
-  DurationEvent.Planeswalked _ -> pure event
-  DurationEvent.SourceExiledCard -> pure event
-  DurationEvent.SourceLeftBattlefield -> pure event
   DurationEvent.BoundCardCast bound -> DurationEvent.BoundCardCast <$> durationSlot c bound
   DurationEvent.CardCast card -> DurationEvent.CardCast <$> durationObject c card
-  DurationEvent.DieRolled _ -> pure event
+  _ -> pure event
 
 -- | One visitor per kind of child an ability record holds: an activated (CR
 -- 602), triggered (CR 603) or static (CR 604) ability, a printed replacement
@@ -3709,15 +3194,12 @@ modalChildren c (Modal.MkModal modes selection memory listing shared) =
 
 modeSelectionChildren :: (Applicative f) => ModalChildren card ability f -> ModeSelection.ModeSelection -> f ModeSelection.ModeSelection
 modeSelectionChildren c selection = case selection of
-  ModeSelection.ChooseExactly _ -> pure selection
   ModeSelection.ChooseExactlyWithRepeats quantity -> ModeSelection.ChooseExactlyWithRepeats <$> modalQuantity c quantity
-  ModeSelection.ChooseBetween _ -> pure selection
-  ModeSelection.ChooseBetweenWithRepeats _ -> pure selection
   ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead condition ordinary instead) -> fmap ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead <$> traverse (modalInstead c) condition <*> modeSelectionChildren c ordinary <*> modeSelectionChildren c instead)
   ModeSelection.ChooseUpTo quantity -> ModeSelection.ChooseUpTo <$> modalQuantity c quantity
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally <$> modeSelectionChildren c inner
-  ModeSelection.ChooseExactlyAtRandom _ -> pure selection
   ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints most pawprints repeats exact uncounted) -> fmap (\counted -> ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints counted pawprints repeats exact uncounted)) (modalQuantity c most)
+  _ -> pure selection
 
 -- | A mode's children. Slots a visitor renames together merge.
 modeChildren :: (Applicative f) => ModalChildren card ability f -> Mode.Mode card ability -> f (Mode.Mode card ability)
@@ -4283,11 +3765,9 @@ onePerChildren visitFilter visitQuantity per = case per of
 
 pickedActChildren :: (Applicative f) => EffectChildren card ability f -> PickedAct.PickedAct -> f PickedAct.PickedAct
 pickedActChildren c act = case act of
-  PickedAct.Caused _ -> pure act
   PickedAct.AttachTo named -> PickedAct.AttachTo <$> onSlot c named
-  PickedAct.AttachSource -> pure act
   PickedAct.PutCounter kind -> PickedAct.PutCounter <$> onCounterKind c kind
-  PickedAct.PutOntoBattlefield -> pure act
+  _ -> pure act
 
 -- | A battlefield choice's children (CR 608.2d): what it picks among, who
 -- picks, how many and within what total.
@@ -4342,23 +3822,14 @@ ruleLeaves =
 -- | CR 608.2i: the part of the turn's history deciding who is in this scope.
 playerScopeReads :: PlayerScope.PlayerScope -> Maybe HistoryRead.HistoryRead
 playerScopeReads players = case players of
-  PlayerScope.Related _ -> Nothing
-  PlayerScope.Superlative _ -> Nothing
-  PlayerScope.InRole _ -> Nothing
   PlayerScope.NamedBySource which -> sourcePlayerReads which
   PlayerScope.AttackedYou _ _ -> Just HistoryRead.Attacks
+  _ -> Nothing
 
 sourcePlayerReads :: SourcePlayer.SourcePlayer -> Maybe HistoryRead.HistoryRead
 sourcePlayerReads which = case which of
-  SourcePlayer.Enchanted -> Nothing
-  SourcePlayer.HostController -> Nothing
-  SourcePlayer.Chosen -> Nothing
-  SourcePlayer.LastChoseWord _ -> Nothing
-  SourcePlayer.Defending -> Nothing
-  SourcePlayer.Attacking -> Nothing
   SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
-  SourcePlayer.Owner -> Nothing
-  SourcePlayer.Controller -> Nothing
+  _ -> Nothing
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
 ruleAbilitiesChildren :: (Applicative f) => RuleChildren f -> RuleAbilities.RuleAbilities -> f RuleAbilities.RuleAbilities
@@ -4457,12 +3928,8 @@ targetRestrictionChildren c (TargetRestriction.MkTargetRestriction affected kind
 untapRestrictionChildren :: (Applicative f) => RuleChildren f -> UntapRestriction.UntapRestriction -> f UntapRestriction.UntapRestriction
 untapRestrictionChildren c (UntapRestriction.MkUntapRestriction affected hold while) =
   let held = case hold of
-        UntapHold.Forbidden -> pure hold
         UntapHold.Elective kind -> UntapHold.Elective <$> traverse (ruleCounterKind c) kind
-        UntapHold.AtMost _ -> pure hold
-        UntapHold.DuringOthersSteps _ -> pure hold
-        UntapHold.OfChosenType _ -> pure hold
-        UntapHold.Never -> pure hold
+        _ -> pure hold
    in UntapRestriction.MkUntapRestriction <$> ruleAffected c affected <*> held <*> traverse (ruleCondition c) while
 
 -- | One visitor per kind of child an Affected holds.
@@ -4552,23 +4019,8 @@ modificationDesignator c designator = case designator of
 -- | A cost keyword's only child, a beam me up's unreturnable Filter.
 costKeywordChildren :: (Applicative f) => (Filter.Filter Keyword.Keyword -> f (Filter.Filter Keyword.Keyword)) -> CostKeyword.CostKeyword -> f CostKeyword.CostKeyword
 costKeywordChildren visit costKeyword = case costKeyword of
-  CostKeyword.Flashback -> pure costKeyword
-  CostKeyword.Scavenge -> pure costKeyword
-  CostKeyword.Unearth -> pure costKeyword
-  CostKeyword.Fossilize _ -> pure costKeyword
-  CostKeyword.Embalm -> pure costKeyword
-  CostKeyword.Encore _ -> pure costKeyword
-  CostKeyword.Equip -> pure costKeyword
-  CostKeyword.Disguise -> pure costKeyword
-  CostKeyword.Blitz -> pure costKeyword
-  CostKeyword.Evoke _ -> pure costKeyword
-  CostKeyword.Spectacle _ -> pure costKeyword
-  CostKeyword.Harmonize -> pure costKeyword
-  CostKeyword.Mayhem -> pure costKeyword
-  CostKeyword.Replicate -> pure costKeyword
-  CostKeyword.Emerge -> pure costKeyword
-  CostKeyword.Escape _ -> pure costKeyword
   CostKeyword.BeamMeUp unreturnable -> CostKeyword.BeamMeUp <$> traverse visit unreturnable
+  _ -> pure costKeyword
 
 -- | A Modification's children (CR 613.1). Its change modes, card types,
 -- supertypes, unfamilied subtypes, stored word change, names, controllers,
@@ -4597,51 +4049,21 @@ modificationChildren c modification = case modification of
   Modification.GainLentKeyword (LentKeyword.MkLentKeyword held instances lender triggered restrictions) ->
     fmap Modification.GainLentKeyword ((\k -> LentKeyword.MkLentKeyword k instances lender triggered) <$> modificationKeyword c held <*> traverse (modificationRestriction c) restrictions)
   Modification.GainAbilitiesOfStickers stickered -> Modification.GainAbilitiesOfStickers <$> modificationFilter c stickered
-  Modification.LoseAllAbilities _ -> pure modification
-  Modification.CantHaveAbilities _ -> pure modification
   Modification.LoseNamedAbility name -> Modification.LoseNamedAbility <$> modificationAbilityName c name
   Modification.LoseKeyword lost -> Modification.LoseKeyword <$> modificationKeyword c lost
-  Modification.LoseKeywordFamily _ -> pure modification
   Modification.CantHaveKeyword designator -> Modification.CantHaveKeyword <$> modificationDesignator c designator
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness power toughness) ->
     fmap Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness <$> traverse (modificationQuantity c) power <*> traverse (modificationQuantity c) toughness)
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness power toughness) ->
     fmap Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness <$> modificationQuantity c power <*> modificationQuantity c toughness)
   Modification.LandSubtype mode subtype -> Modification.LandSubtype mode <$> modificationLandSubtype c subtype
-  Modification.ChosenSubtype {} -> pure modification
   Modification.CreatureSubtype mode subtype -> Modification.CreatureSubtype mode <$> modificationCreatureSubtype c subtype
-  Modification.AddEverySubtype _ -> pure modification
-  Modification.LoseEverySubtype _ -> pure modification
   Modification.SetCreatureSubtypesOfLastCardExiledWith filter_ -> Modification.SetCreatureSubtypesOfLastCardExiledWith <$> modificationFilter c filter_
-  Modification.Subtype {} -> pure modification
-  Modification.RemoveSubtype _ -> pure modification
-  Modification.CardType {} -> pure modification
-  Modification.LoseCardType _ -> pure modification
-  Modification.AddSupertype _ -> pure modification
-  Modification.RemoveSupertype _ -> pure modification
-  Modification.ChangeWord _ -> pure modification
-  Modification.ChosenColorWord -> pure modification
-  Modification.MoveTextBoxes _ -> pure modification
-  Modification.HasExiledTextBoxes -> pure modification
   Modification.AddNamesMatching filter_ -> Modification.AddNamesMatching <$> modificationFilter c filter_
   Modification.HasFullText (FullText.MkFullText graveyard alsoHas) ->
     fmap Modification.HasFullText (FullText.MkFullText <$> modificationPlayer c graveyard <*> traverse (modificationAbility c) alsoHas)
-  Modification.SetName {} -> pure modification
-  Modification.InsertNameWords _ -> pure modification
-  Modification.DeleteNameInitial -> pure modification
-  Modification.SetController _ -> pure modification
-  Modification.SetControllerToSource _ -> pure modification
   Modification.Colors reach mode colors -> Modification.Colors reach mode <$> modificationColors c colors
-  Modification.ChosenColor _ -> pure modification
-  Modification.SwitchPowerToughness -> pure modification
-  Modification.FixPowerToughness {} -> pure modification
-  Modification.AssignCombatDamage _ -> pure modification
-  Modification.AssignCombatDamageAs {} -> pure modification
-  Modification.GrantsController _ -> pure modification
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
-  Modification.IncreaseCost _ -> pure modification
-  Modification.SetManaCost _ -> pure modification
-  Modification.SetManaValue _ -> pure modification
   Modification.LoyaltyIs measure -> case measure of
     LoyaltyMeasure.Toughness -> pure modification
     LoyaltyMeasure.Permanents (CountedLoyalty.MkCountedLoyalty permanents token) ->
@@ -4649,13 +4071,9 @@ modificationChildren c modification = case modification of
         <$> modificationFilter c permanents
         <*> modificationColors c (VanillaCreatureToken.colors token)
         <*> traverse (modificationCreatureSubtype c) (VanillaCreatureToken.subtypes token)
-  Modification.ExchangeCounterBonuses -> pure modification
-  Modification.NotesExiled -> pure modification
-  Modification.CantBeGoaded -> pure modification
   Modification.SharesBonuses filter_ -> Modification.SharesBonuses <$> modificationFilter c filter_
-  Modification.LethalDamage _ -> pure modification
-  Modification.Goaded _ -> pure modification
   Modification.Intensify quantity -> Modification.Intensify <$> modificationQuantity c quantity
+  _ -> pure modification
 
 -- | A combat restriction's children (CR 508.1c, 509.1b). Its name, attack
 -- limit, comparison, company count and defenders are left as they are.
@@ -4758,20 +4176,12 @@ manaAdditionChildren c (ManaAddition.MkManaAddition adder production count reten
 -- 106.7) and the counted pool's types (CR 701.10f) are left as they are.
 manaProductionChildren :: (Applicative f) => ManaChildren f -> ManaProduction.ManaProduction -> f ManaProduction.ManaProduction
 manaProductionChildren c production = case production of
-  ManaProduction.OfType _ -> pure production
-  ManaProduction.OneOf _ -> pure production
-  ManaProduction.AnyColor _ -> pure production
-  ManaProduction.Chosen -> pure production
-  ManaProduction.SnowSymbol -> pure production
-  ManaProduction.Noted _ -> pure production
   ManaProduction.CouldProduce (CouldProduce.MkCouldProduce among types) -> fmap ManaProduction.CouldProduce (CouldProduce.MkCouldProduce <$> manaCriterion c among <*> pure types)
   ManaProduction.Pooled (ManaCount.MkManaCount whose filter_) -> fmap ManaProduction.Pooled (ManaCount.MkManaCount <$> manaPlayer c whose <*> pure filter_)
   ManaProduction.ProducedByTapped -> production <$ manaSlot c Binding.Engine.manaSource
-  ManaProduction.InCommanderIdentity -> pure production
-  ManaProduction.Circled -> pure production
-  ManaProduction.NotedColors _ _ -> pure production
   ManaProduction.ColorAmong (ColorAmong.MkColorAmong among spread) -> fmap ManaProduction.ColorAmong (ColorAmong.MkColorAmong <$> manaCriterion c among <*> pure spread)
   ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf among symbols) -> fmap ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf <$> manaCriterion c among <*> pure symbols)
+  _ -> pure production
 
 -- | A spending restriction's children (CR 106.6). Its flags and the symbols it
 -- names are left as they are.
@@ -4923,10 +4333,8 @@ copyLeaves =
 asCopyChildren :: (Applicative f) => CopyChildren ability effect f -> AsCopy.AsCopy ability effect -> f (AsCopy.AsCopy ability effect)
 asCopyChildren c (AsCopy.MkAsCopy eligible count amount clauses tapped whenYouDo among duration recipient optional) =
   let copyDomainChildren domain = case domain of
-        CopyDomain.InZone _ -> pure domain
-        CopyDomain.InPile _ -> pure domain
-        CopyDomain.FlipHalf -> pure domain
         CopyDomain.InSlot name -> CopyDomain.InSlot <$> copySlot c name
+        _ -> pure domain
    in AsCopy.MkAsCopy
         <$> copyFilter c eligible
         <*> copyQuantity c count
@@ -5116,26 +4524,12 @@ permissionLeaves =
 targetSlotChildren :: (Applicative f) => PermissionChildren f -> TargetSlot.TargetSlot -> f TargetSlot.TargetSlot
 targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser perPlayer divided dividedBound together total asCast selection illegal) =
   let poolChildren p = case p of
-        Pool.Creatures -> pure p
-        Pool.Players -> pure p
-        Pool.AnyTarget -> pure p
-        Pool.Permanents -> pure p
-        Pool.Spells -> pure p
-        Pool.Abilities -> pure p
-        Pool.SpellsAndPermanents -> pure p
-        Pool.SpellsAndAbilities -> pure p
-        Pool.PlayersAndPlaneswalkers -> pure p
-        Pool.PermanentsAnd _ -> pure p
         Pool.CardsInGraveyard zones -> Pool.CardsInGraveyard <$> permissionZones c zones
-        Pool.CardsInExile -> pure p
-        Pool.CardsInAnte -> pure p
-        Pool.CardsInHand -> pure p
         Pool.CardsInGraveyardAnd partner zones -> Pool.CardsInGraveyardAnd partner <$> permissionZones c zones
+        _ -> pure p
       slotCountChildren n = case n of
-        SlotCount.Printed _ -> pure n
-        SlotCount.AnnouncedX -> pure n
-        SlotCount.UpToAnnouncedX -> pure n
         SlotCount.Computed bound -> SlotCount.Computed <$> howManyChildren (permissionQuantity c) bound
+        _ -> pure n
       perPlayerChildren (PlayerSlot.MkPlayerSlot players thatPlayer) =
         PlayerSlot.MkPlayerSlot players <$> permissionSlot c thatPlayer
    in TargetSlot.MkTargetSlot
@@ -5167,20 +4561,13 @@ castingPermissionChildren c permission = case permission of
 -- reads when steps began (CR 506.8a).
 activationRestrictionChildren :: (Applicative f) => PermissionChildren f -> ActivationRestriction.ActivationRestriction -> f ActivationRestriction.ActivationRestriction
 activationRestrictionChildren c restriction = case restriction of
-  ActivationRestriction.SorcerySpeed -> pure restriction
   ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase window scope_) -> fmap ActivationRestriction.DuringPhase (DuringPhase.MkDuringPhase window <$> permissionTurn c scope_)
   ActivationRestriction.DuringTurn scope_ -> ActivationRestriction.DuringTurn <$> permissionTurn c scope_
-  ActivationRestriction.AttackedThisStep -> pure restriction
-  ActivationRestriction.AfterBlockersDeclared -> pure restriction
-  ActivationRestriction.DuringCombatBefore _ -> pure restriction
   ActivationRestriction.BeforeStep _ -> restriction <$ permissionLooksBack c HistoryRead.StepBegins
   ActivationRestriction.OnlyIf condition -> ActivationRestriction.OnlyIf <$> permissionCondition c condition
-  ActivationRestriction.TimesEver _ -> pure restriction
-  ActivationRestriction.TimesEachTurn _ -> pure restriction
-  ActivationRestriction.DuringThrow -> pure restriction
-  ActivationRestriction.InstantSpeed -> pure restriction
   ActivationRestriction.SpendOnly specified -> ActivationRestriction.SpendOnly <$> permissionMana c specified
   ActivationRestriction.SpendOnlyOnX confinement -> ActivationRestriction.SpendOnlyOnX <$> permissionConfinement c confinement
+  _ -> pure restriction
 
 -- | One visitor per kind of child a pay gate (CR 118.12), a counter move's
 -- kinds (CR 122.5), a counter removal's count or a library placement (CR
@@ -5245,15 +4632,11 @@ gateXChildren c gx = case gx of
 -- | The children of the counters a move carries (CR 122.5).
 movedKindsChildren :: (Applicative f) => CountChildren f -> MovedKinds.MovedKinds -> f MovedKinds.MovedKinds
 movedKindsChildren c kinds = case kinds of
-  MovedKinds.Every -> pure kinds
   MovedKinds.Named kind quantity -> MovedKinds.Named <$> countKind c kind <*> countQuantity c quantity
   MovedKinds.EveryOfKind kind -> MovedKinds.EveryOfKind <$> countKind c kind
   MovedKinds.Chosen quantity -> MovedKinds.Chosen <$> countQuantity c quantity
-  MovedKinds.AnyNumber -> pure kinds
-  MovedKinds.AtLeastOne -> pure kinds
   MovedKinds.AnyNumberOfKind kind -> MovedKinds.AnyNumberOfKind <$> countKind c kind
-  MovedKinds.EachAbsentKind -> pure kinds
-  MovedKinds.UpToOneChosen -> pure kinds
+  _ -> pure kinds
 
 removalCountChildren :: (Applicative f) => CountChildren f -> RemovalCount.RemovalCount -> f RemovalCount.RemovalCount
 removalCountChildren c count = case count of

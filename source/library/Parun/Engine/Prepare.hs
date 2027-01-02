@@ -46,25 +46,11 @@ hasPrepareSpell oid gs = case Game.prepareSpellOf oid gs of
 -- every designation.
 mayGain :: Designation.Designation -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayGain designation oid gs = case designation of
-  Designation.Renowned -> True
-  Designation.Monstrous -> True
-  Designation.Suspected -> True
-  Designation.Soospected -> True
-  Designation.Solved -> True
-  Designation.Saddled -> True
   Designation.Prepared -> hasPrepareSpell oid gs
-  Designation.Harnessed -> True
   -- CR 702.128b: only the token's creation by a resolving embalm ability makes
   -- it embalmed, so no instruction can mark a permanent afterwards.
   Designation.Embalmed -> False
-  Designation.AlphaSector -> True
-  Designation.BetaSector -> True
-  Designation.GammaSector -> True
-  Designation.Sprocket1 -> True
-  Designation.Sprocket2 -> True
-  Designation.Sprocket3 -> True
-  Designation.SharedFeelings -> True
-  Designation.Stage -> True
+  _ -> True
 
 -- CR 723.3c, run immediately after the designation is written.
 mintOnDesignated :: Designation.Designation -> ObjectId.ObjectId -> Game.Type.Game ()

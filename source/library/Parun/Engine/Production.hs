@@ -1306,15 +1306,11 @@ monocoloredHybridGeneric = 2
 -- only in mana.
 hybridHalvesOf :: ManaSymbol.ManaSymbol -> Maybe [ManaSymbol.ManaSymbol]
 hybridHalvesOf symbol = case symbol of
-  ManaSymbol.Generic _ -> Nothing
-  ManaSymbol.OfType _ -> Nothing
   ManaSymbol.Hybrid (Hybrid.MkHybrid a b) -> Just (ListUtils.nubOrd [ManaSymbol.OfType a, ManaSymbol.OfType b])
   ManaSymbol.MonocoloredHybrid manaType ->
     Just [ManaSymbol.OfType manaType, ManaSymbol.Generic monocoloredHybridGeneric]
-  ManaSymbol.Phyrexian _ -> Nothing
   ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian a b) ->
     Just (ListUtils.nubOrd [ManaSymbol.OfType (ManaType.Colored a), ManaSymbol.OfType (ManaType.Colored b)])
-  ManaSymbol.FromSource _ -> Nothing
   -- {X} offers no halves to choose between (CR 107.3). Reached with the symbol
   -- still unsubstituted wherever a PRINTED cost is read ahead of any
   -- announcement, which grantedForetellCost does; a cost being TOTALLED never
@@ -1324,6 +1320,7 @@ hybridHalvesOf symbol = case symbol of
   ManaSymbol.ConfinedX _ -> Nothing
   -- Only ever asked of a payment, past every choice of half.
   ManaSymbol.Endless _ -> Nothing
+  _ -> Nothing
 
 -- CR 106.8-106.11: the ways an effect adding the mana one symbol represents
 -- can go, each half (hybridHalvesOf) beside the mana it adds. {X} adds nothing,
@@ -1336,15 +1333,13 @@ symbolAdds symbol =
         ManaSymbol.OfType manaType -> [manaType]
         ManaSymbol.Phyrexian manaType -> [manaType]
         ManaSymbol.FromSource _ -> [ManaType.Colorless]
-        ManaSymbol.Variable -> []
         -- Generic mana, as CR 106.10 adds it; never printed on a cost read here.
         ManaSymbol.ConfinedX _ -> [ManaType.Colorless]
         -- Never on a cost read here either.
         ManaSymbol.Endless _ -> []
         -- Unreachable: hybridHalvesOf halves every hybrid symbol.
         ManaSymbol.Hybrid _ -> []
-        ManaSymbol.MonocoloredHybrid _ -> []
-        ManaSymbol.HybridPhyrexian _ -> []
+        _ -> []
    in case hybridHalvesOf symbol of
         Just (first : others) -> fmap (\half -> (half, plain half)) (first :| others)
         _ -> (symbol, plain symbol) :| []

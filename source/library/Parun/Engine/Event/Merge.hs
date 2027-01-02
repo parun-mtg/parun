@@ -278,15 +278,11 @@ mergeComponents permanent =
         Source.OfMerge components -> Just (NonEmpty.toList components)
         Source.OfMeld melded -> alone (MergeComponent.OfMeld melded)
         Source.OfToken pid -> alone (MergeComponent.OfToken pid (Object.identity permanent))
-        Source.OfAbility _ -> Nothing
-        Source.OfTrigger _ -> Nothing
-        Source.OfEmblem _ -> Nothing
-        Source.OfSpellCopy _ -> Nothing
         -- No copy of a card parun mints is on the battlefield to be merged INTO: CR
         -- 723.3c's stays in exile, and a cast copy of a permanent card becomes a
         -- token as it resolves (CR 608.3f) or a merged permanent's component.
         Source.OfCardCopy _ -> Nothing
-        Source.OfInherentTrigger _ -> Nothing
+        _ -> Nothing
 
 -- CR 731.2's OTHER side: what the merging spell contributes to the component
 -- list. Nothing where the object is no spell at all.
@@ -306,12 +302,7 @@ mergingComponent owner spell = case Object.source spell of
   Source.OfCardCopy pid -> Just (MergeComponent.OfToken pid Nothing)
   -- A token an EntryRewrite.MergeInto joins to it in place of entering.
   Source.OfToken pid -> Just (MergeComponent.OfToken pid (Object.identity spell))
-  Source.OfMeld _ -> Nothing
-  Source.OfMerge _ -> Nothing
-  Source.OfAbility _ -> Nothing
-  Source.OfTrigger _ -> Nothing
-  Source.OfEmblem _ -> Nothing
-  Source.OfInherentTrigger _ -> Nothing
+  _ -> Nothing
 
 -- EntryRewrite.MergeInto: `oid` becomes part of `host` in place of entering, and
 -- the host is otherwise what it was. Under it, adding nothing to its values:

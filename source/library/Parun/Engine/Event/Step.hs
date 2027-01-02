@@ -178,34 +178,11 @@ arrivingAfter gs candidate before after arriving =
 -- Once True, always True (CR 701.24c): a second redirect that names no shuffle
 -- cannot take back the first one's.
 --
--- No wildcard, so that a new arm carrying a shuffle fails the build.
+-- A new arm carrying a shuffle owes an arm here.
 shufflesAfter :: ReplacementCandidate.ReplacementCandidate -> Bool
 shufflesAfter candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.ZoneChangeR zoneChangeR -> ZoneChangeR.shuffling zoneChangeR
-  ReplacementEffect.EntryR {} -> False
-  ReplacementEffect.DamageR {} -> False
-  ReplacementEffect.DestructionR _ -> False
-  ReplacementEffect.CounterR {} -> False
-  ReplacementEffect.TokenR {} -> False
-  ReplacementEffect.TurnUpR {} -> False
-  ReplacementEffect.AttachR {} -> False
-  ReplacementEffect.TransformR {} -> False
-  ReplacementEffect.SetInMotionR {} -> False
-  ReplacementEffect.UntapR _ -> False
-  ReplacementEffect.LifeLossR {} -> False
-  ReplacementEffect.LifeGainR {} -> False
-  ReplacementEffect.CounterLossR {} -> False
-  ReplacementEffect.DrawR {} -> False
-  ReplacementEffect.DrawCountR {} -> False
-  ReplacementEffect.InstructionR {} -> False
-  ReplacementEffect.DieRollR {} -> False
-  ReplacementEffect.PerformerR {} -> False
-  ReplacementEffect.ManaR {} -> False
-  ReplacementEffect.BonusR {} -> False
-  ReplacementEffect.GameLossR {} -> False
-  ReplacementEffect.CounteringR {} -> False
-  ReplacementEffect.PlaneswalkR {} -> False
-  ReplacementEffect.PhaseR _ -> False
+  _ -> False
 
 -- CR 615.12: apply one chosen PREVENTION effect to damage that can't be
 -- prevented. The event comes back undiminished, and each arm does only the
@@ -215,8 +192,7 @@ shufflesAfter candidate = case ReplacementCandidate.effect candidate of
 -- for a CR 614.15 self-replacement: its one event is this one.
 -- (power-leak-leaves-no-shield-when-damage-cant-be-prevented)
 --
--- No wildcard, so that a new prevention rewrite carrying an additional effect
--- breaks the build here.
+-- A new prevention rewrite carrying an additional effect owes an arm here.
 applyInertly :: ReplacementCandidate.ReplacementCandidate -> DamageRewrite.DamageRewrite (Effect.Type.Effect Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent)
 applyInertly candidate rewrite event = do
   Monad.when (ReplacementCandidate.origin candidate == ReplacementOrigin.SelfReplacement) (Replacement.consume (ReplacementCandidate.identity candidate))
@@ -234,21 +210,13 @@ applyInertly candidate rewrite event = do
     DamageRewrite.PreventAllBut _ -> pure ()
     -- CR 702.64a.
     DamageRewrite.PreventUpTo {} -> pure ()
-    DamageRewrite.PreventHalf _ -> pure ()
     -- CR 615.5's rider rides on the CANDIDATE, not the rewrite, so `loop` queues
     -- it.
     DamageRewrite.PreventAll -> pure ()
     -- Unreachable: `Replacement.prevents` refuses these. CR 614.1a's replacements
     -- are applied in full to unpreventable damage.
     DamageRewrite.Scale _ -> pure ()
-    DamageRewrite.Redirect _ -> pure ()
-    DamageRewrite.RedirectNext _ _ -> pure ()
-    DamageRewrite.RedirectMatching _ -> pure ()
-    DamageRewrite.RunEffects _ _ -> pure ()
-    DamageRewrite.TurnFaceUp -> pure ()
-    DamageRewrite.AlsoToSourceController -> pure ()
-    DamageRewrite.AddDieRoll _ -> pure ()
-    DamageRewrite.HealSourceFirst -> pure ()
+    _ -> pure ()
   pure (Just event)
 
 -- CR 614.5: the rows a replacement's own new events are not offered to.

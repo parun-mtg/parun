@@ -108,25 +108,13 @@ readsStatus changing gs =
       rows :: StoredKind.StoredKind r -> r -> Monoid.Any
       rows kind row = case kind of
         StoredKind.Continuous -> Mentions.affectedNames asking (ContinuousEffect.affected row) <> Mentions.modificationNames asking granted (ContinuousEffect.modification row) <> Mentions.expiryNames asking (ContinuousEffect.expiry row)
-        StoredKind.Copy -> mempty
         StoredKind.PlayerEffect -> Mentions.playerEffectNames asking (ActivePlayerEffect.effect row) <> Mentions.expiryNames asking (ActivePlayerEffect.expiry row)
-        StoredKind.BlockRequirement -> mempty
-        StoredKind.AttackRequirement -> mempty
         StoredKind.ObjectProhibition -> case ActiveObjectProhibition.affected row of
           RestrictedCreatures.Named _ -> mempty
           RestrictedCreatures.Matching criterion -> Mentions.filterNames asking criterion
-        StoredKind.AttackProhibition -> mempty
-        StoredKind.Evasion -> mempty
         StoredKind.RuleWaiver -> Mentions.filterNames asking (ActiveRuleWaiver.affected row) <> foldMap (Mentions.conditionNames asking) (ActiveRuleWaiver.while row)
-        StoredKind.IgnoredAbility -> mempty
         StoredKind.Replacement -> Mentions.activeReplacementNames asking row
-        StoredKind.DelayedTrigger -> mempty
-        StoredKind.LaterPayment -> mempty
-        StoredKind.CopyCast -> mempty
-        StoredKind.PendingPreventionRider -> mempty
-        StoredKind.PendingReplacementEffect -> mempty
-        StoredKind.PendingSkipEffect -> mempty
-        StoredKind.PendingEntryEffect -> mempty
+        _ -> mempty
       -- A stored effect's source, or what an ability is lent to, may be any
       -- object.
       asking = Mentions.readsStatus True

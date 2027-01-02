@@ -85,16 +85,7 @@ targetsCreature =
         Pool.Permanents -> narrowed slot
         Pool.PermanentsAnd _ -> narrowed slot
         Pool.SpellsAndPermanents -> narrowed slot
-        Pool.CardsInGraveyardAnd _ _ -> False
-        Pool.CardsInGraveyard _ -> False
-        Pool.CardsInExile -> False
-        Pool.CardsInAnte -> False
-        Pool.CardsInHand -> False
-        Pool.Players -> False
-        Pool.PlayersAndPlaneswalkers -> False
-        Pool.Spells -> False
-        Pool.Abilities -> False
-        Pool.SpellsAndAbilities -> False
+        _ -> False
       narrowed = maybe True (mayBeCreature True) . TargetSlot.filter
    in Foldable.any open . EngineCard.allTargetSlots
 

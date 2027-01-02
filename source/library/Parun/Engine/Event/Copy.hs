@@ -101,10 +101,7 @@ becomeCopyAs batch candidate asCopy oid = do
           -- A permanent is asked as one, a card as one from among the rest.
           pick = case AsCopy.among asCopy of
             CopyDomain.InZone Zone.Battlefield -> \chooser who source pool -> Prompt.ChoosePermanent chooser who source pool Seq.empty Nothing
-            CopyDomain.InZone _ -> Prompt.ChooseCardFromAmong
-            CopyDomain.InPile _ -> Prompt.ChooseCardFromAmong
-            CopyDomain.InSlot _ -> Prompt.ChooseCardFromAmong
-            CopyDomain.FlipHalf -> Prompt.ChooseCardFromAmong
+            _ -> Prompt.ChooseCardFromAmong
           -- CR 608.2h: a slot's object may have left since the resolution named
           -- it, and is copied as it last existed (Mystic Reflection's
           -- 2021-02-05 ruling). Every other domain's object is there by

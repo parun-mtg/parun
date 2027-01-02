@@ -67,7 +67,7 @@ criterionReadsOfX = criterionReads Binding.variableX
 -- substituteX and componentHasVariable cannot disagree about it. A criterion's
 -- X is `traverseCriterionReads`'.
 --
--- EXHAUSTIVE with no wildcard: a new component owes an answer here.
+-- A new component owes an arm here.
 traverseAmount :: (Applicative f) => (CostAmount.CostAmount -> f CostAmount.CostAmount) -> CostComponent.CostComponent keyword -> f (CostComponent.CostComponent keyword)
 traverseAmount f component = case component of
   CostComponent.PayLife amount -> CostComponent.PayLife <$> f amount
@@ -78,49 +78,20 @@ traverseAmount f component = case component of
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> f amount
   CostComponent.Sacrifice sacrifice -> (\count -> CostComponent.Sacrifice sacrifice {Sacrifice.count = count}) <$> traverseCount f (Sacrifice.count sacrifice)
   CostComponent.RemoveCounters remove -> (\amount -> CostComponent.RemoveCounters remove {CountersFromPermanents.count = amount}) <$> traverseCount f (CountersFromPermanents.count remove)
-  CostComponent.PayComputedLife _ -> pure component
-  CostComponent.TapThis -> pure component
-  CostComponent.UntapThis -> pure component
-  CostComponent.ExertThis -> pure component
-  CostComponent.SacrificeThis -> pure component
-  CostComponent.ReturnThis -> pure component
-  CostComponent.TapForTotalPower {} -> pure component
   CostComponent.TapPermanents tap -> (\amount -> CostComponent.TapPermanents tap {TapPermanents.count = amount}) <$> f (TapPermanents.count tap)
   CostComponent.ReturnPermanents ret -> (\amount -> CostComponent.ReturnPermanents ret {ReturnPermanents.count = amount}) <$> f (ReturnPermanents.count ret)
-  CostComponent.ExilePermanents {} -> pure component
-  CostComponent.Unattach _ -> pure component
   CostComponent.DiscardCards discard -> (\count -> CostComponent.DiscardCards discard {DiscardCards.count = count}) <$> traverseCount f (DiscardCards.count discard)
-  CostComponent.DiscardThis _ -> pure component
-  CostComponent.RevealThis -> pure component
-  CostComponent.PutCardFromHandOntoBattlefield _ -> pure component
-  CostComponent.AddLoyaltyToThis _ -> pure component
   CostComponent.RemoveCountersFromThis counters -> (\amount -> CostComponent.RemoveCountersFromThis counters {CountersOnThis.count = amount}) <$> f (CountersOnThis.count counters)
   -- CR 107.3a, 701.63a.
   CostComponent.PutCountersOnThis counters -> (\amount -> CostComponent.PutCountersOnThis counters {CountersOnThis.count = amount}) <$> f (CountersOnThis.count counters)
-  CostComponent.PutCountersOnPayer _ -> pure component
   -- CR 701.61a states no number.
   CostComponent.Forage _ -> pure component
-  CostComponent.RollDie _ -> pure component
-  CostComponent.FlipCoin -> pure component
   -- CR 702.174a's cost names no X.
   CostComponent.ChooseOpponent _ -> pure component
-  CostComponent.PlayersAct _ -> pure component
-  CostComponent.AddMana _ -> pure component
-  CostComponent.GainControl _ -> pure component
-  CostComponent.ChooseQuality _ -> pure component
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse f amounts
-  CostComponent.InsteadOfMana _ -> pure component
-  CostComponent.VariableAtLeast _ -> pure component
-  CostComponent.VariableIs _ -> pure component
-  CostComponent.OneInstruction _ -> pure component
   -- CR 601.2b: "any amount of mana".
   CostComponent.PayManaCostOf (ManaCostSource.Amount amount) -> CostComponent.PayManaCostOf . ManaCostSource.Amount <$> f amount
-  CostComponent.PayManaCostOf _ -> pure component
-  CostComponent.MoveThisFrom _ -> pure component
   CostComponent.MoveCardsFromGraveyard exile -> (\amount -> CostComponent.MoveCardsFromGraveyard exile {MoveCardsFromGraveyard.count = amount}) <$> traverseCount f (MoveCardsFromGraveyard.count exile)
-  CostComponent.ExileMaterials {} -> pure component
-  CostComponent.ExileTopFromGraveyard _ -> pure component
-  CostComponent.PutExiledIntoGraveyard _ -> pure component
   -- CR 107.3f, 701.59a.
   CostComponent.CollectEvidence role amount -> CostComponent.CollectEvidence role <$> f amount
   -- CR 107.3a.
@@ -130,16 +101,7 @@ traverseAmount f component = case component of
   CostComponent.CollectEvidenceOfTargets -> pure component
   CostComponent.MoveCardsFromHand exile -> (\amount -> CostComponent.MoveCardsFromHand exile {MoveCardsFromHand.count = amount}) <$> f (MoveCardsFromHand.count exile)
   CostComponent.RevealCardsFromHand reveal -> (\amount -> CostComponent.RevealCardsFromHand reveal {CardsFromHand.count = amount}) <$> traverseCount f (CardsFromHand.count reveal)
-  CostComponent.Behold _ -> pure component
-  CostComponent.BeholdAndExile _ -> pure component
-  CostComponent.MoveTopOfLibrary _ -> pure component
-  CostComponent.RevealTopOfLibrary _ -> pure component
-  CostComponent.DrawCard -> pure component
-  CostComponent.RevealSecretChoice -> pure component
-  CostComponent.UnstoreResult _ -> pure component
-  CostComponent.GiveUpLandPlay -> pure component
-  CostComponent.GiveFromOutsideTheGame _ -> pure component
-  CostComponent.FromOutsideTheGame _ -> pure component
+  _ -> pure component
 
 traverseCount :: (Applicative f) => (CostAmount.CostAmount -> f CostAmount.CostAmount) -> ObjectCount.ObjectCount -> f ObjectCount.ObjectCount
 traverseCount f count = case count of

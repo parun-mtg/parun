@@ -364,33 +364,15 @@ measure :: Measure.Measure -> [Text.Text]
 measure m = case m of
   Measure.Power -> [Text.pack "power"]
   Measure.Toughness -> [Text.pack "toughness"]
-  Measure.TotalPowerAndToughness -> []
-  Measure.TotalToughnessAndManaValue -> []
   Measure.BasePower -> [Text.pack "base power"]
   Measure.BaseToughness -> [Text.pack "base toughness"]
   Measure.PrintedPower -> [Text.pack "printed power"]
   Measure.PrintedToughness -> [Text.pack "printed toughness"]
   Measure.ManaValue -> [Text.pack "mana value"]
-  Measure.ColorCount -> []
-  Measure.NameCount -> []
-  Measure.CreatureTypeCount -> []
-  Measure.CardTypeCount -> []
   Measure.Loyalty -> [Text.pack "loyalty"]
-  Measure.MarkedDamage -> []
-  Measure.UnlockedDoors -> []
-  Measure.LockedDoors -> []
-  Measure.AlphabeticalPlace -> []
-  Measure.ModesChosen -> []
-  Measure.TargetCount -> []
-  Measure.ActivatedAbilityCount -> []
   Measure.TotalKeywordValue KeywordFamily.Toxic -> [Text.pack "total toxic value"]
-  Measure.TotalKeywordValue _ -> []
-  Measure.CastOrdinal -> []
-  Measure.NameWords -> []
-  Measure.ReleaseCount -> []
   Measure.CollectorNumber -> [Text.pack "collector number"]
-  Measure.CapitalLetterCount -> []
-  Measure.NamedAbilityCount -> []
+  _ -> []
 
 -- | What a name or pronoun owns: "its", "Spark's".
 possessive :: Text.Text -> Text.Text
@@ -769,12 +751,9 @@ player context ref = case ref of
           Holder.Owner -> "owner"
           Holder.Controller -> "controller"
           Holder.Caster -> "caster"
-          Holder.CastFromPile -> "player"
-          Holder.PlayedBy -> "player"
           Holder.Protector -> "protector"
           Holder.Exiler -> "exiler"
-          Holder.StartingDeck -> "player"
-          Holder.Putter -> "player"
+          _ -> "player"
      in (MkReference (possessor <> Text.pack (holderWord holder)) [] Filter.Singular [], Third) : thatNoun <> thatPlayer
   -- "You and target opponent each" (Commander William Riker), one instruction
   -- to both (CR 121.2c).

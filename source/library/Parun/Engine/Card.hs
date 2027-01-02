@@ -244,18 +244,13 @@ referenceViews card =
    in shown <> case Card.layout card of
         Layout.Transforming -> backs
         Layout.ModalDoubleFaced -> backs
-        Layout.Normal -> []
-        Layout.Split -> []
-        Layout.Room _ -> []
         -- CR 710.2 / 716.4 / 721.4 / 723.4: the inset or flipped half is no
         -- characteristic of the card where the reference holds it.
         Layout.Flip -> []
-        Layout.Adventure -> []
-        Layout.Omen -> []
-        Layout.Preparation -> []
         -- The combined back face is the melded card's own printing, not a face of
         -- either meld card (CR 713.1a).
         Layout.Meld {} -> []
+        _ -> []
 
 -- Which halves `combined` folds.
 combinedFaces :: Card.Card -> NonEmpty.NonEmpty (Face.Face Card.Card)
@@ -308,9 +303,6 @@ flippedFace :: Card.Card -> Maybe (Face.Face Card.Card)
 flippedFace card =
   let normal = NonEmpty.head (Card.faces card)
    in case Card.layout card of
-        Layout.Normal -> Nothing
-        Layout.Split -> Nothing
-        Layout.Room _ -> Nothing
         Layout.Flip -> case NonEmpty.tail (Card.faces card) of
           [] -> Nothing
           alternative : _ ->
@@ -325,14 +317,10 @@ flippedFace card =
                   Face.colorIndicator = Face.colorIndicator normal,
                   Face.characteristicColors = Face.characteristicColors normal
                 }
-        Layout.Adventure -> Nothing
-        Layout.Omen -> Nothing
         -- CR 723.2: a preparation card's alternative characteristics are a
         -- SPELL's, never a permanent's, so no status reaches them.
         Layout.Preparation -> Nothing
-        Layout.Transforming -> Nothing
-        Layout.ModalDoubleFaced -> Nothing
-        Layout.Meld {} -> Nothing
+        _ -> Nothing
 
 -- CR 723.2a's PREPARE SPELL: the inset frame of a preparation card. Nothing for
 -- a preparation card printed with no second face, which Parun.EffectLintSpec's
@@ -345,33 +333,18 @@ flippedFace card =
 -- object as CR 723.2b asks.
 prepareFace :: Card.Card -> Maybe (Face.Face Card.Card)
 prepareFace card = case Card.layout card of
-  Layout.Normal -> Nothing
-  Layout.Split -> Nothing
-  Layout.Room _ -> Nothing
-  Layout.Flip -> Nothing
-  Layout.Adventure -> Nothing
-  Layout.Omen -> Nothing
   Layout.Preparation -> case NonEmpty.tail (Card.faces card) of
     [] -> Nothing
     alternative : _ -> Just alternative
-  Layout.Transforming -> Nothing
-  Layout.ModalDoubleFaced -> Nothing
-  Layout.Meld {} -> Nothing
+  _ -> Nothing
 
 -- CR 716.2 / 721.2: the Adventure or Omen half. CR 716.2b and CR 721.2b make it
 -- a copiable value, which Game.alternativeSpellOf reads.
 alternativeSpellFace :: Card.Card -> Maybe (Face.Face Card.Card)
 alternativeSpellFace card = case Card.layout card of
-  Layout.Normal -> Nothing
-  Layout.Split -> Nothing
-  Layout.Room _ -> Nothing
-  Layout.Flip -> Nothing
   Layout.Adventure -> Maybe.listToMaybe (NonEmpty.tail (Card.faces card))
   Layout.Omen -> Maybe.listToMaybe (NonEmpty.tail (Card.faces card))
-  Layout.Preparation -> Nothing
-  Layout.Transforming -> Nothing
-  Layout.ModalDoubleFaced -> Nothing
-  Layout.Meld {} -> Nothing
+  _ -> Nothing
 
 -- CR 709.4, one pair at a time. Left-associated over the NonEmpty, so printed
 -- order decides the joined name and the concatenated mana cost. roomFace below
@@ -763,20 +736,14 @@ landFaces card =
       byDefault = [(Nothing, combined card)]
       named face = (Just (Face.name face), face)
       offered = case Card.layout card of
-        Layout.Normal -> byDefault
-        Layout.Split -> byDefault
         -- No Room prints a land in its shared type line; one that did would want
         -- the arm castableFaces has.
         Layout.Room _ -> byDefault
-        Layout.Flip -> byDefault
-        Layout.Adventure -> byDefault
-        Layout.Omen -> byDefault
-        Layout.Preparation -> byDefault
         -- CR 712.9 names the MODAL kind alone, so a back face that is a land may
         -- not be chosen.
         Layout.Transforming -> byDefault
         Layout.ModalDoubleFaced -> fmap named (NonEmpty.toList (Card.faces card))
-        Layout.Meld {} -> byDefault
+        _ -> byDefault
    in filter (isLand . snd) offered
 
 -- CR 712.11b: a double-faced card instructed onto the battlefield with an
@@ -791,16 +758,8 @@ landFaces card =
 -- reads `backFace` and `isDoubleFaced`.
 staysWhenPutOntoBattlefield :: Card.Card -> Bool
 staysWhenPutOntoBattlefield card = case Card.layout card of
-  Layout.Normal -> False
-  Layout.Split -> False
-  Layout.Room _ -> False
-  Layout.Flip -> False
-  Layout.Adventure -> False
-  Layout.Omen -> False
-  Layout.Preparation -> False
-  Layout.Transforming -> False
   Layout.ModalDoubleFaced -> not (isPermanent (NonEmpty.head (Card.faces card)))
-  Layout.Meld {} -> False
+  _ -> False
 
 -- CR 712.6a / 712.8: the FRONT face of a card, the first by the ordering
 -- Parun.Types.Layout documents. Not `combined`, which differs for a split card
@@ -817,14 +776,8 @@ backFace card =
         [] -> Nothing
         next : _ -> Just next
    in case Card.layout card of
-        Layout.Normal -> Nothing
-        Layout.Split -> Nothing
-        Layout.Room _ -> Nothing
         -- CR 710.1: a flip card has a normal Magic card back.
         Layout.Flip -> Nothing
-        Layout.Adventure -> Nothing
-        Layout.Omen -> Nothing
-        Layout.Preparation -> Nothing
         Layout.Transforming -> successor
         -- CR 712.8a and CR 712.7 cover the modal kind too, though CR 712.8b's
         -- choice (`castableFaces` above) is how its back face is ordinarily
@@ -835,6 +788,7 @@ backFace card =
         -- arm). CR 712.11a's "transformed" rider reads this same answer (CR 713.1;
         -- data/scenarios/meld/cr-712-11a-a-meld-card-returned-transformed-stays-in-the-graveyard.json).
         Layout.Meld {} -> Nothing
+        _ -> Nothing
 
 -- CR 701.27a: which face a transform leaves up, by NAME, the form Object.face
 -- stores. Takes the face the permanent shows now (Nothing being its front face,
@@ -854,14 +808,9 @@ backFace card =
 -- The successor in printed order, wrapping (docs/design.md section 2.11).
 turnedOver :: Maybe CardName.CardName -> Card.Card -> Maybe CardName.CardName
 turnedOver mName card = case Card.layout card of
-  Layout.Normal -> Nothing
-  Layout.Split -> Nothing
-  Layout.Room _ -> Nothing
   -- CR 701.27d. Flipping is a change of status (CR 110.5, CR 710.2), which
   -- Parun.Engine.Game.flipsOver answers for.
   Layout.Flip -> Nothing
-  Layout.Adventure -> Nothing
-  Layout.Omen -> Nothing
   -- CR 701.27d. Becoming prepared is a designation (CR 723.3a), which
   -- Parun.Engine.Prepare writes.
   Layout.Preparation -> Nothing
@@ -869,6 +818,7 @@ turnedOver mName card = case Card.layout card of
   Layout.ModalDoubleFaced -> nextFace mName card
   -- CR 713.1c.
   Layout.Meld {} -> Nothing
+  _ -> Nothing
 
 -- turnedOver's rotation, for the two layouts CR 712.7 lets a permanent turn
 -- over. A third side is the last
@@ -897,15 +847,9 @@ nextFace mName card =
 -- 716.4).
 enteringFace :: Card.Card -> Maybe CardName.CardName -> Maybe CardName.CardName
 enteringFace card shown = case Card.layout card of
-  Layout.Normal -> Nothing
-  Layout.Split -> Nothing
   -- CR 709.5d: spent on Object.unlockedHalves rather than on Object.face, since a
   -- Room shows both halves at once (CR 709.5c).
   Layout.Room _ -> shown
-  Layout.Flip -> Nothing
-  Layout.Adventure -> Nothing
-  Layout.Omen -> Nothing
-  Layout.Preparation -> Nothing
   -- For an ordinary cast `shown` IS the front face, which CR 712.6c would resolve
   -- Nothing to as well. The two answers part where CR 712.8a's cast puts a back
   -- face on the stack: "transformed" (data/scenarios/battle's "CR 310.12b / 118.9
@@ -918,6 +862,7 @@ enteringFace card shown = case Card.layout card of
   -- CR 713.5a: only its front face on the stack. CR 701.42a's melded permanent
   -- does not come through here (CR 713.6).
   Layout.Meld {} -> Nothing
+  _ -> Nothing
 
 -- CR 202.3b / 712.6d: the face a MANA VALUE is read from, the front face for a
 -- nonmodal double-faced permanent showing its back and the live face, as given,
@@ -927,17 +872,12 @@ enteringFace card shown = case Card.layout card of
 -- has mana value 0, is Parun.Engine.Event.Copy.copiedAlone's.
 manaCostFace :: Card.Card -> Face.Face Card.Card -> Face.Face Card.Card
 manaCostFace card live = case Card.layout card of
-  Layout.Normal -> live
-  Layout.Split -> live
   -- For a Room permanent, roomFace's subtracted view: CR 709.5 takes a locked
   -- half's MANA COST away too.
   Layout.Room _ -> live
   -- For a flipped permanent, `flippedFace` above, already carrying the NORMAL
   -- half's mana cost (CR 710.1c).
   Layout.Flip -> live
-  Layout.Adventure -> live
-  Layout.Omen -> live
-  Layout.Preparation -> live
   Layout.Transforming -> NonEmpty.head (Card.faces card)
   -- NOT the front face: CR 712.6d's exception is a nonmodal permanent's alone (CR
   -- 712.6e).
@@ -946,37 +886,23 @@ manaCostFace card live = case Card.layout card of
   -- the melded permanent's sum (CR 202.3c, CR 713.5c) is
   -- Parun.Engine.Game.manaCostFacesOf's.
   Layout.Meld {} -> live
+  _ -> live
 
 -- CR 709.5: does this card have a SHARED TYPE LINE? Not a question about "Room",
 -- which is the SUBTYPE the printings happen to share (CR 205.3), and nothing in
 -- the rule requires it.
 hasSharedTypeLine :: Card.Card -> Bool
 hasSharedTypeLine card = case Card.layout card of
-  Layout.Normal -> False
-  Layout.Split -> False
   Layout.Room _ -> True
-  Layout.Flip -> False
-  Layout.Adventure -> False
-  Layout.Omen -> False
-  Layout.Preparation -> False
-  Layout.Transforming -> False
-  Layout.ModalDoubleFaced -> False
-  Layout.Meld {} -> False
+  _ -> False
 
 -- CR 712.1: is this a double-faced card -- nonmodal or modal, never a meld card
 -- (CR 713.1).
 isDoubleFaced :: Card.Card -> Bool
 isDoubleFaced card = case Card.layout card of
-  Layout.Normal -> False
-  Layout.Split -> False
-  Layout.Room _ -> False
-  Layout.Flip -> False
-  Layout.Adventure -> False
-  Layout.Omen -> False
-  Layout.Preparation -> False
   Layout.Transforming -> True
   Layout.ModalDoubleFaced -> True
-  Layout.Meld {} -> False
+  _ -> False
 
 -- | Has an instruction given this double-faced token a third side
 -- (Parun.Engine.Game.withThirdSide)?
@@ -996,16 +922,10 @@ singleFacedAt shown card
 -- down.
 refusesFaceDown :: Card.Card -> Bool
 refusesFaceDown card = case Card.layout card of
-  Layout.Normal -> False
-  Layout.Split -> False
-  Layout.Room _ -> False
-  Layout.Flip -> False
-  Layout.Adventure -> False
-  Layout.Omen -> False
-  Layout.Preparation -> False
   Layout.Transforming -> True
   Layout.ModalDoubleFaced -> True
   Layout.Meld {} -> True
+  _ -> False
 
 -- CR 709.5: what a Room permanent's characteristics ARE, given which of its
 -- halves are unlocked (CR 709.5c): CR 709.4's combined view (`combined` above)
@@ -1235,19 +1155,11 @@ isPermanentType :: CardType.CardType -> Bool
 isPermanentType cardType = case cardType of
   CardType.Artifact -> True
   CardType.Battle -> True
-  CardType.Conspiracy -> False
   CardType.Creature -> True
-  CardType.Dungeon -> False
   CardType.Enchantment -> True
-  CardType.Instant -> False
-  CardType.Kindred -> False
   CardType.Land -> True
-  CardType.Phenomenon -> False
-  CardType.Plane -> False
   CardType.Planeswalker -> True
-  CardType.Scheme -> False
-  CardType.Sorcery -> False
-  CardType.Vanguard -> False
+  _ -> False
 
 -- The classification resolution dispatches on (CR 608.3).
 isPermanent :: Face.Face Card.Card -> Bool

@@ -61,10 +61,7 @@ effective :: NonEmpty.NonEmpty PlayerControl.PlayerControl -> Maybe PlayerContro
 effective =
   let awake row = case PlayerControl.duration row of
         ControlDuration.WhileResolving _ -> False
-        ControlDuration.UntilTurnEnds -> True
-        ControlDuration.UntilCombatEnds -> True
-        ControlDuration.UntilResolutionEnds -> True
-        ControlDuration.WhileSearching -> True
+        _ -> True
       later best row = case best of
         Just kept | PlayerControl.timestamp kept > PlayerControl.timestamp row -> best
         _ -> Just row

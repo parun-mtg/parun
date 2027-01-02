@@ -49,16 +49,11 @@ payable colors symbol =
         ManaType.Colored color -> Set.member color colors
         ManaType.Colorless -> False
    in case symbol of
-        ManaSymbol.Generic _ -> True
         ManaSymbol.OfType manaType -> made manaType
         ManaSymbol.Hybrid hybrid -> made (Hybrid.left hybrid) || made (Hybrid.right hybrid)
-        ManaSymbol.MonocoloredHybrid _ -> True
-        ManaSymbol.Phyrexian _ -> True
-        ManaSymbol.HybridPhyrexian _ -> True
         ManaSymbol.FromSource _ -> False
-        ManaSymbol.Variable -> True
-        ManaSymbol.ConfinedX _ -> True
         ManaSymbol.Endless each -> payable colors each
+        _ -> True
 
 -- | All five colours.
 every :: Set.Set Color.Color

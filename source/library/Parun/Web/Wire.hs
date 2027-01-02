@@ -126,9 +126,6 @@ follow :: Seq.Seq (Patch.Patch msg) -> Seq.Seq Natural.Natural -> Maybe (Seq.Seq
 follow ps start =
   let step at p = case p of
         Patch.MkReplace q _ -> if within q at then Nothing else Just at
-        Patch.MkSetProperty {} -> Just at
-        Patch.MkRemoveProperty {} -> Just at
-        Patch.MkAppend {} -> Just at
         Patch.MkTruncate q count -> case child q at of
           Just i | i >= count -> Nothing
           _ -> Just at
@@ -137,6 +134,7 @@ follow ps start =
             j <- Seq.findIndexL (\s -> case s of Patch.MkKept k -> k == i; Patch.MkCreated _ -> False) sources
             Just (Seq.update (Seq.length q) (Int.toNaturalSaturating j) at)
           Nothing -> Just at
+        _ -> Just at
       within q at = Seq.take (Seq.length q) at == q
       child q at = if Seq.length at > Seq.length q && within q at then Seq.lookup (Seq.length q) at else Nothing
    in Foldable.foldlM step start ps

@@ -7,17 +7,21 @@ Rules only: the incidents behind them are in git history.
 
 A `{}` or `_` pattern absorbs a new constructor or field silently:
 `Parun.Engine.Event.Binding`'s `eventBindings` fallthrough, the arms of
-`Parun.Engine.Event.Match`'s `matchesTriggerGiven` (a new `GameEvent` stops
-the build only in `anyTriggerReads`; grep the arms a sibling event reaches),
+`Parun.Engine.Event.Match`'s `matchesTriggerGiven` and their gate
+`anyTriggerReads` (grep the arms a sibling event reaches),
 `Parun.ZoneTriggerSpec`'s hand-kept `everyTriggerCondition` and
 `representativeEvents`, the position-tagging collectors
 (`Parun.CardSpec`'s `cardFilters` family, `Parun.EffectLintSpec`'s
 `effectObjectRefs`).
-A SELECTOR ends in a wildcard by design (`docs/style-guide.md`,
-"Expressions"): most of `Parun.Engine.PlayerEffect`'s readers, the `GameEvent`
-projections (`Parun.Engine.Game.castOf`). The build names none of them for a
-new constructor; the sibling grep does, since a reader that answers for the
-sibling names it.
+A `case` ends in a wildcard by design (`docs/style-guide.md`, "Expressions"):
+every selector and classification over a sum, and the leaves of the
+traversals in `Parun.Engine.Children`, `Parun.Engine.Interchangeable.Mentions`
+and `Parun.Engine.ObjectIds`. For a new constructor the build names only the
+interpreters, where each has an arm of its own (`applyOneEffect`, the codecs,
+`Parun.Engine.Filter.matches`, the `Prompt` answers); everywhere else the
+sibling grep does, since a reader that answers for the sibling names it. A
+comment saying a new constructor "owes an arm here" or "must answer here"
+marks a site where the wildcard's answer would be wrong for one: grep both.
 
 An `Arm.tagged` codec forces only the new constructor's tag; a tag with no
 arm encodes as `{}`, so it still owes a round-trip case. An `Arm.enum`

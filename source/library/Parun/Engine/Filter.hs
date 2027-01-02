@@ -2126,43 +2126,19 @@ sharesAnchored trait anchor =
           Trait.Color -> Just (\context view -> meets (colors view) (sourceColors context))
           Trait.Name -> Just (\context view -> meets (names view) (sourceNames context))
           Trait.Owner -> Just (\context view -> meets (foldMap Set.singleton (owner view)) (foldMap Set.singleton (sourceOwner context)))
-          Trait.Controller -> Nothing
           Trait.Sector -> Just (\context view -> meets (Sector.sectorsIn (designations view)) (sourceSectors context))
           Trait.CreatureType -> Just (\context view -> meets (creatureTypes view) (sourceCreatureTypes context))
-          Trait.CardType _ -> Nothing
-          Trait.CardTypeSet -> Nothing
-          Trait.LandType -> Nothing
-          Trait.NameWord -> Nothing
-          Trait.NameInitial -> Nothing
-          Trait.ManaValue -> Nothing
           -- CR 508.1b (the Kitesail Skirmisher scenarios).
           Trait.Attacked -> Just (\context view -> meets (attackTargets view) (sourceAttacked context))
-          Trait.Artist -> Nothing
-          Trait.Illustration -> Nothing
           Trait.Watermark -> Just (\context view -> meets (watermarks view) (sourceWatermarks context))
-          Trait.NamedAbility -> Nothing
+          _ -> Nothing
         -- The slot narrowed to the members the candidate's controller controls,
         -- so a group's other members lend the candidate nothing (the Winnowing
         -- scenarios). Bound's posture below for an unbound slot; a candidate
         -- with no controller shares with no member.
         Anchor.Bound (Just Holder.Controller) slot -> case trait of
           Trait.CreatureType -> Just (\context view -> maybe True (\members -> meets (subtypes view) (foldMap (\player -> Map.findWithDefault Set.empty (Just player) members) (controller view))) (Map.lookup slot (slotCreatureTypes context)))
-          Trait.Name -> Nothing
-          Trait.Color -> Nothing
-          Trait.Owner -> Nothing
-          Trait.Controller -> Nothing
-          Trait.Sector -> Nothing
-          Trait.CardType _ -> Nothing
-          Trait.CardTypeSet -> Nothing
-          Trait.LandType -> Nothing
-          Trait.NameWord -> Nothing
-          Trait.NameInitial -> Nothing
-          Trait.ManaValue -> Nothing
-          Trait.Attacked -> Nothing
-          Trait.Artist -> Nothing
-          Trait.Illustration -> Nothing
-          Trait.Watermark -> Nothing
-          Trait.NamedAbility -> Nothing
+          _ -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
         Anchor.Bound (Just Holder.CastFromPile) _ -> Nothing
@@ -2183,22 +2159,12 @@ sharesAnchored trait anchor =
           Trait.CreatureType -> Just (\context view -> maybe True (meets (subtypes view) . Foldable.fold) (Map.lookup slot (slotCreatureTypes context)))
           -- CR 105.2, vacuously true as CreatureType is.
           Trait.Color -> Just (\context view -> maybe True (meets (colors view)) (Map.lookup slot (slotColors context)))
-          Trait.Owner -> Nothing
-          Trait.Controller -> Nothing
-          Trait.Sector -> Nothing
           -- CR 205.2a, vacuously true as CreatureType is. Only the candidate's
           -- side is cut to the named types: a type outside them then has
           -- nothing to meet.
           Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
-          Trait.CardTypeSet -> Nothing
-          Trait.LandType -> Nothing
           Trait.NameInitial -> Just (\context view -> meets (nameInitials (names view)) (nameInitials (Map.findWithDefault Set.empty slot (slotNames context))))
-          Trait.ManaValue -> Nothing
-          Trait.Attacked -> Nothing
-          Trait.Artist -> Nothing
-          Trait.Illustration -> Nothing
-          Trait.Watermark -> Nothing
-          Trait.NamedAbility -> Nothing
+          _ -> Nothing
         Anchor.Evaluated -> case trait of
           -- The object the surrounding quantity is aimed at (CR 613.4c), and
           -- vacuously FALSE where nothing aims one: no CR 601.2c offer stands
@@ -2208,21 +2174,9 @@ sharesAnchored trait anchor =
           -- CR 105.2: in a damage pattern's recipient filter, the damage's
           -- source.
           Trait.Color -> Just (\context view -> maybe False (meets (colors view) . colors) (evaluatedView context))
-          Trait.Owner -> Nothing
           -- CR 108.4: Snowblind's "its controller", the enchanted creature's.
           Trait.Controller -> Just (\context view -> maybe False (meets (held view) . held) (evaluatedView context))
-          Trait.Sector -> Nothing
-          Trait.CardType _ -> Nothing
-          Trait.CardTypeSet -> Nothing
-          Trait.LandType -> Nothing
-          Trait.NameWord -> Nothing
-          Trait.NameInitial -> Nothing
-          Trait.ManaValue -> Nothing
-          Trait.Attacked -> Nothing
-          Trait.Artist -> Nothing
-          Trait.Illustration -> Nothing
-          Trait.Watermark -> Nothing
-          Trait.NamedAbility -> Nothing
+          _ -> Nothing
         -- Some object of the pool the nest admits, matched in the OUTER
         -- context, so its "you", its "another" and an IsExiledWithSource's pile
         -- are the outer match's. Vacuously False where nothing fills the pool's
@@ -2312,102 +2266,36 @@ sharesAnchored trait anchor =
                 Trait.CardType among -> peerShares (cardTypesAmong among)
                 -- CR 202.3 (the Thought Prison scenarios).
                 Trait.ManaValue -> peerShares (foldMap Set.singleton . manaValue)
-                Trait.NameWord -> Nothing
-                Trait.NameInitial -> Nothing
-                Trait.CardTypeSet -> Nothing
                 -- No characteristics (CR 109.3): the Bursting Beebles, Artful
                 -- Looter and Park Map scenarios.
                 Trait.Artist -> peerShares (traitValues trait)
                 Trait.Illustration -> peerShares (traitValues trait)
-                Trait.Attacked -> Nothing
-                Trait.Watermark -> Nothing
                 -- (the Second Stage of Magic Design scenarios)
                 Trait.NamedAbility -> peerShares namedAbilities
-                Trait.Owner -> Nothing
-                Trait.Sector -> Nothing
+                _ -> Nothing
         -- A commander with no creature type, or a player with no commander,
         -- leaves the set empty.
         Anchor.YourCommander -> case trait of
           Trait.CreatureType -> Just (\context view -> meets (subtypes view) (commanderCreatureTypes context))
-          Trait.Color -> Nothing
-          Trait.Name -> Nothing
-          Trait.Owner -> Nothing
-          Trait.Controller -> Nothing
-          Trait.Sector -> Nothing
-          Trait.CardType _ -> Nothing
-          Trait.CardTypeSet -> Nothing
-          Trait.LandType -> Nothing
-          Trait.NameWord -> Nothing
-          Trait.NameInitial -> Nothing
-          Trait.ManaValue -> Nothing
-          Trait.Attacked -> Nothing
-          Trait.Artist -> Nothing
-          Trait.Illustration -> Nothing
-          Trait.Watermark -> Nothing
-          Trait.NamedAbility -> Nothing
+          _ -> Nothing
         -- CR 700.9: the candidate's own host, off attachedToView, so an
         -- attacher reached through Filter.HasAttached compares against the
         -- permanent it sits on.
         Anchor.Host -> case trait of
           Trait.Controller -> Just (\_ view -> meets (held view) (foldMap held (attachedToView view)))
-          Trait.Color -> Nothing
-          Trait.Name -> Nothing
-          Trait.Owner -> Nothing
-          Trait.Sector -> Nothing
-          Trait.CreatureType -> Nothing
-          Trait.CardType _ -> Nothing
-          Trait.CardTypeSet -> Nothing
-          Trait.LandType -> Nothing
-          Trait.NameWord -> Nothing
-          Trait.NameInitial -> Nothing
-          Trait.ManaValue -> Nothing
-          Trait.Attacked -> Nothing
-          Trait.Artist -> Nothing
-          Trait.Illustration -> Nothing
-          Trait.Watermark -> Nothing
-          Trait.NamedAbility -> Nothing
+          _ -> Nothing
         -- A slot naming nothing, or a spell nothing was spliced onto, leaves
         -- the spliced side empty (the Minamo's Meddling scenario).
         Anchor.Spliced slot -> case trait of
           Trait.Name -> Just (\context view -> meets (names view) (Map.findWithDefault Set.empty slot (slotSplicedNames context)))
-          Trait.Color -> Nothing
-          Trait.Owner -> Nothing
-          Trait.Controller -> Nothing
-          Trait.Sector -> Nothing
-          Trait.CreatureType -> Nothing
-          Trait.CardType _ -> Nothing
-          Trait.CardTypeSet -> Nothing
-          Trait.LandType -> Nothing
-          Trait.NameWord -> Nothing
-          Trait.NameInitial -> Nothing
-          Trait.ManaValue -> Nothing
-          Trait.Attacked -> Nothing
-          Trait.Artist -> Nothing
-          Trait.Illustration -> Nothing
-          Trait.Watermark -> Nothing
-          Trait.NamedAbility -> Nothing
+          _ -> Nothing
         -- CR 106.1a / 106.1b: colourless mana adds no colour, so a payment of
         -- it alone shares a colour with nothing (the Protective Sphere
         -- scenarios). Parun.FilterPositionLintSpec keeps the anchor to a chosen
         -- source.
         Anchor.SpentMana -> case trait of
           Trait.Color -> Just (\context view -> meets (colors view) (spentColors context))
-          Trait.Name -> Nothing
-          Trait.Owner -> Nothing
-          Trait.Controller -> Nothing
-          Trait.Sector -> Nothing
-          Trait.CreatureType -> Nothing
-          Trait.CardType _ -> Nothing
-          Trait.CardTypeSet -> Nothing
-          Trait.LandType -> Nothing
-          Trait.NameWord -> Nothing
-          Trait.NameInitial -> Nothing
-          Trait.ManaValue -> Nothing
-          Trait.Attacked -> Nothing
-          Trait.Artist -> Nothing
-          Trait.Illustration -> Nothing
-          Trait.Watermark -> Nothing
-          Trait.NamedAbility -> Nothing
+          _ -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player relate
 -- to the anchor? Neither Source nor Evaluated is a player, so a candidate
@@ -2479,11 +2367,7 @@ anchoredHosts context anchor = case anchor of
   Anchor.Evaluated -> foldMap Set.singleton (evaluated context)
   Anchor.Bound Nothing slot -> Map.findWithDefault Set.empty slot (slotObjects context)
   Anchor.Bound (Just _) _ -> Set.empty
-  Anchor.AnyObject {} -> Set.empty
-  Anchor.YourCommander -> Set.empty
-  Anchor.Host -> Set.empty
-  Anchor.Spliced _ -> Set.empty
-  Anchor.SpentMana -> Set.empty
+  _ -> Set.empty
 
 -- CR 702.95b / 509.1g: is a candidate's partner, paired or in a block, the
 -- anchored object: the match's source, or an object a slot of this resolution
@@ -2496,12 +2380,7 @@ objectAnchored anchor = case anchor of
   -- Unprinted: a pairing or a block anchored anywhere else. Parun.FilterPositionLintSpec's
   -- unread-anchor lint keeps it out of card data.
   Anchor.Bound (Just _) _ -> Nothing
-  Anchor.Evaluated -> Nothing
-  Anchor.AnyObject {} -> Nothing
-  Anchor.YourCommander -> Nothing
-  Anchor.Host -> Nothing
-  Anchor.Spliced _ -> Nothing
-  Anchor.SpentMana -> Nothing
+  _ -> Nothing
 
 -- CR 205.2a: a view's card types, among the named ones where a Trait names some.
 cardTypesAmong :: Maybe (Set.Set CardType.CardType) -> View -> Set.Set CardType.CardType
@@ -2574,11 +2453,7 @@ inTextBox :: PrintingMark.PrintingMark -> Bool
 inTextBox mark = case mark of
   PrintingMark.FlavorText -> True
   PrintingMark.ReminderText -> True
-  PrintingMark.RetroFrame -> False
-  PrintingMark.BoosterFun -> False
-  PrintingMark.Playtest -> False
-  PrintingMark.ForeignLanguage -> False
-  PrintingMark.Acorn -> False
+  _ -> False
 
 -- A pure fold over the Filter tree that never inspects which effect produced
 -- it. Exhaustive, not over Parun.Engine.Children: an interpreter, every atom
@@ -2853,9 +2728,7 @@ matches context view predicate = case predicate of
           DraftNote.Name name -> Just (Filter.HasName name)
           DraftNote.Color color -> Just (Filter.HasColor color)
           DraftNote.CreatureType subtype -> Just (Filter.HasSubtype subtype)
-          DraftNote.Number _ -> Nothing
-          DraftNote.Player _ -> Nothing
-          DraftNote.Removed _ _ -> Nothing
+          _ -> Nothing
      in Foldable.any (matches context view) (Maybe.mapMaybe asked (Foldable.toList noted))
   -- CR 205.3 / 607.2d, read off the PROJECTION. A source that has chosen none
   -- matches nothing, so "isn't of the chosen type" spares nothing
@@ -3388,11 +3261,9 @@ matches context view predicate = case predicate of
 -- "their", and nobody for a window relative to no player.
 windowPlayer :: WhichTurn.WhichTurn -> Context -> Maybe PlayerId.PlayerId
 windowPlayer which context = case which of
-  WhichTurn.ThisTurn -> Nothing
-  WhichTurn.LastTurn -> Nothing
   WhichTurn.SinceOwnLastTurn -> perspective context
   WhichTurn.TheirLastTurn -> recipient context
-  WhichTurn.ThisGame -> Nothing
+  _ -> Nothing
 
 -- | The players the Context hands a role: its active players (CR 102.1 /
 -- 805.4a), its defending players (CR 506.2 / 508.5) or a designation's holder
@@ -3548,41 +3419,15 @@ bakeProducedColors produced predicate = case predicate of
 -- Comparisons against other operands do not widen it; see the Measures arm
 -- below.
 --
--- Exhaustive, not over Parun.Engine.Children: an atom reading the mana value
--- some other way -- a multiple-of-three test -- would break that argument, so
--- it must break this build.
+-- Not over Parun.Engine.Children: an atom reading the mana value some other way
+-- -- a multiple-of-three test -- would break that argument, so it owes an arm
+-- here.
 manaValueThresholds :: Filter.Filter keyword -> [Integer]
 manaValueThresholds predicate = case predicate of
   Filter.Measures m -> case Measures.operand m of
     Operand.Literal n -> case Measures.measure m of
       Measure.ManaValue -> [n]
-      Measure.ColorCount -> []
-      Measure.NameCount -> []
-      Measure.CreatureTypeCount -> []
-      Measure.CardTypeCount -> []
-      Measure.Loyalty -> []
-      Measure.MarkedDamage -> []
-      Measure.UnlockedDoors -> []
-      Measure.LockedDoors -> []
-      Measure.AlphabeticalPlace -> []
-      Measure.ModesChosen -> []
-      Measure.TargetCount -> []
-      Measure.ActivatedAbilityCount -> []
-      Measure.TotalKeywordValue _ -> []
-      Measure.CastOrdinal -> []
-      Measure.NameWords -> []
-      Measure.ReleaseCount -> []
-      Measure.CollectorNumber -> []
-      Measure.CapitalLetterCount -> []
-      Measure.NamedAbilityCount -> []
-      Measure.Power -> []
-      Measure.Toughness -> []
-      Measure.TotalPowerAndToughness -> []
-      Measure.TotalToughnessAndManaValue -> []
-      Measure.BasePower -> []
-      Measure.BaseToughness -> []
-      Measure.PrintedPower -> []
-      Measure.PrintedToughness -> []
+      _ -> []
     -- Position is what keeps the caller's argument whole:
     -- Parun.FilterPositionLintSpec's CR 601.3a lint keeps every read of the
     -- candidate's mana value through any other operand, on either side, out of
@@ -3608,103 +3453,23 @@ manaValueThresholds predicate = case predicate of
   -- NO literal: a mana value's parity is what the sample's
   -- two-past-the-greatest tail is for.
   Filter.MeasureParity {} -> []
-  Filter.ManaCostRepeatsSymbol -> []
-  Filter.ManaCostHasSymbol _ -> []
-  Filter.HasNumeral _ -> []
-  Filter.HasManaCost _ -> []
-  Filter.HasCardType _ -> []
-  Filter.HasSupertype _ -> []
-  Filter.HasColor _ -> []
   Filter.Shares _ anchor -> foldMap manaValueThresholds (anchorFilter anchor)
-  Filter.HasSubtype _ -> []
-  Filter.ProducesColorOf _ -> []
-  Filter.CouldProduceTypeOf _ -> []
-  Filter.HasName _ -> []
-  Filter.NameContains {} -> []
-  Filter.TextHasWord _ -> []
-  Filter.NameAlliterates -> []
-  Filter.NameHasChosenLetter _ -> []
-  Filter.NameBeginsWithAny _ -> []
-  Filter.HasNameOriginallyPrintedIn _ -> []
-  Filter.HasKeyword _ -> []
-  Filter.HasKeywordFamily _ -> []
-  Filter.HasEnchant _ -> []
-  Filter.HasProtectionFrom _ -> []
-  Filter.ControllerIs _ -> []
-  Filter.HeldBy _ _ -> []
-  Filter.ControlledByRole _ -> []
-  Filter.HeldByBound _ _ -> []
-  Filter.HeldByPlayer _ _ -> []
-  Filter.HeldByRecipient _ -> []
   Filter.HeldByMatching _ f -> manaValueThresholds f
-  Filter.IsSource -> []
-  Filter.BecameSource -> []
-  Filter.PaidWithManaFromSource -> []
-  Filter.IsObject _ -> []
-  Filter.TargetsSource -> []
   -- OVER-reports, as Controls does: the nest describes another object.
   Filter.TargetsOnlyOne f -> manaValueThresholds f
   Filter.TargetsMatching f -> manaValueThresholds f
   Filter.TargetedBy f -> manaValueThresholds f
   Filter.WouldDestroy f -> manaValueThresholds f
-  Filter.TargetsPlayer _ -> []
-  Filter.IsBound _ -> []
-  Filter.AmountBound _ -> []
-  Filter.IsTarget -> []
-  Filter.CouldBeTargetedBy _ -> []
-  Filter.ControllerRelatesToBound {} -> []
-  Filter.HasChosenName {} -> []
   Filter.HasChosenColor anchor -> foldMap manaValueThresholds (anchorFilter =<< anchor)
-  Filter.Noted _ -> []
-  Filter.HasChosenSubtype _ -> []
-  Filter.HasChosenCardType _ -> []
-  Filter.HasChosenPrinted _ -> []
-  Filter.IsExiledWithSource _ -> []
-  Filter.IsLastExiledWithSource -> []
-  Filter.IsChosenObject -> []
-  Filter.OfChosenPlayer -> []
-  Filter.NameStartsLikeCarrierSticker -> []
-  Filter.OfRelatedPlayer _ -> []
-  Filter.OfSpecificPlayer _ -> []
-  Filter.OfBoundPlayer _ -> []
-  Filter.IsPlayer _ -> []
-  Filter.IsPlayerInRole _ -> []
-  Filter.IsControllerOfBound _ -> []
   -- The margin bounds a COUNT OF CARDS in a zone, not a mana value.
   Filter.CardsInZone _ _ f -> manaValueThresholds f
-  Filter.HasLife _ -> []
-  Filter.HasPlayerCounters {} -> []
   Filter.FromPerspective _ f -> manaValueThresholds f
   Filter.HoldsBoundAtLeast held -> manaValueThresholds (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
   Filter.IsAttackedBy f -> manaValueThresholds f
-  Filter.IsAttacking _ -> []
-  Filter.IsAttackingPlayer _ -> []
-  Filter.IsAttackingPlaneswalker _ -> []
-  Filter.IsAttackingBattle _ _ -> []
   Filter.IsBlocking f -> foldMap manaValueThresholds f
-  Filter.HasBlockStatus _ -> []
   Filter.DeclaredThisTurn _ role -> foldMap manaValueThresholds (blockPartner role)
-  Filter.CouldAttackThisTurn -> []
-  Filter.DeclaredAttackerThisCombat -> []
-  Filter.DeclaredAttackedThisCombat _ -> []
-  Filter.DeclaredBlockerThisCombat -> []
-  Filter.HadToAttackThisCombat -> []
-  Filter.IsGoaded -> []
-  Filter.LeftLibraryThisTurn _ -> []
-  Filter.CantPayKeywordCost _ -> []
   Filter.DealtDamageThisTurn _ by _ _ _ -> foldMap manaValueThresholds by
-  Filter.LostLifeThisTurn -> []
-  Filter.ActivatedThisTurn -> []
-  Filter.ActedThisTurn _ -> []
-  Filter.DealtDamageTo _ -> []
-  Filter.EnteredThisTurn _ -> []
-  Filter.CountersMovedThisTurn _ _ -> []
-  Filter.ActedOnThisTurn _ -> []
-  Filter.ConvokedSourceThisTurn -> []
-  Filter.TappedToPaySourceThisTurn _ _ -> []
-  Filter.ControlledSinceTurnBegan -> []
-  Filter.AttackedInControllersLastTurn -> []
   -- OVER-reports, as Controls does: the HOST's mana value.
   Filter.AttachedTo f -> manaValueThresholds f
   Filter.BeforeMove f -> manaValueThresholds f
@@ -3713,57 +3478,12 @@ manaValueThresholds predicate = case predicate of
   -- OVER-reports, as Controls does: an ATTACHER's mana value.
   Filter.HasAttached f -> manaValueThresholds f
   Filter.IsAttachedTo anchor -> foldMap manaValueThresholds (anchorFilter anchor)
-  Filter.IsEvaluated -> []
-  Filter.IsHostOfSource -> []
-  Filter.LinkedToSource _ -> []
-  Filter.CounterLinkedToSource _ -> []
-  Filter.AttachedNoLaterThanSource -> []
-  Filter.CanHostSubject -> []
-  Filter.CanAttachToSubject -> []
-  Filter.CanEnterBattlefield -> []
-  Filter.HostOfSubjectHasCardType _ -> []
-  Filter.IsCommander -> []
-  Filter.IsUnCard -> []
-  Filter.IsToken -> []
-  Filter.IsCard -> []
-  Filter.IsActivatedAbility _ -> []
-  Filter.IsAbility -> []
-  Filter.IsEmblem -> []
   Filter.FromSource f -> manaValueThresholds f
-  Filter.IsTapped -> []
-  Filter.IsFaceDown -> []
-  Filter.IsExiledFaceDown -> []
-  Filter.HasExileMark _ -> []
-  Filter.Transformed -> []
-  Filter.IsDoubleFaced -> []
-  Filter.IsCombined -> []
-  Filter.Printed _ -> []
   -- The nest bounds the token's mana value, not the candidate's.
   Filter.CreatesToken _ -> []
-  Filter.IsRingBearer -> []
-  Filter.IsPaired -> []
-  Filter.IsHaunted -> []
   Filter.IsPairedWith anchor -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.IsBlockPartnerOf anchor _ -> foldMap manaValueThresholds (anchorFilter anchor)
-  Filter.BandmateOfSource -> []
-  Filter.HasDesignation _ -> []
-  Filter.OnSideOfSource _ -> []
-  Filter.HasCounters {} -> []
-  Filter.HasCountersOfAnyKind -> []
-  Filter.HasSticker _ -> []
-  Filter.Stickered -> []
-  Filter.HasActivatedAbility _ _ -> []
-  Filter.HasAbility _ -> []
-  Filter.IsInZone _ -> []
-  Filter.WasCastFrom _ -> []
-  Filter.TagWasSpent _ -> []
-  Filter.Paid _ -> []
-  Filter.EnteredUsing _ -> []
-  Filter.IsPrototyped -> []
-  Filter.IsPreparedSpell -> []
-  Filter.IsModal -> []
-  Filter.WouldCounterSpell -> []
-  Filter.HasInsetFrame _ -> []
+  _ -> []
 
 -- The predicate with any of these card types admitted where it asks for one of
 -- them, the rest of it standing. A denied type ("noncreature") asks for
@@ -3789,180 +3509,37 @@ interchanging types predicate = case predicate of
 -- (And [])` match nothing at all, so a search through either finds nothing
 -- whichever answer this gives, and True is the safe one.
 --
--- Exhaustive, not over Parun.Engine.Children: a new atom's answer should be
--- decided by someone reading it.
+-- Not over Parun.Engine.Children: a new atom's answer should be decided by
+-- someone reading it.
 statesAQuality :: Filter.Filter keyword -> Bool
 statesAQuality predicate = case predicate of
   Filter.And fs -> Foldable.any statesAQuality fs
   Filter.Or fs -> Foldable.all statesAQuality fs
-  Filter.Not _ -> True
   Filter.Unwritten f -> statesAQuality f
   -- True whatever the nest says: the atom is a stated quality (CR 701.23b) even
   -- around `And []`.
   Filter.Controls _ _ -> True
   -- A quality whatever the operand, printed, computed or another object's.
   Filter.Measures _ -> True
-  Filter.MeasureParity {} -> True
-  Filter.ManaCostRepeatsSymbol -> True
-  Filter.ManaCostHasSymbol _ -> True
-  Filter.HasNumeral _ -> True
-  Filter.HasManaCost _ -> True
-  Filter.HasCardType _ -> True
-  Filter.HasSupertype _ -> True
-  Filter.HasColor _ -> True
-  Filter.Shares _ _ -> True
-  Filter.HasSubtype _ -> True
-  Filter.ProducesColorOf _ -> True
-  Filter.CouldProduceTypeOf _ -> True
-  Filter.HasName _ -> True
-  Filter.NameContains {} -> True
-  Filter.TextHasWord _ -> True
-  Filter.NameAlliterates -> True
-  Filter.NameHasChosenLetter _ -> True
-  Filter.NameBeginsWithAny _ -> True
-  Filter.HasNameOriginallyPrintedIn _ -> True
-  Filter.HasKeyword _ -> True
-  Filter.HasKeywordFamily _ -> True
-  Filter.HasEnchant _ -> True
-  Filter.HasProtectionFrom _ -> True
-  Filter.ControllerIs _ -> True
-  Filter.HeldBy _ _ -> True
-  Filter.ControlledByRole _ -> True
-  Filter.HeldByBound _ _ -> True
-  Filter.HeldByPlayer _ _ -> True
-  Filter.HeldByRecipient _ -> True
-  Filter.HeldByMatching _ _ -> True
-  Filter.IsSource -> True
-  Filter.BecameSource -> True
-  Filter.PaidWithManaFromSource -> True
-  Filter.IsObject _ -> True
-  Filter.TargetsSource -> True
-  Filter.TargetsOnlyOne _ -> True
-  Filter.TargetsMatching _ -> True
-  Filter.TargetedBy _ -> True
-  Filter.WouldDestroy _ -> True
-  Filter.TargetsPlayer _ -> True
-  Filter.IsBound _ -> True
   Filter.AmountBound _ -> False
-  Filter.IsTarget -> True
-  Filter.CouldBeTargetedBy _ -> True
-  Filter.ControllerRelatesToBound {} -> True
-  Filter.HasChosenName {} -> True
-  Filter.HasChosenColor _ -> True
-  Filter.Noted _ -> True
-  Filter.HasChosenSubtype _ -> True
-  Filter.HasChosenCardType _ -> True
-  Filter.HasChosenPrinted _ -> True
-  Filter.IsExiledWithSource _ -> True
-  Filter.IsLastExiledWithSource -> True
-  Filter.IsChosenObject -> True
   -- CR 702.16k's "regardless of that object's characteristic values" excuses
   -- the PROTECTION from reading characteristics; "a card that player owns" is
   -- still a stated quality (CR 701.23b).
   Filter.OfChosenPlayer -> True
-  Filter.NameStartsLikeCarrierSticker -> True
-  Filter.OfRelatedPlayer _ -> True
-  Filter.OfSpecificPlayer _ -> True
-  Filter.OfBoundPlayer _ -> True
-  Filter.IsPlayer _ -> True
-  Filter.IsPlayerInRole _ -> True
-  Filter.IsControllerOfBound _ -> True
-  Filter.CardsInZone {} -> True
-  Filter.HasLife _ -> True
-  Filter.HasPlayerCounters {} -> True
-  Filter.FromPerspective {} -> True
-  Filter.HoldsBoundAtLeast {} -> True
-  Filter.TappedForManaThisTurn _ -> True
-  Filter.IsAttackedBy _ -> True
-  Filter.IsAttacking _ -> True
-  Filter.IsAttackingPlayer _ -> True
-  Filter.IsAttackingPlaneswalker _ -> True
-  Filter.IsAttackingBattle _ _ -> True
-  Filter.IsBlocking _ -> True
-  Filter.HasBlockStatus _ -> True
-  Filter.DeclaredThisTurn _ _ -> True
-  Filter.CouldAttackThisTurn -> True
-  Filter.DeclaredAttackerThisCombat -> True
-  Filter.DeclaredAttackedThisCombat _ -> True
-  Filter.DeclaredBlockerThisCombat -> True
-  Filter.HadToAttackThisCombat -> True
-  Filter.IsGoaded -> True
-  Filter.LeftLibraryThisTurn _ -> True
-  Filter.CantPayKeywordCost _ -> True
-  Filter.DealtDamageThisTurn {} -> True
-  Filter.LostLifeThisTurn -> True
-  Filter.ActivatedThisTurn -> True
-  Filter.ActedThisTurn _ -> True
-  Filter.DealtDamageTo _ -> True
-  Filter.EnteredThisTurn _ -> True
-  Filter.CountersMovedThisTurn _ _ -> True
-  Filter.ActedOnThisTurn _ -> True
-  Filter.ConvokedSourceThisTurn -> True
-  Filter.TappedToPaySourceThisTurn _ _ -> True
-  Filter.ControlledSinceTurnBegan -> True
-  Filter.AttackedInControllersLastTurn -> True
   -- True whatever the nest says, as Controls is.
   Filter.AttachedTo _ -> True
   -- True whatever the nest says, as Controls is.
   Filter.BeforeMove _ -> True
   -- True whatever the nest says, as Controls is.
   Filter.HasAttached _ -> True
-  Filter.IsAttachedTo _ -> True
-  Filter.IsEvaluated -> True
-  Filter.IsHostOfSource -> True
-  Filter.LinkedToSource _ -> True
-  Filter.CounterLinkedToSource _ -> True
-  Filter.AttachedNoLaterThanSource -> True
-  Filter.CanHostSubject -> True
-  Filter.CanAttachToSubject -> True
-  Filter.CanEnterBattlefield -> True
   -- True though it does not describe the candidate: CR 701.23b asks only
   -- whether the predicate is trivially true, which no atom is.
   Filter.HostOfSubjectHasCardType _ -> True
-  Filter.IsCommander -> True
-  Filter.IsUnCard -> True
-  Filter.IsToken -> True
-  Filter.IsCard -> True
-  Filter.IsActivatedAbility _ -> True
-  Filter.IsAbility -> True
-  Filter.IsEmblem -> True
   -- True whatever the nest says, as Controls is.
   Filter.FromSource _ -> True
-  Filter.IsTapped -> True
-  Filter.IsFaceDown -> True
   -- True whatever the nest says, as Controls is.
   Filter.RepresentedByCard _ _ -> True
-  Filter.IsExiledFaceDown -> True
-  Filter.HasExileMark _ -> True
-  Filter.Transformed -> True
-  Filter.IsDoubleFaced -> True
-  Filter.IsCombined -> True
-  Filter.Printed _ -> True
-  Filter.CreatesToken _ -> True
-  Filter.IsRingBearer -> True
-  Filter.IsPaired -> True
-  Filter.IsHaunted -> True
-  Filter.IsPairedWith _ -> True
-  Filter.IsBlockPartnerOf _ _ -> True
-  Filter.BandmateOfSource -> True
-  Filter.HasDesignation _ -> True
-  Filter.OnSideOfSource _ -> True
-  Filter.HasCounters {} -> True
-  Filter.HasCountersOfAnyKind -> True
-  Filter.HasSticker _ -> True
-  Filter.Stickered -> True
-  Filter.HasActivatedAbility _ _ -> True
-  Filter.HasAbility _ -> True
-  Filter.IsInZone _ -> True
-  Filter.WasCastFrom _ -> True
-  Filter.TagWasSpent _ -> True
-  Filter.Paid _ -> True
-  Filter.EnteredUsing _ -> True
-  Filter.IsPrototyped -> True
-  Filter.IsPreparedSpell -> True
-  Filter.IsModal -> True
-  Filter.WouldCounterSpell -> True
-  Filter.HasInsetFrame _ -> True
+  _ -> True
 
 -- Does the Filter compare a candidate against anything Context holds about the
 -- SOURCE that a printed face can be told apart by (its projected power,
@@ -3973,8 +3550,8 @@ statesAQuality predicate = case predicate of
 -- candidate's identity, owner or host, which a card outside the game lacks.
 --
 -- Every nest is descended into, since `matches` judges a nest in the same
--- Context. Exhaustive, not over Parun.Engine.Children: a classification, every
--- atom judged by someone reading it.
+-- Context. Not over Parun.Engine.Children: a classification, each named atom
+-- judged by someone reading it.
 readsSourceValues :: Filter.Filter keyword -> Bool
 readsSourceValues predicate = case predicate of
   Filter.And fs -> Foldable.any readsSourceValues fs
@@ -3986,13 +3563,6 @@ readsSourceValues predicate = case predicate of
   Filter.MeasureParity _ operand -> case operand of
     ParityOperand.Printed _ -> False
     ParityOperand.ChosenParity -> True
-  Filter.ManaCostRepeatsSymbol -> False
-  Filter.ManaCostHasSymbol _ -> False
-  Filter.HasNumeral _ -> False
-  Filter.HasManaCost _ -> False
-  Filter.HasCardType _ -> False
-  Filter.HasSupertype _ -> False
-  Filter.HasColor _ -> False
   -- The SOURCE's colours, names and watermark, which a printed card carries; not
   -- an owner, which a card outside the game lacks, nor a sector, which CR 702.158b gives
   -- only a permanent, nor what it is attacking, nor anything another anchor
@@ -4016,54 +3586,21 @@ readsSourceValues predicate = case predicate of
       Trait.Illustration -> False
       Trait.Watermark -> True
       Trait.NamedAbility -> False
-    Anchor.Bound _ _ -> False
-    Anchor.Evaluated -> False
     Anchor.AnyObject _ _ _ group -> readsSourceValues group
-    Anchor.YourCommander -> False
-    Anchor.Host -> False
-    Anchor.Spliced _ -> False
-    Anchor.SpentMana -> False
-  Filter.HasSubtype _ -> False
-  Filter.ProducesColorOf _ -> False
-  Filter.CouldProduceTypeOf _ -> False
+    _ -> False
   -- The source's names matter only to a graveyard candidate (matches'
   -- countsAsNamedFor). A wish's candidates are outside the game, and no
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
-  Filter.NameContains {} -> False
-  Filter.TextHasWord _ -> False
-  Filter.NameAlliterates -> False
   Filter.NameHasChosenLetter _ -> True
-  Filter.NameBeginsWithAny _ -> False
-  Filter.HasNameOriginallyPrintedIn _ -> False
   -- A keyword's own Filter is compared, never matched, so nothing inside it
   -- reads the context.
   Filter.HasKeyword _ -> False
-  Filter.HasKeywordFamily _ -> False
-  Filter.HasEnchant _ -> False
-  Filter.HasProtectionFrom _ -> False
-  Filter.ControllerIs _ -> False
-  Filter.HeldBy _ _ -> False
-  Filter.ControlledByRole _ -> False
-  Filter.HeldByBound _ _ -> False
-  Filter.HeldByPlayer _ _ -> False
-  Filter.HeldByRecipient _ -> False
   Filter.HeldByMatching _ f -> readsSourceValues f
-  Filter.IsSource -> False
-  Filter.BecameSource -> False
-  Filter.PaidWithManaFromSource -> False
-  Filter.IsObject _ -> False
-  Filter.TargetsSource -> False
   Filter.TargetsOnlyOne f -> readsSourceValues f
   Filter.TargetsMatching f -> readsSourceValues f
   Filter.TargetedBy f -> readsSourceValues f
   Filter.WouldDestroy f -> readsSourceValues f
-  Filter.TargetsPlayer _ -> False
-  Filter.IsBound _ -> False
-  Filter.AmountBound _ -> False
-  Filter.IsTarget -> False
-  Filter.CouldBeTargetedBy _ -> False
-  Filter.ControllerRelatesToBound {} -> False
   Filter.HasChosenName {} -> True
   Filter.HasChosenColor _ -> True
   Filter.HasChosenSubtype _ -> True
@@ -4072,106 +3609,25 @@ readsSourceValues predicate = case predicate of
   -- The PERSPECTIVE player's notes, not the source's: two sources one player
   -- controls read the same ones.
   Filter.Noted _ -> False
-  Filter.IsExiledWithSource _ -> False
-  Filter.IsLastExiledWithSource -> False
-  Filter.IsChosenObject -> False
-  Filter.OfChosenPlayer -> False
-  Filter.NameStartsLikeCarrierSticker -> False
-  Filter.OfRelatedPlayer _ -> False
-  Filter.OfSpecificPlayer _ -> False
-  Filter.OfBoundPlayer _ -> False
-  Filter.IsPlayer _ -> False
-  Filter.IsPlayerInRole _ -> False
-  Filter.IsControllerOfBound _ -> False
   Filter.CardsInZone _ _ f -> readsSourceValues f
-  Filter.HasLife _ -> False
-  Filter.HasPlayerCounters {} -> False
   Filter.FromPerspective _ f -> readsSourceValues f
   Filter.HoldsBoundAtLeast held -> readsSourceValues (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> readsSourceValues f
   Filter.IsAttackedBy f -> readsSourceValues f
-  Filter.IsAttacking _ -> False
-  Filter.IsAttackingPlayer _ -> False
-  Filter.IsAttackingPlaneswalker _ -> False
-  Filter.IsAttackingBattle _ _ -> False
   Filter.IsBlocking f -> Foldable.any readsSourceValues f
-  Filter.HasBlockStatus _ -> False
   Filter.DeclaredThisTurn _ role -> Foldable.any readsSourceValues (blockPartner role)
-  Filter.CouldAttackThisTurn -> False
-  Filter.DeclaredAttackerThisCombat -> False
-  Filter.DeclaredAttackedThisCombat _ -> False
-  Filter.DeclaredBlockerThisCombat -> False
-  Filter.HadToAttackThisCombat -> False
-  Filter.IsGoaded -> False
-  Filter.LeftLibraryThisTurn _ -> False
-  Filter.CantPayKeywordCost _ -> False
   Filter.DealtDamageThisTurn _ by _ _ _ -> Foldable.any readsSourceValues by
-  Filter.LostLifeThisTurn -> False
-  Filter.ActivatedThisTurn -> False
-  Filter.ActedThisTurn _ -> False
-  Filter.DealtDamageTo _ -> False
-  Filter.EnteredThisTurn _ -> False
-  Filter.CountersMovedThisTurn _ _ -> False
-  Filter.ActedOnThisTurn _ -> False
-  Filter.ConvokedSourceThisTurn -> False
-  Filter.TappedToPaySourceThisTurn _ _ -> False
-  Filter.ControlledSinceTurnBegan -> False
-  Filter.AttackedInControllersLastTurn -> False
   Filter.AttachedTo f -> readsSourceValues f
   Filter.BeforeMove f -> readsSourceValues f
   Filter.HasAttached f -> readsSourceValues f
   Filter.IsAttachedTo anchor -> Foldable.any readsSourceValues (anchorFilter anchor)
-  Filter.IsEvaluated -> False
-  Filter.IsHostOfSource -> False
-  Filter.LinkedToSource _ -> False
-  Filter.CounterLinkedToSource _ -> False
-  Filter.AttachedNoLaterThanSource -> False
-  Filter.CanHostSubject -> False
-  Filter.CanAttachToSubject -> False
-  Filter.CanEnterBattlefield -> False
-  Filter.HostOfSubjectHasCardType _ -> False
-  Filter.IsCommander -> False
-  Filter.IsUnCard -> False
-  Filter.IsToken -> False
-  Filter.IsCard -> False
-  Filter.IsActivatedAbility _ -> False
-  Filter.IsAbility -> False
-  Filter.IsEmblem -> False
   Filter.FromSource f -> readsSourceValues f
-  Filter.IsTapped -> False
-  Filter.IsFaceDown -> False
   Filter.RepresentedByCard _ f -> readsSourceValues f
-  Filter.IsExiledFaceDown -> False
-  Filter.HasExileMark _ -> False
-  Filter.Transformed -> False
-  Filter.IsDoubleFaced -> False
-  Filter.IsCombined -> False
-  Filter.Printed _ -> False
   Filter.CreatesToken wanted -> Foldable.any readsSourceValues wanted
-  Filter.IsRingBearer -> False
-  Filter.IsPaired -> False
-  Filter.IsHaunted -> False
   Filter.IsPairedWith anchor -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.IsBlockPartnerOf anchor _ -> Foldable.any readsSourceValues (anchorFilter anchor)
-  Filter.BandmateOfSource -> False
-  Filter.HasDesignation _ -> False
-  Filter.OnSideOfSource _ -> False
   Filter.HasCounters _ operand _ -> operandReadsSource operand
-  Filter.HasCountersOfAnyKind -> False
-  Filter.HasSticker _ -> False
-  Filter.Stickered -> False
-  Filter.HasActivatedAbility _ _ -> False
-  Filter.HasAbility _ -> False
-  Filter.IsInZone _ -> False
-  Filter.WasCastFrom _ -> False
-  Filter.TagWasSpent _ -> False
-  Filter.Paid _ -> False
-  Filter.EnteredUsing _ -> False
-  Filter.IsPrototyped -> False
-  Filter.IsPreparedSpell -> False
-  Filter.IsModal -> False
-  Filter.WouldCounterSpell -> False
-  Filter.HasInsetFrame _ -> False
+  _ -> False
 
 -- CR 800.4i: does this player Filter ask what HAPPENED to a candidate earlier
 -- this turn, so that a count of the players it admits still finds a player who
@@ -4180,184 +3636,24 @@ readsSourceValues predicate = case predicate of
 --
 -- A compound answers False, a REGRESSION FENCE: no card counts players through
 -- one holding an atom that answers True, and whether a departed player answers
--- its other parts is per part. Exhaustive, not over Parun.Engine.Children: a
--- classification, every atom judged by someone reading it.
+-- its other parts is per part. Not over Parun.Engine.Children: a
+-- classification, each named atom judged by someone reading it.
 talliesWhatHappened :: Filter.Filter keyword -> Bool
 talliesWhatHappened predicate = case predicate of
-  Filter.And {} -> False
-  Filter.Or {} -> False
-  Filter.Not {} -> False
-  Filter.Unwritten {} -> False
-  Filter.Controls {} -> False
-  Filter.Measures {} -> False
-  Filter.MeasureParity {} -> False
-  Filter.ManaCostRepeatsSymbol {} -> False
-  Filter.ManaCostHasSymbol {} -> False
-  Filter.HasNumeral {} -> False
-  Filter.HasManaCost {} -> False
-  Filter.HasCardType {} -> False
-  Filter.HasSupertype {} -> False
-  Filter.HasColor {} -> False
-  Filter.Shares {} -> False
-  Filter.HasSubtype {} -> False
-  Filter.ProducesColorOf {} -> False
-  Filter.CouldProduceTypeOf {} -> False
-  Filter.HasName {} -> False
-  Filter.NameContains {} -> False
-  Filter.TextHasWord {} -> False
-  Filter.NameAlliterates -> False
-  Filter.NameHasChosenLetter {} -> False
-  Filter.NameBeginsWithAny {} -> False
-  Filter.HasNameOriginallyPrintedIn {} -> False
-  Filter.HasKeyword {} -> False
-  Filter.HasKeywordFamily {} -> False
-  Filter.HasEnchant {} -> False
-  Filter.HasProtectionFrom {} -> False
-  Filter.ControllerIs {} -> False
-  Filter.HeldBy {} -> False
-  Filter.ControlledByRole {} -> False
-  Filter.HeldByBound {} -> False
-  Filter.HeldByPlayer {} -> False
-  Filter.HeldByRecipient {} -> False
-  Filter.HeldByMatching {} -> False
-  Filter.IsSource {} -> False
-  Filter.BecameSource {} -> False
-  Filter.PaidWithManaFromSource {} -> False
-  Filter.IsObject {} -> False
-  Filter.TargetsSource {} -> False
-  Filter.TargetsOnlyOne {} -> False
-  Filter.TargetsMatching {} -> False
-  Filter.TargetedBy {} -> False
-  Filter.WouldDestroy {} -> False
-  Filter.TargetsPlayer {} -> False
-  Filter.IsBound {} -> False
-  Filter.AmountBound {} -> False
-  Filter.IsTarget {} -> False
-  Filter.CouldBeTargetedBy {} -> False
-  Filter.ControllerRelatesToBound {} -> False
-  Filter.HasChosenName {} -> False
-  Filter.HasChosenColor {} -> False
-  Filter.HasChosenSubtype {} -> False
-  Filter.HasChosenCardType {} -> False
-  Filter.HasChosenPrinted _ -> False
-  Filter.Noted {} -> False
-  Filter.IsExiledWithSource {} -> False
-  Filter.IsLastExiledWithSource {} -> False
-  Filter.IsChosenObject {} -> False
-  Filter.OfChosenPlayer {} -> False
-  Filter.NameStartsLikeCarrierSticker {} -> False
-  Filter.OfRelatedPlayer {} -> False
-  Filter.OfSpecificPlayer {} -> False
-  Filter.OfBoundPlayer {} -> False
-  Filter.IsPlayer {} -> False
-  Filter.IsPlayerInRole {} -> False
-  Filter.IsControllerOfBound {} -> False
-  Filter.CardsInZone {} -> False
-  Filter.HasLife {} -> False
-  Filter.HasPlayerCounters {} -> False
-  Filter.FromPerspective {} -> False
-  Filter.HoldsBoundAtLeast {} -> False
-  Filter.TappedForManaThisTurn {} -> False
-  Filter.IsAttackedBy {} -> False
-  Filter.IsAttacking {} -> False
-  Filter.IsAttackingPlayer {} -> False
-  Filter.IsAttackingPlaneswalker {} -> False
-  Filter.IsAttackingBattle {} -> False
-  Filter.IsBlocking {} -> False
-  Filter.HasBlockStatus {} -> False
-  Filter.DeclaredThisTurn {} -> False
-  Filter.CouldAttackThisTurn {} -> False
-  Filter.DeclaredAttackerThisCombat {} -> False
-  Filter.DeclaredAttackedThisCombat {} -> False
-  Filter.DeclaredBlockerThisCombat {} -> False
-  Filter.HadToAttackThisCombat {} -> False
-  Filter.IsGoaded {} -> False
-  Filter.LeftLibraryThisTurn {} -> False
-  Filter.CantPayKeywordCost {} -> False
   -- Tymna the Weaver's ruling counts a player dealt combat damage who then lost
   -- the game
   -- (departure/cr-800-4i-an-opponent-dealt-combat-damage-who-then-left-still-opens-blitzball).
   Filter.DealtDamageThisTurn {} -> True
   Filter.LostLifeThisTurn -> True
-  Filter.ActivatedThisTurn {} -> False
-  Filter.ActedThisTurn {} -> False
-  Filter.DealtDamageTo {} -> False
-  Filter.EnteredThisTurn {} -> False
-  Filter.CountersMovedThisTurn {} -> False
-  Filter.ActedOnThisTurn {} -> False
-  Filter.ConvokedSourceThisTurn {} -> False
-  Filter.TappedToPaySourceThisTurn {} -> False
-  Filter.ControlledSinceTurnBegan {} -> False
-  Filter.AttackedInControllersLastTurn -> False
-  Filter.AttachedTo {} -> False
-  Filter.BeforeMove {} -> False
-  Filter.HasAttached {} -> False
-  Filter.IsAttachedTo {} -> False
-  Filter.IsEvaluated {} -> False
-  Filter.IsHostOfSource {} -> False
-  Filter.LinkedToSource {} -> False
-  Filter.CounterLinkedToSource {} -> False
-  Filter.AttachedNoLaterThanSource {} -> False
-  Filter.CanHostSubject {} -> False
-  Filter.CanAttachToSubject {} -> False
-  Filter.CanEnterBattlefield {} -> False
-  Filter.HostOfSubjectHasCardType {} -> False
-  Filter.IsCommander {} -> False
-  Filter.IsUnCard {} -> False
-  Filter.IsToken {} -> False
-  Filter.IsCard {} -> False
-  Filter.IsActivatedAbility {} -> False
-  Filter.IsAbility {} -> False
-  Filter.IsEmblem {} -> False
-  Filter.FromSource {} -> False
-  Filter.IsTapped {} -> False
-  Filter.IsFaceDown {} -> False
-  Filter.RepresentedByCard {} -> False
-  Filter.IsExiledFaceDown {} -> False
-  Filter.HasExileMark {} -> False
-  Filter.Transformed {} -> False
-  Filter.IsDoubleFaced {} -> False
-  Filter.IsCombined {} -> False
-  Filter.Printed {} -> False
-  Filter.CreatesToken {} -> False
-  Filter.IsRingBearer {} -> False
-  Filter.IsPaired {} -> False
-  Filter.IsHaunted {} -> False
-  Filter.IsPairedWith {} -> False
-  Filter.IsBlockPartnerOf {} -> False
-  Filter.BandmateOfSource -> False
-  Filter.HasDesignation {} -> False
-  Filter.OnSideOfSource {} -> False
-  Filter.HasCounters {} -> False
-  Filter.HasCountersOfAnyKind {} -> False
-  Filter.HasSticker {} -> False
-  Filter.Stickered {} -> False
-  Filter.HasActivatedAbility {} -> False
-  Filter.HasAbility {} -> False
-  Filter.IsInZone {} -> False
-  Filter.WasCastFrom {} -> False
-  Filter.TagWasSpent {} -> False
-  Filter.Paid {} -> False
-  Filter.EnteredUsing {} -> False
-  Filter.IsPrototyped {} -> False
-  Filter.IsPreparedSpell {} -> False
-  Filter.IsModal {} -> False
-  Filter.WouldCounterSpell {} -> False
-  Filter.HasInsetFrame {} -> False
+  _ -> False
 
 -- Does the operand read a value of the source the Context carries?
 operandReadsSource :: Operand.Operand -> Bool
 operandReadsSource operand = case operand of
   Operand.OfSource _ -> True
   Operand.OfSourceCounters _ -> True
-  Operand.Literal _ -> False
-  Operand.Own _ -> False
-  Operand.OfBound _ -> False
-  Operand.AmountInSlot _ -> False
-  Operand.EnclosingAmount -> False
-  Operand.OfEachOtherCandidate _ -> False
-  Operand.Yours _ -> False
   Operand.ChosenNumber -> True
+  _ -> False
 
 -- The numbers a target slot's Filter compares against `operand`, each as its
 -- reader off a candidate's view: a Measures atom's measure and a HasCounters
@@ -4374,13 +3670,7 @@ comparedReads operand =
 anchorFilter :: Anchor.Anchor nested -> Maybe nested
 anchorFilter anchor = case anchor of
   Anchor.AnyObject _ _ _ group -> Just group
-  Anchor.Bound _ _ -> Nothing
-  Anchor.Evaluated -> Nothing
-  Anchor.Source -> Nothing
-  Anchor.YourCommander -> Nothing
-  Anchor.Host -> Nothing
-  Anchor.Spliced _ -> Nothing
-  Anchor.SpentMana -> Nothing
+  _ -> Nothing
 
 -- CR 702.16k's three disjuncts for the players `named` picks: the candidate's
 -- controller, its owner while no player controls it (CR 108.4), and the

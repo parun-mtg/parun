@@ -1083,22 +1083,7 @@ applicableCopyExceptions copied exceptions =
           CopyPowerToughness.Numbers _ -> numbers exception
           CopyPowerToughness.Own -> numbers exception
           CopyPowerToughness.Defined _ -> Just exception
-        CopyException.GainKeywords _ -> Just exception
-        CopyException.LoseKeywords _ -> Just exception
-        CopyException.GainKeywordAtManaCost _ -> Just exception
-        CopyException.GainThisAbility -> Just exception
-        CopyException.LoseThisAbility -> Just exception
-        CopyException.CardTypes {} -> Just exception
-        CopyException.AddSupertypes _ -> Just exception
-        CopyException.RemoveSupertypes _ -> Just exception
-        CopyException.SetName _ -> Just exception
-        CopyException.SetInitial _ -> Just exception
-        CopyException.SetLoyalty _ -> Just exception
-        CopyException.SetColors {} -> Just exception
-        CopyException.ChooseColors _ -> Just exception
-        CopyException.NoManaCost -> Just exception
-        CopyException.GainAbility _ -> Just exception
-        CopyException.DontCopy _ -> Just exception
+        _ -> Just exception
    in Maybe.mapMaybe applicable exceptions
 
 -- CR 707.9b / 205.1a / 205.1b: the card types a CardTypes exception leaves.
@@ -1137,23 +1122,9 @@ settleCopyException this own exception = case exception of
   CopyException.SetPowerToughness CopyPowerToughness.Own -> case own >>= \mine -> SetPowerToughness.MkSetPowerToughness <$> PC.power mine <*> PC.toughness mine of
     Just numbers -> [CopyException.SetPowerToughness (CopyPowerToughness.Numbers numbers)]
     Nothing -> []
-  CopyException.SetPowerToughness _ -> [exception]
-  CopyException.GainKeywords _ -> [exception]
-  CopyException.LoseKeywords _ -> [exception]
-  CopyException.GainKeywordAtManaCost _ -> [exception]
-  CopyException.CardTypes {} -> [exception]
-  CopyException.AddSubtypes _ -> [exception]
-  CopyException.AddSupertypes _ -> [exception]
-  CopyException.SetSubtypes _ -> [exception]
-  CopyException.RemoveSupertypes _ -> [exception]
-  CopyException.SetName _ -> [exception]
-  CopyException.SetInitial _ -> [exception]
-  CopyException.SetLoyalty _ -> [exception]
-  CopyException.SetColors {} -> [exception]
   -- Settled into SetColors as it was chosen (Event.Copy.becomeCopyAs).
   CopyException.ChooseColors _ -> []
-  CopyException.NoManaCost -> [exception]
-  CopyException.GainAbility _ -> [exception]
+  _ -> [exception]
 
 -- CR 707.9a: the ability "this ability" names; Nothing for a source that is no
 -- ability.
@@ -1196,8 +1167,8 @@ keepingKeywords left pc =
 withoutExceptedAbilities :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withoutExceptedAbilities pc = Foldable.foldl' withoutExceptedAbility pc (PC.exceptions pc)
 
--- No wildcard, applyCopyException's reason. Each arm removes the LAST equal
--- instance, the one applyCopyException appended.
+-- Each arm removes the LAST equal instance, the one applyCopyException
+-- appended.
 withoutExceptedAbility :: PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
 withoutExceptedAbility pc exception = case exception of
   CopyException.GainKeywords keywords -> pc {PC.keywords = Foldable.foldl' (flip lessOneKeyword) (PC.keywords pc) keywords}
@@ -1214,21 +1185,7 @@ withoutExceptedAbility pc exception = case exception of
     GrantedAbility.SelfSpendManaAsThough clause -> pc {PC.grantedSpendManaAsThough = deleteLast clause (PC.grantedSpendManaAsThough pc)}
   -- Settled into GainAbility before it is recorded (settleCopyException).
   CopyException.GainThisAbility -> pc
-  CopyException.LoseThisAbility -> pc
-  CopyException.LoseKeywords _ -> pc
-  CopyException.SetPowerToughness _ -> pc
-  CopyException.CardTypes {} -> pc
-  CopyException.AddSubtypes _ -> pc
-  CopyException.AddSupertypes _ -> pc
-  CopyException.SetSubtypes _ -> pc
-  CopyException.RemoveSupertypes _ -> pc
-  CopyException.SetName _ -> pc
-  CopyException.SetInitial _ -> pc
-  CopyException.SetLoyalty _ -> pc
-  CopyException.SetColors {} -> pc
-  CopyException.ChooseColors _ -> pc
-  CopyException.NoManaCost -> pc
-  CopyException.DontCopy _ -> pc
+  _ -> pc
 
 -- The keywords without one instance of this one (CR 113.2c).
 lessOneKeyword :: Keyword.Type.Keyword -> Map.Map Keyword.Type.Keyword Natural.Type.Natural -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
@@ -3036,10 +2993,7 @@ targetSlotsOfStackObject gs oid =
                   Source.OfAbility src -> ofModal (ActivatedAbility.modal (ActivatedAbilitySource.ability src))
                   Source.OfTrigger src -> ofModal (TriggeredAbility.modal (TriggeredAbilitySource.ability src))
                   Source.OfInherentTrigger src -> ofModal (TriggeredAbility.modal (InherentTriggerSource.ability src))
-                  Source.OfMeld _ -> Set.empty
-                  Source.OfMerge _ -> Set.empty
-                  Source.OfToken _ -> Set.empty
-                  Source.OfEmblem _ -> Set.empty
+                  _ -> Set.empty
                 -- A "for each opponent" slot binds per-player copies
                 -- (Modal.perPlayerSlot), each a target of its printed slot. A
                 -- regression fence: no test asks a target atom of such an

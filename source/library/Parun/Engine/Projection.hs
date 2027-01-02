@@ -236,30 +236,13 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- modification's identity.
 layer :: Rewrite.Modification -> Layer.Layer
 layer m = case m of
-  Modification.GainKeyword _ -> Layer.Ability
   -- CR 613.1f.
   Modification.GainKeywordAtManaCost _ -> Layer.Ability
   -- CR 613.1f, not layer 4: enchant is a static ABILITY (CR 702.5a), whatever
   -- the clause it comes from does to types.
   Modification.GainEnchant _ -> Layer.Ability
-  Modification.LoseEnchant _ -> Layer.Ability
-  Modification.GainCastingPermission _ -> Layer.Ability
-  Modification.GainAbility _ -> Layer.Ability
-  Modification.GainAbilitiesOfSource _ -> Layer.Ability
-  Modification.GainThisAbility -> Layer.Ability
-  Modification.GainChosenKeyword -> Layer.Ability
-  Modification.GainAbilitiesOfChosenCard -> Layer.Ability
-  Modification.GainKeywordsAmong {} -> Layer.Ability
-  Modification.GainCardAbilities _ -> Layer.Ability
-  Modification.GainLentKeyword _ -> Layer.Ability
-  Modification.GainAbilitiesOfStickers _ -> Layer.Ability
-  Modification.LoseAllAbilities _ -> Layer.Ability
   -- CR 613.1f: what a removal names changes its scope, never its layer.
   Modification.LoseNamedAbility _ -> Layer.Ability
-  Modification.LoseKeyword _ -> Layer.Ability
-  Modification.LoseKeywordFamily _ -> Layer.Ability
-  Modification.CantHaveKeyword _ -> Layer.Ability
-  Modification.CantHaveAbilities _ -> Layer.Ability
   Modification.SetBasePowerToughness {} -> Layer.SetPT
   Modification.ModifyPowerToughness {} -> Layer.ModifyPT
   -- CR 613.4c is where it shows, in each counter's own part. Marked a sublayer
@@ -328,6 +311,7 @@ layer m = case m of
   Modification.LethalDamage _ -> Layer.Rules
   -- CR 613.11: goaded is a designation (CR 701.15b), not a characteristic.
   Modification.Goaded _ -> Layer.Rules
+  _ -> Layer.Ability
 
 -- | CR 113.11: is `keyword` one an object barred from these can't have?
 barred :: Set.Set (KeywordDesignator.KeywordDesignator Keyword.Type.Keyword) -> Keyword.Type.Keyword -> Bool
@@ -1187,11 +1171,9 @@ lendsKind only loyalty a = Foldable.all (== (if ManaAbility.isManaAbility a then
 -- zone afresh as the layer applies.
 freezesLend :: LentCards.LentCards -> Bool
 freezesLend from = case from of
-  LentCards.InExile -> False
-  LentCards.TopOfYourLibrary -> False
-  LentCards.InGraveyards -> False
   LentCards.OnTheBattlefield -> True
   LentCards.Bound -> True
+  _ -> False
 
 -- | CR 702.1 / 702.1d: the keywords a lend takes off a lender with these
 -- characteristics, its own and those it was itself lent, each named for
@@ -1300,8 +1282,8 @@ gainableSubtypes types = Set.filter (View.correspondsTo types)
 -- applyModification's own answer and the whole-unit answer CR 205.3d needs
 -- cannot drift apart.
 --
--- Exhaustive with no wildcard: a new arm that wrote card types and was not
--- named here would be silently invisible to CR 205.3d.
+-- A new arm that wrote card types and was not named here would be silently
+-- invisible to CR 205.3d.
 cardTypesAfter :: Rewrite.Modification -> Set.Set CardType.CardType -> Set.Set CardType.CardType
 cardTypesAfter m types = case m of
   -- CR 205.1b's add and CR 205.1a's set, bar its two named exceptions.
@@ -1311,53 +1293,6 @@ cardTypesAfter m types = case m of
   -- CR 205.1a's removal. No instant/sorcery exception, which rule 205.1a states
   -- of the SET alone.
   Modification.LoseCardType t -> Set.delete t types
-  Modification.GainKeyword _ -> types
-  Modification.GainKeywordAtManaCost _ -> types
-  Modification.GainEnchant _ -> types
-  Modification.LoseEnchant _ -> types
-  Modification.GainCastingPermission _ -> types
-  Modification.GainAbility _ -> types
-  Modification.GainAbilitiesOfSource _ -> types
-  Modification.GainThisAbility -> types
-  Modification.GainChosenKeyword -> types
-  Modification.GainAbilitiesOfChosenCard -> types
-  Modification.GainKeywordsAmong {} -> types
-  Modification.GainCardAbilities _ -> types
-  Modification.GainLentKeyword _ -> types
-  Modification.GainAbilitiesOfStickers _ -> types
-  Modification.LoseAllAbilities _ -> types
-  Modification.LoseNamedAbility _ -> types
-  Modification.LoseKeyword _ -> types
-  Modification.LoseKeywordFamily _ -> types
-  Modification.CantHaveKeyword _ -> types
-  Modification.CantHaveAbilities _ -> types
-  Modification.SetBasePowerToughness {} -> types
-  Modification.ModifyPowerToughness {} -> types
-  Modification.SwitchPowerToughness -> types
-  Modification.FixPowerToughness {} -> types
-  Modification.AssignCombatDamage _ -> types
-  Modification.AssignCombatDamageAs {} -> types
-  Modification.GrantsController _ -> types
-  Modification.TapsCounting {} -> types
-  Modification.Intensify _ -> types
-  Modification.IncreaseCost _ -> types
-  Modification.SetManaCost _ -> types
-  Modification.SetManaValue _ -> types
-  Modification.LoyaltyIs _ -> types
-  Modification.ExchangeCounterBonuses -> types
-  Modification.NotesExiled -> types
-  Modification.CantBeGoaded -> types
-  Modification.SharesBonuses _ -> types
-  Modification.LethalDamage _ -> types
-  Modification.Goaded _ -> types
-  Modification.LandSubtype {} -> types
-  Modification.ChosenSubtype {} -> types
-  Modification.CreatureSubtype {} -> types
-  Modification.AddEverySubtype _ -> types
-  Modification.LoseEverySubtype _ -> types
-  Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> types
-  Modification.Subtype {} -> types
-  Modification.RemoveSubtype _ -> types
   -- CR 612.1. A regression fence: no effect changes a card type word and grants a
   -- subtype.
   Modification.ChangeWord swap -> Set.map (TextWord.Engine.cardTypeAfter [(ChangeWord.from swap, ChangeWord.to swap)]) types
@@ -1365,20 +1300,10 @@ cardTypesAfter m types = case m of
   Modification.ChosenColorWord -> types
   -- CR 612.1 / 612.5: the text box moves and the type line does not.
   Modification.MoveTextBoxes _ -> types
-  Modification.HasExiledTextBoxes -> types
-  Modification.AddNamesMatching _ -> types
-  Modification.SetName {} -> types
-  Modification.InsertNameWords _ -> types
-  Modification.DeleteNameInitial -> types
   -- CR 612.6 does write the type line, but off a card this function cannot
   -- see; nothing else in the one producer's effect grants a subtype.
   Modification.HasFullText _ -> types
-  Modification.AddSupertype _ -> types
-  Modification.RemoveSupertype _ -> types
-  Modification.Colors {} -> types
-  Modification.ChosenColor _ -> types
-  Modification.SetController _ -> types
-  Modification.SetControllerToSource _ -> types
+  _ -> types
 
 -- CR 612.5: the text boxes the stored effect timestamped `stamp` took, by the
 -- object each went to; Nothing where no such effect has that timestamp.
@@ -1767,11 +1692,7 @@ namesHost a =
         Affected.Matching f -> hosts f
         Affected.MatchingAnywhere f -> hosts f
         Affected.MatchingOffBattlefield f _ _ -> hosts f
-        Affected.TheseObjects _ -> False
-        Affected.Attached -> False
-        Affected.AttachedPlayerControls _ -> False
-        Affected.PlayedThisWay _ -> False
-        Affected.SharedByHost {} -> False
+        _ -> False
 
 -- affectsFramed with the candidate's reads supplied: its characteristics view
 -- (the controller inside it), whether it is on the battlefield, and whether it
@@ -2572,51 +2493,20 @@ freezeQuantities viewOf gs announcedOn source context m =
            in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition source gs) (Game.firstChosenPlayer =<< Game.choiceWithLastKnown Chosen.Players acquisition source gs) k)))
         -- Its cost is derived at projection time, not from a Quantity.
         Modification.GainKeywordAtManaCost _ -> Just m
-        Modification.GainEnchant _ -> Just m
-        Modification.LoseEnchant _ -> Just m
-        Modification.GainCastingPermission _ -> Just m
         -- The granted ability's own quantities are NOT frozen: CR 611.2d fixes a
         -- variable in this effect, not in a quoted ability's own future one.
         Modification.GainAbility _ -> Just m
-        Modification.GainAbilitiesOfSource _ -> Just m
-        Modification.GainThisAbility -> Just m
-        Modification.GainChosenKeyword -> Just m
-        Modification.GainAbilitiesOfChosenCard -> Just m
-        Modification.GainKeywordsAmong {} -> Just m
-        Modification.GainCardAbilities _ -> Just m
-        Modification.GainLentKeyword _ -> Just m
-        Modification.GainAbilitiesOfStickers _ -> Just m
-        Modification.LoseAllAbilities _ -> Just m
-        Modification.LoseNamedAbility _ -> Just m
-        Modification.LoseKeyword _ -> Just m
-        Modification.LoseKeywordFamily _ -> Just m
-        Modification.CantHaveKeyword _ -> Just m
-        Modification.CantHaveAbilities _ -> Just m
-        Modification.LandSubtype {} -> Just m
         -- CR 608.2h: the type the source holds as this resolves is locked in,
         -- so its next choice (Effect.ChooseQuality) reaches no effect already
         -- stored (mystic-compass-makes-bob-s-island-a-swamp-until-end-of-turn).
         -- Nothing for a source that chose none.
         Modification.ChosenSubtype ordinal mode family ->
           chosenSubtypeAs mode family . ChosenSubtype.subtype <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.choiceWithLastKnown Chosen.Subtype (Game.readingAcquisition announcedOn source gs source) source gs)
-        Modification.CreatureSubtype {} -> Just m
-        Modification.AddEverySubtype _ -> Just m
-        Modification.LoseEverySubtype _ -> Just m
         -- Nothing frozen: no resolution stores this arm, and the card it reads is
         -- re-picked at every projection (CR 611.3a).
         Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> Just m
-        Modification.Subtype {} -> Just m
-        Modification.RemoveSubtype _ -> Just m
-        Modification.CardType {} -> Just m
-        Modification.LoseCardType _ -> Just m
-        Modification.AddSupertype _ -> Just m
-        Modification.RemoveSupertype _ -> Just m
-        Modification.ChangeWord {} -> Just m
         -- Nothing frozen: no resolution stores this arm.
         Modification.ChosenColorWord -> Just m
-        Modification.SetController _ -> Just m
-        Modification.SetControllerToSource _ -> Just m
-        Modification.Colors {} -> Just m
         -- CR 608.2h: the colour the source holds as this resolves is locked in
         -- (distorting-lens-keeps-the-color-it-chose-when-it-is-activated-again).
         -- The InAddition arm is a regression fence, no resolution in
@@ -2624,39 +2514,19 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.ChosenColor mode ->
           Modification.Colors ColorScope.AsCharacteristic mode
             <$> Game.choiceWithLastKnown Chosen.Colors (Game.readingAcquisition announcedOn source gs source) source gs
-        Modification.SwitchPowerToughness -> Just m
-        Modification.FixPowerToughness {} -> Just m
-        Modification.MoveTextBoxes _ -> Just m
-        Modification.HasExiledTextBoxes -> Just m
-        Modification.AddNamesMatching _ -> Just m
         -- CR 608.2h: the name chosen as the effect resolves, and nothing stored
         -- where none was.
         Modification.SetName mode NameSource.Chosen -> case fmap (Set.toList . Set.unions . Map.elems) (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition announcedOn source gs source) source gs) of
           Just [named] -> Just (Modification.SetName mode (NameSource.Printed named))
           _ -> Nothing
-        Modification.SetName {} -> Just m
-        Modification.InsertNameWords _ -> Just m
-        Modification.DeleteNameInitial -> Just m
         -- The extra text's own quantities are its own, as GainAbility's are.
         Modification.HasFullText _ -> Just m
-        Modification.AssignCombatDamage _ -> Just m
-        Modification.GrantsController _ -> Just m
-        Modification.TapsCounting {} -> Just m
-        Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
-        Modification.IncreaseCost _ -> Just m
-        Modification.SetManaCost _ -> Just m
-        Modification.SetManaValue _ -> Just m
-        Modification.LoyaltyIs _ -> Just m
-        Modification.ExchangeCounterBonuses -> Just m
-        Modification.NotesExiled -> Just m
-        Modification.CantBeGoaded -> Just m
-        Modification.SharesBonuses _ -> Just m
-        Modification.LethalDamage _ -> Just m
         -- CR 701.15b / 608.2h: the goader is the resolving ability's
         -- controller, fixed now so a goad outliving its source keeps it
         -- (data/scenarios/goad/balefang-the-unslayable-token-stays-goaded-by-bob-after-balefang-dies.json).
         Modification.Goaded goader -> Just (Modification.Goaded (Foldable.asum [goader, Filter.perspective context]))
+        _ -> Just m
 
 -- Every Quantity a modification carries, in order. A new Quantity field goes here
 -- as well as in freezeQuantities -- the compiler forces the arm, not its content.
@@ -2664,78 +2534,21 @@ quantitiesOf :: Modification.Modification ability -> [Quantity.Type.Quantity]
 quantitiesOf m = case m of
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> Maybe.maybeToList p <> Maybe.maybeToList t
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> [p, t]
-  Modification.GainKeyword _ -> []
-  Modification.GainKeywordAtManaCost _ -> []
   -- A target slot's Filter can nest a Count, but a Filter's quantities are read
   -- where the Filter is matched rather than frozen here; GainKeyword's
   -- likewise.
   Modification.GainEnchant _ -> []
-  Modification.LoseEnchant _ -> []
-  Modification.GainCastingPermission _ -> []
   -- The layer fold evaluates nothing inside a quoted ability.
   Modification.GainAbility _ -> []
-  Modification.GainAbilitiesOfSource _ -> []
-  Modification.GainThisAbility -> []
-  Modification.GainChosenKeyword -> []
-  Modification.GainAbilitiesOfChosenCard -> []
-  Modification.GainKeywordsAmong {} -> []
-  Modification.GainCardAbilities _ -> []
-  Modification.GainLentKeyword _ -> []
-  Modification.GainAbilitiesOfStickers _ -> []
-  Modification.LoseAllAbilities _ -> []
-  Modification.LoseNamedAbility _ -> []
-  Modification.LoseKeyword _ -> []
-  Modification.LoseKeywordFamily _ -> []
-  Modification.CantHaveKeyword _ -> []
-  Modification.CantHaveAbilities _ -> []
-  Modification.LandSubtype {} -> []
-  Modification.ChosenSubtype {} -> []
-  Modification.CreatureSubtype {} -> []
-  Modification.AddEverySubtype _ -> []
-  Modification.LoseEverySubtype _ -> []
-  Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> []
-  Modification.Subtype {} -> []
-  Modification.RemoveSubtype _ -> []
-  Modification.CardType {} -> []
-  Modification.LoseCardType _ -> []
-  Modification.AddSupertype _ -> []
-  Modification.RemoveSupertype _ -> []
-  Modification.ChangeWord {} -> []
-  Modification.ChosenColorWord -> []
-  Modification.SetController _ -> []
-  Modification.SetControllerToSource _ -> []
-  Modification.Colors {} -> []
-  Modification.ChosenColor _ -> []
-  Modification.SwitchPowerToughness -> []
-  Modification.FixPowerToughness {} -> []
-  Modification.MoveTextBoxes _ -> []
-  Modification.HasExiledTextBoxes -> []
-  Modification.AddNamesMatching _ -> []
-  Modification.SetName {} -> []
-  Modification.InsertNameWords _ -> []
-  Modification.DeleteNameInitial -> []
-  Modification.HasFullText _ -> []
-  Modification.AssignCombatDamage _ -> []
-  Modification.GrantsController _ -> []
-  Modification.TapsCounting {} -> []
-  Modification.AssignCombatDamageAs {} -> []
   Modification.Intensify n -> [n]
-  Modification.IncreaseCost _ -> []
-  Modification.SetManaCost _ -> []
-  Modification.SetManaValue _ -> []
   Modification.LoyaltyIs measure -> case measure of
     LoyaltyMeasure.Toughness -> []
     LoyaltyMeasure.Permanents counted -> [countedLoyalty counted]
-  Modification.ExchangeCounterBonuses -> []
-  Modification.NotesExiled -> []
-  Modification.CantBeGoaded -> []
-  Modification.SharesBonuses _ -> []
-  Modification.LethalDamage _ -> []
-  Modification.Goaded _ -> []
+  _ -> []
 
 -- CR 612.7 / 108.1: the filter over the Oracle card reference this modification
--- grants the names of. Total, so a new modification that reads the reference
--- breaks this build.
+-- grants the names of. A new modification that reads the reference owes an arm
+-- here.
 referenceQuery :: Modification.Modification ability -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)
 referenceQuery m = case m of
   Modification.AddNamesMatching f -> Just f
@@ -2751,15 +2564,13 @@ referenceQueries gs = Set.fromList (Maybe.mapMaybe (referenceQuery . gModificati
 -- the untagged Subtype's.
 chosenSubtypeAs :: ChangeMode.ChangeMode -> SubtypeFamily.SubtypeFamily -> Subtype.Type.Subtype -> Modification.Modification ability
 chosenSubtypeAs mode family s = case family of
-  SubtypeFamily.BasicLandType -> Modification.LandSubtype mode s
-  SubtypeFamily.LandType -> Modification.LandSubtype mode s
-  SubtypeFamily.NonbasicLandType -> Modification.LandSubtype mode s
   SubtypeFamily.CreatureType -> Modification.CreatureSubtype mode s
   SubtypeFamily.PlaneswalkerType -> Modification.Subtype mode s
+  _ -> Modification.LandSubtype mode s
 
--- CR 305.7: does this modification SET a land's subtype, and so strip the land's
--- rules text? Total, like removesAbilities: a new subtype-setting Modification
--- must break this build rather than silently answer False.
+-- CR 305.7: does this modification SET a land's subtype, and so strip the
+-- land's rules text? A new subtype-setting Modification owes an arm here, or it
+-- silently answers False.
 setsLandSubtype :: Modification.Modification ability -> Bool
 setsLandSubtype m = case m of
   -- CR 305.7's last sentence: a land that GAINS a type in addition to its own
@@ -2775,28 +2586,9 @@ setsLandSubtype m = case m of
     SubtypeFamily.NonbasicLandType -> setsLandSubtype (Modification.LandSubtype mode (Subtype.Type.Listed ListedSubtype.Desert))
     SubtypeFamily.CreatureType -> False
     SubtypeFamily.PlaneswalkerType -> False
-  Modification.GainAbility _ -> False
-  Modification.GainAbilitiesOfSource _ -> False
-  Modification.GainThisAbility -> False
-  Modification.GainChosenKeyword -> False
-  Modification.GainAbilitiesOfChosenCard -> False
-  Modification.GainKeywordsAmong {} -> False
-  Modification.GainCardAbilities _ -> False
-  Modification.GainLentKeyword _ -> False
-  Modification.GainAbilitiesOfStickers _ -> False
-  Modification.GainKeyword _ -> False
-  Modification.GainKeywordAtManaCost _ -> False
-  Modification.GainEnchant _ -> False
-  Modification.LoseEnchant _ -> False
-  Modification.GainCastingPermission _ -> False
-  Modification.SetController _ -> False
-  Modification.SetControllerToSource _ -> False
   -- CR 305.7's strip is about a LAND's subtype; CR 205.1a/205.1b's
   -- creature-type set carries no such clause.
   Modification.CreatureSubtype {} -> False
-  Modification.AddEverySubtype _ -> False
-  Modification.LoseEverySubtype _ -> False
-  Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
   -- Not a SET, so CR 305.7 does not fire; Parun.EffectLintSpec keeps CR
   -- 205.3i's land types off both arms anyway.
   Modification.Subtype {} -> False
@@ -2808,44 +2600,9 @@ setsLandSubtype m = case m of
   Modification.LoseCardType _ -> False
   -- CR 205.4b says nothing about subtypes.
   Modification.AddSupertype _ -> False
-  Modification.RemoveSupertype _ -> False
   -- CR 612 swaps words; it sets no subtype.
   Modification.ChangeWord {} -> False
-  Modification.ChosenColorWord -> False
-  Modification.LoseAllAbilities _ -> False
-  Modification.LoseNamedAbility _ -> False
-  Modification.LoseKeyword _ -> False
-  Modification.LoseKeywordFamily _ -> False
-  Modification.CantHaveKeyword _ -> False
-  Modification.CantHaveAbilities _ -> False
-  Modification.SetBasePowerToughness {} -> False
-  Modification.ModifyPowerToughness {} -> False
-  Modification.SwitchPowerToughness -> False
-  Modification.FixPowerToughness {} -> False
-  Modification.MoveTextBoxes _ -> False
-  Modification.HasExiledTextBoxes -> False
-  Modification.AddNamesMatching _ -> False
-  Modification.SetName {} -> False
-  Modification.InsertNameWords _ -> False
-  Modification.DeleteNameInitial -> False
-  Modification.HasFullText _ -> False
-  Modification.AssignCombatDamage _ -> False
-  Modification.AssignCombatDamageAs {} -> False
-  Modification.Colors {} -> False
-  Modification.ChosenColor _ -> False
-  Modification.GrantsController _ -> False
-  Modification.TapsCounting {} -> False
-  Modification.Intensify _ -> False
-  Modification.IncreaseCost _ -> False
-  Modification.SetManaCost _ -> False
-  Modification.SetManaValue _ -> False
-  Modification.LoyaltyIs _ -> False
-  Modification.ExchangeCounterBonuses -> False
-  Modification.NotesExiled -> False
-  Modification.CantBeGoaded -> False
-  Modification.SharesBonuses _ -> False
-  Modification.LethalDamage _ -> False
-  Modification.Goaded _ -> False
+  _ -> False
 
 -- Could anything in the game set a land's subtype (CR 305.7)? The cheap test
 -- liveAfterLayers takes before it spends a projection, so a superset: a static
@@ -3151,12 +2908,7 @@ offBattlefieldAbilityFilters gs =
   let filterOf affected = case affected of
         Affected.MatchingAnywhere criterion -> [criterion]
         Affected.MatchingOffBattlefield criterion _ _ -> [criterion]
-        Affected.TheseObjects _ -> []
-        Affected.Matching _ -> []
-        Affected.Attached -> []
-        Affected.AttachedPlayerControls _ -> []
-        Affected.PlayedThisWay _ -> []
-        Affected.SharedByHost {} -> []
+        _ -> []
    in Foldable.concatMap (filterOf . gAffected) (filter ((== Layer.Ability) . gLayer) (gatherUngated gs))
 
 -- gather's seed pass: every effect gathered with every gate open, whatever its
@@ -3271,10 +3023,7 @@ scopeReadsCards scope = case scope of
   Scope.InZone inZone -> InZone.zone inZone /= Zone.Battlefield
   Scope.InPosition _ inZone -> InZone.zone inZone /= Zone.Battlefield
   Scope.Anywhere -> True
-  Scope.InHistory _ -> False
-  Scope.OverPlayers _ -> False
-  Scope.OverBound _ _ -> False
-  Scope.AsTurnBegan _ -> False
+  _ -> False
 
 -- Does this quantity turn on which cards lie off the battlefield: a count's
 -- scope, a linked exile pile (CR 607.2a), or a player picked by their cards?
@@ -3283,10 +3032,7 @@ quantityReadsCards =
   let measured measure = case measure of
         PlayerMeasure.CardsInHand -> True
         PlayerMeasure.TopCardOfLibrary _ -> True
-        PlayerMeasure.PermanentsControlled -> False
-        PlayerMeasure.CountersOf _ -> False
-        PlayerMeasure.LifeTotal -> False
-        PlayerMeasure.ChosenNumber -> False
+        _ -> False
       named ref = case ref of
         PlayerRef.Superlative superlative -> measured (Superlative.measure superlative)
         PlayerRef.OwnersOfExiledBy {} -> True
@@ -3321,13 +3067,10 @@ conditionReadsCards =
 filterReadsCards :: Filter.Type.Filter Keyword.Type.Keyword -> Bool
 filterReadsCards criterion =
   let pooled pool = case pool of
-        AnchorPool.ExiledCards -> True
-        AnchorPool.GraveyardCards -> True
-        AnchorPool.LibraryTops -> True
-        AnchorPool.LibraryCards -> True
         AnchorPool.Permanents -> False
         AnchorPool.SpellsCastThisTurn -> False
         AnchorPool.BoundAt _ -> False
+        _ -> True
       own = case criterion of
         Filter.Type.CardsInZone zone _ _ -> zone /= Zone.Battlefield
         Filter.Type.Shares _ (Anchor.AnyObject _ pool _ _) -> pooled pool
@@ -3347,11 +3090,9 @@ modificationReadsCards modification =
           -- Never written after the draft (CR 905.1d).
           KeywordHolders.RemovedFromDraft _ -> False
         Modification.GainCardAbilities lent -> case CardAbilities.from lent of
-          LentCards.InExile -> True
-          LentCards.TopOfYourLibrary -> True
-          LentCards.InGraveyards -> True
           LentCards.OnTheBattlefield -> False
           LentCards.Bound -> False
+          _ -> True
         Modification.HasFullText _ -> True
         Modification.HasExiledTextBoxes -> True
         Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> True
@@ -4201,9 +3942,6 @@ frozenStaticParts src gs =
 -- every object in the game.
 candidatesFor :: Affected.Affected -> GameState.GameState -> Set.Set ObjectId.ObjectId
 candidatesFor a gs = case a of
-  Affected.Matching _ -> GameState.battlefield gs
-  Affected.Attached -> GameState.battlefield gs
-  Affected.AttachedPlayerControls _ -> GameState.battlefield gs
   Affected.MatchingAnywhere _ -> Map.keysSet (GameState.objects gs)
   Affected.MatchingOffBattlefield {} -> Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs)
   -- Already fixed (CR 611.2c).
@@ -4211,7 +3949,7 @@ candidatesFor a gs = case a of
   -- Names nothing on any board (affectsWith): the stored rider carries its own
   -- fixed set instead.
   Affected.PlayedThisWay _ -> Set.empty
-  Affected.SharedByHost {} -> GameState.battlefield gs
+  _ -> GameState.battlefield gs
 
 -- CR 613.1f: "were this object's abilities removed by the time layer 6
 -- finished?", for a caller outside the layer machine that asks it once per
@@ -4353,9 +4091,8 @@ grantedRuleAbilities gs =
       recorded oid = PC.grantedRuleAbilities (projectGiven pcs oid gs)
    in if grantsRuleAbilityAnywhere gs then \oid -> stored oid <> stickered oid <> recorded oid else \oid -> stored oid <> stickered oid
 
--- CR 613.1f: does this modification remove abilities? Total: a new
--- ability-removing Modification must break this build rather than silently answer
--- False.
+-- CR 613.1f: does this modification remove abilities? A new ability-removing
+-- Modification owes an arm here, or it silently answers False.
 removesAbilities :: Rewrite.Modification -> Bool
 removesAbilities m = case m of
   Modification.LoseAllAbilities _ -> True
@@ -4368,81 +4105,32 @@ removesAbilities m = case m of
   Modification.LoseKeyword _ -> False
   -- False for LoseKeyword's reason.
   Modification.LoseKeywordFamily _ -> False
-  Modification.CantHaveKeyword _ -> False
   Modification.CantHaveAbilities _ -> True
-  Modification.GainKeyword _ -> False
-  Modification.GainKeywordAtManaCost _ -> False
-  Modification.GainEnchant _ -> False
   -- False for LoseKeyword's reason: every other ability stays.
   Modification.LoseEnchant _ -> False
-  Modification.GainCastingPermission _ -> False
   -- A grant is not a removal, so timestamp order alone decides whether a
   -- granted ability survives Humility (CR 613.7; data/scenarios/activate's
   -- "Humility before the Aura leaves", through the FOLD). This arm's own answer
   -- is a regression fence.
   Modification.GainAbility _ -> False
-  Modification.GainAbilitiesOfSource _ -> False
-  Modification.GainThisAbility -> False
-  Modification.GainChosenKeyword -> False
-  Modification.GainAbilitiesOfChosenCard -> False
-  Modification.GainKeywordsAmong {} -> False
-  Modification.GainCardAbilities _ -> False
-  Modification.GainLentKeyword _ -> False
-  Modification.GainAbilitiesOfStickers _ -> False
   -- CR 305.7 strips a land's rules text as a layer-4 type change
   -- (setsLandSubtype), never a layer-6 removal.
   Modification.LandSubtype {} -> False
-  Modification.ChosenSubtype {} -> False
-  Modification.CreatureSubtype {} -> False
-  Modification.AddEverySubtype _ -> False
-  Modification.LoseEverySubtype _ -> False
-  Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
-  Modification.Subtype {} -> False
-  Modification.RemoveSubtype _ -> False
-  Modification.SetBasePowerToughness {} -> False
-  Modification.ModifyPowerToughness {} -> False
-  Modification.SwitchPowerToughness -> False
-  Modification.FixPowerToughness {} -> False
   -- CR 612.5 REPLACES a text box, at layer 3, rather than removing abilities.
   Modification.MoveTextBoxes _ -> False
-  Modification.HasExiledTextBoxes -> False
-  Modification.AddNamesMatching _ -> False
-  Modification.SetName {} -> False
-  Modification.InsertNameWords _ -> False
-  Modification.DeleteNameInitial -> False
   -- False: the abilities a static ability generates are gathered off the
   -- copiable values, which CR 612.6 leaves alone, so the full-text ability
   -- keeps generating the effect that replaced its text (CR 613.6).
   Modification.HasFullText _ -> False
   -- CR 613.11 rules-modifying markers rather than layer-6 ability changes.
   Modification.AssignCombatDamage _ -> False
-  Modification.AssignCombatDamageAs {} -> False
-  Modification.GrantsController _ -> False
-  Modification.TapsCounting {} -> False
-  Modification.Intensify _ -> False
-  Modification.IncreaseCost _ -> False
-  Modification.SetManaCost _ -> False
-  Modification.SetManaValue _ -> False
-  Modification.LoyaltyIs _ -> False
-  Modification.ExchangeCounterBonuses -> False
-  Modification.NotesExiled -> False
-  Modification.CantBeGoaded -> False
-  Modification.SharesBonuses _ -> False
-  Modification.LethalDamage _ -> False
-  Modification.Goaded _ -> False
-  Modification.ChangeWord {} -> False
-  Modification.ChosenColorWord -> False
   -- CR 205.1a's card-type set has no ability clause.
   Modification.CardType {} -> False
   -- Nor has CR 205.1a's removal.
   Modification.LoseCardType _ -> False
   -- CR 205.4b says nothing about abilities.
   Modification.AddSupertype _ -> False
-  Modification.RemoveSupertype _ -> False
-  Modification.Colors {} -> False
-  Modification.ChosenColor _ -> False
-  Modification.SetController _ -> False
-  Modification.SetControllerToSource _ -> False
+  _ -> False
 
 -- | CR 613.1f / 605.1: does a "loses all abilities" naming `kind` take an
 -- ability of kind `k`? Every kind where it names none.
@@ -4863,8 +4551,6 @@ counterGathered gs =
                       else []
               grantOf (kind, n) = case kind of
                 CounterKind.Keyword kw -> List.genericReplicate n (at kind Layer.Ability (Modification.GainKeyword kw))
-                CounterKind.PlusOnePlusOne -> []
-                CounterKind.MinusOneMinusOne -> []
                 -- CR 122.1e: no CR 613 layer reads loyalty.
                 CounterKind.Loyalty -> []
                 -- CR 715.3.
@@ -4873,7 +4559,6 @@ counterGathered gs =
                 CounterKind.Defense -> []
                 -- CR 702.63a.
                 CounterKind.Time -> []
-                CounterKind.Age -> []
                 -- CR 702.32a.
                 CounterKind.Fade -> []
                 -- CR 122.1j: emitted by `honed` above.
@@ -4902,6 +4587,7 @@ counterGathered gs =
                   | name == Keyword.primevalCounter && n > 0 ->
                       [(at kind Layer.Ability (Modification.CantHaveAbilities Nothing)) {gAffected = Affected.Matching (Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.IsSource])}]
                   | otherwise -> []
+                _ -> []
            in pt <> honed <> Foldable.concatMap grantOf (Map.toList cs)
    in -- CR 122.1a / 122.1b: on a card in any zone a counter can stay in (CR 122.2).
       if Foldable.any (not . Map.null . Object.counters) (GameState.objects gs)
@@ -5098,14 +4784,7 @@ everyAspect = Set.fromList [minBound .. maxBound]
 holderReads :: Holder.Holder -> Set.Set Aspect
 holderReads holder = case holder of
   Holder.Controller -> Set.singleton Controller
-  Holder.Owner -> Set.empty
-  Holder.Caster -> Set.empty
-  Holder.CastFromPile -> Set.empty
-  Holder.PlayedBy -> Set.empty
-  Holder.Protector -> Set.empty
-  Holder.Exiler -> Set.empty
-  Holder.StartingDeck -> Set.empty
-  Holder.Putter -> Set.empty
+  _ -> Set.empty
 
 -- What a comparison's operand reads off a projection: the source's or the
 -- candidate's own other measure. A bound object's number arrives on the Context
@@ -5116,10 +4795,6 @@ operandReads operand = case operand of
   -- Counters, which no layer writes (CR 122.1).
   Operand.OfSourceCounters _ -> Set.empty
   Operand.Own measure -> measureReads measure
-  Operand.OfBound _ -> Set.empty
-  Operand.Literal _ -> Set.empty
-  Operand.AmountInSlot _ -> Set.empty
-  Operand.EnclosingAmount -> Set.empty
   -- A player's counters or life total, no object's projection.
   Operand.Yours _ -> Set.empty
   -- The source's choice, a field of the object no layer writes.
@@ -5129,32 +4804,20 @@ operandReads operand = case operand of
     measureReads measure <> case scope of
       CandidateScope.EveryCandidate -> Set.empty
       CandidateScope.SameController -> holderReads Holder.Controller
+  _ -> Set.empty
 
 -- Does an anchor read a peer projection? A group's pool and Host's object.
 anchorReadsPeers :: Anchor.Anchor nested -> Bool
 anchorReadsPeers anchor = case anchor of
   Anchor.AnyObject {} -> True
   Anchor.Host -> True
-  Anchor.Bound _ _ -> False
-  Anchor.Spliced _ -> False
-  Anchor.Evaluated -> False
-  Anchor.Source -> False
-  Anchor.YourCommander -> False
-  Anchor.SpentMana -> False
+  _ -> False
 
 -- Does a comparison's operand read another object's projection?
 operandReadsOthers :: Operand.Operand -> Bool
 operandReadsOthers operand = case operand of
   Operand.OfEachOtherCandidate _ -> True
-  Operand.Literal _ -> False
-  Operand.OfSource _ -> False
-  Operand.OfSourceCounters _ -> False
-  Operand.Own _ -> False
-  Operand.OfBound _ -> False
-  Operand.AmountInSlot _ -> False
-  Operand.EnclosingAmount -> False
-  Operand.Yours _ -> False
-  Operand.ChosenNumber -> False
+  _ -> False
 
 -- CR 208.1 / 613.4: power and toughness are layer 7's, CR 105.2's colours layer
 -- 5's (CR 613.1e). CR 202.3 reads the mana cost, which no Modification writes.
@@ -5215,12 +4878,9 @@ traitReads trait = case trait of
   Trait.Color -> Set.singleton Colors
   -- Names have no Aspect.
   Trait.Name -> Set.empty
-  Trait.NameWord -> Set.empty
-  Trait.NameInitial -> Set.empty
   -- CR 108.3: no Modification writes an owner.
   Trait.Owner -> Set.empty
   Trait.Controller -> Set.singleton Controller
-  Trait.Sector -> Set.empty
   Trait.CreatureType -> Set.singleton Subtypes
   Trait.LandType -> Set.singleton Subtypes
   Trait.CardType _ -> Set.singleton Types
@@ -5231,15 +4891,14 @@ traitReads trait = case trait of
   Trait.Attacked -> Set.fromList [Controller, Types]
   -- CR 109.3, as Filter.Printed is below.
   Trait.Artist -> Set.empty
-  Trait.Illustration -> Set.empty
   -- Filter.Printed's reason.
   Trait.Watermark -> Set.empty
   Trait.NamedAbility -> Set.singleton Keywords
+  _ -> Set.empty
 
--- Which aspects a Filter reads. Exhaustive on purpose, not over
--- Parun.Engine.Children: a new arm reading a projected characteristic must be
--- classified here, or CR 613.8a would silently stop seeing dependencies through
--- it.
+-- Which aspects a Filter reads. Not over Parun.Engine.Children: a new arm
+-- reading a projected characteristic must be classified here, or CR 613.8a
+-- would silently stop seeing dependencies through it.
 --
 -- IsAttacking reads nothing, though CR 506.4 makes it look otherwise: attacking
 -- is a combat record, no characteristic (CR 109.3), and every writer of that
@@ -5260,12 +4919,8 @@ filterReads f = case f of
   -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords,
   -- DeleteNameInitial).
   Filter.Type.HasName _ -> Set.empty
-  Filter.Type.NameContains {} -> Set.empty
   -- Nor has a text box's wording, layer 3's alone.
   Filter.Type.TextHasWord _ -> Set.empty
-  Filter.Type.NameAlliterates -> Set.empty
-  Filter.Type.NameHasChosenLetter _ -> Set.empty
-  Filter.Type.NameBeginsWithAny _ -> Set.empty
   -- HasName's reason: CR 206.3 compares a name with a constant.
   Filter.Type.HasNameOriginallyPrintedIn _ -> Set.empty
   -- CR 613.1f.
@@ -5286,9 +4941,6 @@ filterReads f = case f of
   -- The holder, and whatever the nest's board atoms (Controls) read of each
   -- permanent: Count.playerMatches bakes them at match time.
   Filter.Type.HeldByMatching holder g -> holderReads holder <> filterReads g
-  Filter.Type.IsSource -> Set.empty
-  Filter.Type.BecameSource -> Set.empty
-  Filter.Type.PaidWithManaFromSource -> Set.empty
   -- An IDENTITY, no characteristic (CR 109.3).
   Filter.Type.IsObject _ -> Set.empty
   -- CR 115.1 / 109.3: a target is no characteristic.
@@ -5299,11 +4951,8 @@ filterReads f = case f of
   Filter.Type.TargetsMatching g -> filterReads g
   Filter.Type.TargetedBy g -> filterReads g
   Filter.Type.WouldDestroy g -> filterReads g
-  Filter.Type.TargetsPlayer _ -> Set.empty
   -- An IDENTITY, IsObject's reason.
   Filter.Type.IsBound _ -> Set.empty
-  Filter.Type.IsTarget -> Set.empty
-  Filter.Type.AmountBound _ -> Set.empty
   -- Never in a layer effect's filter (CR 603.4's lint).
   Filter.Type.CouldBeTargetedBy _ -> Set.empty
   -- The CANDIDATE's controller: the bound object's, or its HOST's under
@@ -5323,18 +4972,12 @@ filterReads f = case f of
   Filter.Type.HasChosenCardType _ -> Set.singleton Types
   -- Printed's reason.
   Filter.Type.HasChosenPrinted _ -> Set.empty
-  Filter.Type.IsExiledWithSource _ -> Set.empty
-  Filter.Type.IsLastExiledWithSource -> Set.empty
-  Filter.Type.IsChosenObject -> Set.empty
   -- The candidate's CONTROLLER: rule 702.16k's other half is an owner, which CR
   -- 108.3 never projects.
   Filter.Type.OfChosenPlayer -> Set.singleton Controller
-  Filter.Type.NameStartsLikeCarrierSticker -> Set.empty
   Filter.Type.OfRelatedPlayer _ -> Set.singleton Controller
   Filter.Type.OfSpecificPlayer _ -> Set.singleton Controller
   Filter.Type.OfBoundPlayer _ -> Set.singleton Controller
-  Filter.Type.IsPlayer _ -> Set.empty
-  Filter.Type.IsPlayerInRole _ -> Set.empty
   -- CR 109.3: a controller is no characteristic.
   Filter.Type.IsControllerOfBound _ -> Set.empty
   -- Over-declared, as CanHostSubject is: every permanent's controller plus
@@ -5346,7 +4989,6 @@ filterReads f = case f of
   Filter.Type.CardsInZone _ _ g -> filterReads g
   -- A life total, which no Modification writes (CR 119.1).
   Filter.Type.HasLife _ -> Set.empty
-  Filter.Type.HasPlayerCounters {} -> Set.empty
   Filter.Type.FromPerspective (FilterPerspective.OfBound _) g -> filterReads g
   -- And the seat it is reframed to.
   Filter.Type.FromPerspective (FilterPerspective.OfHolder holder) g -> holderReads holder <> filterReads g
@@ -5354,7 +4996,6 @@ filterReads f = case f of
   -- Over-declared for Controls' reason: each bound object's holder plus the
   -- nest's reads.
   Filter.Type.HoldsBoundAtLeast held -> holderReads (HoldsBound.holder held) <> filterReads (HoldsBound.filter held)
-  Filter.Type.IsAttacking _ -> Set.empty
   -- IsAttacking's reason, off the same map.
   Filter.Type.IsAttackingPlayer _ -> Set.empty
   -- Two aspects of the attacked permanent, declared as the candidate's own
@@ -5377,7 +5018,6 @@ filterReads f = case f of
   Filter.Type.DeclaredAttackedThisCombat _ -> Set.empty
   -- The record itself reads nothing, IsAttacking's reason.
   Filter.Type.IsBlocking g -> foldMap filterReads g
-  Filter.Type.HasBlockStatus _ -> Set.empty
   -- No Modification writes TurnRegisters.events, and a block partner is a
   -- snapshot filed with it.
   Filter.Type.DeclaredThisTurn _ _ -> Set.empty
@@ -5385,11 +5025,8 @@ filterReads f = case f of
   Filter.Type.CouldAttackThisTurn -> Set.empty
   -- IsAttacking's reason: no Modification writes TurnRegisters.combat.
   Filter.Type.DeclaredAttackerThisCombat -> Set.empty
-  Filter.Type.DeclaredBlockerThisCombat -> Set.empty
-  Filter.Type.HadToAttackThisCombat -> Set.empty
   -- PC.goadedBy, which Modification.Goaded writes under Keywords.
   Filter.Type.IsGoaded -> Set.singleton Keywords
-  Filter.Type.LeftLibraryThisTurn _ -> Set.empty
   -- CR 702.122d: the prohibition is gathered outside the layer system (CR
   -- 613.11) and handed in on the context.
   Filter.Type.CantPayKeywordCost _ -> Set.empty
@@ -5408,10 +5045,6 @@ filterReads f = case f of
   Filter.Type.EnteredThisTurn entered
     | Maybe.isJust (EnteredZone.under entered) -> Set.singleton Controller
     | otherwise -> Set.empty
-  Filter.Type.CountersMovedThisTurn _ _ -> Set.empty
-  Filter.Type.ActedOnThisTurn _ -> Set.empty
-  Filter.Type.ConvokedSourceThisTurn -> Set.empty
-  Filter.Type.TappedToPaySourceThisTurn _ _ -> Set.empty
   -- The CONTROLLER, which layer 2 moves: CR 302.6's continuity claim is about a
   -- player, and Parun.Engine.Summoning.checkControlContinuity drops the settle
   -- when that player stops controlling the object.
@@ -5433,11 +5066,6 @@ filterReads f = case f of
   -- AttachedTo's reasons, the nest's reads being an ATTACHER's.
   Filter.Type.HasAttached g -> filterReads g
   Filter.Type.IsAttachedTo anchor -> foldMap filterReads (Filter.anchorFilter anchor)
-  Filter.Type.IsEvaluated -> Set.empty
-  Filter.Type.IsHostOfSource -> Set.empty
-  Filter.Type.LinkedToSource _ -> Set.empty
-  Filter.Type.CounterLinkedToSource _ -> Set.empty
-  Filter.Type.AttachedNoLaterThanSource -> Set.empty
   -- Over-declared deliberately (Aspect's note): the characteristics behind this
   -- atom are the candidate's (CR 301.5) and the subject's (CR 702.5a), and
   -- nothing distinguishes the two here.
@@ -5455,10 +5083,8 @@ filterReads f = case f of
   Filter.Type.HostOfSubjectHasCardType _ -> Set.singleton Types
   -- No Modification writes Object.source.
   Filter.Type.IsToken -> Set.empty
-  Filter.Type.IsCard -> Set.empty
   -- No Modification writes CR 903.3's designation.
   Filter.Type.IsCommander -> Set.empty
-  Filter.Type.IsUnCard -> Set.empty
   -- CR 113.3's two kinds are told apart by Parun.Types.Source, which no
   -- Modification writes.
   Filter.Type.IsActivatedAbility _ -> Set.empty
@@ -5480,13 +5106,11 @@ filterReads f = case f of
   Filter.Type.RepresentedByCard _ _ -> Set.empty
   -- CR 406.3a: being exiled face down is no characteristic.
   Filter.Type.IsExiledFaceDown -> Set.empty
-  Filter.Type.HasExileMark _ -> Set.empty
   -- CR 712.6c/e: which face is up is what characteristics are read OFF, so no
   -- Modification writes Object.face.
   Filter.Type.Transformed -> Set.empty
   -- CR 109.3: what represents an object is no characteristic.
   Filter.Type.IsDoubleFaced -> Set.empty
-  Filter.Type.IsCombined -> Set.empty
   -- CR 109.3: nor is the printing, which no Modification writes.
   Filter.Type.Printed _ -> Set.empty
   -- RepresentedByCard's reason: the printed card's text, which no layer reaches.
@@ -5516,29 +5140,22 @@ filterReads f = case f of
   Filter.Type.WasCastFrom _ -> Set.empty
   -- CR 601.2h / 109.3: nor the mana that paid for an object (Object.manaSpent).
   Filter.Type.TagWasSpent _ -> Set.empty
-  Filter.Type.Paid _ -> Set.empty
-  Filter.Type.EnteredUsing _ -> Set.empty
   -- CR 719.2a: a copiable value, which no Aspect names.
   Filter.Type.IsPrototyped -> Set.empty
   -- CR 723.3c / 109.3: WasCastFrom's reason.
   Filter.Type.IsPreparedSpell -> Set.empty
   -- CR 700.2: the modes a spell prints and was cast with, no layer's Aspect.
   Filter.Type.IsModal -> Set.empty
-  Filter.Type.WouldCounterSpell -> Set.empty
   -- CR 716.2b / 721.2b / 723.2b: a copiable value, IsPrototyped's reason.
   Filter.Type.HasInsetFrame _ -> Set.empty
   -- CR 701.54b: a designation (Object.ringBearerFor), which no Modification
   -- writes.
   Filter.Type.IsRingBearer -> Set.empty
-  Filter.Type.IsPaired -> Set.empty
-  Filter.Type.IsHaunted -> Set.empty
   Filter.Type.IsPairedWith anchor -> foldMap filterReads (Filter.anchorFilter anchor)
   Filter.Type.IsBlockPartnerOf anchor _ -> foldMap filterReads (Filter.anchorFilter anchor)
-  Filter.Type.BandmateOfSource -> Set.empty
   -- What CR 701.60c hangs off `Suspected` IS in layer 6, but that is what the
   -- designation WRITES, not what this reads.
   Filter.Type.HasDesignation _ -> Set.empty
-  Filter.Type.OnSideOfSource _ -> Set.empty
   -- The count reads nothing: counters are no characteristic (CR 109.3). The
   -- operand reads what a Measures atom's does.
   Filter.Type.HasCounters _ operand _ -> operandReads operand
@@ -5546,16 +5163,12 @@ filterReads f = case f of
   Filter.Type.HasCountersOfAnyKind -> Set.empty
   -- CR 109.3's characteristics hold no stickers.
   Filter.Type.HasSticker _ -> Set.empty
-  Filter.Type.Stickered -> Set.empty
   Filter.Type.MeasureParity measure _ -> measureReads measure
-  Filter.Type.ManaCostRepeatsSymbol -> Set.empty
-  Filter.Type.ManaCostHasSymbol _ -> Set.empty
-  Filter.Type.HasNumeral _ -> Set.empty
-  Filter.Type.HasManaCost _ -> Set.empty
   Filter.Type.And fs -> foldMap filterReads fs
   Filter.Type.Or fs -> foldMap filterReads fs
   Filter.Type.Not g -> filterReads g
   Filter.Type.Unwritten g -> filterReads g
+  _ -> Set.empty
 
 -- Whether a Filter's answer can turn on another object's projection: the
 -- Filter.View fields viewOfCharacteristics fills through `peers`
@@ -5566,8 +5179,8 @@ filterReads f = case f of
 -- It decides which arm of `movesSet` runs: `changesHere` asks a filter
 -- answering False only where the other effect did land. Over-approximating is
 -- the safe direction: a True costs the board-wide re-ask, a wrong False loses a
--- dependency. Exhaustive, not over Parun.Engine.Children: every atom judged by
--- someone reading it.
+-- dependency. Not over Parun.Engine.Children: each named atom judged by someone
+-- reading it.
 filterReadsPeers :: Filter.Type.Filter Keyword.Type.Keyword -> Bool
 filterReadsPeers f = case f of
   -- The atoms that read a peer view directly, off a field of the candidate's
@@ -5575,7 +5188,6 @@ filterReadsPeers f = case f of
   Filter.Type.AttachedTo _ -> True
   -- A record filed when the object left, not a second projection.
   Filter.Type.BeforeMove _ -> False
-  Filter.Type.TappedForManaThisTurn _ -> False
   Filter.Type.HasAttached _ -> True
   Filter.Type.IsAttackingPlaneswalker _ -> True
   Filter.Type.IsAttackingBattle _ _ -> True
@@ -5622,174 +5234,59 @@ filterReadsPeers f = case f of
   -- Below, an atom answering False reads the candidate's own view field, the
   -- Context or the GameState, never a second projection.
   Filter.Type.HasCardType _ -> False
-  Filter.Type.HasSupertype _ -> False
-  Filter.Type.HasColor _ -> False
   -- The anchored object's traits arrive on the Context and the candidate's own
   -- come from its partial. A group anchor reads every view of its pool
   -- (Filter.Context.battlefieldViews, graveyardViews, exiledViews, castViews),
   -- Host the candidate's attachedToView, and the attacked planeswalker is a
   -- peer.
   Filter.Type.Shares trait anchor -> trait == Trait.Attacked || anchorReadsPeers anchor
-  Filter.Type.HasSubtype _ -> False
-  Filter.Type.ProducesColorOf _ -> False
   Filter.Type.CouldProduceTypeOf _ -> True
-  Filter.Type.HasName _ -> False
-  Filter.Type.NameContains {} -> False
-  Filter.Type.TextHasWord _ -> False
-  Filter.Type.NameAlliterates -> False
-  Filter.Type.NameHasChosenLetter _ -> False
-  Filter.Type.NameBeginsWithAny _ -> False
-  Filter.Type.HasNameOriginallyPrintedIn _ -> False
-  Filter.Type.HasKeyword _ -> False
-  Filter.Type.HasKeywordFamily _ -> False
-  Filter.Type.HasEnchant _ -> False
-  Filter.Type.HasProtectionFrom _ -> False
   -- The SOURCE's and a bound object's numbers arrive on the Context.
   Filter.Type.Measures m -> operandReadsOthers (Measures.operand m)
-  Filter.Type.ControllerIs _ -> False
-  Filter.Type.HeldBy _ _ -> False
-  Filter.Type.ControlledByRole _ -> False
-  Filter.Type.HeldByBound _ _ -> False
-  Filter.Type.HeldByPlayer _ _ -> False
-  Filter.Type.HeldByRecipient _ -> False
   -- Over-declared: the nest is baked per holder AT MATCH TIME
   -- (Count.playerMatches), so a Controls in it counts other permanents'
   -- projections.
   Filter.Type.HeldByMatching _ _ -> True
-  Filter.Type.IsSource -> False
-  Filter.Type.BecameSource -> False
-  Filter.Type.PaidWithManaFromSource -> False
-  Filter.Type.IsObject _ -> False
-  Filter.Type.TargetsSource -> False
-  Filter.Type.TargetsPlayer _ -> False
-  Filter.Type.IsBound _ -> False
-  Filter.Type.IsTarget -> False
-  Filter.Type.AmountBound _ -> False
-  Filter.Type.CouldBeTargetedBy _ -> False
   -- The bound object's controller, and under Hop.Host its HOST's, arrive on the
   -- Context.
   Filter.Type.ControllerRelatesToBound {} -> False
-  Filter.Type.HasChosenName {} -> False
   -- The source's chosen colour arrives on the Context; an anchor's is read as
   -- Shares reads it.
   Filter.Type.HasChosenColor anchor -> Foldable.any anchorReadsPeers anchor
-  Filter.Type.Noted _ -> False
-  Filter.Type.HasChosenSubtype _ -> False
-  Filter.Type.HasChosenCardType _ -> False
-  Filter.Type.HasChosenPrinted _ -> False
-  Filter.Type.IsExiledWithSource _ -> False
-  Filter.Type.IsLastExiledWithSource -> False
-  Filter.Type.IsChosenObject -> False
   -- The player is named outright or by the Context.
   Filter.Type.OfChosenPlayer -> False
-  Filter.Type.NameStartsLikeCarrierSticker -> False
-  Filter.Type.OfRelatedPlayer _ -> False
-  Filter.Type.OfSpecificPlayer _ -> False
-  Filter.Type.OfBoundPlayer _ -> False
-  Filter.Type.IsPlayer _ -> False
-  Filter.Type.IsPlayerInRole _ -> False
-  Filter.Type.IsControllerOfBound _ -> False
   -- DESCENT for Controls' reason.
   Filter.Type.CardsInZone _ _ g -> filterReadsPeers g
-  Filter.Type.HasLife _ -> False
-  Filter.Type.HasPlayerCounters {} -> False
   -- DESCENT for Controls' reason.
   Filter.Type.FromPerspective _ g -> filterReadsPeers g
   -- DESCENT for Controls' reason.
   Filter.Type.HoldsBoundAtLeast held -> filterReadsPeers (HoldsBound.filter held)
-  Filter.Type.IsAttacking _ -> False
-  Filter.Type.IsAttackingPlayer _ -> False
-  Filter.Type.DeclaredAttackedThisCombat _ -> False
   -- CR 509.1g: the attackers a blocker blocks come through `peers`.
   Filter.Type.IsBlocking g -> Maybe.isJust g
-  Filter.Type.HasBlockStatus _ -> False
   -- CR 509.3f: a block partner's view comes through `peers`
   -- (Count.blocksThisTurn), under its snapshot.
   Filter.Type.DeclaredThisTurn _ role -> Maybe.isJust (Filter.blockPartner role)
-  Filter.Type.CouldAttackThisTurn -> False
-  Filter.Type.DeclaredAttackerThisCombat -> False
-  Filter.Type.DeclaredBlockerThisCombat -> False
-  Filter.Type.HadToAttackThisCombat -> False
-  Filter.Type.IsGoaded -> False
-  Filter.Type.LeftLibraryThisTurn _ -> False
   -- CR 702.122d reads the CONTEXT's gathered set.
   Filter.Type.CantPayKeywordCost _ -> False
-  Filter.Type.DealtDamageThisTurn {} -> False
-  Filter.Type.LostLifeThisTurn -> False
-  Filter.Type.ActivatedThisTurn -> False
-  Filter.Type.ActedThisTurn _ -> False
-  Filter.Type.DealtDamageTo _ -> False
-  Filter.Type.EnteredThisTurn _ -> False
-  Filter.Type.CountersMovedThisTurn _ _ -> False
-  Filter.Type.ActedOnThisTurn _ -> False
-  Filter.Type.ConvokedSourceThisTurn -> False
-  Filter.Type.TappedToPaySourceThisTurn _ _ -> False
-  Filter.Type.ControlledSinceTurnBegan -> False
-  Filter.Type.AttackedInControllersLastTurn -> False
   Filter.Type.IsAttachedTo anchor -> Maybe.isJust (Filter.anchorFilter anchor)
-  Filter.Type.IsEvaluated -> False
-  Filter.Type.IsHostOfSource -> False
-  Filter.Type.LinkedToSource _ -> False
-  Filter.Type.CounterLinkedToSource _ -> False
-  Filter.Type.AttachedNoLaterThanSource -> False
-  Filter.Type.IsToken -> False
-  Filter.Type.IsCard -> False
-  Filter.Type.IsCommander -> False
-  Filter.Type.IsUnCard -> False
-  Filter.Type.IsActivatedAbility _ -> False
-  Filter.Type.IsAbility -> False
-  Filter.Type.IsEmblem -> False
-  Filter.Type.IsTapped -> False
-  Filter.Type.IsFaceDown -> False
-  Filter.Type.IsExiledFaceDown -> False
-  Filter.Type.HasExileMark _ -> False
-  Filter.Type.Transformed -> False
-  Filter.Type.IsDoubleFaced -> False
-  Filter.Type.IsCombined -> False
-  Filter.Type.Printed _ -> False
-  Filter.Type.IsInZone _ -> False
-  Filter.Type.WasCastFrom _ -> False
-  Filter.Type.TagWasSpent _ -> False
-  Filter.Type.Paid _ -> False
-  Filter.Type.EnteredUsing _ -> False
-  Filter.Type.IsPrototyped -> False
-  Filter.Type.IsPreparedSpell -> False
-  Filter.Type.IsModal -> False
-  Filter.Type.WouldCounterSpell -> False
-  Filter.Type.HasInsetFrame _ -> False
-  Filter.Type.IsRingBearer -> False
-  Filter.Type.IsPaired -> False
-  Filter.Type.IsHaunted -> False
   Filter.Type.IsPairedWith anchor -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.IsBlockPartnerOf anchor _ -> Maybe.isJust (Filter.anchorFilter anchor)
-  Filter.Type.BandmateOfSource -> False
-  Filter.Type.HasDesignation _ -> False
-  Filter.Type.OnSideOfSource _ -> False
   Filter.Type.HasCounters _ operand _ -> operandReadsOthers operand
-  Filter.Type.HasCountersOfAnyKind -> False
-  Filter.Type.HasSticker _ -> False
-  Filter.Type.Stickered -> False
-  Filter.Type.MeasureParity {} -> False
-  Filter.Type.ManaCostRepeatsSymbol -> False
-  Filter.Type.ManaCostHasSymbol _ -> False
-  Filter.Type.HasNumeral _ -> False
-  Filter.Type.HasManaCost _ -> False
+  _ -> False
 
 -- filterReadsPeers through an affected set. TheseObjects names ids (CR 611.2c)
 -- and Attached reads its source's attachment (CR 303.4m); neither builds a view.
 affectedReadsPeers :: Affected.Affected -> Bool
 affectedReadsPeers a = case a of
-  Affected.TheseObjects _ -> False
-  Affected.Attached -> False
   Affected.Matching f -> filterReadsPeers f
   Affected.MatchingAnywhere f -> filterReadsPeers f
   -- An amount counts across the board, so any one is taken to read a peer:
   -- over-declared (Aspect's note).
   Affected.MatchingOffBattlefield f _ amount -> filterReadsPeers f || Maybe.isJust amount
   Affected.AttachedPlayerControls f -> filterReadsPeers f
-  Affected.PlayedThisWay _ -> False
   -- The host is read through a view.
   Affected.SharedByHost {} -> True
+  _ -> False
 
 -- The aspects a word swap reads and writes: a card type word is in the type
 -- line's card types, and any other in its subtypes (CR 612.1). The card type arm
@@ -5809,13 +5306,10 @@ swappedAspects swap = case ChangeWord.from swap of
 -- (c)).
 modificationWrites :: Rewrite.Modification -> Set.Set Aspect
 modificationWrites m = case m of
-  Modification.GainKeyword _ -> Set.singleton Keywords
-  Modification.GainKeywordAtManaCost _ -> Set.singleton Keywords
   -- PC.enchant: CR 702.5a's enchant is an ability, which Filter.CanHostSubject
   -- declares under Keywords. A regression fence: no board in the pool makes
   -- another effect's affected set depend on a granted enchant.
   Modification.GainEnchant _ -> Set.singleton Keywords
-  Modification.LoseEnchant _ -> Set.singleton Keywords
   -- PC.castingPermissions, a CR 601.3 ability Filter.HasAbility reads. A
   -- regression fence: no board in the pool grants a permission to a creature an
   -- affected set asks this of.
@@ -5824,15 +5318,6 @@ modificationWrites m = case m of
   -- Filter.HasActivatedAbility and Filter.HasAbility read
   -- (Parun.ProjectionSpec's "puts the creature into the Ascent's set").
   Modification.GainAbility _ -> Set.singleton Keywords
-  Modification.GainAbilitiesOfSource _ -> Set.singleton Keywords
-  Modification.GainThisAbility -> Set.singleton Keywords
-  Modification.GainChosenKeyword -> Set.singleton Keywords
-  Modification.GainAbilitiesOfChosenCard -> Set.singleton Keywords
-  Modification.GainKeywordsAmong {} -> Set.singleton Keywords
-  Modification.GainCardAbilities _ -> Set.singleton Keywords
-  Modification.GainLentKeyword _ -> Set.singleton Keywords
-  Modification.GainAbilitiesOfStickers _ -> Set.singleton Keywords
-  Modification.LoseAllAbilities _ -> Set.singleton Keywords
   -- PC.activatedAbilities, which Filter.HasActivatedAbility reads. A regression
   -- fence: no board in the pool makes another effect's affected set depend on a
   -- named removal.
@@ -5841,9 +5326,6 @@ modificationWrites m = case m of
   -- LoseKeywordFamily's: no board in the pool makes another effect's affected
   -- set depend on a keyword taken away.
   Modification.LoseKeyword _ -> Set.singleton Keywords
-  Modification.LoseKeywordFamily _ -> Set.singleton Keywords
-  Modification.CantHaveKeyword _ -> Set.singleton Keywords
-  Modification.CantHaveAbilities _ -> Set.singleton Keywords
   Modification.SetBasePowerToughness {} -> Set.singleton PowerA
   Modification.ModifyPowerToughness {} -> Set.singleton PowerA
   Modification.SwitchPowerToughness -> Set.singleton PowerA
@@ -5871,7 +5353,6 @@ modificationWrites m = case m of
   -- CR 612.5 writes the ability lists and PC.keywords. Not Subtypes: the type
   -- line stays where it was.
   Modification.MoveTextBoxes _ -> Set.singleton Keywords
-  Modification.HasExiledTextBoxes -> Set.singleton Keywords
   -- PC.names, which no Aspect covers: dependency is within a layer (CR 613.8a),
   -- and no layer-3 effect's affected set reads a name.
   Modification.AddNamesMatching _ -> Set.empty
@@ -5909,7 +5390,6 @@ modificationWrites m = case m of
   Modification.TapsCounting {} -> Set.singleton Keywords
   -- PC.intensity, which no Filter atom reads.
   Modification.Intensify _ -> Set.empty
-  Modification.LoyaltyIs _ -> Set.singleton Keywords
   -- PC.countersExchanged, which no Filter atom reads.
   Modification.ExchangeCounterBonuses -> Set.empty
   -- PC.costIncreases, which no Filter atom reads.
@@ -5927,6 +5407,7 @@ modificationWrites m = case m of
   Modification.LethalDamage _ -> Set.empty
   -- PC.goadedBy, which Filter.IsGoaded reads under Keywords.
   Modification.Goaded _ -> Set.singleton Keywords
+  _ -> Set.singleton Keywords
 
 -- Which aspects a Modification reads -- CR 613.8a clause (b)'s last limb:
 -- applying another effect can change "what it does to any of the things it
@@ -5939,20 +5420,13 @@ modificationReads :: Rewrite.Modification -> Set.Set Aspect
 modificationReads m = case m of
   Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) -> foldMap quantityReads p <> foldMap quantityReads t
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> quantityReads p <> quantityReads t
-  Modification.GainKeyword _ -> Set.empty
   -- Reads the receiver's mana cost, which layer 3 alone writes (SetManaCost) and
   -- no Aspect names.
   Modification.GainKeywordAtManaCost _ -> Set.empty
   -- Its Filter is read where the slot is matched.
   Modification.GainEnchant _ -> Set.empty
-  Modification.LoseEnchant _ -> Set.empty
-  Modification.GainCastingPermission _ -> Set.empty
   -- A quoted ability's quantities are read at ITS resolution.
   Modification.GainAbility _ -> Set.empty
-  Modification.GainAbilitiesOfSource _ -> Set.empty
-  Modification.GainThisAbility -> Set.empty
-  Modification.GainChosenKeyword -> Set.empty
-  Modification.GainAbilitiesOfChosenCard -> Set.empty
   -- CR 702.1c's grant reads the keywords of the objects its Filter matches,
   -- which layer 6 writes (changesGrant).
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
@@ -5962,18 +5436,12 @@ modificationReads m = case m of
   Modification.GainLentKeyword _ -> Set.empty
   -- The objects whose stickers it reads; a sticker itself is no Aspect.
   Modification.GainAbilitiesOfStickers stickered -> filterReads stickered
-  Modification.LoseAllAbilities _ -> Set.empty
   -- A grant and a removal of one ability are independent, the later winning (CR
   -- 613.9's first example; Parun.ActivateSpec's "two Gliding Licids give the
   -- Locus").
   Modification.LoseNamedAbility _ -> Set.empty
   -- The Keyword's own Filter is read where the keyword is matched.
   Modification.LoseKeyword _ -> Set.empty
-  Modification.LoseKeywordFamily _ -> Set.empty
-  Modification.CantHaveKeyword _ -> Set.empty
-  Modification.CantHaveAbilities _ -> Set.empty
-  Modification.SwitchPowerToughness -> Set.empty
-  Modification.FixPowerToughness {} -> Set.empty
   -- The text boxes it took had the word changes older than it (changesText):
   -- the keywords and ability lists exchangeTextBoxFrom moves. Not Subtypes: CR
   -- 612.5 exchanges the rules text, so the type line stays. The edge to such a
@@ -5986,57 +5454,31 @@ modificationReads m = case m of
   Modification.MoveTextBoxes TextBoxMove.Exchange -> Set.singleton Keywords
   -- It leaves no text, or adds some, whatever text is there.
   Modification.MoveTextBoxes TextBoxMove.Steal -> Set.empty
-  Modification.HasExiledTextBoxes -> Set.empty
   -- Its filter is put to card faces outside the fold, never to this object.
   Modification.AddNamesMatching _ -> Set.empty
-  Modification.SetName {} -> Set.empty
-  Modification.InsertNameWords _ -> Set.empty
-  Modification.DeleteNameInitial -> Set.empty
   -- Reads a graveyard card's copiable values, never this object.
   Modification.HasFullText _ -> Set.empty
-  Modification.AssignCombatDamage _ -> Set.empty
-  Modification.AssignCombatDamageAs {} -> Set.empty
-  Modification.GrantsController _ -> Set.empty
-  Modification.TapsCounting {} -> Set.empty
   Modification.Intensify n -> quantityReads n
-  Modification.IncreaseCost _ -> Set.empty
-  Modification.SetManaCost _ -> Set.empty
-  Modification.SetManaValue _ -> Set.empty
   Modification.LoyaltyIs measure -> case measure of
     LoyaltyMeasure.Toughness -> Set.empty
     LoyaltyMeasure.Permanents counted -> quantityReads (countedLoyalty counted)
-  Modification.ExchangeCounterBonuses -> Set.empty
-  Modification.NotesExiled -> Set.empty
-  Modification.CantBeGoaded -> Set.empty
-  Modification.SharesBonuses _ -> Set.empty
-  Modification.LethalDamage _ -> Set.empty
-  Modification.Goaded _ -> Set.empty
   -- CR 205.3d: whether the object gains the subtype turns on its card types
   -- (changesTypes). So for every arm below that gives one.
   Modification.LandSubtype {} -> Set.singleton Types
   Modification.ChosenSubtype {} -> Set.singleton Types
   Modification.CreatureSubtype {} -> Set.singleton Types
   Modification.AddEverySubtype _ -> Set.singleton Types
-  Modification.LoseEverySubtype _ -> Set.empty
   -- The exiled card's subtypes too, and what the filter picking it reads:
   -- Maskwood Nexus's set reaches a card in exile.
   Modification.SetCreatureSubtypesOfLastCardExiledWith criterion -> Set.fromList [Types, Subtypes] <> filterReads criterion
   Modification.Subtype {} -> Set.singleton Types
-  Modification.RemoveSubtype _ -> Set.empty
   -- CR 612.1's rewrite reads the object's own text: the words it replaces are
   -- in the very aspects it writes, so an earlier layer-3 effect can put the
   -- word there or take it away (data/scenarios/projection's "an earlier text
   -- change waits").
   Modification.ChangeWord swap -> swappedAspects swap
   Modification.ChosenColorWord -> Set.singleton Keywords
-  Modification.CardType {} -> Set.empty
-  Modification.LoseCardType _ -> Set.empty
-  Modification.AddSupertype _ -> Set.empty
-  Modification.RemoveSupertype _ -> Set.empty
-  Modification.Colors {} -> Set.empty
-  Modification.ChosenColor _ -> Set.empty
-  Modification.SetController _ -> Set.empty
-  Modification.SetControllerToSource _ -> Set.empty
+  _ -> Set.empty
 
 -- Which aspects evaluating a Quantity reads off a projection. An arm answering
 -- empty reads nothing a Modification writes.
@@ -6045,8 +5487,7 @@ modificationReads m = case m of
 -- dependency itself is settled by re-evaluating the modification
 -- (projectDeciding's resolve).
 --
--- Exhaustive, not over Parun.Engine.Children: every arm judged by someone
--- reading it.
+-- Not over Parun.Engine.Children: each named arm judged by someone reading it.
 quantityReads :: Quantity.Type.Quantity -> Set.Set Aspect
 quantityReads q = case q of
   Quantity.Type.Count c -> filterReads (Count.Type.filter c) <> aggregationReads (Count.Type.aggregation c)
@@ -6055,7 +5496,6 @@ quantityReads q = case q of
   Quantity.Type.Intensity -> Set.empty
   -- Measure.ManaValue's reason.
   Quantity.Type.ManaSymbolCount _ -> Set.empty
-  Quantity.Type.GenericMana -> Set.empty
   -- Whichever of power and toughness the substitution picks.
   Quantity.Type.StationMeasure -> Set.singleton PowerA
   -- controllerGrants is declared as Keywords (GrantsController's write).
@@ -6066,116 +5506,32 @@ quantityReads q = case q of
   -- The payload is what reads an aspect, off CR 607.2a's linked cards.
   Quantity.Type.AgainstExiledPile a -> quantityReads (AgainstExiledPile.quantity a)
   Quantity.Type.AgainstLastCardExiledWith l -> quantityReads (AgainstLastCardExiledWith.quantity l)
-  Quantity.Type.Literal _ -> Set.empty
-  Quantity.Type.InSlot _ -> Set.empty
-  Quantity.Type.Share _ -> Set.empty
   -- InSlot's answer: a binding is not a projected aspect.
   Quantity.Type.WasBound _ -> Set.empty
-  Quantity.Type.BoundCount _ -> Set.empty
-  Quantity.Type.UniqueVowelsOnSticker _ -> Set.empty
-  Quantity.Type.VotesReceived _ -> Set.empty
-  Quantity.Type.Star -> Set.empty
-  Quantity.Type.ManaCount _ -> Set.empty
-  Quantity.Type.LifeTotal _ -> Set.empty
-  Quantity.Type.StartingLifeTotal _ -> Set.empty
-  Quantity.Type.StartingDeckSize _ -> Set.empty
-  Quantity.Type.MinimumDeckSize _ -> Set.empty
-  Quantity.Type.Speed _ -> Set.empty
-  Quantity.Type.IsMonarch _ -> Set.empty
-  Quantity.Type.Boons _ -> Set.empty
-  Quantity.Type.HasDaytime _ -> Set.empty
   -- Player.designations, which no Modification writes.
   Quantity.Type.HasPlayerDesignation {} -> Set.empty
-  Quantity.Type.IsStartingPlayer _ -> Set.empty
-  Quantity.Type.PlayedWholePool _ -> Set.empty
-  Quantity.Type.WasWayBehind _ -> Set.empty
-  Quantity.Type.NamedOutsideTheGame {} -> Set.empty
-  Quantity.Type.IsActivePlayer _ -> Set.empty
-  Quantity.Type.TurnsBegun {} -> Set.empty
-  Quantity.Type.TurnIs _ -> Set.empty
-  Quantity.Type.PlayerCounters {} -> Set.empty
   -- CR 700.5 also reads each permanent's mana cost and its copiable player
   -- abilities (CR 700.5a), which no Modification writes.
   Quantity.Type.Devotion {} -> Set.singleton Controller
   -- CR 700.8.
   Quantity.Type.PartySize _ -> Set.fromList [Controller, Types, Subtypes]
-  Quantity.Type.ObjectCounters _ -> Set.empty
-  Quantity.Type.ObjectCountersOfAnyKind -> Set.empty
-  Quantity.Type.CountersMovedThisTurn {} -> Set.empty
-  Quantity.Type.LettersOnNameStickers _ -> Set.empty
-  Quantity.Type.LettersInName _ -> Set.empty
-  Quantity.Type.ComponentsNamed _ -> Set.empty
-  Quantity.Type.NameStickers _ -> Set.empty
-  Quantity.Type.PowerOfStickers -> Set.empty
-  Quantity.Type.ToughnessOfStickers -> Set.empty
-  Quantity.Type.HasDesignation _ -> Set.empty
-  Quantity.Type.DesignationValue _ -> Set.empty
-  Quantity.Type.StoredResultsOfSameValue -> Set.empty
-  Quantity.Type.ItsDieResult -> Set.empty
-  Quantity.Type.ClassLevel -> Set.empty
-  Quantity.Type.WasForetold -> Set.empty
-  Quantity.Type.TributeWasPaid -> Set.empty
-  Quantity.Type.TimesPaid _ -> Set.empty
-  Quantity.Type.CastUsing _ -> Set.empty
-  Quantity.Type.TagWasSpent {} -> Set.empty
-  Quantity.Type.TagWasSpentOfOwnColor {} -> Set.empty
-  Quantity.Type.ChosenColorsItIs -> Set.empty
-  Quantity.Type.ChosenSubtypes -> Set.empty
-  Quantity.Type.ChosenNumber {} -> Set.empty
-  Quantity.Type.NotedNumber _ -> Set.empty
   Quantity.Type.Tracked place -> foldMap quantityReads place
-  Quantity.Type.ManaSpent _ -> Set.empty
-  Quantity.Type.WasToken -> Set.empty
-  Quantity.Type.WasAttacking _ -> Set.empty
-  Quantity.Type.WasBlocking _ -> Set.empty
-  Quantity.Type.WasBlockedThisTurn -> Set.empty
-  Quantity.Type.Convokers -> Set.empty
-  Quantity.Type.ControlGained _ _ -> Set.empty
-  Quantity.Type.PlayedBy _ -> Set.empty
-  Quantity.Type.MotivatedBy _ -> Set.empty
-  Quantity.Type.LaterPaymentsOffered -> Set.empty
-  Quantity.Type.DamageDealtThisTurn _ -> Set.empty
-  Quantity.Type.OpponentsAttacked _ _ -> Set.empty
-  Quantity.Type.AttackersDeclaredThisTurn _ -> Set.empty
-  Quantity.Type.AttackersDeclaredThisCombat -> Set.empty
-  Quantity.Type.DeclaredDuring {} -> Set.empty
-  Quantity.Type.AttackersInTheirLastTurn _ _ -> Set.empty
-  Quantity.Type.Tallied _ _ -> Set.empty
-  Quantity.Type.LifeChanged _ -> Set.empty
-  Quantity.Type.PlayersDealtDamage _ -> Set.empty
-  Quantity.Type.DamageDealtToPlayersThisTurn _ -> Set.empty
-  Quantity.Type.SpellsCast _ -> Set.empty
-  Quantity.Type.TimesHappened _ -> Set.empty
   -- Its Filter asks a past activation's snapshot, never a projection.
   Quantity.Type.ActivationsThisTurn _ -> Set.empty
   -- The log names no aspect; the total is read like any term.
   Quantity.Type.RollTotalsThisTurn tally -> quantityReads (RollTotalsThisTurn.total tally)
-  Quantity.Type.PermanentsDiedThisTurn -> Set.empty
-  Quantity.Type.MostSourcesOnStack -> Set.empty
-  Quantity.Type.DamagePreventedThisWay -> Set.empty
-  Quantity.Type.CardsExiledWithSource -> Set.empty
-  Quantity.Type.SpellsCastUsingThisTurn _ -> Set.empty
-  Quantity.Type.InstructedThisTurn _ -> Set.empty
-  Quantity.Type.PhasesBegunThisTurn _ -> Set.empty
-  Quantity.Type.SubgamesThisMatch -> Set.empty
-  Quantity.Type.Recorded _ _ -> Set.empty
   -- CR 903.4a: read off the printed cards, which no layer writes.
   Quantity.Type.CommanderColors _ -> Set.empty
-  Quantity.Type.CompletedDungeon {} -> Set.empty
   Quantity.Type.NoteTally tally -> case NoteTally.fold tally of
     NoteFold.Total -> Set.empty
     NoteFold.Highest -> Set.empty
     NoteFold.Colors (Just _) -> Set.empty
     NoteFold.Colors Nothing -> Set.singleton Colors
-  Quantity.Type.EnteredThisTurn -> Set.empty
-  Quantity.Type.PlaneswalkedTo _ -> Set.empty
-  Quantity.Type.EnteredFrom _ -> Set.empty
-  Quantity.Type.WasCastFrom _ -> Set.empty
   -- CR 601.2i: frozen as the spell became cast, so no projection changes it.
   Quantity.Type.AsCast _ -> Set.empty
   -- CR 608.2h: last known information, which no projection changes.
   Quantity.Type.AsLastIn _ _ -> Set.empty
-  Quantity.Type.BlockersBeyond _ -> Set.empty
+  _ -> Set.empty
 
 -- What an Aggregation reads off each member the Filter kept.
 aggregationReads :: Aggregation.Aggregation Quantity.Type.Quantity -> Set.Set Aspect
@@ -6269,10 +5625,7 @@ reachOnly c =
         Affected.Matching f -> pinned f
         Affected.MatchingAnywhere f -> pinned f
         Affected.MatchingOffBattlefield f _ _ -> pinned f
-        Affected.Attached -> Nothing
-        Affected.AttachedPlayerControls _ -> Nothing
-        Affected.PlayedThisWay _ -> Nothing
-        Affected.SharedByHost {} -> Nothing
+        _ -> Nothing
 
 -- The aspects one effect's parts at a layer write, and the aspects they read:
 -- CR 613.8's unit is the whole effect (effectUnits).
@@ -7375,9 +6728,7 @@ keywordsAmong context viewOf src gs designator from among =
       found = Set.toAscList (foldMap (foldMap (Map.keysSet . Filter.keywords) . viewOf) holders <> notedKeywords from src gs)
    in filter (Keyword.designates designator) $ case designator of
         KeywordDesignator.Printed _ -> Foldable.concatMap instances holders
-        KeywordDesignator.OfFamily _ -> found
-        KeywordDesignator.OfKeyword _ -> found
-        KeywordDesignator.OfInstance _ _ -> found
+        _ -> found
 
 -- CR 905.2b: the keywords `src`'s controller noted of the creature cards they
 -- removed from the draft, for a grant reading those; none for any other
@@ -7390,9 +6741,7 @@ notedKeywords from src gs = case from of
           DraftNote.Removed _ keywords -> keywords
           _ -> Set.empty
      in foldMap (foldMap ofNote) notes
-  KeywordHolders.EverExiledWithSource -> Set.empty
-  KeywordHolders.Bound -> Set.empty
-  KeywordHolders.InZone _ -> Set.empty
+  _ -> Set.empty
 
 -- Where a static lend of `src`'s walks for its lenders, and the objects there,
 -- before its Filter is asked (Modification.GainCardAbilities).
@@ -8149,11 +7498,8 @@ elsewhereGrants p gs =
 grantedStaticWrites :: (Rewrite.Modification -> Bool) -> GrantedAbility.GrantedAbility Card.Type.Card -> Bool
 grantedStaticWrites p g = case g of
   GrantedAbility.Static sa -> Foldable.any p (StaticAbility.modifications sa)
-  GrantedAbility.Activated _ -> False
-  GrantedAbility.Triggered _ -> False
   -- CR 613.11: a rule ability writes no Modification.
   GrantedAbility.Rules _ -> False
-  GrantedAbility.Replacement _ -> False
   -- CR 613.10: nor does a player ability.
   GrantedAbility.Player _ -> False
   -- CR 601.2f: nor does a reduction of its own cost.
@@ -8162,11 +7508,11 @@ grantedStaticWrites p g = case g of
   GrantedAbility.SelfAlternativeCost _ -> False
   -- CR 609.4b: nor does a permission about the mana spent to cast it.
   GrantedAbility.SelfSpendManaAsThough _ -> False
+  _ -> False
 
--- Does this modification hand its affected objects a keyword satisfying `p`?
--- Exhaustive rather than a catch-all: a modification added later that also
--- hands out abilities would otherwise answer False, a MISSING row rather than a
--- build failure.
+-- Does this modification hand its affected objects a keyword satisfying `p`? A
+-- modification added later that also hands out abilities owes an arm here, or
+-- it answers False: a MISSING row.
 grantsKeywordWhere :: (Keyword.Type.Keyword -> Bool) -> Rewrite.Modification -> Bool
 grantsKeywordWhere p m = case m of
   Modification.GainKeyword k -> p k
@@ -8177,13 +7523,9 @@ grantsKeywordWhere p m = case m of
   Modification.GainKeywordAtManaCost keyword -> p (Keyword.withCost keyword Nothing)
   -- CR 702.5a's enchant is not a Parun.Types.Keyword.
   Modification.GainEnchant _ -> False
-  Modification.LoseEnchant _ -> False
-  Modification.GainCastingPermission _ -> False
   -- A keyword grant only when it is a static ability whose own modifications
   -- grant one.
   Modification.GainAbility g -> grantedStaticWrites (grantsKeywordWhere p) g
-  Modification.GainAbilitiesOfSource _ -> False
-  Modification.GainThisAbility -> False
   -- Over-approximates: the choice is on the source, not in the modification.
   Modification.GainChosenKeyword -> True
   Modification.GainAbilitiesOfChosenCard -> True
@@ -8195,41 +7537,13 @@ grantsKeywordWhere p m = case m of
     KeywordDesignator.OfInstance k _ -> p k
     KeywordDesignator.OfFamily _ -> True
     KeywordDesignator.Printed _ -> True
-  Modification.GainCardAbilities _ -> False
   -- Over-approximates: a lent keyword mints its activated abilities, and
   -- its triggered ones where it says so, and nothing else.
   Modification.GainLentKeyword lent -> p (LentKeyword.keyword lent)
   -- The sticker data is not in the modification, so True over-approximates.
   Modification.GainAbilitiesOfStickers _ -> True
-  Modification.LoseAllAbilities _ -> False
-  Modification.LoseNamedAbility _ -> False
-  -- These take keywords AWAY.
+  -- Takes a keyword AWAY.
   Modification.LoseKeyword _ -> False
-  Modification.LoseKeywordFamily _ -> False
-  Modification.CantHaveKeyword _ -> False
-  Modification.CantHaveAbilities _ -> False
-  Modification.SetBasePowerToughness {} -> False
-  Modification.ModifyPowerToughness {} -> False
-  Modification.LandSubtype {} -> False
-  Modification.ChosenSubtype {} -> False
-  Modification.CreatureSubtype {} -> False
-  Modification.AddEverySubtype _ -> False
-  Modification.LoseEverySubtype _ -> False
-  Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
-  Modification.Subtype {} -> False
-  Modification.RemoveSubtype _ -> False
-  Modification.CardType {} -> False
-  Modification.LoseCardType _ -> False
-  Modification.AddSupertype _ -> False
-  Modification.RemoveSupertype _ -> False
-  Modification.ChangeWord {} -> False
-  Modification.ChosenColorWord -> False
-  Modification.SetController _ -> False
-  Modification.SetControllerToSource _ -> False
-  Modification.Colors {} -> False
-  Modification.ChosenColor _ -> False
-  Modification.SwitchPowerToughness -> False
-  Modification.FixPowerToughness {} -> False
   -- CR 612.5 moves whatever keywords and replacement effects the other text box
   -- holds, which this function cannot see; True, since a wrong True costs only
   -- a projection
@@ -8237,38 +7551,19 @@ grantsKeywordWhere p m = case m of
   -- cr-612-5-the-bears-keep-white-knight-s-protection-after-it-dies.json).
   Modification.MoveTextBoxes _ -> True
   Modification.HasExiledTextBoxes -> True
-  Modification.AddNamesMatching _ -> False
-  Modification.SetName {} -> False
-  Modification.InsertNameWords _ -> False
-  Modification.DeleteNameInitial -> False
   -- CR 612.6 copies whatever keywords the top card prints, which are asked
   -- about elsewhere: grantsMintingType opens replacementsAffecting's gate, and
   -- Parun.Engine.CombatRestriction reads fullTextOf. Its extra text is whole
   -- abilities, never a keyword.
   Modification.HasFullText _ -> False
-  Modification.AssignCombatDamage _ -> False
-  Modification.GrantsController _ -> False
-  Modification.TapsCounting {} -> False
-  Modification.AssignCombatDamageAs {} -> False
-  Modification.Intensify _ -> False
-  Modification.IncreaseCost _ -> False
-  Modification.SetManaCost _ -> False
-  Modification.SetManaValue _ -> False
-  Modification.LoyaltyIs _ -> False
-  Modification.ExchangeCounterBonuses -> False
-  Modification.NotesExiled -> False
-  Modification.CantBeGoaded -> False
-  Modification.SharesBonuses _ -> False
-  Modification.LethalDamage _ -> False
-  Modification.Goaded _ -> False
+  _ -> False
 
 -- Does this modification write a card type or subtype that
 -- intrinsicReplacementsOf mints an entry replacement from: CR 306.5b's
 -- planeswalker, CR 310.4b's battle or CR 715.3a's Saga?
 --
--- Exhaustive, as grantsKeywordWhere is: a later modification that also writes
--- the type line would otherwise answer False and drop its grantee's intrinsic
--- row.
+-- A later modification that also writes the type line owes an arm here, or it
+-- answers False and drops its grantee's intrinsic row.
 --
 -- CR 205.3h makes Saga an enchantment type, so it sits under Subtype. Either
 -- CardType mode answers (CR 205.1a, CR 205.1b).
@@ -8280,76 +7575,21 @@ grantsKeywordWhere p m = case m of
 grantsMintingType :: Rewrite.Modification -> Bool
 grantsMintingType m = case m of
   Modification.Subtype _ subtype -> subtype == Subtype.Type.Listed ListedSubtype.Saga
-  Modification.RemoveSubtype _ -> False
   Modification.ChangeWord (ChangeWord.MkChangeWord _ to) -> to == TextWord.SubtypeWord (Subtype.Type.Listed ListedSubtype.Saga)
   -- Every word it writes is a colour word.
   Modification.ChosenColorWord -> False
   Modification.CardType _ cardType -> mintingCardType cardType
   -- A REMOVAL mints no CR 614.1c row, whatever type it takes away.
   Modification.LoseCardType _ -> False
-  Modification.GainKeyword _ -> False
-  Modification.GainKeywordAtManaCost _ -> False
-  Modification.GainEnchant _ -> False
-  Modification.LoseEnchant _ -> False
-  Modification.GainCastingPermission _ -> False
   Modification.GainAbility g -> grantedStaticWrites grantsMintingType g
-  Modification.GainAbilitiesOfSource _ -> False
-  Modification.GainThisAbility -> False
-  Modification.GainChosenKeyword -> False
-  Modification.GainAbilitiesOfChosenCard -> False
-  Modification.GainKeywordsAmong {} -> False
-  Modification.GainCardAbilities _ -> False
-  Modification.GainLentKeyword _ -> False
-  Modification.GainAbilitiesOfStickers _ -> False
-  Modification.LoseAllAbilities _ -> False
-  Modification.LoseNamedAbility _ -> False
-  Modification.LoseKeyword _ -> False
-  Modification.LoseKeywordFamily _ -> False
-  Modification.CantHaveKeyword _ -> False
-  Modification.CantHaveAbilities _ -> False
-  Modification.SetBasePowerToughness {} -> False
-  Modification.ModifyPowerToughness {} -> False
-  Modification.LandSubtype {} -> False
-  Modification.ChosenSubtype {} -> False
-  Modification.CreatureSubtype {} -> False
-  Modification.AddEverySubtype _ -> False
-  Modification.LoseEverySubtype _ -> False
-  Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
-  Modification.AddSupertype _ -> False
-  Modification.RemoveSupertype _ -> False
-  Modification.SetController _ -> False
-  Modification.SetControllerToSource _ -> False
-  Modification.Colors {} -> False
-  Modification.ChosenColor _ -> False
-  Modification.SwitchPowerToughness -> False
-  Modification.FixPowerToughness {} -> False
   -- CR 612.5: the exchange leaves the type line alone.
   Modification.MoveTextBoxes _ -> False
-  Modification.HasExiledTextBoxes -> False
-  Modification.AddNamesMatching _ -> False
-  Modification.SetName {} -> False
-  Modification.InsertNameWords _ -> False
-  Modification.DeleteNameInitial -> False
   -- Writes whatever type line the top card prints, which this function cannot
   -- see; True, since a wrong True costs only a projection. It is also what
   -- opens replacementsAffecting's gate to the top card's replacement effects
   -- (data/scenarios/projection/cr-612-6-the-shapeshifter-as-anafenza-exiles-bob-s-dying-creature.json).
   Modification.HasFullText _ -> True
-  Modification.AssignCombatDamage _ -> False
-  Modification.GrantsController _ -> False
-  Modification.TapsCounting {} -> False
-  Modification.AssignCombatDamageAs {} -> False
-  Modification.Intensify _ -> False
-  Modification.IncreaseCost _ -> False
-  Modification.SetManaCost _ -> False
-  Modification.SetManaValue _ -> False
-  Modification.LoyaltyIs _ -> False
-  Modification.ExchangeCounterBonuses -> False
-  Modification.NotesExiled -> False
-  Modification.CantBeGoaded -> False
-  Modification.SharesBonuses _ -> False
-  Modification.LethalDamage _ -> False
-  Modification.Goaded _ -> False
+  _ -> False
 
 -- CR 614.1 / 613.1f: does this modification hand its affected objects a quoted
 -- replacement ability?
@@ -8390,78 +7630,17 @@ grantsRuleAbilityAnywhere gs =
     || elsewhereGrants grantsRuleAbility gs
 
 -- Does this modification hand its affected objects a quoted ability `p` holds
--- of? Exhaustive for grantsKeywordWhere's reason. GainAbilitiesOfSource never
--- reaches a stored effect (Resolve.Common's expandGrant turns it into
--- GainKeyword and GainAbility arms first).
+-- of? GainAbilitiesOfSource never reaches a stored effect (Resolve.Common's
+-- expandGrant turns it into GainKeyword and GainAbility arms first).
 grantsAbilityWhere :: (GrantedAbility.GrantedAbility Card.Type.Card -> Bool) -> Rewrite.Modification -> Bool
 grantsAbilityWhere p m = case m of
   -- A granted static ability's own parts count too.
   Modification.GainAbility g -> p g || grantedStaticWrites (grantsAbilityWhere p) g
-  Modification.Subtype {} -> False
-  Modification.RemoveSubtype _ -> False
-  Modification.ChangeWord _ -> False
-  Modification.ChosenColorWord -> False
-  Modification.CardType {} -> False
-  Modification.LoseCardType _ -> False
-  Modification.GainKeyword _ -> False
-  Modification.GainKeywordAtManaCost _ -> False
-  Modification.GainEnchant _ -> False
-  Modification.LoseEnchant _ -> False
-  Modification.GainCastingPermission _ -> False
-  Modification.GainAbilitiesOfSource _ -> False
-  Modification.GainThisAbility -> False
-  Modification.GainChosenKeyword -> False
-  Modification.GainAbilitiesOfChosenCard -> False
-  Modification.GainKeywordsAmong {} -> False
-  Modification.GainCardAbilities _ -> False
-  Modification.GainLentKeyword _ -> False
   -- The sticker data is not in the modification, so True over-approximates.
   Modification.GainAbilitiesOfStickers _ -> True
-  Modification.LoseAllAbilities _ -> False
-  Modification.LoseNamedAbility _ -> False
-  Modification.LoseKeyword _ -> False
-  Modification.LoseKeywordFamily _ -> False
-  Modification.CantHaveKeyword _ -> False
-  Modification.CantHaveAbilities _ -> False
-  Modification.SetBasePowerToughness {} -> False
-  Modification.ModifyPowerToughness {} -> False
-  Modification.LandSubtype {} -> False
-  Modification.ChosenSubtype {} -> False
-  Modification.CreatureSubtype {} -> False
-  Modification.AddEverySubtype _ -> False
-  Modification.LoseEverySubtype _ -> False
-  Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
-  Modification.AddSupertype _ -> False
-  Modification.RemoveSupertype _ -> False
-  Modification.SetController _ -> False
-  Modification.SetControllerToSource _ -> False
-  Modification.Colors {} -> False
-  Modification.ChosenColor _ -> False
-  Modification.SwitchPowerToughness -> False
-  Modification.FixPowerToughness {} -> False
-  Modification.MoveTextBoxes _ -> False
-  Modification.HasExiledTextBoxes -> False
-  Modification.AddNamesMatching _ -> False
-  Modification.SetName {} -> False
-  Modification.InsertNameWords _ -> False
-  Modification.DeleteNameInitial -> False
   -- The extra text is the one quoted ability this arm hands out.
   Modification.HasFullText ft -> Foldable.any (\g -> p g || grantedStaticWrites (grantsAbilityWhere p) g) (FullText.alsoHas ft)
-  Modification.AssignCombatDamage _ -> False
-  Modification.GrantsController _ -> False
-  Modification.TapsCounting {} -> False
-  Modification.AssignCombatDamageAs {} -> False
-  Modification.Intensify _ -> False
-  Modification.IncreaseCost _ -> False
-  Modification.SetManaCost _ -> False
-  Modification.SetManaValue _ -> False
-  Modification.LoyaltyIs _ -> False
-  Modification.ExchangeCounterBonuses -> False
-  Modification.NotesExiled -> False
-  Modification.CantBeGoaded -> False
-  Modification.SharesBonuses _ -> False
-  Modification.LethalDamage _ -> False
-  Modification.Goaded _ -> False
+  _ -> False
 
 -- CR 306.5b / 310.4b: the card types intrinsicReplacementsOf mints a CR 614.1c
 -- row from. Rule 715.3a's Saga is a SUBTYPE, asked in grantsMintingType.
@@ -8559,10 +7738,7 @@ damagedCardTypes gs recipient =
         Recipient.ToCreature _ -> Set.singleton CardType.Creature
         Recipient.ToPlaneswalker _ -> Set.singleton CardType.Planeswalker
         Recipient.ToBattle _ -> Set.singleton CardType.Battle
-        Recipient.ToObject _ -> Set.empty
-        Recipient.ToPlayer _ -> Set.empty
-        Recipient.ToPile _ -> Set.empty
-        Recipient.ToTracker _ -> Set.empty
+        _ -> Set.empty
       projected = case Recipient.objectOf recipient of
         Nothing -> Set.empty
         Just oid -> Set.intersection Count.damageableCardTypes (cardTypesOf oid gs)

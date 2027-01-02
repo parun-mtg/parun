@@ -1200,12 +1200,10 @@ leavesSlots t =
       batch = (Set.insert Binding.departedPermanent becameAlways, becameSometimes)
    in if LeavesTrigger.batching t == Batching.OneOrMore
         then case LeavesTrigger.permanent t of
-          LeavingPermanent.Matching _ -> batch
-          LeavingPermanent.Bound _ -> batch
-          LeavingPermanent.Chosen -> batch
           LeavingPermanent.Self -> (Set.empty, Set.empty)
           LeavingPermanent.Attached -> (Set.empty, Set.empty)
           LeavingPermanent.Haunted -> (Set.empty, Set.empty)
+          _ -> batch
         else case LeavesTrigger.permanent t of
           LeavingPermanent.Haunted -> (Set.empty, Set.empty)
           LeavingPermanent.Attached ->
@@ -1214,9 +1212,7 @@ leavesSlots t =
                   then (Set.insert Binding.departedPermanent always, Set.insert Binding.became sometimes)
                   else (Set.union (Set.fromList [Binding.became, Binding.departedPermanent]) always, sometimes)
           LeavingPermanent.Self -> arrival Binding.became
-          LeavingPermanent.Matching _ -> bystander
-          LeavingPermanent.Bound _ -> bystander
-          LeavingPermanent.Chosen -> bystander
+          _ -> bystander
 
 -- CR 603.6c: leavesSlots, stamped. `bearerBecame` is the bearer's own CR 400.7f
 -- arrival, which an Attached subject binds as `became` in place of the event's
@@ -1388,8 +1384,8 @@ watchedAbilityBindings record = case AbilityTriggered.source record of
 -- ability reads"): an effect naming a slot its condition does not bind would
 -- place its trigger, miss the lookup and silently do nothing.
 --
--- Exhaustive with no wildcard: defaulting a new CONDITION to "binds nothing"
--- would silently un-lint whatever slot it binds.
+-- A new CONDITION that binds a slot owes an arm here: the wildcard's "binds
+-- nothing" would silently un-lint it.
 --
 -- A parallel statement of eventBindings, kept in agreement by a test
 -- (Parun.LeavesTriggerSpec's "names exactly the keys"): deriving it would mean
@@ -1414,14 +1410,11 @@ eventBindingSlots cond = case cond of
   -- Under Self the actor IS the bearer (CR 113.7a), CR 701.43d's linked "it"
   -- included. A OneOrMore batch names no one actor.
   TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed _ (ActingPermanent.Matching _) _ _ _ _) Batching.EachOccurrence) -> Set.singleton Binding.became
-  TriggerCondition.PermanentActs _ -> Set.empty
   -- Empty as a floor: CR 701.62b fires even where nothing was put into the
   -- graveyard.
   TriggerCondition.PlayerManifestsDread _ -> Set.empty
-  TriggerCondition.PlayerFacesDilemma _ -> Set.empty
   -- CR 700.13's player, Tarnation's "they".
   TriggerCondition.PlayerCommitsCrime _ -> Set.singleton Binding.triggerPlayer
-  TriggerCondition.PlayerExpends _ -> Set.empty
   -- "The amount of mana they paid"; a cost declined has none.
   TriggerCondition.CostAnswered t -> if Maybe.isNothing (CostAnsweredTrigger.declined t) then Set.singleton Binding.eventAmount else Set.empty
   TriggerCondition.PlacesSticker _ -> Set.singleton Binding.became
@@ -1430,19 +1423,12 @@ eventBindingSlots cond = case cond of
   TriggerCondition.PlayerRollsResult t
     | RollTrigger.roll t == RollKind.ToVisit -> Set.fromList [Binding.eventAmount, Binding.rolledToVisit]
     | otherwise -> Set.singleton Binding.eventAmount
-  TriggerCondition.Visit -> Set.empty
-  TriggerCondition.ChaosEnsues -> Set.empty
-  TriggerCondition.DaytimeChanges _ -> Set.empty
   -- Both bound given a match, either one possibly to nobody.
   TriggerCondition.PlayersFinishVoting -> Set.fromList [Binding.votedWithYou, Binding.votedOtherwise]
-  TriggerCondition.GameBegins -> Set.empty
-  TriggerCondition.PlayerRollsPlanarDie _ -> Set.empty
   -- CR 701.32b's scheme; a Self one is the bearer (CR 113.7a).
   TriggerCondition.TurnedUpOffDeck subject -> case subject of
     ActingPermanent.Self -> Set.empty
     ActingPermanent.Matching _ -> Set.singleton Binding.became
-  TriggerCondition.SelfPlaneswalkedAwayFrom -> Set.empty
-  TriggerCondition.FlipsCoin _ -> Set.empty
   -- CR 701.3a / 701.3d. A Host end's bearer is the host, and the attachment has
   -- no printed reader, so it is empty DELIBERATELY. The host is guaranteed
   -- because matchesTrigger declines a player host outright. A Neither end's
@@ -1548,7 +1534,6 @@ eventBindingSlots cond = case cond of
           CounterMotion.TakenOff _ -> Set.singleton Binding.counterTakers
           _ -> Set.empty
      in object <> amount <> kinds <> putter <> takers
-  TriggerCondition.SelfBecomesClassLevel _ -> Set.empty
   TriggerCondition.TrackerChanges watched -> case TrackerTrigger.place watched of
     TrackerPlace.OfPlayer _ -> Set.singleton Binding.triggerPlayer
     TrackerPlace.Numbered _ -> Set.empty
@@ -1573,7 +1558,6 @@ eventBindingSlots cond = case cond of
   TriggerCondition.Transforms t -> case TransformTrigger.permanent t of
     ActingPermanent.Self -> Set.empty
     ActingPermanent.Matching _ -> Set.singleton Binding.became
-  TriggerCondition.FaceDownPermanentLeavesRevealed -> Set.empty
   -- A deliberate empty: Valeron Wardens names no "it". A card that did would
   -- take CR 400.7e's slot, since CR 113.7a's source names the watcher.
   TriggerCondition.PermanentBecomesDesignated {} -> Set.empty
@@ -1637,6 +1621,7 @@ eventBindingSlots cond = case cond of
   -- Admits no event. What a reflexive knows about the resolution that made it
   -- comes from CR 603.7c's captured environment.
   TriggerCondition.Reflexive -> Set.empty
+  _ -> Set.empty
 
 -- CR 603.8: the slots a state trigger binds as it triggers, which has no event
 -- for eventBindingSlots to read: a bystander subject's object under `became`.

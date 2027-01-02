@@ -1159,7 +1159,6 @@ nonNegative q =
           Aggregation.Total m -> falls m
           _ -> False
         Quantity.Arithmetic (Arithmetic.Negate _) -> True
-        Quantity.Arithmetic (Arithmetic.NonNegative _) -> False
         Quantity.Arithmetic a -> Foldable.any falls a
         _ -> False
    in case q of

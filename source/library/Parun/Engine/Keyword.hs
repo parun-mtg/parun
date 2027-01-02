@@ -366,45 +366,24 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 --
 -- Reads of a card in a graveyard or on the STACK go through the projection too.
 
--- CR 702: everything one keyword mints, one arm per keyword.
+-- CR 702: everything one keyword mints.
 --
--- EXHAUSTIVE, with no wildcard, so the next keyword must be answered here
--- rather than silently mint nothing. A field named with its neutral value
--- carries the comment saying why that roster is empty.
+-- The next keyword that mints something owes an arm here, or it silently mints
+-- nothing. A field named with its neutral value carries the comment saying why
+-- that roster is empty.
 expansionOf :: Keyword.Keyword -> KeywordExpansion.KeywordExpansion
 expansionOf keyword = case keyword of
-  Keyword.Deathtouch -> mempty
-  Keyword.Defender -> mempty
-  Keyword.DoubleStrike -> mempty
   Keyword.Equip payload ->
     mempty
       { -- CR 702.6d: one ability per instance.
         KeywordExpansion.onBattlefield = perInstance [equip payload]
       }
-  Keyword.FirstStrike -> mempty
-  Keyword.LastStrike -> mempty
-  Keyword.TripleStrike -> mempty
-  Keyword.AlphaStrike -> mempty
   Keyword.Flash ->
     mempty
       { -- CR 702.8a grants no permission: its SECOND sentence widens the TIME a
         -- cast may be proposed at (Cast.instantSpeed) and names no zone.
         KeywordExpansion.permissions = const []
       }
-  Keyword.Flying -> mempty
-  Keyword.Haste -> mempty
-  Keyword.Hexproof _ -> mempty
-  Keyword.Indestructible -> mempty
-  Keyword.Intimidate -> mempty
-  Keyword.Landwalk _ -> mempty
-  Keyword.Lifelink -> mempty
-  Keyword.Tantrum -> mempty
-  Keyword.Deworded -> mempty
-  Keyword.Nimble -> mempty
-  Keyword.Thoughtweft -> mempty
-  Keyword.CommanderEnchantment -> mempty
-  Keyword.LivingMetal -> mempty
-  Keyword.MoreThanMeetsTheEye _ -> mempty
   Keyword.Protection protection ->
     mempty
       { -- CR 702.16e: Filter.IsSource in the recipient position is the
@@ -470,19 +449,11 @@ expansionOf keyword = case keyword of
               }
           ]
       }
-  Keyword.Reach -> mempty
-  Keyword.Shroud -> mempty
-  Keyword.Trample -> mempty
-  Keyword.TrampleOverPlaneswalkers -> mempty
-  Keyword.Vigilance -> mempty
   Keyword.Ward w ->
     mempty
       { -- CR 702.21a, one ability per instance (CR 113.2c).
         KeywordExpansion.triggered = perInstance [ward w]
       }
-  Keyword.Aggressive -> mempty
-  Keyword.Banding -> mempty
-  Keyword.BandsWithOther _ -> mempty
   Keyword.Rampage n -> mempty {KeywordExpansion.triggered = perInstance [rampage n]}
   Keyword.CumulativeUpkeep cost ->
     mempty
@@ -490,7 +461,6 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = perInstance [cumulativeUpkeep cost]
       }
   Keyword.Flanking -> mempty {KeywordExpansion.triggered = perInstance [flanking]}
-  Keyword.Phasing -> mempty
   Keyword.Buyback _ ->
     mempty
       { -- CR 702.27a states two STATIC abilities, so neither is minted here.
@@ -511,7 +481,6 @@ expansionOf keyword = case keyword of
         -- CR 702.27a says nothing about attaching.
         KeywordExpansion.attachRestrictions = []
       }
-  Keyword.Shadow -> mempty
   Keyword.Cycling (Cycling.MkCycling cost searchFor) ->
     mempty
       { KeywordExpansion.fromHand = [cycling cost searchFor],
@@ -524,7 +493,6 @@ expansionOf keyword = case keyword of
         -- multiplicity clause.
         KeywordExpansion.triggered = perInstance [echo e]
       }
-  Keyword.Horsemanship -> mempty
   Keyword.Fading n ->
     mempty
       { -- CR 702.32a's SECOND ability.
@@ -566,7 +534,6 @@ expansionOf keyword = case keyword of
         -- Unlike a printed permission of exile, it admits its own cost alone.
         KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Exile) {ZonePermission.using = Just KeywordFamily.Flashforward}]
       }
-  Keyword.Fear -> mempty
   Keyword.Morph (Morph.MkMorph cost variant) ->
     let turnedUpWith kind = perInstance [ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR Filter.IsSource (Just TurnUpProcedure.Morph) (Just cost) (TurnUpRewrite.WithCounters (WithCounters.one kind (Quantity.Literal 1))))]
      in mempty
@@ -611,7 +578,6 @@ expansionOf keyword = case keyword of
         -- stackTriggeredAbilitiesOf mints it.
         KeywordExpansion.triggered = const []
       }
-  Keyword.Affinity _ -> mempty
   Keyword.Entwine _ ->
     mempty
       { -- CR 702.42a states an additional cost, announced at CR 601.2b, and
@@ -656,7 +622,6 @@ expansionOf keyword = case keyword of
         -- announcement, so it mints nothing here.
         KeywordExpansion.fromHand = []
       }
-  Keyword.Offering _ -> mempty
   Keyword.Ninjutsu payload ->
     mempty
       { KeywordExpansion.fromHand = [ninjutsu payload],
@@ -668,8 +633,6 @@ expansionOf keyword = case keyword of
       { KeywordExpansion.fromHand = [ustujnin cost],
         KeywordExpansion.onBattlefield = const []
       }
-  Keyword.Epic -> mempty
-  Keyword.Paradigm -> mempty
   Keyword.Convoke _ ->
     mempty
       { -- CR 702.51a mints no ability and grants no permission:
@@ -722,7 +685,6 @@ expansionOf keyword = case keyword of
         -- stackTriggeredAbilitiesOf mints it.
         KeywordExpansion.triggered = const []
       }
-  Keyword.SplitSecond -> mempty
   Keyword.Suspend _ ->
     mempty
       { -- CR 702.62a's two triggered abilities function in the EXILE zone, so
@@ -817,7 +779,6 @@ expansionOf keyword = case keyword of
         -- an instance mints through the exile pile rather than through a slot.
         KeywordExpansion.triggered = perInstance (champion quality)
       }
-  Keyword.Changeling -> mempty
   Keyword.Evoke cost ->
     mempty
       { -- CR 702.74a's triggered half; its static half is a candidate cost
@@ -846,7 +807,6 @@ expansionOf keyword = case keyword of
         KeywordExpansion.triggered = const []
       }
   Keyword.Persist -> mempty {KeywordExpansion.triggered = perInstance [persist]}
-  Keyword.Wither -> mempty
   Keyword.Devour devour ->
     mempty
       { -- CR 702.82a / 702.82c: the ActOnPermanents row, with the payload's N
@@ -889,10 +849,6 @@ expansionOf keyword = case keyword of
       }
   Keyword.Annihilator n -> mempty {KeywordExpansion.triggered = perInstance [annihilator n]}
   Keyword.LevelUp payload -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp payload]}
-  Keyword.Infect -> mempty
-  Keyword.Squirrellink -> mempty
-  Keyword.Proliferatelink -> mempty
-  Keyword.Onionfect -> mempty
   Keyword.BattleCry -> mempty {KeywordExpansion.triggered = perInstance [battleCry]}
   Keyword.LivingWeapon ->
     mempty
@@ -942,14 +898,12 @@ expansionOf keyword = case keyword of
                 }
           ]
       }
-  Keyword.Cipher -> mempty
   Keyword.Evolve -> mempty {KeywordExpansion.triggered = perInstance [evolve]}
   Keyword.Extort ->
     mempty
       { -- CR 702.101b: each instance triggers separately.
         KeywordExpansion.triggered = perInstance [extort]
       }
-  Keyword.Fuse -> mempty
   Keyword.Tribute n ->
     mempty
       { -- CR 702.104a via CR 614.1c, one row per instance.
@@ -963,8 +917,6 @@ expansionOf keyword = case keyword of
       { -- CR 702.105b: each instance triggers separately.
         KeywordExpansion.triggered = perInstance [dethrone]
       }
-  Keyword.HiddenAgenda -> mempty
-  Keyword.DoubleAgenda -> mempty
   Keyword.Outlast cost -> mempty {KeywordExpansion.onBattlefield = perInstance [outlast cost]}
   Keyword.Prowess -> mempty {KeywordExpansion.triggered = perInstance [prowess]}
   Keyword.Dash _ ->
@@ -981,7 +933,6 @@ expansionOf keyword = case keyword of
         -- multiplicity clause.
         KeywordExpansion.triggered = perInstance [exploit]
       }
-  Keyword.Menace -> mempty
   Keyword.Renown n -> mempty {KeywordExpansion.triggered = perInstance [renown n]}
   Keyword.Awaken _ ->
     mempty
@@ -990,7 +941,6 @@ expansionOf keyword = case keyword of
         -- second is the card's to state (Parun.Types.Keyword's Awaken).
         KeywordExpansion.triggered = const []
       }
-  Keyword.Devoid -> mempty
   Keyword.Ingest ->
     mempty
       { -- CR 702.115b: each instance triggers separately.
@@ -1003,9 +953,6 @@ expansionOf keyword = case keyword of
         -- (Parun.Engine.Cost.candidateCostsGiven).
         KeywordExpansion.triggered = const []
       }
-  Keyword.Skulk -> mempty
-  Keyword.Emerge _ -> mempty
-  Keyword.Escalate _ -> mempty
   Keyword.Melee -> mempty {KeywordExpansion.triggered = perInstance [melee]}
   Keyword.Crew payload ->
     mempty
@@ -1021,7 +968,6 @@ expansionOf keyword = case keyword of
   -- CR 702.124a: deck-construction abilities, which function before the game
   -- begins and mint nothing in it. Parun.Engine.Commander.Designation.designations reads them.
   Keyword.Partner -> mempty
-  Keyword.PartnerText _ -> mempty
   Keyword.PartnerWith name ->
     mempty
       { -- CR 702.124j is the odd one of the five: it "represents two abilities",
@@ -1029,9 +975,6 @@ expansionOf keyword = case keyword of
         -- one ability per instance, rule 702.124j stating no clause of its own.
         KeywordExpansion.triggered = perInstance [partnerWith name]
       }
-  Keyword.ChooseABackground -> mempty
-  Keyword.DoctorsCompanion -> mempty
-  Keyword.Undaunted -> mempty
   Keyword.Improvise ->
     mempty
       { -- CR 702.126a mints no ability and grants no permission:
@@ -1062,8 +1005,6 @@ expansionOf keyword = case keyword of
         KeywordExpansion.permissions = const []
       }
   Keyword.Afflict n -> mempty {KeywordExpansion.triggered = perInstance [afflict n]}
-  Keyword.Ascend -> mempty
-  Keyword.Assist -> mempty
   Keyword.JumpStart ->
     mempty
       { -- CR 702.133a's FIRST static ability, gated exactly as flashback's arm.
@@ -1088,7 +1029,6 @@ expansionOf keyword = case keyword of
         -- 702.34a.
         KeywordExpansion.replacements = const []
       }
-  Keyword.Companion {} -> mempty
   Keyword.Foretell _ ->
     mempty
       { -- CR 702.143a grants the card in a hand CR 116.2h's special action and
@@ -1154,7 +1094,6 @@ expansionOf keyword = case keyword of
         -- An alternative cost and no permission.
         KeywordExpansion.permissions = const []
       }
-  Keyword.Casualty _ -> mempty
   Keyword.ReadAhead ->
     mempty
       { -- CR 702.155b's two intrinsic abilities are NOT minted here, and CR 715.3b is
@@ -1209,15 +1148,12 @@ expansionOf keyword = case keyword of
         -- Regression fence: no board gives a spell two squads.
         KeywordExpansion.triggered = perPayment (squad cost)
       }
-  Keyword.SpaceSculptor -> mempty
-  Keyword.Prototype _ -> mempty
   Keyword.ForMirrodin ->
     mempty
       { -- One ability per instance (CR 113.2c): rule 702.163 states no
         -- multiplicity clause.
         KeywordExpansion.triggered = perInstance [attachToOwnToken rebelToken]
       }
-  Keyword.Toxic _ -> mempty
   Keyword.Backup n ->
     mempty
       { -- CR 702.165a, one ability per instance.
@@ -1274,7 +1210,6 @@ expansionOf keyword = case keyword of
   -- Each is an alternative cost offered by the action it waits on
   -- (Parun.Engine.Resolve.Effect.offerKeywordCasts), and no ability here.
   Keyword.ReverseMiracle _ -> mempty
-  Keyword.Scrycast _ -> mempty
   Keyword.Saddle n ->
     mempty
       { -- CR 702.171a, one ability per instance.
@@ -1318,13 +1253,6 @@ expansionOf keyword = case keyword of
         -- mints it off the entering object's CR 601.2b tag instead.
         KeywordExpansion.replacements = const []
       }
-  Keyword.Exhaust -> mempty
-  Keyword.Spark -> mempty
-  Keyword.Boast -> mempty
-  Keyword.PowerUp -> mempty
-  Keyword.ClassLevel _ -> mempty
-  Keyword.Forecast -> mempty
-  Keyword.StartYourEngines -> mempty
   Keyword.JobSelect ->
     mempty
       { -- One ability per instance (CR 113.2c): rule 702.182 states no
@@ -1385,7 +1313,6 @@ expansionOf keyword = case keyword of
         -- CR 702.184a attaches nothing.
         KeywordExpansion.attachRestrictions = []
       }
-  Keyword.Mutate _ -> mempty
   Keyword.UmbraArmor ->
     mempty
       { -- CR 702.89a states a REPLACEMENT and nothing else; see mintedReplacementsFor.
@@ -1490,7 +1417,6 @@ expansionOf keyword = case keyword of
       { -- CR 702.191b: each instance triggers separately.
         KeywordExpansion.triggered = perInstance [increment]
       }
-  Keyword.Storied -> mempty
   Keyword.Mobilize n -> mempty {KeywordExpansion.triggered = perInstance [mobilize n]}
   Keyword.Firebending n -> mempty {KeywordExpansion.triggered = perInstance [firebending n]}
   Keyword.Transmute cost ->
@@ -1547,6 +1473,7 @@ expansionOf keyword = case keyword of
         -- clause; the return-a-creature part is Parun.Engine.Cost.candidateCostsGiven's.
         KeywordExpansion.permissions = castFromGraveyardIfInstantOrSorcery
       }
+  _ -> mempty
 
 -- CR 113.2c: what one instance mints, once per instance held.
 perInstance :: [a] -> Natural.Type.Natural -> [a]
@@ -1919,10 +1846,8 @@ ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
         NinjutsuVariant.Library -> Just Zone.Library
     )
     ( case variant of
-        NinjutsuVariant.Plain -> Zone.Hand
-        NinjutsuVariant.Commander -> Zone.Hand
-        NinjutsuVariant.FixedCommander -> Zone.Hand
         NinjutsuVariant.Library -> Zone.Library
+        _ -> Zone.Hand
     )
 
 -- Reverse Ninja's ustujnin, built as ninjutsu is: a blocking creature you
@@ -2431,8 +2356,8 @@ totalValue family keywords =
         | otherwise = 0
    in Foldable.sum (Map.elems (Map.mapWithKey value keywords))
 
--- | The N a keyword is written with ("toxic N", CR 702.164a). Exhaustive, so a
--- new keyword says whether it has one. A defined X answers Nothing here, which
+-- | The N a keyword is written with ("toxic N", CR 702.164a). A new keyword
+-- written with one owes an arm here. A defined X answers Nothing here, which
 -- reads no game; Parun.Engine.Quantity's Measure arm adds a counted one
 -- (definedCountOf).
 --
@@ -2446,9 +2371,7 @@ numberOf keyword = case keyword of
   Keyword.Modular n -> n
   Keyword.Vanishing n -> n
   Keyword.Mobilize (KeywordCount.Fixed n) -> Just n
-  Keyword.Mobilize _ -> Nothing
   Keyword.Firebending (KeywordCount.Fixed n) -> Just n
-  Keyword.Firebending _ -> Nothing
   Keyword.Crew c -> Just (Crew.power c)
   Keyword.Backup b -> Just (Backup.count b)
   Keyword.Casualty casualty -> Casualty.amount casualty
@@ -2460,9 +2383,7 @@ numberOf keyword = case keyword of
     _ -> Nothing
   Keyword.Impending impending -> Just (Impending.counters impending)
   Keyword.Bushido (KeywordCount.Fixed n) -> Just n
-  Keyword.Bushido _ -> Nothing
   Keyword.Soulshift (KeywordCount.Fixed n) -> Just n
-  Keyword.Soulshift _ -> Nothing
   Keyword.Dredge n -> Just n
   Keyword.Hideaway n -> Just n
   Keyword.Fading n -> Just n
@@ -2471,7 +2392,6 @@ numberOf keyword = case keyword of
   Keyword.Absorb n -> Just n
   Keyword.Poisonous n -> Just n
   Keyword.Annihilator (KeywordCount.Fixed n) -> Just n
-  Keyword.Annihilator _ -> Nothing
   Keyword.Saddle n -> Just n
   Keyword.Fabricate n -> Just n
   Keyword.Rampage n -> Just n
@@ -2483,202 +2403,7 @@ numberOf keyword = case keyword of
   Keyword.Afterlife n -> Just n
   Keyword.Tribute n -> Just n
   Keyword.Renown n -> Just n
-  Keyword.Companion {} -> Nothing
-  Keyword.Equip _ -> Nothing
-  Keyword.Fortify _ -> Nothing
-  Keyword.AuraSwap _ -> Nothing
-  Keyword.Ninjutsu _ -> Nothing
-  Keyword.Ustujnin _ -> Nothing
-  Keyword.Splice _ -> Nothing
-  Keyword.Hexproof _ -> Nothing
-  Keyword.Landwalk _ -> Nothing
-  Keyword.Cycling {} -> Nothing
-  Keyword.Kicker _ -> Nothing
-  Keyword.Multikicker _ -> Nothing
-  Keyword.StickerKicker _ -> Nothing
-  Keyword.Flashback _ -> Nothing
-  Keyword.Flashforward _ -> Nothing
-  Keyword.Bestow _ -> Nothing
-  Keyword.Mutate _ -> Nothing
-  Keyword.Morph {} -> Nothing
-  Keyword.Entwine _ -> Nothing
-  Keyword.Buyback _ -> Nothing
-  Keyword.Sunburst -> Nothing
-  Keyword.Champion _ -> Nothing
-  Keyword.Offering _ -> Nothing
-  Keyword.Transmute {} -> Nothing
-  Keyword.Transfigure {} -> Nothing
-  Keyword.CumulativeUpkeep _ -> Nothing
-  Keyword.Echo _ -> Nothing
-  Keyword.Prototype _ -> Nothing
-  Keyword.Disguise _ -> Nothing
-  Keyword.Plot _ -> Nothing
-  Keyword.ReverseMiracle _ -> Nothing
-  Keyword.Scrycast _ -> Nothing
-  Keyword.Ravenous -> Nothing
-  Keyword.Squad _ -> Nothing
-  Keyword.Offspring _ -> Nothing
-  Keyword.Gift _ -> Nothing
-  Keyword.Replicate _ -> Nothing
-  Keyword.Recover _ -> Nothing
-  Keyword.Bargain -> Nothing
-  Keyword.Craft _ -> Nothing
-  Keyword.Specialize _ -> Nothing
-  Keyword.Augment _ -> Nothing
-  Keyword.Motivate _ -> Nothing
-  Keyword.Ransom _ -> Nothing
-  Keyword.WebSlinging _ -> Nothing
-  Keyword.Sneak _ -> Nothing
-  Keyword.Foretell _ -> Nothing
-  Keyword.Miracle _ -> Nothing
-  Keyword.Protection _ -> Nothing
-  Keyword.Cascade -> Nothing
-  Keyword.Storm -> Nothing
-  Keyword.Gravestorm -> Nothing
-  Keyword.Conspire -> Nothing
-  Keyword.Demonstrate -> Nothing
-  Keyword.Deathtouch -> Nothing
-  Keyword.Defender -> Nothing
-  Keyword.DoubleStrike -> Nothing
-  Keyword.FirstStrike -> Nothing
-  Keyword.LastStrike -> Nothing
-  Keyword.TripleStrike -> Nothing
-  Keyword.AlphaStrike -> Nothing
-  Keyword.Flash -> Nothing
-  Keyword.Flying -> Nothing
-  Keyword.Haste -> Nothing
-  Keyword.Indestructible -> Nothing
-  Keyword.Lifelink -> Nothing
-  Keyword.Tantrum -> Nothing
-  Keyword.Deworded -> Nothing
-  Keyword.Nimble -> Nothing
-  Keyword.Thoughtweft -> Nothing
-  Keyword.CommanderEnchantment -> Nothing
-  Keyword.LivingMetal -> Nothing
-  Keyword.MoreThanMeetsTheEye _ -> Nothing
-  Keyword.Reach -> Nothing
-  Keyword.Shroud -> Nothing
-  Keyword.Trample -> Nothing
-  Keyword.TrampleOverPlaneswalkers -> Nothing
-  Keyword.Vigilance -> Nothing
-  Keyword.Ward _ -> Nothing
-  Keyword.Aggressive -> Nothing
-  Keyword.Banding -> Nothing
-  Keyword.BandsWithOther _ -> Nothing
-  Keyword.Flanking -> Nothing
-  Keyword.Haunt -> Nothing
-  Keyword.Phasing -> Nothing
-  Keyword.Shadow -> Nothing
-  Keyword.Horsemanship -> Nothing
-  Keyword.Fear -> Nothing
-  Keyword.Intimidate -> Nothing
-  Keyword.Infect -> Nothing
-  Keyword.Squirrellink -> Nothing
-  Keyword.Proliferatelink -> Nothing
-  Keyword.Onionfect -> Nothing
-  Keyword.Wither -> Nothing
-  Keyword.Exalted -> Nothing
-  Keyword.LivingWeapon -> Nothing
-  Keyword.ForMirrodin -> Nothing
-  Keyword.JobSelect -> Nothing
-  Keyword.Spree -> Nothing
-  Keyword.Tiered -> Nothing
-  Keyword.Unearth _ -> Nothing
-  Keyword.Fossilize _ -> Nothing
-  Keyword.Embalm _ -> Nothing
-  Keyword.Eternalize _ -> Nothing
-  Keyword.Mentor -> Nothing
-  Keyword.Provoke -> Nothing
-  Keyword.BattleCry -> Nothing
-  Keyword.Evolve -> Nothing
-  Keyword.Exploit -> Nothing
-  Keyword.Dethrone -> Nothing
-  Keyword.HiddenAgenda -> Nothing
-  Keyword.DoubleAgenda -> Nothing
-  Keyword.Fuse -> Nothing
-  Keyword.LevelUp _ -> Nothing
-  Keyword.Outlast _ -> Nothing
-  Keyword.Prowess -> Nothing
-  Keyword.Extort -> Nothing
-  Keyword.Increment -> Nothing
-  Keyword.Menace -> Nothing
-  Keyword.Changeling -> Nothing
-  Keyword.SplitSecond -> Nothing
-  Keyword.Devoid -> Nothing
-  Keyword.Ingest -> Nothing
-  Keyword.Myriad -> Nothing
-  Keyword.Skulk -> Nothing
-  Keyword.SpaceSculptor -> Nothing
-  Keyword.Emerge _ -> Nothing
-  Keyword.Partner -> Nothing
-  Keyword.ChooseABackground -> Nothing
-  Keyword.DoctorsCompanion -> Nothing
-  Keyword.PartnerText _ -> Nothing
-  Keyword.PartnerWith _ -> Nothing
-  Keyword.Escalate _ -> Nothing
-  Keyword.Melee -> Nothing
-  Keyword.Aftermath -> Nothing
-  Keyword.JumpStart -> Nothing
-  Keyword.Riot -> Nothing
-  Keyword.Escape _ -> Nothing
-  Keyword.Evoke _ -> Nothing
-  Keyword.Dash _ -> Nothing
-  Keyword.Blitz _ -> Nothing
-  Keyword.Warp _ -> Nothing
-  Keyword.Disturb _ -> Nothing
-  Keyword.Harmonize _ -> Nothing
-  Keyword.BeamMeUp _ -> Nothing
-  Keyword.Cleave _ -> Nothing
-  Keyword.Overload _ -> Nothing
-  Keyword.Awaken _ -> Nothing
-  Keyword.Surge _ -> Nothing
-  Keyword.Spectacle _ -> Nothing
-  Keyword.Prowl _ -> Nothing
-  Keyword.Freerunning _ -> Nothing
-  Keyword.Unleash -> Nothing
-  Keyword.Daybound -> Nothing
-  Keyword.Nightbound -> Nothing
-  Keyword.Decayed -> Nothing
-  Keyword.Compleated -> Nothing
-  Keyword.Reconfigure _ -> Nothing
-  Keyword.ReadAhead -> Nothing
-  Keyword.BedtimeStory -> Nothing
-  Keyword.FlipAhead -> Nothing
-  Keyword.Training -> Nothing
-  Keyword.StartYourEngines -> Nothing
-  Keyword.Ascend -> Nothing
-  Keyword.Storied -> Nothing
-  Keyword.Assist -> Nothing
-  Keyword.Exhaust -> Nothing
-  Keyword.Spark -> Nothing
-  Keyword.SuperHaste -> Nothing
-  Keyword.Boast -> Nothing
-  Keyword.Forecast -> Nothing
-  Keyword.PowerUp -> Nothing
-  Keyword.ClassLevel _ -> Nothing
-  Keyword.Exert _ -> Nothing
-  Keyword.Enlist -> Nothing
-  Keyword.Persist -> Nothing
-  Keyword.Undying -> Nothing
-  Keyword.Soulbond -> Nothing
-  Keyword.Battlebond -> Nothing
-  Keyword.Station -> Nothing
-  Keyword.UmbraArmor -> Nothing
-  Keyword.Epic -> Nothing
-  Keyword.Paradigm -> Nothing
-  Keyword.Cipher -> Nothing
-  Keyword.Convoke _ -> Nothing
-  Keyword.Improvise -> Nothing
-  Keyword.Delve -> Nothing
-  Keyword.Affinity _ -> Nothing
-  Keyword.Undaunted -> Nothing
-  Keyword.Retrace -> Nothing
-  Keyword.Mayhem _ -> Nothing
-  Keyword.Madness _ -> Nothing
-  Keyword.Rebound -> Nothing
-  Keyword.Bank -> Nothing
-  Keyword.Scavenge _ -> Nothing
-  Keyword.Encore _ -> Nothing
+  _ -> Nothing
 
 -- | CR 702.1: whether a card lending its activated abilities, and its
 -- triggered ones where `triggered`, lends an ability of this keyword. One
@@ -4700,18 +4425,7 @@ countsActivations =
   let counted restriction = case restriction of
         ActivationRestriction.TimesEver _ -> True
         ActivationRestriction.TimesEachTurn _ -> True
-        ActivationRestriction.SorcerySpeed -> False
-        ActivationRestriction.DuringPhase _ -> False
-        ActivationRestriction.DuringTurn _ -> False
-        ActivationRestriction.AttackedThisStep -> False
-        ActivationRestriction.AfterBlockersDeclared -> False
-        ActivationRestriction.DuringCombatBefore _ -> False
-        ActivationRestriction.BeforeStep _ -> False
-        ActivationRestriction.OnlyIf _ -> False
-        ActivationRestriction.DuringThrow -> False
-        ActivationRestriction.SpendOnly _ -> False
-        ActivationRestriction.SpendOnlyOnX _ -> False
-        ActivationRestriction.InstantSpeed -> False
+        _ -> False
    in Foldable.any counted . restrictionsOf
 
 -- CR 113.6b: the zones rule 702 says the ability a keyword stamps functions
@@ -4734,8 +4448,7 @@ statedZones keyword = case keyword of
 -- goes on applying to the permanent the spell becomes
 -- (Parun.Engine.Stack.carryGrants).
 --
--- TOTAL and wildcard-free, so a new keyword has to be answered here
--- (Parun.PlanechaseSpec's "CR 400.7b" group).
+-- A new keyword owes an arm here (Parun.PlanechaseSpec's "CR 400.7b" group).
 functionsOnBattlefield :: Keyword.Keyword -> Bool
 functionsOnBattlefield keyword = case keyword of
   -- CR 113.6's default for a permanent's abilities, or a part rule 702 puts on
@@ -4745,145 +4458,6 @@ functionsOnBattlefield keyword = case keyword of
   -- as-enters replacements CR 113.6h places as the permanent enters. CR
   -- 113.6a's characteristic-defining changeling and devoid function everywhere.
   Keyword.Absorb _ -> True
-  Keyword.Afflict _ -> True
-  Keyword.Afterlife _ -> True
-  Keyword.Amplify _ -> True
-  Keyword.Annihilator _ -> True
-  Keyword.Ascend -> True
-  Keyword.AuraSwap _ -> True
-  Keyword.Backup _ -> True
-  Keyword.Aggressive -> True
-  Keyword.Banding -> True
-  Keyword.BandsWithOther _ -> True
-  Keyword.BattleCry -> True
-  Keyword.Blitz _ -> True
-  Keyword.Bloodthirst _ -> True
-  Keyword.Boast -> True
-  Keyword.Bushido _ -> True
-  Keyword.Champion _ -> True
-  Keyword.Changeling -> True
-  Keyword.ClassLevel _ -> True
-  Keyword.Compleated -> True
-  Keyword.Craft _ -> True
-  Keyword.Specialize _ -> True
-  Keyword.Motivate _ -> True
-  Keyword.Ransom _ -> True
-  Keyword.Crew _ -> True
-  Keyword.CumulativeUpkeep _ -> True
-  Keyword.Dash _ -> True
-  Keyword.Daybound -> True
-  Keyword.Deathtouch -> True
-  Keyword.Decayed -> True
-  Keyword.Defender -> True
-  Keyword.Dethrone -> True
-  Keyword.Devoid -> True
-  Keyword.Devour _ -> True
-  Keyword.Disguise _ -> True
-  Keyword.DoubleStrike -> True
-  Keyword.Echo _ -> True
-  Keyword.Enlist -> True
-  Keyword.Equip _ -> True
-  Keyword.Evoke _ -> True
-  Keyword.Evolve -> True
-  Keyword.Exalted -> True
-  Keyword.Exert _ -> True
-  Keyword.Exhaust -> True
-  Keyword.Spark -> True
-  Keyword.Exploit -> True
-  Keyword.Extort -> True
-  Keyword.Fabricate _ -> True
-  Keyword.Fading _ -> True
-  Keyword.Fear -> True
-  Keyword.Firebending _ -> True
-  Keyword.FirstStrike -> True
-  Keyword.LastStrike -> True
-  Keyword.TripleStrike -> True
-  Keyword.AlphaStrike -> True
-  Keyword.Flanking -> True
-  Keyword.Flying -> True
-  Keyword.ForMirrodin -> True
-  Keyword.Fortify _ -> True
-  Keyword.Frenzy _ -> True
-  Keyword.Gift _ -> True
-  Keyword.Graft _ -> True
-  Keyword.Haste -> True
-  Keyword.Haunt -> True
-  Keyword.Hexproof _ -> True
-  Keyword.Hideaway _ -> True
-  Keyword.Horsemanship -> True
-  Keyword.Impending _ -> True
-  Keyword.Increment -> True
-  Keyword.Indestructible -> True
-  Keyword.Infect -> True
-  Keyword.Squirrellink -> True
-  Keyword.Proliferatelink -> True
-  Keyword.Onionfect -> True
-  Keyword.Ingest -> True
-  Keyword.Intimidate -> True
-  Keyword.JobSelect -> True
-  Keyword.Landwalk _ -> True
-  Keyword.LevelUp _ -> True
-  Keyword.Lifelink -> True
-  Keyword.Tantrum -> True
-  Keyword.Deworded -> True
-  Keyword.Nimble -> True
-  Keyword.Thoughtweft -> True
-  Keyword.CommanderEnchantment -> True
-  Keyword.LivingMetal -> True
-  Keyword.LivingWeapon -> True
-  Keyword.Melee -> True
-  Keyword.Menace -> True
-  Keyword.Mentor -> True
-  Keyword.Mobilize _ -> True
-  Keyword.Modular _ -> True
-  Keyword.Morph {} -> True
-  Keyword.Myriad -> True
-  Keyword.Nightbound -> True
-  Keyword.Offspring _ -> True
-  Keyword.Outlast _ -> True
-  Keyword.PartnerWith _ -> True
-  Keyword.Persist -> True
-  Keyword.Phasing -> True
-  Keyword.Poisonous _ -> True
-  Keyword.PowerUp -> True
-  Keyword.Protection _ -> True
-  Keyword.Provoke -> True
-  Keyword.Prowess -> True
-  Keyword.Rampage _ -> True
-  Keyword.Ravenous -> True
-  Keyword.Reach -> True
-  Keyword.ReadAhead -> True
-  Keyword.BedtimeStory -> True
-  Keyword.FlipAhead -> True
-  Keyword.Reconfigure _ -> True
-  Keyword.Renown _ -> True
-  Keyword.Riot -> True
-  Keyword.Saddle _ -> True
-  Keyword.Shadow -> True
-  Keyword.Shroud -> True
-  Keyword.Skulk -> True
-  Keyword.Soulbond -> True
-  Keyword.Battlebond -> True
-  Keyword.Soulshift _ -> True
-  Keyword.SpaceSculptor -> True
-  Keyword.Squad _ -> True
-  Keyword.StartYourEngines -> True
-  Keyword.Station -> True
-  Keyword.Storied -> True
-  Keyword.Sunburst -> True
-  Keyword.Toxic _ -> True
-  Keyword.Training -> True
-  Keyword.Trample -> True
-  Keyword.TrampleOverPlaneswalkers -> True
-  Keyword.Transfigure _ -> True
-  Keyword.Tribute _ -> True
-  Keyword.UmbraArmor -> True
-  Keyword.Undying -> True
-  Keyword.Unleash -> True
-  Keyword.Vanishing _ -> True
-  Keyword.Vigilance -> True
-  Keyword.Ward _ -> True
-  Keyword.Wither -> True
   -- CR 113.6b, 113.6d and 113.6e: a static ability that functions while the
   -- spell is on the stack or as it is cast -- an alternative or additional
   -- cost, a reduction or a way to pay it, a cast trigger, a rule for the spell
@@ -4983,6 +4557,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.DoubleAgenda -> False
   Keyword.Partner -> False
   Keyword.PartnerText _ -> False
+  _ -> True
 
 -- CR 702: does a card's designator name this keyword?
 --
@@ -5013,9 +4588,7 @@ designatesCast :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Keyword
 designatesCast designator keyword =
   designates designator keyword && case designator of
     KeywordDesignator.OfInstance _ ordinal -> ordinal == 1
-    KeywordDesignator.OfFamily _ -> True
-    KeywordDesignator.OfKeyword _ -> True
-    KeywordDesignator.Printed _ -> True
+    _ -> True
 
 -- | CR 702.152b / 607.5: does a spell cast for this keyword's alternative cost
 -- record which instance offered it (Object.castInstance), so that of two alike
@@ -5180,8 +4753,8 @@ withoutQualities gone quality = case quality of
 -- question exactly, and a KeywordFamily constructor would give "a creature with
 -- flying" two spellings.
 --
--- EXHAUSTIVE, with no wildcard, so the next parameterized keyword cannot
--- silently answer Nothing.
+-- The next parameterized keyword owes an arm here, or it silently answers
+-- Nothing.
 familyOf :: Keyword.Keyword -> Maybe KeywordFamily.KeywordFamily
 familyOf keyword = case keyword of
   Keyword.Companion {} -> Just KeywordFamily.Companion
@@ -5217,7 +4790,6 @@ familyOf keyword = case keyword of
   Keyword.Hideaway _ -> Just KeywordFamily.Hideaway
   Keyword.Reinforce {} -> Just KeywordFamily.Reinforce
   Keyword.Modular _ -> Just KeywordFamily.Modular
-  Keyword.Sunburst -> Nothing
   Keyword.Vanishing _ -> Just KeywordFamily.Vanishing
   Keyword.Fading _ -> Just KeywordFamily.Fading
   Keyword.Frenzy _ -> Just KeywordFamily.Frenzy
@@ -5245,7 +4817,6 @@ familyOf keyword = case keyword of
   Keyword.Plot _ -> Just KeywordFamily.Plot
   Keyword.ReverseMiracle _ -> Just KeywordFamily.ReverseMiracle
   Keyword.Scrycast _ -> Just KeywordFamily.Scrycast
-  Keyword.Ravenous -> Nothing
   Keyword.Squad _ -> Just KeywordFamily.Squad
   Keyword.Offspring _ -> Just KeywordFamily.Offspring
   Keyword.Gift _ -> Just KeywordFamily.Gift
@@ -5253,7 +4824,6 @@ familyOf keyword = case keyword of
   Keyword.Recover _ -> Just KeywordFamily.Recover
   Keyword.Ripple _ -> Just KeywordFamily.Ripple
   Keyword.Casualty _ -> Just KeywordFamily.Casualty
-  Keyword.Bargain -> Nothing
   Keyword.Teamwork _ -> Just KeywordFamily.Teamwork
   Keyword.Craft _ -> Just KeywordFamily.Craft
   Keyword.Specialize _ -> Just KeywordFamily.Specialize
@@ -5265,100 +4835,28 @@ familyOf keyword = case keyword of
   Keyword.Foretell _ -> Just KeywordFamily.Foretell
   Keyword.Miracle _ -> Just KeywordFamily.Miracle
   Keyword.Protection _ -> Just KeywordFamily.Protection
-  Keyword.Cascade -> Nothing
-  Keyword.Storm -> Nothing
-  Keyword.Gravestorm -> Nothing
-  Keyword.Conspire -> Nothing
-  Keyword.Demonstrate -> Nothing
-  Keyword.Deathtouch -> Nothing
-  Keyword.Defender -> Nothing
-  Keyword.DoubleStrike -> Nothing
-  Keyword.FirstStrike -> Nothing
-  Keyword.LastStrike -> Nothing
-  Keyword.TripleStrike -> Nothing
-  Keyword.AlphaStrike -> Nothing
-  Keyword.Flash -> Nothing
-  Keyword.Flying -> Nothing
-  Keyword.Haste -> Nothing
-  Keyword.Indestructible -> Nothing
-  Keyword.Lifelink -> Nothing
-  Keyword.Tantrum -> Nothing
-  Keyword.Deworded -> Nothing
-  Keyword.Nimble -> Nothing
-  Keyword.Thoughtweft -> Nothing
-  Keyword.CommanderEnchantment -> Nothing
-  Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Just KeywordFamily.MoreThanMeetsTheEye
-  Keyword.Reach -> Nothing
-  Keyword.Shroud -> Nothing
   Keyword.Trample -> Just KeywordFamily.Trample
   Keyword.TrampleOverPlaneswalkers -> Just KeywordFamily.Trample
-  Keyword.Vigilance -> Nothing
   Keyword.Ward _ -> Just KeywordFamily.Ward
-  Keyword.Aggressive -> Nothing
-  Keyword.Banding -> Nothing
   Keyword.BandsWithOther _ -> Just KeywordFamily.BandsWithOther
-  Keyword.Flanking -> Nothing
-  Keyword.Haunt -> Nothing
-  Keyword.Phasing -> Nothing
-  Keyword.Shadow -> Nothing
-  Keyword.Horsemanship -> Nothing
-  Keyword.Fear -> Nothing
-  Keyword.Intimidate -> Nothing
-  Keyword.Infect -> Nothing
-  Keyword.Squirrellink -> Nothing
-  Keyword.Proliferatelink -> Nothing
-  Keyword.Onionfect -> Nothing
-  Keyword.Wither -> Nothing
   Keyword.Devour _ -> Just KeywordFamily.Devour
   Keyword.Amplify _ -> Just KeywordFamily.Amplify
-  Keyword.Exalted -> Nothing
-  Keyword.LivingWeapon -> Nothing
-  Keyword.ForMirrodin -> Nothing
-  Keyword.JobSelect -> Nothing
-  Keyword.Spree -> Nothing
-  Keyword.Tiered -> Nothing
   Keyword.Unearth _ -> Just KeywordFamily.Unearth
   Keyword.Fossilize _ -> Just KeywordFamily.Fossilize
   Keyword.Embalm _ -> Just KeywordFamily.Embalm
   Keyword.Eternalize _ -> Just KeywordFamily.Eternalize
-  Keyword.Mentor -> Nothing
   Keyword.Afterlife _ -> Just KeywordFamily.Afterlife
-  Keyword.Provoke -> Nothing
-  Keyword.BattleCry -> Nothing
-  Keyword.Evolve -> Nothing
-  Keyword.Exploit -> Nothing
   Keyword.Tribute _ -> Just KeywordFamily.Tribute
-  Keyword.Dethrone -> Nothing
-  Keyword.HiddenAgenda -> Nothing
-  Keyword.DoubleAgenda -> Nothing
-  Keyword.Fuse -> Nothing
   Keyword.LevelUp _ -> Just KeywordFamily.LevelUp
   Keyword.Outlast _ -> Just KeywordFamily.Outlast
-  Keyword.Prowess -> Nothing
-  Keyword.Extort -> Nothing
-  Keyword.Increment -> Nothing
-  Keyword.Menace -> Nothing
   Keyword.Renown _ -> Just KeywordFamily.Renown
-  Keyword.Changeling -> Nothing
   Keyword.Suspend _ -> Just KeywordFamily.Suspend
-  Keyword.SplitSecond -> Nothing
-  Keyword.Devoid -> Nothing
-  Keyword.Ingest -> Nothing
-  Keyword.Myriad -> Nothing
-  Keyword.Skulk -> Nothing
-  Keyword.SpaceSculptor -> Nothing
   Keyword.Emerge _ -> Just KeywordFamily.Emerge
-  Keyword.Partner -> Nothing
-  Keyword.ChooseABackground -> Nothing
-  Keyword.DoctorsCompanion -> Nothing
   Keyword.PartnerText _ -> Just KeywordFamily.PartnerText
   Keyword.PartnerWith _ -> Just KeywordFamily.PartnerWith
   Keyword.Escalate _ -> Just KeywordFamily.Escalate
-  Keyword.Melee -> Nothing
-  Keyword.Aftermath -> Nothing
   Keyword.JumpStart -> Just KeywordFamily.JumpStart
-  Keyword.Riot -> Nothing
   Keyword.Escape _ -> Just KeywordFamily.Escape
   Keyword.Evoke _ -> Just KeywordFamily.Evoke
   Keyword.Dash _ -> Just KeywordFamily.Dash
@@ -5375,50 +4873,16 @@ familyOf keyword = case keyword of
   Keyword.Prowl _ -> Just KeywordFamily.Prowl
   Keyword.Freerunning _ -> Just KeywordFamily.Freerunning
   Keyword.Impending _ -> Just KeywordFamily.Impending
-  Keyword.Unleash -> Nothing
-  Keyword.Daybound -> Nothing
-  Keyword.Nightbound -> Nothing
-  Keyword.Decayed -> Nothing
-  Keyword.Compleated -> Nothing
   Keyword.Reconfigure _ -> Just KeywordFamily.Reconfigure
-  Keyword.ReadAhead -> Nothing
-  Keyword.BedtimeStory -> Nothing
-  Keyword.FlipAhead -> Nothing
-  Keyword.Training -> Nothing
-  Keyword.StartYourEngines -> Nothing
-  Keyword.Ascend -> Nothing
-  Keyword.Storied -> Nothing
-  Keyword.Assist -> Nothing
-  Keyword.Exhaust -> Nothing
-  Keyword.Spark -> Nothing
-  Keyword.SuperHaste -> Nothing
-  Keyword.Boast -> Nothing
-  Keyword.Forecast -> Nothing
-  Keyword.PowerUp -> Nothing
   Keyword.ClassLevel _ -> Just KeywordFamily.ClassLevel
   Keyword.Exert _ -> Just KeywordFamily.Exert
-  Keyword.Enlist -> Nothing
-  Keyword.Persist -> Nothing
-  Keyword.Undying -> Nothing
-  Keyword.Soulbond -> Nothing
-  Keyword.Battlebond -> Nothing
-  Keyword.Station -> Nothing
-  Keyword.UmbraArmor -> Nothing
-  Keyword.Epic -> Nothing
-  Keyword.Paradigm -> Nothing
-  Keyword.Cipher -> Nothing
   Keyword.Convoke _ -> Just KeywordFamily.Convoke
-  Keyword.Improvise -> Nothing
-  Keyword.Delve -> Nothing
   Keyword.Affinity _ -> Just KeywordFamily.Affinity
-  Keyword.Undaunted -> Nothing
-  Keyword.Retrace -> Nothing
   Keyword.Mayhem _ -> Just KeywordFamily.Mayhem
   Keyword.Madness _ -> Just KeywordFamily.Madness
-  Keyword.Rebound -> Nothing
-  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Just KeywordFamily.Scavenge
   Keyword.Encore _ -> Just KeywordFamily.Encore
+  _ -> Nothing
 
 -- CR 702.70a. "That player" is the player the trigger's own event named
 -- (Binding.triggerPlayer), NOT the ability's controller, who is the creature's
@@ -6652,11 +6116,7 @@ printedGift :: Gift.Gift -> Gift.Gift
 printedGift something = case something of
   Gift.TappedFish _ -> Gift.TappedFish (Subtype.Listed ListedSubtype.Fish)
   Gift.Octopus _ -> Gift.Octopus (Subtype.Listed ListedSubtype.Octopus)
-  Gift.Card -> something
-  Gift.Food -> something
-  Gift.Treasure -> something
-  Gift.ExtraTurn -> something
-  Gift.Conjured _ -> something
+  _ -> something
 
 -- | The key a keyword's CR 601.2b payment is filed under in Object.paidCosts:
 -- the keyword with any word a CR 612 text change can swap put back as printed,

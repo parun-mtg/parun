@@ -634,12 +634,7 @@ threeWayMirror fetch = do
 isCreatureRecipient :: Recipient.Recipient -> Bool
 isCreatureRecipient r = case r of
   Recipient.ToCreature _ -> True
-  Recipient.ToPlaneswalker _ -> False
-  Recipient.ToBattle _ -> False
-  Recipient.ToPlayer _ -> False
-  Recipient.ToObject _ -> False
-  Recipient.ToPile _ -> False
-  Recipient.ToTracker _ -> False
+  _ -> False
 
 -- The offered way of tapping a source whose yield is `wanted`, or the head
 -- where it offers no such yield. The first such option, where a source offers
