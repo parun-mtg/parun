@@ -25,7 +25,8 @@ data UnlistedSubtype
   | Omenpath -- Omenpath to Naya
   | Ulamogs -- Processing Plant
   | -- The planeswalker types.
-    Deb -- Deb Thomas
+    Bob -- B.O.B. (Bevy of Beebles)
+  | Deb -- Deb Thomas
   | DungeonType -- Dungeon Master
   | Duck -- Personal Decoy
   | Inzerva -- Inzerva, Master of Insights
@@ -47,6 +48,7 @@ data UnlistedSubtype
   | Booster -- The Mystery Booster
   | Brainiac -- Painiac
   | Cephalid -- Khod, Etlan Shiis Envoy
+  | Chameleon -- Surgeon General Commander
   | Chef -- The Master of Cuisine
   | Chicken -- Robot Chicken
   | Clamfolk -- Clam-I-Am
@@ -113,6 +115,7 @@ word subtype = case subtype of
   Cloud -> Text.pack "Cloud"
   Omenpath -> Text.pack "Omenpath"
   Ulamogs -> Text.pack "Ulamog's"
+  Bob -> Text.pack "B.O.B."
   Deb -> Text.pack "Deb"
   DungeonType -> Text.pack "Dungeon"
   Duck -> Text.pack "Duck"
@@ -133,6 +136,7 @@ word subtype = case subtype of
   Booster -> Text.pack "Booster"
   Brainiac -> Text.pack "Brainiac"
   Cephalid -> Text.pack "Cephalid"
+  Chameleon -> Text.pack "Chameleon"
   Chef -> Text.pack "Chef"
   Chicken -> Text.pack "Chicken"
   Clamfolk -> Text.pack "Clamfolk"
@@ -198,6 +202,7 @@ cardTypes subtype = case subtype of
   Cloud -> Set.singleton CardType.Land
   Omenpath -> Set.singleton CardType.Land
   Ulamogs -> Set.singleton CardType.Land
+  Bob -> Set.singleton CardType.Planeswalker
   Deb -> Set.singleton CardType.Planeswalker
   DungeonType -> Set.singleton CardType.Planeswalker
   Duck -> Set.singleton CardType.Planeswalker
@@ -218,6 +223,7 @@ cardTypes subtype = case subtype of
   Booster -> Set.fromList [CardType.Creature, CardType.Kindred]
   Brainiac -> Set.fromList [CardType.Creature, CardType.Kindred]
   Cephalid -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Chameleon -> Set.fromList [CardType.Creature, CardType.Kindred]
   Chef -> Set.fromList [CardType.Creature, CardType.Kindred]
   Chicken -> Set.fromList [CardType.Creature, CardType.Kindred]
   Clamfolk -> Set.fromList [CardType.Creature, CardType.Kindred]

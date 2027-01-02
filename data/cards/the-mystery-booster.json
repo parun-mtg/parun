@@ -136,66 +136,68 @@
         {
           "type": "Companion",
           "value": {
-            "type": "EachCard",
-            "value": {
-              "type": "Or",
-              "value": [
-                {
-                  "type": "Printed",
-                  "value": {
-                    "type": "InSet",
-                    "value": "CMB1"
-                  }
-                },
-                {
-                  "type": "Printed",
-                  "value": {
-                    "type": "InSet",
-                    "value": "CMB2"
-                  }
-                },
-                {
-                  "type": "Printed",
-                  "value": {
-                    "type": "InSet",
-                    "value": "MB1"
-                  }
-                },
-                {
-                  "type": "Printed",
-                  "value": {
-                    "type": "InSet",
-                    "value": "MB2"
-                  }
-                },
-                {
-                  "type": "Printed",
-                  "value": {
-                    "type": "InSet",
-                    "value": "MBC"
-                  }
-                },
-                {
-                  "type": "Printed",
-                  "value": {
-                    "type": "Marked",
-                    "value": "Playtest"
-                  }
-                },
-                {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasSupertype",
-                      "value": "Basic"
-                    },
-                    {
-                      "type": "HasCardType",
-                      "value": "Land"
+            "condition": {
+              "type": "EachCard",
+              "value": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "InSet",
+                      "value": "CMB1"
                     }
-                  ]
-                }
-              ]
+                  },
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "InSet",
+                      "value": "CMB2"
+                    }
+                  },
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "InSet",
+                      "value": "MB1"
+                    }
+                  },
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "InSet",
+                      "value": "MB2"
+                    }
+                  },
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "InSet",
+                      "value": "MBC"
+                    }
+                  },
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Marked",
+                      "value": "Playtest"
+                    }
+                  },
+                  {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasSupertype",
+                        "value": "Basic"
+                      },
+                      {
+                        "type": "HasCardType",
+                        "value": "Land"
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           }
         }

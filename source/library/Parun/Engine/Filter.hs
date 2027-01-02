@@ -669,6 +669,10 @@ data View = MkView
     -- characteristic (CR 109.3) and not copiable (CR 707.2). Nothing for a
     -- candidate with no card of its own, or face down.
     printing :: Maybe Printing.Printing,
+    -- CR 111.1: the tokens the candidate's card could create
+    -- (Parun.Engine.TokenMaking.cardTokens), each as the token it defines, or
+    -- Nothing for a copy. Off the printed card, as `representedCard` is.
+    createdTokens :: [Maybe View],
     -- What its text box bears beside rules text (CR 207.2, 207.3) where an
     -- effect moved one (CR 612.5), else Nothing, for `printing`'s own.
     textBoxPrint :: Maybe TextBoxPrint.TextBoxPrint,
@@ -841,8 +845,8 @@ data View = MkView
     -- COPIABLE list, which no later layer strips, so a permanent that lost its
     -- abilities still counts.
     devotionBonus :: Natural.Natural,
-    -- The projected mirror of ProjectedCharacteristics.loyaltyIsToughness;
-    -- False wherever no projection stands behind the view.
+    -- Whether ProjectedCharacteristics.loyaltyMeasure is its toughness; False
+    -- wherever no projection stands behind the view.
     loyaltyIsToughness :: Bool,
     -- CR 306.5a: a planeswalker's printed loyalty off the battlefield
     -- (`loyaltyOffBattlefield`). Nothing on the battlefield, where CR 306.5c's
@@ -1043,6 +1047,7 @@ nobodyView =
       doubleFaced = False,
       combined = False,
       printing = Nothing,
+      createdTokens = [],
       textBoxPrint = Nothing,
       -- CR 122.1: a player's counters are Player.counters, read by
       -- Quantity.PlayerCounters. This field is the OBJECT half.
@@ -1886,7 +1891,7 @@ measureOf measure = case measure of
   Measure.CardTypeCount -> Just . toInteger . Set.size . cardTypes
   -- CR 306.5: only a planeswalker has loyalty. Off the battlefield it is the
   -- printed number (CR 306.5a); on it, its counters (CR 306.5c), or its
-  -- toughness under Modification.LoyaltyIsToughness, as Projection.loyaltyOf
+  -- toughness under Modification.LoyaltyIs, as Projection.loyaltyOf
   -- answers.
   Measure.Loyalty -> \view ->
     if Set.member CardType.Planeswalker (cardTypes view)
@@ -1923,6 +1928,7 @@ loyaltyOffBattlefield at printed
       flip fmap printed $ \loyalty -> case loyalty of
         Loyalty.Literal n -> toInteger n
         Loyalty.Variable -> 0
+        Loyalty.Star -> 0
 
 -- CR 608.2h: the number an operand reads off this resolution's slots, a bound
 -- object's measure or a slot's amount, for bakeBound to fix before the slot
@@ -3233,6 +3239,7 @@ matches context view predicate = case predicate of
   Filter.IsDoubleFaced -> doubleFaced view
   Filter.IsCombined -> combined view
   Filter.Printed fact -> printedAs fact view
+  Filter.CreatesToken wanted -> Foldable.any (\created -> Foldable.all (\f -> Foldable.any (\card -> matches context card f) created) wanted) (createdTokens view)
   -- CR 602.1 with CR 605.1a's classification, applied by the builder that holds
   -- the abilities. A live read: a land Humility has stripped stops matching at
   -- once, and CR 702.29b's and CR 702.77b's abilities are in the list.
@@ -3671,6 +3678,8 @@ manaValueThresholds predicate = case predicate of
   Filter.IsDoubleFaced -> []
   Filter.IsCombined -> []
   Filter.Printed _ -> []
+  -- The nest bounds the token's mana value, not the candidate's.
+  Filter.CreatesToken _ -> []
   Filter.IsRingBearer -> []
   Filter.IsPaired -> []
   Filter.IsHaunted -> []
@@ -3867,6 +3876,7 @@ statesAQuality predicate = case predicate of
   Filter.IsDoubleFaced -> True
   Filter.IsCombined -> True
   Filter.Printed _ -> True
+  Filter.CreatesToken _ -> True
   Filter.IsRingBearer -> True
   Filter.IsPaired -> True
   Filter.IsHaunted -> True
@@ -4070,6 +4080,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsDoubleFaced -> False
   Filter.IsCombined -> False
   Filter.Printed _ -> False
+  Filter.CreatesToken wanted -> Foldable.any readsSourceValues wanted
   Filter.IsRingBearer -> False
   Filter.IsPaired -> False
   Filter.IsHaunted -> False
@@ -4239,6 +4250,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsDoubleFaced {} -> False
   Filter.IsCombined {} -> False
   Filter.Printed {} -> False
+  Filter.CreatesToken {} -> False
   Filter.IsRingBearer {} -> False
   Filter.IsPaired {} -> False
   Filter.IsHaunted {} -> False

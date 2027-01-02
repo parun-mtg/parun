@@ -198,6 +198,7 @@ import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CouldProduce as CouldProduce
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.CountedLoyalty as CountedLoyalty
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterHolder as CounterHolder
@@ -396,6 +397,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -892,6 +894,7 @@ filterChildren children predicate = case predicate of
   Filter.IsDoubleFaced -> pure predicate
   Filter.IsCombined -> pure predicate
   Filter.Printed _ -> pure predicate
+  Filter.CreatesToken token -> fmap Filter.CreatesToken (traverse (nest children) token)
   Filter.IsRingBearer -> pure predicate
   Filter.IsPaired -> pure predicate
   Filter.IsHaunted -> pure predicate
@@ -2548,10 +2551,10 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Riot -> pure keyword_
   Keyword.Spectacle cost -> keywordLooksBack c HistoryRead.LifeLosses *> fmap Keyword.Spectacle (keywordCost c cost)
   Keyword.Escape cost -> fmap Keyword.Escape (keywordCost c cost)
-  Keyword.Companion (CompanionCondition.CardsOverMinimum _) -> pure keyword_
-  Keyword.Companion (CompanionCondition.EachCard filter_) -> fmap (Keyword.Companion . CompanionCondition.EachCard) (keywordFilter c filter_)
-  Keyword.Companion (CompanionCondition.DifferentNames filter_) -> fmap (Keyword.Companion . CompanionCondition.DifferentNames) (keywordFilter c filter_)
-  Keyword.Companion (CompanionCondition.SharedCardType filter_) -> fmap (Keyword.Companion . CompanionCondition.SharedCardType) (keywordFilter c filter_)
+  Keyword.Companion _ (CompanionCondition.CardsOverMinimum _) -> pure keyword_
+  Keyword.Companion use (CompanionCondition.EachCard filter_) -> fmap (Keyword.Companion use . CompanionCondition.EachCard) (keywordFilter c filter_)
+  Keyword.Companion use (CompanionCondition.DifferentNames filter_) -> fmap (Keyword.Companion use . CompanionCondition.DifferentNames) (keywordFilter c filter_)
+  Keyword.Companion use (CompanionCondition.SharedCardType filter_) -> fmap (Keyword.Companion use . CompanionCondition.SharedCardType) (keywordFilter c filter_)
   Keyword.Foretell (KeywordCost.Stated cost) -> fmap (Keyword.Foretell . KeywordCost.Stated) (keywordCost c cost)
   Keyword.Foretell (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Demonstrate -> pure keyword_
@@ -2954,8 +2957,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_
   PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs)
-  PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly) ->
-    fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours <*> pure spendOnly)
+  PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly intoCommanderGames) ->
+    fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours <*> pure spendOnly <*> pure intoCommanderGames)
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
   PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone from matching) ->
     fmap PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone <$> playerZone c from <*> playerFilter c matching)
@@ -3220,6 +3223,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
   ChosenQuality.Keyword holders -> ChosenQuality.Keyword <$> onCards holders
   ChosenQuality.Printed _ -> pure quality
+  ChosenQuality.RandomCard cards -> ChosenQuality.RandomCard <$> onCards cards
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption ability -> f (EntryOption.EntryOption ability)
@@ -4204,7 +4208,7 @@ objectRefChildren c ref = case ref of
           <*> pure selection
           <*> pure rest
       )
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong bound filter_) -> fmap ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong <$> refSlot c bound <*> refFilter c filter_)
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong bound filter_ first) -> fmap ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong <$> refSlot c bound <*> refFilter c filter_ <*> pure first)
   ObjectRef.RandomCard (RandomCard.MkRandomCard zone seat filter_ count) -> fmap ObjectRef.RandomCard (RandomCard.MkRandomCard zone <$> refPlayer c seat <*> refFilter c filter_ <*> refQuantity c count)
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard players filter_ count) -> fmap ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard <$> refZones c players <*> refFilter c filter_ <*> refQuantity c count)
   ObjectRef.OneAmong selection inner -> ObjectRef.OneAmong selection <$> refNested c inner
@@ -4547,6 +4551,7 @@ modificationChildren c modification = case modification of
     SourceAbilities.SharedBy sharing -> Modification.GainAbilitiesOfSource . SourceAbilities.SharedBy <$> modificationSlot c sharing
   Modification.GainThisAbility -> pure Modification.GainThisAbility
   Modification.GainChosenKeyword -> pure Modification.GainChosenKeyword
+  Modification.GainAbilitiesOfChosenCard -> pure Modification.GainAbilitiesOfChosenCard
   Modification.GainKeywordsAmong designator from among ->
     (\d -> Modification.GainKeywordsAmong d from) <$> modificationDesignator c designator <*> modificationFilter c among
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from cards triggered only loyalty restrictions) ->
@@ -4599,7 +4604,13 @@ modificationChildren c modification = case modification of
   Modification.IncreaseCost _ -> pure modification
   Modification.SetManaCost _ -> pure modification
   Modification.SetManaValue _ -> pure modification
-  Modification.LoyaltyIsToughness -> pure modification
+  Modification.LoyaltyIs measure -> case measure of
+    LoyaltyMeasure.Toughness -> pure modification
+    LoyaltyMeasure.Permanents (CountedLoyalty.MkCountedLoyalty permanents token) ->
+      (\x colors subtypes -> Modification.LoyaltyIs (LoyaltyMeasure.Permanents (CountedLoyalty.MkCountedLoyalty x token {VanillaCreatureToken.colors = colors, VanillaCreatureToken.subtypes = subtypes})))
+        <$> modificationFilter c permanents
+        <*> modificationColors c (VanillaCreatureToken.colors token)
+        <*> traverse (modificationCreatureSubtype c) (VanillaCreatureToken.subtypes token)
   Modification.ExchangeCounterBonuses -> pure modification
   Modification.NotesExiled -> pure modification
   Modification.CantBeGoaded -> pure modification

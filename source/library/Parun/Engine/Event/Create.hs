@@ -98,7 +98,7 @@ conjureOntoBattlefield settle controller card copied count tapped entering attac
       printingId <- State.state (Game.intern (Printing.ofCard card))
       ids <- Monad.replicateM (Natural.toIntSaturating count) (State.state (Mint.mintCard controller (Just controller) printingId Zone.Battlefield LibraryPosition.defaultValue tapped))
       Foldable.for_ copied (\snapshot -> Foldable.traverse_ (\x -> Mint.markDuplicate x snapshot) ids)
-      seated <- seatSpecified controller attached ids
+      seated <- Foldable.null <$> seatSpecified controller attached ids
       if seated
         then do
           -- CR 122.6a: pending until the entry loop, as createTokens' are.
@@ -273,13 +273,17 @@ createTokens settle controller shapes die tapped entering stickered attached mar
           -- (data/scenarios/entry-restriction's Chatterfang scenario)
           barred <- State.gets (\x -> barredIn x ids)
           Foldable.traverse_ Mint.unmake barred
-          let kept = filter (\x -> Foldable.notElem x barred) ids
-          seated <- seatSpecified controller attached kept
-          if not seated
+          let unbarred = filter (\x -> Foldable.notElem x barred) ids
+          unseated <- seatSpecified controller attached unbarred
+          let kept = filter (\x -> Foldable.notElem x unseated) unbarred
+          -- CR 303.4i: an Aura made alone takes the whole creation with it, and
+          -- one made beside other kinds only itself.
+          if not (Foldable.null unseated) && Foldable.length shapes == 1
             then do
               State.put unminted
               pure []
             else do
+              Foldable.traverse_ Mint.unmake unseated
               -- CR 903.3: before any entry loop, which may ask (CR 614.12;
               -- data/scenarios/commander/the-tale-of-jimothy-as-a-commander-makes-jimothy-one-as-he-enters.json).
               let crowned = filter (\x -> Foldable.elem x kept) (Foldable.concat (Maybe.mapMaybe (\(lot, toks) -> if TokenLot.commander lot then Just toks else Nothing) (zip (Foldable.toList lots) byLot)))
@@ -303,14 +307,15 @@ createTokens settle controller shapes die tapped entering stickered attached mar
 -- CR 303.4g / 303.4i: write the host the effect named onto each permanent of
 -- one lot, minted but not entered, judged by Attach.attachmentFor, which also
 -- re-tags the recipient into the one the permanent's OWN enchant slot offers --
--- the pair Sba.stillLegalEnchant compares against later. False where one is an
--- Aura with no legal host, and then nothing is written and the caller rolls the
--- lot back: a token "isn't created", and a conjured card, in no zone to remain
--- in (docs/decisions/whether-conjuring-a-card-is-a-zone-change.md), is not
+-- the pair Sba.stillLegalEnchant compares against later. Answers each Aura with
+-- no legal host, for the caller to unmake: a token "isn't created", and a
+-- conjured card, in no zone to remain in
+-- (docs/decisions/whether-conjuring-a-card-is-a-zone-change.md), is not
 -- conjured:
 -- conjure/cr-303-4i-perforator-crocodile-conjures-nothing-for-a-creature-with-protection-from-black
 --
--- An Equipment in the same position enters unattached (CR 301.5e).
+-- An Equipment in the same position enters unattached (CR 301.5e), and so does
+-- a token of another kind made beside the Aura (CR 303.4h).
 -- (cr-301-5e-arna-copies-an-equipment-unattached-once-the-attacker-dies)
 --
 -- NamedHosts.regardless: one with no legal host enters attached to the named one
@@ -324,9 +329,9 @@ createTokens settle controller shapes die tapped entering stickered attached mar
 -- CR 303.4: an Aura ENTERS attached, so the host is written before the entry
 -- loop, with no fresh timestamp (CR 701.3c's is for a permanent that MOVES onto
 -- a host). settleMinted records that it became attached.
-seatSpecified :: PlayerId.PlayerId -> Maybe NamedHosts.NamedHosts -> [ObjectId.ObjectId] -> Game.Type.Game Bool
+seatSpecified :: PlayerId.PlayerId -> Maybe NamedHosts.NamedHosts -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 seatSpecified controller attached kept = case attached of
-  Nothing -> pure True
+  Nothing -> pure []
   Just (NamedHosts.MkNamedHosts named regardless) -> do
     minted <- State.get
     hosts <- Traversable.for kept $ \oid -> do
@@ -340,13 +345,10 @@ seatSpecified controller attached kept = case attached of
             _ -> picked >>= \host -> Foldable.find ((== Just host) . Recipient.objectOf) legalHosts
         )
     let unhostable (oid, host) = Maybe.isNothing host && Set.member (Subtype.Listed ListedSubtype.Aura) (Projection.subtypesOf oid minted)
-    if Foldable.any unhostable hosts
-      then pure False
-      else do
-        Foldable.for_ hosts $ \(oid, chosen) ->
-          Foldable.for_ chosen $ \host ->
-            State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Just host}) oid (GameState.objects g)})
-        pure True
+    Foldable.for_ hosts $ \(oid, chosen) ->
+      Foldable.for_ chosen $ \host ->
+        State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Just host}) oid (GameState.objects g)})
+    pure (fmap fst (filter unhostable hosts))
 
 -- Run the entry loops of lots minted onto the battlefield (enterLots), or,
 -- inside enteringAtOnce, leave them to wait for the action's other creations

@@ -16,7 +16,7 @@ data Arrange = MkArrange
     chooser :: PlayerRef.PlayerRef,
     -- | Nothing leaves the cards where they are; an end moves them there, in the chooser's order.
     end :: Maybe LibraryPosition.LibraryPosition,
-    -- | CR 608.2c: where the cards arranged are bound for a later instruction.
+    -- | CR 608.2c: where the cards arranged are bound for a later instruction, a hand's in the order stated.
     slot :: Maybe SlotName.SlotName,
     -- | ByChoice is the chooser's order (CR 401.4); AtRandom leaves the chooser unasked.
     --

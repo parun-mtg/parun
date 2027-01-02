@@ -11,6 +11,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
@@ -20,6 +21,7 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.SourceContext as SourceContext
@@ -42,10 +44,12 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OwedLoyalty as OwedLoyalty
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
@@ -143,7 +147,7 @@ settleCounters placements = do
       landing = fmap (\(putter, target, kinds) -> (putter, target, Map.filterWithKey (lands target) kinds)) placements
   written <- fmap Foldable.concat . Traversable.for landing $ \(putter, target, kinds) ->
     Traversable.for (Map.toAscList kinds) $ \(kind, n) -> do
-      before <- State.gets (maybe 0 (Map.findWithDefault 0 kind . Object.counters) . Game.lookupObject target)
+      before <- State.gets (Projection.counterCount kind target)
       -- CR 613.7c: those of the kind already there get the same timestamp.
       ts <- State.state Game.freshTimestamp
       let bump o =
@@ -151,7 +155,7 @@ settleCounters placements = do
               { Object.counters = Map.insertWith (+) kind n (Object.counters o),
                 Object.counterTimestamps = Map.insert kind ts (Object.counterTimestamps o)
               }
-      State.modify' (\g -> g {GameState.objects = Map.adjust bump target (GameState.objects g)})
+      State.modify' (\g -> Maybe.fromMaybe g {GameState.objects = Map.adjust bump target (GameState.objects g)} (oweLoyalty target kind (toInteger n) g))
       pure (target, CountersPlaced.MkCountersPlaced putter target kind before (before + n))
   -- CR 122.6's placement, recorded AFTER every write and from the SETTLED
   -- count, with the object as the counters landed (CR 608.2i). The before/after
@@ -261,15 +265,33 @@ takeBackCopyException oid = State.modify' $ \gs ->
 removeCounters :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game ()
 removeCounters remover oid kind n = State.modify' (removeCountersPure remover oid kind n)
 
--- Modification.LoyaltyIsToughness: are these counters this permanent's loyalty,
--- which its toughness is
+-- LoyaltyMeasure.Toughness: are these counters this permanent's loyalty, which its
+-- toughness is
 -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md)? Then no counter
 -- moves, and `moveToughness` does instead.
 loyaltyAsToughness :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> GameState.GameState -> Bool
 loyaltyAsToughness oid kind gs =
-  kind == CounterKind.Loyalty
-    && Set.member oid (GameState.battlefield gs)
-    && PC.loyaltyIsToughness (Projection.project oid gs)
+  measuredLoyalty oid kind gs == Just LoyaltyMeasure.Toughness
+
+-- Modification.LoyaltyIs: what this permanent's loyalty is in place of these
+-- counters, if they are its loyalty and something is.
+measuredLoyalty :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> GameState.GameState -> Maybe LoyaltyMeasure.LoyaltyMeasure
+measuredLoyalty oid kind gs = do
+  Monad.guard (kind == CounterKind.Loyalty && Set.member oid (GameState.battlefield gs))
+  PC.loyaltyMeasure (Projection.project oid gs)
+
+-- LoyaltyMeasure.Permanents: owe this change in the loyalty counters on a
+-- permanent whose loyalty counts others, which Parun.Engine.Event.Loyalty pays
+-- by creating or sacrificing them
+-- (docs/decisions/what-a-loyalty-that-counts-permanents-does.md). Nothing where
+-- these counters are any other's, which are moved instead.
+oweLoyalty :: ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Integer -> GameState.GameState -> Maybe GameState.GameState
+oweLoyalty oid kind change gs = do
+  LoyaltyMeasure.Permanents counted <- measuredLoyalty oid kind gs
+  controller <- Projection.controllerOf oid gs
+  let scratch = GameState.scratch gs
+      owed = OwedLoyalty.MkOwedLoyalty {OwedLoyalty.planeswalker = oid, OwedLoyalty.controller = controller, OwedLoyalty.counted = counted, OwedLoyalty.change = change}
+  pure gs {GameState.scratch = scratch {Scratch.owedLoyalty = Scratch.owedLoyalty scratch Seq.|> owed}}
 
 -- CR 101.2 / 122.6: can a counter of this kind be put on this permanent?
 -- Core.putCountersTogether's gate, a loyalty that is toughness moving no counter
@@ -293,8 +315,8 @@ moveToughness oid delta gs =
           }
    in gs2 {GameState.stored = (GameState.stored gs2) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored gs2)}}
 
--- `removeCounters` over a bare state. Under Modification.LoyaltyIsToughness,
--- loyalty counters this permanent would lose lower its toughness instead.
+-- `removeCounters` over a bare state. Under LoyaltyMeasure.Toughness, loyalty
+-- counters this permanent would lose lower its toughness instead.
 removeCountersPure :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 removeCountersPure remover oid kind n gs
   | n == 0 = gs
@@ -304,8 +326,8 @@ removeCountersPure remover oid kind n gs
       -- record a removal the state does not show.
       case Game.lookupObject oid gs of
         Nothing -> gs
-        Just obj ->
-          let before = Map.findWithDefault 0 kind (Object.counters obj)
+        Just _ ->
+          let before = Projection.counterCount kind oid gs
               after = if n >= before then 0 else before - n
               drop_ o =
                 o
@@ -314,7 +336,7 @@ removeCountersPure remover oid kind n gs
                         then Map.delete kind (Object.counters o)
                         else Map.insert kind after (Object.counters o)
                   }
-              dropped = gs {GameState.objects = Map.adjust drop_ oid (GameState.objects gs)}
+              dropped = Maybe.fromMaybe gs {GameState.objects = Map.adjust drop_ oid (GameState.objects gs)} (oweLoyalty oid kind (toInteger after - toInteger before) gs)
            in -- Nothing to remove is nothing to record: an event for a removal that
               -- did not happen would fire a counter-watching trigger off
               -- nothing. The snapshot is the object before the write.
