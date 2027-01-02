@@ -95,6 +95,7 @@ import qualified Parun.Types.CastUnderWay as CastUnderWay
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CausingEntry as CausingEntry
+import qualified Parun.Types.ChaosCause as ChaosCause
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ClassLevel as ClassLevel
@@ -1666,7 +1667,7 @@ representativeEvents cond =
         -- CR 701.52a's own event, and the only one this condition admits.
         TriggerCondition.Visit -> one (GameEvent.RolledToVisit (VisitRoll.MkVisitRoll DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing, DieResult.cause = Nothing} Set.empty))
         -- CR 311.7's own event, chaos ensuing.
-        TriggerCondition.ChaosEnsues -> one (GameEvent.ChaosEnsued Nothing)
+        TriggerCondition.ChaosEnsues -> one (GameEvent.ChaosEnsued ChaosCause.PlanarDie)
         -- CR 732.1a's own event, day becoming night.
         TriggerCondition.DaytimeChanges _ -> one (GameEvent.DaytimeChanged Daytime.Night)
         -- CR 701.38a's own event, one opponent voting.

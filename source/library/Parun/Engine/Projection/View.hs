@@ -12,7 +12,10 @@ import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Monoid as Monoid
@@ -114,6 +117,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
@@ -1883,6 +1887,68 @@ definedOver receiver defining =
 staticTimestampOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Timestamp.Timestamp
 staticTimestampOf carrier obj gs = Foldable.foldl' max (Object.timestamp obj) (Game.textBoxMovedAt carrier gs)
 
+-- CR 113.7a / 613.1f: `effect` with each delayed ability it arms by name
+-- carried instead: the one the name means to the ability named `reader` among
+-- `delayed` (Binding.delayedAsRead). For an ability CR 605.3b gives no object
+-- to freeze its declarations on, and one whose text outlives the declarations
+-- it read. A name `delayed` misses is left to armedDelayedAbility's fallbacks.
+carryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+carryingDelayed reader delayed =
+  let declared = Binding.delayedAsRead reader delayed
+      carry effect = case effect of
+        Effect.ArmDelayedTrigger arm
+          | Maybe.isNothing (ArmDelayedTrigger.ability arm),
+            Just ability <- Map.lookup (ArmDelayedTrigger.name arm) declared ->
+              Effect.ArmDelayedTrigger arm {ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered ability)}
+        _ -> Identity.runIdentity (Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . carry} effect)
+   in carry
+
+-- CR 603.7 / 613.1f: `modal` with each delayed ability it arms by name carried
+-- as the ability named `reader` among `delayed` means it (carryingDelayed).
+modalCarryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+modalCarryingDelayed reader delayed = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . carryingDelayed reader delayed}
+
+-- CR 613.1f: each of these abilities as a layer-6 grant, the rule abilities (CR
+-- 613.11) as one bundle. Each activated or triggered ability's arms carry the
+-- delayed ability `declared` has of the name they state (CR 603.7).
+abilityGrants :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)] -> RuleAbilities.RuleAbilities -> [PrintedReplacement.PrintedReplacement Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> [PlayerStaticAbility.PlayerStaticAbility] -> [Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)]
+abilityGrants declared activated triggered statics rules replacements players =
+  let activatedCarrying a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) declared (ActivatedAbility.modal a)}
+      triggeredCarrying t = t {TriggeredAbility.modal = modalCarryingDelayed (TriggeredAbility.name t) declared (TriggeredAbility.modal t)}
+   in fmap Modification.GainAbility $
+        fmap (GrantedAbility.Activated . activatedCarrying) activated
+          <> fmap (GrantedAbility.Triggered . triggeredCarrying) triggered
+          <> fmap GrantedAbility.Static statics
+          <> (Monad.guard (rules /= mempty) *> [GrantedAbility.Rules rules])
+          <> fmap GrantedAbility.Replacement replacements
+          <> fmap GrantedAbility.Player players
+
+-- CR 607.2d: the face of the card last chosen for `oid`.
+chosenCardFace :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
+chosenCardFace oid gs = Card.frontFace <$> (Game.currentChoice Chosen.Card oid gs >>= \printingId -> Game.cardOfPrinting printingId gs)
+
+-- CR 613.1f: every ability of a chosen plane as a grant. What would trigger on
+-- a roll of the planar die is left out, a roll affecting no permanent that has
+-- these abilities (Polis the Planeshifter's text). Its special actions are
+-- `chosenCardActions`'.
+chosenCardGrants :: Face.Face Card.Type.Card -> [Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)]
+chosenCardGrants face =
+  let unrolled condition = case condition of
+        TriggerCondition.PlayerRollsPlanarDie _ -> Nothing
+        TriggerCondition.AnyOf conditions@(_ : _) -> TriggerCondition.AnyOf . NonEmpty.toList <$> NonEmpty.nonEmpty (Maybe.mapMaybe unrolled conditions)
+        _ -> Just condition
+      triggered = Maybe.mapMaybe (\t -> fmap (\condition -> t {TriggeredAbility.condition = condition}) (unrolled (TriggeredAbility.condition t))) (Face.triggeredAbilities face)
+   in Foldable.concatMap (\(keyword, n) -> List.genericReplicate n (Modification.GainKeyword keyword)) (Map.toAscList (Face.keywords face))
+        <> abilityGrants (Face.delayedAbilities face) (Face.activatedAbilities face) triggered (Face.staticAbilities face) (Face.ruleAbilities face) (Face.replacementEffects face) (Face.playerAbilities face)
+
+-- CR 116.2 / 613.1f: the special actions `oid` has from the card chosen for it,
+-- where its own text has that card's abilities
+-- (polis-the-planeshifter-suspends-a-card-with-talon-gates).
+chosenCardActions :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+chosenCardActions oid gs = case chosenCardFace oid gs of
+  Just face | Foldable.any (Foldable.elem Modification.GainAbilitiesOfChosenCard . StaticAbility.modifications) (staticAbilitiesOf oid gs) -> Face.specialActions face
+  _ -> []
+
 -- CR 707.2a: the static abilities this object's copiable rules text gives it.
 -- Equal to PC.staticAbilities (copiableCharacteristics oid gs) on an object no
 -- exchange touches.
@@ -1922,13 +1988,18 @@ stampedStaticsOf carrier gs =
       withMinted held printed = case filter mints (Map.keys held) of
         [] -> printed
         keywords -> printed <> Keyword.mintedStaticAbilitiesOf (Set.fromList keywords)
-      -- CR 607.2d: the keyword its linked ability chose, read in here so that
-      -- it is gathered as any other keyword grant is.
-      reading abilities = case Game.currentChoice Chosen.Keyword carrier gs of
-        Nothing -> abilities
-        Just keyword ->
-          let chosen m = if m == Modification.GainChosenKeyword then Modification.GainKeyword keyword else m
-           in fmap (\sa -> sa {StaticAbility.modifications = fmap chosen (StaticAbility.modifications sa)}) abilities
+      -- CR 607.2d: the keyword or card its linked ability chose, read in here so
+      -- that it is gathered as any other grant is.
+      reading abilities = case (Game.currentChoice Chosen.Keyword carrier gs, chosenCardFace carrier gs) of
+        (Nothing, Nothing) -> abilities
+        (mKeyword, mFace) ->
+          let chosen m = case m of
+                Modification.GainChosenKeyword -> pure (maybe m Modification.GainKeyword mKeyword)
+                -- The card's every ability likewise, beside this arm, which
+                -- grants nothing itself.
+                Modification.GainAbilitiesOfChosenCard -> m :| foldMap chosenCardGrants mFace
+                _ -> pure m
+           in fmap (\sa -> sa {StaticAbility.modifications = StaticAbility.modifications sa >>= chosen}) abilities
       textOf snapshot = withMinted (PC.keywords snapshot) (PC.staticAbilities snapshot)
       -- Its own text box may say what one beside it says again.
       once seen statics = case statics of

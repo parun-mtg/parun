@@ -1823,6 +1823,7 @@ writesColors quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
 writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1837,6 +1838,7 @@ writesSubtype quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
 writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1851,6 +1853,7 @@ writesCardType quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.RandomCard _ -> False
 
 -- Whether a choice of this quality answers NameHasChosenLetter,
 -- writesColors' twin. A number is a letter's position only where Letter wrote it.
@@ -1866,6 +1869,7 @@ writesLetter quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
+  ChosenQuality.RandomCard _ -> False
 
 -- CR 607.2d's chosen letter in the source-framed positions, where
 -- Filter.Context.sourceChosenNumbers is filled.

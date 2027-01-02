@@ -46,6 +46,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Cause as Cause
+import qualified Parun.Types.ChaosCause as ChaosCause
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -796,10 +797,10 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       " {\"type\":\"TurnedUpOffDeck\",\"value\":{\"card\":7,\"deck\":\"Scheme\",\"player\":1}} "
   -- CR 311.7.
   Spec.it s "ChaosEnsued" $
-    CommonSpec.assertCodec s GameEvent.codec (GameEvent.ChaosEnsued Nothing) " {\"type\":\"ChaosEnsued\"} "
+    CommonSpec.assertCodec s GameEvent.codec (GameEvent.ChaosEnsued ChaosCause.PlanarDie) " {\"type\":\"ChaosEnsued\",\"value\":{\"type\":\"PlanarDie\"}} "
   -- CR 311.7's last case: for one plane card.
   Spec.it s "ChaosEnsued for an object" $
-    CommonSpec.assertCodec s GameEvent.codec (GameEvent.ChaosEnsued (Just (ObjectId.MkObjectId 7))) " {\"type\":\"ChaosEnsued\",\"value\":7} "
+    CommonSpec.assertCodec s GameEvent.codec (GameEvent.ChaosEnsued (ChaosCause.Instruction (Just (ObjectId.MkObjectId 7)))) " {\"type\":\"ChaosEnsued\",\"value\":{\"type\":\"Instruction\",\"value\":7}} "
   -- CR 732.1a.
   Spec.it s "DaytimeChanged" $
     CommonSpec.assertCodec s GameEvent.codec (GameEvent.DaytimeChanged Daytime.Night) " {\"type\":\"DaytimeChanged\",\"value\":\"Night\"} "

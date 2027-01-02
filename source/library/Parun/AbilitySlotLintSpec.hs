@@ -2900,6 +2900,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (resolvingChosenKeywordOffends face || printedKeywordsOffends face)) "the real Odric, Lunarch Marshal is accepted"
     Spec.assertBool s (not (CardSpec.anyFace resolvingChosenKeywordOffends (Printing.card heroes))) "the real Heroes of Bloomburrow is accepted"
     Spec.assertBool s (resolvingChosenKeywordOffends (doctored Modification.GainChosenKeyword)) "a resolving grant of a chosen keyword is rejected"
+    Spec.assertBool s (resolvingChosenKeywordOffends (doctored Modification.GainAbilitiesOfChosenCard)) "a resolving grant of a chosen card's abilities is rejected"
     Spec.assertBool s (printedKeywordsOffends (doctored printed)) "a resolving grant of printed keywords is rejected"
     Spec.assertBool s (printedKeywordsOffends face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = NonEmpty.singleton printed}) (Face.staticAbilities (S.combinedFace heroes))}) "and so is a static one"
 
@@ -3028,11 +3029,12 @@ staticBoundLendOffends face =
 resolvingTriggeredLendOffends :: (CardSpec.Surveyable a) => a -> Bool
 resolvingTriggeredLendOffends = Foldable.any CardAbilities.triggered . resolvingLends
 
--- Unprinted: a resolving Modification.GainChosenKeyword, which Resolve.Common's
+-- Unprinted: a resolving Modification.GainChosenKeyword or
+-- GainAbilitiesOfChosenCard, which Resolve.Common's
 -- expandGrant would leave inert: a choice is read into the source's own static
 -- abilities alone (Projection.View.staticAbilitiesOf).
 resolvingChosenKeywordOffends :: (CardSpec.Surveyable a) => a -> Bool
-resolvingChosenKeywordOffends = Foldable.elem Modification.GainChosenKeyword . resolvingModifications
+resolvingChosenKeywordOffends = Foldable.any (\m -> Foldable.elem m [Modification.GainChosenKeyword, Modification.GainAbilitiesOfChosenCard]) . resolvingModifications
 
 -- Unprinted: a grant of others' printed keywords but by thoughtweft, which
 -- expandGrant would take from their projected ones, and a static ability would

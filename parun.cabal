@@ -476,6 +476,8 @@ library
     Parun.Codec.ChangeTextSpec
     Parun.Codec.ChangeWord
     Parun.Codec.ChangeWordSpec
+    Parun.Codec.ChaosCause
+    Parun.Codec.ChaosCauseSpec
     Parun.Codec.ChapterMoment
     Parun.Codec.ChapterMomentSpec
     Parun.Codec.CharacteristicColors
@@ -3332,6 +3334,7 @@ library
     Parun.Types.ChangeTargets
     Parun.Types.ChangeText
     Parun.Types.ChangeWord
+    Parun.Types.ChaosCause
     Parun.Types.ChapterMoment
     Parun.Types.CharacteristicColors
     Parun.Types.CharacteristicPT
