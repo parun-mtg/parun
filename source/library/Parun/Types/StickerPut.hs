@@ -9,7 +9,8 @@ import qualified Parun.Types.StickerKind as StickerKind
 -- | CR 123.3: a player put a sticker of this kind on this object.
 data StickerPut = MkStickerPut
   { placer :: PlayerId.PlayerId,
-    object :: ObjectId.ObjectId,
+    -- | Nothing for an object outside the game, which is no permanent or card (Animate Object).
+    object :: Maybe ObjectId.ObjectId,
     kind :: StickerKind.StickerKind
   }
   deriving (Eq, Ord, Show)

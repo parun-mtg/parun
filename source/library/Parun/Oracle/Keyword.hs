@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Filter as Filter
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
@@ -271,6 +272,7 @@ printed self keyword = case keyword of
           NinjutsuVariant.Plain -> "Ninjutsu"
           NinjutsuVariant.Commander -> "Commander ninjutsu"
           NinjutsuVariant.FixedCommander -> "Fixed commander ninjutsu"
+          NinjutsuVariant.Library -> "Library ninjutsu"
      in Cost.keyworded self (keywordWord self) (Text.pack name) (Ninjutsu.cost n)
   Keyword.Epic -> [Text.pack "Epic"]
   Keyword.Paradigm -> [Text.pack "Paradigm"]
@@ -383,7 +385,8 @@ printed self keyword = case keyword of
   Keyword.Improvise -> [Text.pack "Improvise"]
   Keyword.Aftermath -> [Text.pack "Aftermath"]
   Keyword.Embalm c -> Cost.keyworded self (keywordWord self) (Text.pack "Embalm") c
-  Keyword.Augment c -> Cost.keyworded self (keywordWord self) (Text.pack "Augment") c
+  -- Ninja's timing is a sentence of its own, above the keyword's line.
+  Keyword.Augment a -> if Augment.instantSpeed a then [] else Cost.keyworded self (keywordWord self) (Text.pack "Augment") (Augment.cost a)
   Keyword.Motivate c -> Cost.keyworded self (keywordWord self) (Text.pack "Motivate") c
   Keyword.Ransom c -> Cost.keyworded self (keywordWord self) (Text.pack "Ransom") c
   Keyword.Eternalize c -> Cost.keyworded self (keywordWord self) (Text.pack "Eternalize") c
@@ -439,6 +442,8 @@ printed self keyword = case keyword of
     Cost.keyworded self (keywordWord self) (Text.pack "Craft with " <> materials) (Craft.cost c)
   Keyword.Disguise c -> Cost.keyworded self (keywordWord self) (Text.pack "Disguise") c
   Keyword.Plot c -> Cost.keyworded self (keywordWord self) (Text.pack "Plot") c
+  Keyword.ReverseMiracle c -> Cost.keyworded self (keywordWord self) (Text.pack "Reverse miracle") c
+  Keyword.Scrycast c -> Cost.keyworded self (keywordWord self) (Text.pack "Scrycast") c
   Keyword.Saddle n -> [numbered "Saddle" n]
   Keyword.Spree -> [Text.pack "Spree"]
   Keyword.Offspring c -> Cost.keyworded self (keywordWord self) (Text.pack "Offspring") (PaidCopies.cost c)
@@ -839,6 +844,7 @@ costedKeywords =
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Plain},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Commander},
     \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.FixedCommander},
+    \c -> Keyword.Ninjutsu Ninjutsu.MkNinjutsu {Ninjutsu.cost = c, Ninjutsu.variant = NinjutsuVariant.Library},
     \c -> Keyword.Emerge Emerge.MkEmerge {Emerge.cost = c, Emerge.quality = Nothing},
     Keyword.MoreThanMeetsTheEye,
     \c -> Keyword.Ward Ward.MkWard {Ward.cost = NonEmpty.singleton c, Ward.perEach = Nothing},
@@ -869,7 +875,7 @@ costedKeywords =
     Keyword.Surge,
     Keyword.Escalate,
     Keyword.Embalm,
-    Keyword.Augment,
+    \c -> Keyword.Augment Augment.MkAugment {Augment.cost = c, Augment.instantSpeed = False},
     Keyword.Motivate,
     Keyword.Ransom,
     Keyword.Eternalize,
@@ -882,6 +888,8 @@ costedKeywords =
     \c -> Keyword.Squad (PaidCopies.MkPaidCopies c False),
     Keyword.Disguise,
     Keyword.Plot,
+    Keyword.ReverseMiracle,
+    Keyword.Scrycast,
     \c -> Keyword.Offspring (PaidCopies.MkPaidCopies c False),
     Keyword.Freerunning,
     Keyword.Bestow,

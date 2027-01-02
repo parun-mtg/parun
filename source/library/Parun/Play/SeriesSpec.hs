@@ -59,4 +59,4 @@ spec s = Spec.describe s "Parun.Play.Series" $ do
     Spec.assertEqWith s "unnamed" (Text.unpack (Series.standing Wording.unnamed Nothing (after [won two, won two]))) "Player 2 wins the match 2-0"
 
   Spec.it s "reads back as it was written" $
-    CommonSpec.assertCodec s Series.codec (Series.MkSeries (Seq.fromList [Just one, Nothing]) (Just two) [Text.pack "20 Forest"] True) "{\"winners\":[0,null],\"chooser\":1,\"began\":[\"20 Forest\"],\"sideboards\":true}"
+    CommonSpec.assertCodec s Series.codec (Series.MkSeries (Seq.fromList [Just one, Nothing]) (Just two) [Text.pack "20 Forest"] [Text.pack "19 Forest"] True) "{\"winners\":[0,null],\"chooser\":1,\"began\":[\"20 Forest\"],\"started\":[\"19 Forest\"],\"sideboards\":true}"

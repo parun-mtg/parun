@@ -39,10 +39,11 @@ payTickets oid ref gs = case fmap Object.owner (Game.lookupObject oid gs) of
   Just owner -> snd (Event.removePlayerCounters owner PlayerCounterKind.Ticket owner (StickerSupply.ticketCost ref gs) gs)
 
 -- | CR 123.3 / 613.7k, with the placement recorded. CR 123.6b: @position@ is a
--- name sticker's.
-put :: PlayerId.PlayerId -> ObjectId.ObjectId -> StickerRef.StickerRef -> Maybe Natural.Natural -> GameState.GameState -> GameState.GameState
-put placer oid ref position gs =
-  Event.recordEvent (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = placer, StickerPut.object = oid, StickerPut.kind = StickerRef.kind ref}) (stage oid ref position gs)
+-- name sticker's. @outside@: the object is not in the game yet, so the event
+-- names none.
+put :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> StickerRef.StickerRef -> Maybe Natural.Natural -> GameState.GameState -> GameState.GameState
+put outside placer oid ref position gs =
+  Event.recordEvent (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = placer, StickerPut.object = if outside then Nothing else Just oid, StickerPut.kind = StickerRef.kind ref}) (stage oid ref position gs)
 
 -- | `put` without its event: the sticker already on the object when a game
 -- begins, which no one placed (a scenario's board).
@@ -68,8 +69,9 @@ takeOff oids ref gs =
 -- and the tickets paid as it goes on. CR 123.3d: given @from@, the sticker is
 -- moved off one of those objects, its tickets unpaid; the move puts it
 -- (docs/synthetic-readings/whether-moving-a-sticker-puts-it-on-its-new-object.md).
-place :: Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set StickerKind.StickerKind -> Maybe Natural.Natural -> Bool -> Maybe [ObjectId.ObjectId] -> Game.Type.Game (Maybe StickerRef.StickerRef)
-place optional placer oid kinds cap free from = do
+-- @outside@ is `put`'s.
+place :: Bool -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set StickerKind.StickerKind -> Maybe Natural.Natural -> Bool -> Maybe [ObjectId.ObjectId] -> Game.Type.Game (Maybe StickerRef.StickerRef)
+place outside optional placer oid kinds cap free from = do
   gs <- State.get
   let owned = fmap Object.owner (Game.lookupObject oid gs) == Just placer
       candidates = StickerSupply.offered placer oid kinds cap free from gs
@@ -85,7 +87,7 @@ place optional placer oid kinds cap free from = do
     State.modify' $ case from of
       Just oids -> takeOff (filter (/= oid) oids) ref
       Nothing -> if free then id else payTickets oid ref
-    State.modify' (put placer oid ref position)
+    State.modify' (put outside placer oid ref position)
   pure picked
 
 -- | CR 123.6b: the object's CONTROLLER, or its owner for a card with none (CR

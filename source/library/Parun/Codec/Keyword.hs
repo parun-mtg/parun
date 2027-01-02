@@ -4,6 +4,7 @@ module Parun.Codec.Keyword where
 
 import qualified Control.Monad as Monad
 import qualified Data.Maybe as Maybe
+import qualified Parun.Codec.Augment as Augment
 import qualified Parun.Codec.Backup as Backup
 import qualified Parun.Codec.BeamMeUp as BeamMeUp
 import qualified Parun.Codec.CardName as CardName
@@ -241,6 +242,8 @@ codec =
       Arm.payload "Backup" (Backup.codec codec) Keyword.Backup (\x -> case x of Keyword.Backup y -> Just y; _ -> Nothing),
       Arm.payload "Disguise" (Cost.codec codec) Keyword.Disguise (\x -> case x of Keyword.Disguise y -> Just y; _ -> Nothing),
       Arm.payload "Plot" (Cost.codec codec) Keyword.Plot (\x -> case x of Keyword.Plot y -> Just y; _ -> Nothing),
+      Arm.payload "ReverseMiracle" (Cost.codec codec) Keyword.ReverseMiracle (\x -> case x of Keyword.ReverseMiracle y -> Just y; _ -> Nothing),
+      Arm.payload "Scrycast" (Cost.codec codec) Keyword.Scrycast (\x -> case x of Keyword.Scrycast y -> Just y; _ -> Nothing),
       Arm.payload "Foretell" (KeywordCost.codec codec) Keyword.Foretell (\x -> case x of Keyword.Foretell y -> Just y; _ -> Nothing),
       Arm.nullary "Demonstrate" Keyword.Demonstrate,
       Arm.payload "Escape" (Cost.codec codec) Keyword.Escape (\x -> case x of Keyword.Escape y -> Just y; _ -> Nothing),
@@ -261,7 +264,7 @@ codec =
       Arm.nullary "Bargain" Keyword.Bargain,
       Arm.payload "Craft" (Craft.codec codec) Keyword.Craft (\x -> case x of Keyword.Craft y -> Just y; _ -> Nothing),
       Arm.payload "Specialize" (Specialize.codec codec) Keyword.Specialize (\x -> case x of Keyword.Specialize y -> Just y; _ -> Nothing),
-      Arm.payload "Augment" (Cost.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
+      Arm.payload "Augment" (Augment.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
       Arm.payload "Motivate" (Cost.codec codec) Keyword.Motivate (\x -> case x of Keyword.Motivate y -> Just y; _ -> Nothing),
       Arm.payload "Ransom" (Cost.codec codec) Keyword.Ransom (\x -> case x of Keyword.Ransom y -> Just y; _ -> Nothing),
       Arm.nullary "Spree" Keyword.Spree,
@@ -470,6 +473,8 @@ tagOf x = case x of
   Keyword.Backup {} -> "Backup"
   Keyword.Disguise {} -> "Disguise"
   Keyword.Plot {} -> "Plot"
+  Keyword.ReverseMiracle {} -> "ReverseMiracle"
+  Keyword.Scrycast {} -> "Scrycast"
   Keyword.Foretell {} -> "Foretell"
   Keyword.Demonstrate {} -> "Demonstrate"
   Keyword.Escape {} -> "Escape"

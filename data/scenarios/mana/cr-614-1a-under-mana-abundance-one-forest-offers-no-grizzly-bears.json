@@ -1,0 +1,15 @@
+{
+  "description": "CR 614.1a: under Mana Abundance one Forest adds its controller only {G}, so Grizzly Bears is not offered",
+  "note": "The control of cr-614-1a-mana-abundance-gives-the-payer-one-share-and-the-rest-empties, a Forest short.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "battlefield": [{"card": "Mana Abundance"}, {"card": "Forest", "label": "f1"}], "hand": [{"card": "Grizzly Bears", "label": "bears"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "ActivateManaAbility $f1"]}}}
+  ]
+}

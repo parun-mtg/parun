@@ -172,6 +172,7 @@ samples =
          Response.ChoseTargets (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.fromList recipients)),
          Response.Searched [o2, o1],
          Response.CastWhileSearched (Just (o1, name, Facing.FaceUp)),
+         Response.ActivatedWhileSearching (Just o1),
          Response.ChoseCopyTarget (Just o1),
          Response.ChoseRevealOnEntry (Just o1),
          Response.ChoseDredge (Just (o1, 2)),

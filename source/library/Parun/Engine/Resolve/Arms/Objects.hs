@@ -150,12 +150,14 @@ import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.LaterPayment as LaterPayment
+import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -310,7 +312,7 @@ create settle resolution chosen payload@(Create.MkCreate _ _ entry mSlot creator
       -- queen-allenal-adds-one-soldier-to-bestial-menace-s-three-kinds). The
       -- tap state (CR 110.5b) and counters (CR 122.6) go through the funnel, so
       -- a counter replacement reaches them.
-      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) mAttached (Common.resolvingMarks (Resolution.resolving resolution) gs) (commanding && Commander.isCommanderOf creating (Resolution.source resolution) gs)
+      Event.createTokens settle creating (fmap (\(card, n) -> (card, Nothing, n)) kinds) shown (EntryRiders.tapped entry) (EntryRiders.counters frozen) (EntryRiders.stickers entry) mAttached (Common.resolvingMarks (Resolution.resolving resolution) gs) (commanding && Commander.isCommanderOf creating (Resolution.source resolution) gs)
     -- CR 701.16a: each Clue is one investigate by its creator, in APNAP order.
     -- No scenario sees the count past the first: MTGJSON's cards reading
     -- "whenever you investigate" or "investigated" (2026-12-04) are Erdwal
@@ -644,7 +646,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
               Nothing -> pure []
               Just shapes | zone == Zone.Exile -> Foldable.concat <$> Traversable.for shapes (\(card, copied, count) -> maybe (pure []) (Monad.replicateM (Natural.toIntSaturating count) . Event.mintExiledCopy creating card) copied)
               -- CR 508.4 / 509.4.
-              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks (Resolution.resolving resolution) gs) False)
+              Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) [] attached (Common.resolvingMarks (Resolution.resolving resolution) gs) False)
     _ -> pure []
   -- CR 607.2c: the source's later abilities mean this token.
   Monad.when linked (State.modify' (\g -> Foldable.foldr (Common.linkEntrant (Resolution.resolving resolution) (Resolution.source resolution)) g minted))
@@ -2144,11 +2146,13 @@ specialize resolution into = do
     Nothing -> Foldable.traverse_ Event.unspecialize named
     Just name -> Game.lookUpCard name >>= Foldable.traverse_ (\form -> Foldable.traverse_ (\oid -> Event.specialize oid form) named)
 
--- Augment's "combine it with target host". Nothing enters the battlefield, as CR
--- 731.2b has a merge, and a card that left the zone it was activated from is a
--- new object (CR 400.7), so there is nothing to combine.
+-- Augment's "combine it with target host". Nothing enters the battlefield, but
+-- the card leaves its zone, as CR 731.2b has a merge. A card that left the zone
+-- it was activated from is a new object (CR 400.7), so there is nothing to
+-- combine.
+-- (data/scenarios/augment/cr-731-2b-zombified-leaves-the-graveyard-without-anything-entering.json)
 combine :: Resolution.Resolution -> Combine.Combine -> Game.Type.Game ()
-combine resolution (Combine.MkCombine card host) = do
+combine resolution (Combine.MkCombine card host _) = do
   gs <- State.get
   let named ref = Maybe.listToMaybe (Slots.objectRefObjects resolution gs ref)
   Foldable.for_ ((,) <$> named card <*> named host) $ \(joining, onto) ->
@@ -2159,7 +2163,10 @@ combine resolution (Combine.MkCombine card host) = do
       let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
       place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
       let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
-      Monad.void (Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over)
+      merged <- Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over
+      -- Seen by all: it is now a face-up part of a permanent (CR 400.2).
+      Monad.when merged . Foldable.for_ (Game.lookupObject joining gs) $ \left ->
+        State.modify' (Event.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame joining (Object.zone left) GameExit.IntoPermanent True)))
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters

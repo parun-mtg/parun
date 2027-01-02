@@ -30,6 +30,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Restamp as Restamp
+import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
@@ -40,6 +41,7 @@ import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.EntryRun as EntryRun
+import qualified Parun.Types.EntrySticker as EntrySticker
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
@@ -176,6 +178,10 @@ resolveTokens pid lots = do
 -- inert here (CR 111.2 for `under`, CR 508.4 for `attacking`, CR 712.11a for
 -- `transformed`).
 --
+-- `stickered` is the stickers the creator puts on the first token, before any
+-- enters, so its entry and every trigger see them
+-- (docs/decisions/how-many-of-animate-objects-tokens-are-stickered.md).
+--
 -- `attached` is CR 303.4i's and CR 301.5e's "attached to", read by the caller:
 -- Nothing where the effect said nothing about an attachment, else the objects
 -- it named, none of them for rule 303.4i's undefined object.
@@ -184,8 +190,8 @@ resolveTokens pid lots = do
 -- `commanding` whether it makes each its creator's commander (CR 903.3).
 --
 -- Not an event bracket of its own: the caller is the one CR 608.2f event.
-createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy, Natural.Type.Natural) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe NamedHosts.NamedHosts -> Set.Set Designation.Designation -> Bool -> Game.Type.Game [ObjectId.ObjectId]
-createTokens settle controller shapes die tapped entering attached marks commanding = do
+createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy, Natural.Type.Natural) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> [EntrySticker.EntrySticker] -> Maybe NamedHosts.NamedHosts -> Set.Set Designation.Designation -> Bool -> Game.Type.Game [ObjectId.ObjectId]
+createTokens settle controller shapes die tapped entering stickered attached marks commanding = do
   gs <- State.get
   if Foldable.notElem controller (Game.stillPlaying gs)
     then pure []
@@ -283,6 +289,9 @@ createTokens settle controller shapes die tapped entering attached marks command
               -- `Mint.placeObject` having materialized every token first, not
               -- on dressing the whole batch here.
               Foldable.traverse_ (\x -> Monad.void (Counters.placeRiderCounters x entering)) kept
+              Foldable.for_ (take 1 kept) $ \x ->
+                Foldable.for_ stickered $ \(EntrySticker.MkEntrySticker kind optional) ->
+                  Sticker.place True optional controller x (Set.singleton kind) Nothing False Nothing
               let keptLots = filter (not . Foldable.null) (fmap (filter (\x -> Foldable.elem x kept)) byLot)
               enterOrDefer settle (Bookkeeping.nextTimestamp (GameState.bookkeeping unminted)) keptLots
       -- After every rollback above, and after resolveTokens, whose rows ask
