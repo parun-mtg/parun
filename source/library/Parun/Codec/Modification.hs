@@ -124,6 +124,7 @@ codec abilityCodec =
           Arm.payload "GainAbilitiesOfSource" SourceAbilities.codec Modification.GainAbilitiesOfSource (\x -> case x of Modification.GainAbilitiesOfSource y -> Just y; _ -> Nothing),
           Arm.nullary "GainThisAbility" Modification.GainThisAbility,
           Arm.nullary "GainChosenKeyword" Modification.GainChosenKeyword,
+          Arm.nullary "GainAbilitiesOfChosenCard" Modification.GainAbilitiesOfChosenCard,
           Arm.payload "GainKeywordsAmong" keywordsAmong (\(d, h, f) -> Modification.GainKeywordsAmong d h f) (\x -> case x of Modification.GainKeywordsAmong d h f -> Just (d, h, f); _ -> Nothing),
           Arm.payload "GainCardAbilities" CardAbilities.codec Modification.GainCardAbilities (\x -> case x of Modification.GainCardAbilities y -> Just y; _ -> Nothing),
           Arm.payload "GainLentKeyword" LentKeyword.codec Modification.GainLentKeyword (\x -> case x of Modification.GainLentKeyword y -> Just y; _ -> Nothing),
@@ -160,6 +161,7 @@ codec abilityCodec =
           Arm.payload "HasFullText" (FullText.codec abilityCodec) Modification.HasFullText (\x -> case x of Modification.HasFullText y -> Just y; _ -> Nothing),
           Arm.payload "SetName" naming (uncurry Modification.SetName) (\x -> case x of Modification.SetName mode y -> Just (mode, y); _ -> Nothing),
           Arm.payload "InsertNameWords" NameInsertion.codec Modification.InsertNameWords (\x -> case x of Modification.InsertNameWords y -> Just y; _ -> Nothing),
+          Arm.nullary "DeleteNameInitial" Modification.DeleteNameInitial,
           Arm.nullary "SwitchPowerToughness" Modification.SwitchPowerToughness,
           Arm.payload "FixPowerToughness" fixed (uncurry Modification.FixPowerToughness) (\x -> case x of Modification.FixPowerToughness p t -> Just (p, t); _ -> Nothing),
           Arm.payload "AssignCombatDamage" CombatDamageAmount.codec Modification.AssignCombatDamage (\x -> case x of Modification.AssignCombatDamage y -> Just y; _ -> Nothing),
@@ -190,6 +192,7 @@ tagOf x = case x of
   Modification.GainAbilitiesOfSource {} -> "GainAbilitiesOfSource"
   Modification.GainThisAbility {} -> "GainThisAbility"
   Modification.GainChosenKeyword {} -> "GainChosenKeyword"
+  Modification.GainAbilitiesOfChosenCard {} -> "GainAbilitiesOfChosenCard"
   Modification.GainKeywordsAmong {} -> "GainKeywordsAmong"
   Modification.GainCardAbilities {} -> "GainCardAbilities"
   Modification.GainLentKeyword {} -> "GainLentKeyword"
@@ -226,6 +229,7 @@ tagOf x = case x of
   Modification.HasFullText {} -> "HasFullText"
   Modification.SetName {} -> "SetName"
   Modification.InsertNameWords {} -> "InsertNameWords"
+  Modification.DeleteNameInitial -> "DeleteNameInitial"
   Modification.SwitchPowerToughness {} -> "SwitchPowerToughness"
   Modification.FixPowerToughness {} -> "FixPowerToughness"
   Modification.AssignCombatDamage {} -> "AssignCombatDamage"

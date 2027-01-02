@@ -265,7 +265,7 @@ prepare host config = case configOf config of
                   },
               Match.decks = fmap (\(pid, _, (deck, _)) -> (pid, deck)) seated,
               Match.first = Nothing,
-              Match.settings = settings,
+              Match.settings = settings {GameSettings.playerNames = Map.fromList (fmap (\(pid, called, _) -> (pid, called)) (NonEmpty.toList seated))},
               Match.limits = Limits.standard,
               Match.generator = key
             }

@@ -411,6 +411,7 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       Modification.GainThisAbility
       " {\"type\":\"GainThisAbility\"} "
   Spec.it s "GainChosenKeyword" $ CommonSpec.assertCodec s codec Modification.GainChosenKeyword " {\"type\":\"GainChosenKeyword\"} "
+  Spec.it s "GainAbilitiesOfChosenCard" $ CommonSpec.assertCodec s codec Modification.GainAbilitiesOfChosenCard " {\"type\":\"GainAbilitiesOfChosenCard\"} "
   -- layer 6, CR 702.1c: which keywords to look for, and where.
   Spec.it s "GainKeywordsAmong" $
     CommonSpec.assertCodec
@@ -468,6 +469,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.InsertNameWords (NameInsertion.MkNameInsertion (Text.pack "Hot Dog") 2))
       " {\"type\":\"InsertNameWords\",\"value\":{\"word\":\"Hot Dog\",\"after\":2}} "
+  Spec.it s "DeleteNameInitial" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Modification.DeleteNameInitial
+      " {\"type\":\"DeleteNameInitial\"} "
   Spec.it s "HasFullText carries its graveyard and extra text" $
     CommonSpec.assertCodec
       s

@@ -478,6 +478,8 @@ library
     Parun.Codec.ChangeTextSpec
     Parun.Codec.ChangeWord
     Parun.Codec.ChangeWordSpec
+    Parun.Codec.ChaosCause
+    Parun.Codec.ChaosCauseSpec
     Parun.Codec.ChapterMoment
     Parun.Codec.ChapterMomentSpec
     Parun.Codec.CharacteristicColors
@@ -1044,6 +1046,8 @@ library
     Parun.Codec.ExchangeCardZones
     Parun.Codec.ExchangedValue
     Parun.Codec.ExchangedValueSpec
+    Parun.Codec.ExchangedZones
+    Parun.Codec.ExchangedZonesSpec
     Parun.Codec.ExchangeOwnership
     Parun.Codec.ExchangeSides
     Parun.Codec.ExchangeSidesSpec
@@ -3366,6 +3370,7 @@ library
     Parun.Types.ChangeTargets
     Parun.Types.ChangeText
     Parun.Types.ChangeWord
+    Parun.Types.ChaosCause
     Parun.Types.ChapterMoment
     Parun.Types.CharacteristicColors
     Parun.Types.CharacteristicPT
@@ -3710,6 +3715,7 @@ library
     Parun.Types.ExchangeBlocks
     Parun.Types.ExchangeCardZones
     Parun.Types.ExchangedValue
+    Parun.Types.ExchangedZones
     Parun.Types.ExchangeOwnership
     Parun.Types.ExchangeSides
     Parun.Types.ExchangeValues

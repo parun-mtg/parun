@@ -41,6 +41,7 @@ import qualified Parun.Codec.ChangeCountSpec
 import qualified Parun.Codec.ChangeModeSpec
 import qualified Parun.Codec.ChangeTextSpec
 import qualified Parun.Codec.ChangeWordSpec
+import qualified Parun.Codec.ChaosCauseSpec
 import qualified Parun.Codec.ChapterMomentSpec
 import qualified Parun.Codec.CharacteristicColorsSpec
 import qualified Parun.Codec.CharacteristicPTSpec
@@ -397,4 +398,5 @@ spec s = do
   Parun.Codec.CombatDamageOptionSpec.spec s
   Parun.Codec.CastUnderWaySpec.spec s
   Parun.Codec.CombatDamageObligationSpec.spec s
+  Parun.Codec.ChaosCauseSpec.spec s
   Parun.Codec.ChapterMomentSpec.spec s

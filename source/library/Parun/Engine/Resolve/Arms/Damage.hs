@@ -2180,9 +2180,14 @@ turnFaceDown resolution (TurnFaceDown.MkTurnFaceDown ref listed) = do
   -- the earlier stamp to go to the permanent CR 613.7m put first.
   gs0 <- State.get
   let alreadyDown target = maybe False (Facing.isFaceDown . Object.facing) (Map.lookup target (GameState.objects gs0))
-      -- CR 708.2: only a permanent is turned face down.
+      named = Slots.objectRefObjects resolution gs0 ref
+      -- CR 406.3: an exiled card turned face down keeps whoever may look at it,
+      -- nobody for one exiled face up.
+      exiledUp oid = Game.zoneOf oid gs0 == Just Zone.Exile && maybe False (not . Object.exiledFaceDown) (Game.lookupObject oid gs0)
+      -- CR 708.2: only a permanent takes a listing.
       turnable target = Set.member target (GameState.battlefield gs0) && not (alreadyDown target || Game.isDoubleFacedPermanent target gs0)
-      faceUp = filter turnable (Slots.objectRefObjects resolution gs0 ref)
+      faceUp = filter turnable named
+  State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.exiledFaceDown = True}))) (GameState.objects g) (filter exiledUp named)})
   ordered <- Restamp.order faceUp
   State.modify'
     ( \gs ->

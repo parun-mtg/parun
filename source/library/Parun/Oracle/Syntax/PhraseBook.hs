@@ -1098,7 +1098,7 @@ entries =
           sought = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasCardType CardType.Creature]
           whose = PlayerRef.HolderOfBound Holder.Controller Hop.Itself victim
           exiledCards = slot "exiledCards"
-          walked = ObjectRef.TopOfLibraryUntil TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = whose, TopOfLibraryUntil.filter = sought, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing}
+          walked = ObjectRef.TopOfLibraryUntil TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = whose, TopOfLibraryUntil.filter = sought, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing, TopOfLibraryUntil.end = LibraryPosition.Top}
        in Instructed
             [ loop
                 (ObjectRef.InSlot destroyed)
@@ -2081,7 +2081,7 @@ entries =
         ],
     entry "the first player may reveal cards from the top of their library until they reveal a creature card. if the first player does, that player puts that card onto the battlefield and all other cards revealed this way into their graveyard" $
       Told
-        [ (clause [Effect.Reveal (Reveal.MkReveal (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = PlayerRef.InSlot (slot "thatPlayer"), TopOfLibraryUntil.filter = Filter.HasCardType CardType.Creature, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing})) (Just (slot "revealed")) Nothing)]) {Clause.optionality = Optionality.Optional (PlayerRef.InSlot (slot "thatPlayer")) MayPass.AllSeatsFirst},
+        [ (clause [Effect.Reveal (Reveal.MkReveal (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = PlayerRef.InSlot (slot "thatPlayer"), TopOfLibraryUntil.filter = Filter.HasCardType CardType.Creature, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing, TopOfLibraryUntil.end = LibraryPosition.Top})) (Just (slot "revealed")) Nothing)]) {Clause.optionality = Optionality.Optional (PlayerRef.InSlot (slot "thatPlayer")) MayPass.AllSeatsFirst},
           clause [placing (those (slot "revealed") (Filter.HasCardType CardType.Creature)) Zone.Battlefield Nothing (EntryRiders.defaultValue {EntryRiders.under = EntryController.Instructed (PlayerRef.InSlot (slot "thatPlayer"))})],
           clause [moving Zone.Graveyard (those (slot "revealed") (Filter.Not (Filter.HasCardType CardType.Creature))) Nothing LibraryPlacement.defaultValue]
         ],

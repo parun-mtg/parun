@@ -691,6 +691,13 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
       "S, G, L, then none for +2 Mace and 1996 World Champion"
       (fmap (NameWords.initialLetter . Text.pack) ["slimy", "_____ Goblin", "\"Lifetime\" Pass Holder", "+2 Mace", "1996 World Champion"])
       [Just 19, Just 7, Just 12, Nothing, Nothing]
+  -- docs/decisions/what-stet-deletes-from-a-name.md.
+  Spec.it s "a name loses the character its first letter is read from, and is no name with none left" $
+    Spec.assertEqWith
+      s
+      "a blank and a quotation mark are passed over, a word of one letter goes, and nothing but a blank is nothing"
+      (fmap (fmap CardName.unwrap . NameWords.deleteInitial . CardName.MkCardName . Text.pack) ["Hill Giant", "_____ Goblin", "\"Lifetime\" Pass Holder", "+2 Mace", "A Good Day to Pie", "_____ X", "X"])
+      (fmap (fmap Text.pack) [Just "ill Giant", Just "_____ oblin", Just "\"ifetime\" Pass Holder", Just "2 Mace", Just "Good Day to Pie", Nothing, Nothing])
   Spec.it s "CR 123.3c/107.17a a sticker's ticket cost is printed on its sheet, and name and art stickers cost nothing" $ do
     sheets <- withJuggler dataRoot
     let gs = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)

@@ -49,4 +49,6 @@ data ChosenQuality keyword
     Keyword (Filter.Filter keyword)
   | -- | CR 607.2d: a watermark or set the printing table has (ObjectChoices.printed).
     Printed PrintedQuality.PrintedQuality
+  | -- | CR 108.1 / 607.2d: a random card of the Oracle reference the Filter matches, replacing the last (ObjectChoices.card).
+    RandomCard (Filter.Filter keyword)
   deriving (Eq, Ord, Show)

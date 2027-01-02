@@ -40,6 +40,7 @@ import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
+import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityFacts as AbilityFacts
@@ -86,6 +87,8 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
+import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 
 -- The abilities to consider activating, by the zone the object is in
@@ -273,10 +276,17 @@ activationSourcesGiven effects grants pcs pid gs =
       openToThem oid ability = (ActivatedAbility.activator ability /= Activator.Related PlayerRelation.You || granted oid) && mayActivateGiven effects grants pid oid ability gs
       others = filter (\oid -> not (Set.member oid mine) && Foldable.any (openToThem oid) (abilitiesForGiven pcs Map.empty oid gs)) (Set.toList (GameState.battlefield gs))
       spells = filter (\oid -> Foldable.any (\ability -> mayActivateGiven effects grants pid oid ability gs) (abilitiesForGiven pcs Map.empty oid gs)) (TurnRegisters.stack (GameState.turn gs))
-      -- Read off the printed face, so no library is projected card by card.
+      -- Read off the printed face, so no library is projected card by card. An
+      -- ability functioning elsewhere too is offered from the library only on a
+      -- card the player sees, or the offer would tell them where it is
+      -- (docs/decisions/when-a-card-in-a-library-may-be-activated-from-anywhere.md).
       statesLibrary oid = case Game.faceOf oid gs of
         Nothing -> False
-        Just face -> Foldable.any (AbilityZone.functionsIn Zone.Battlefield (Face.delayedAbilities face) Zone.Library) (Face.activatedAbilities face)
+        Just face -> Foldable.any (offersFromLibrary oid . AbilityZone.zonesFunctionedIn (Face.delayedAbilities face)) (Face.activatedAbilities face)
+      offersFromLibrary oid zones = case fmap Set.toList zones of
+        Just [Zone.Library] -> True
+        Just several -> Foldable.elem Zone.Library several && Visibility.sees (Viewpoint.Seat pid) oid gs == Visibility.Type.Visible
+        Nothing -> False
    in own <> others <> Game.activationZoneMembers pid gs <> filter statesLibrary (Game.zoneMembers Zone.Library pid gs) <> spells
 
 -- Panglacial Shinobi: the library ninjutsu abilities `pid` may activate while

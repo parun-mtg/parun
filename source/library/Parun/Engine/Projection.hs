@@ -247,6 +247,7 @@ layer m = case m of
   Modification.GainAbilitiesOfSource _ -> Layer.Ability
   Modification.GainThisAbility -> Layer.Ability
   Modification.GainChosenKeyword -> Layer.Ability
+  Modification.GainAbilitiesOfChosenCard -> Layer.Ability
   Modification.GainKeywordsAmong {} -> Layer.Ability
   Modification.GainCardAbilities _ -> Layer.Ability
   Modification.GainLentKeyword _ -> Layer.Ability
@@ -288,6 +289,7 @@ layer m = case m of
   Modification.AddNamesMatching _ -> Layer.Text
   Modification.SetName {} -> Layer.Text
   Modification.InsertNameWords _ -> Layer.Text
+  Modification.DeleteNameInitial -> Layer.Text
   Modification.HasFullText _ -> Layer.Text
   Modification.SetController _ -> Layer.Control
   Modification.SetControllerToSource _ -> Layer.Control
@@ -680,6 +682,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 607.5a: no keyword chosen. A choice made is read into a
         -- GainKeyword before the fold (View.staticAbilitiesOf).
         Modification.GainChosenKeyword -> pc
+        -- CR 607.5a: no card chosen. A choice made is read into grants of the card's
+        -- abilities before the fold (View.staticAbilitiesOf).
+        Modification.GainAbilitiesOfChosenCard -> pc
         -- CR 702.1c / 613.1f: a static ability's grant, one GainKeyword per
         -- distinct keyword the designator names, read each time the fold runs.
         -- A resolving ability's is expanded first (Resolve.Common's
@@ -1018,6 +1023,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- or the name of an object with none.
         Modification.InsertNameWords (NameInsertion.MkNameInsertion ws k) ->
           pc {PC.names = if Set.null (PC.names pc) then Set.singleton (CardName.MkCardName ws) else Set.map (NameWords.insertAfter k ws) (PC.names pc)}
+        -- CR 612.1: each name by itself, one with no letter left being no name.
+        Modification.DeleteNameInitial -> pc {PC.names = foldMap (foldMap Set.singleton . NameWords.deleteInitial) (PC.names pc)}
         -- CR 613.1b layer 2: applied by Projection.View.layerTwo, outside this
         -- fold. Identity here to keep gather/project's walk total.
         Modification.SetController _ -> pc
@@ -1311,6 +1318,7 @@ cardTypesAfter m types = case m of
   Modification.GainAbilitiesOfSource _ -> types
   Modification.GainThisAbility -> types
   Modification.GainChosenKeyword -> types
+  Modification.GainAbilitiesOfChosenCard -> types
   Modification.GainKeywordsAmong {} -> types
   Modification.GainCardAbilities _ -> types
   Modification.GainLentKeyword _ -> types
@@ -1359,6 +1367,7 @@ cardTypesAfter m types = case m of
   Modification.AddNamesMatching _ -> types
   Modification.SetName {} -> types
   Modification.InsertNameWords _ -> types
+  Modification.DeleteNameInitial -> types
   -- CR 612.6 does write the type line, but off a card this function cannot
   -- see; nothing else in the one producer's effect grants a subtype.
   Modification.HasFullText _ -> types
@@ -1537,7 +1546,7 @@ ruleAbilitiesOf oid gs = maybe (View.copiableRuleAbilitiesOf oid gs) PC.ruleAbil
 -- only when there is an action to take away, so an object granting none costs
 -- no projection.
 specialActionsOf :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-specialActionsOf oid gs = case maybe (View.copiableSpecialActionsOf oid gs) PC.specialActions (fullTextOf oid gs) of
+specialActionsOf oid gs = case maybe (View.copiableSpecialActionsOf oid gs) PC.specialActions (fullTextOf oid gs) <> View.chosenCardActions oid gs of
   [] -> []
   actions -> if Set.member AbilityKind.NonManaAbility (PC.lostAbilities (project oid gs)) then [] else actions
 
@@ -2391,22 +2400,6 @@ armedDelayedAbility resolving source arm gs =
       frozen = frozenDelayed resolving gs >>= \(reader, delayed) -> Map.lookup name (Binding.delayedAsRead reader delayed)
    in Foldable.asum [Game.carriedDelayedAbility arm, frozen, declaredDelayedAbility source name gs]
 
--- CR 113.7a / 613.1f: `effect` with each delayed ability it arms by name
--- carried instead: the one the name means to the ability named `reader` among
--- `delayed` (Binding.delayedAsRead). For an ability CR 605.3b gives no object
--- to freeze its declarations on, and one whose text outlives the declarations
--- it read. A name `delayed` misses is left to armedDelayedAbility's fallbacks.
-carryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-carryingDelayed reader delayed =
-  let declared = Binding.delayedAsRead reader delayed
-      carry effect = case effect of
-        Effect.ArmDelayedTrigger arm
-          | Maybe.isNothing (ArmDelayedTrigger.ability arm),
-            Just ability <- Map.lookup (ArmDelayedTrigger.name arm) declared ->
-              Effect.ArmDelayedTrigger arm {ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered ability)}
-        _ -> Identity.runIdentity (Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . carry} effect)
-   in carry
-
 -- CR 113.7a: the name of an ability object and the declarations it froze as it
 -- was activated or triggered; Nothing for a spell, which froze none.
 frozenDelayed :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Maybe AbilityName.AbilityName, Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))
@@ -2583,6 +2576,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.GainAbilitiesOfSource _ -> Just m
         Modification.GainThisAbility -> Just m
         Modification.GainChosenKeyword -> Just m
+        Modification.GainAbilitiesOfChosenCard -> Just m
         Modification.GainKeywordsAmong {} -> Just m
         Modification.GainCardAbilities _ -> Just m
         Modification.GainLentKeyword _ -> Just m
@@ -2630,9 +2624,14 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.MoveTextBoxes _ -> Just m
         Modification.HasExiledTextBoxes -> Just m
         Modification.AddNamesMatching _ -> Just m
-        -- Nothing frozen: no resolution stores a chosen name.
+        -- CR 608.2h: the name chosen as the effect resolves, and nothing stored
+        -- where none was.
+        Modification.SetName mode NameSource.Chosen -> case fmap (Set.toList . Set.unions . Map.elems) (Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition announcedOn source gs source) source gs) of
+          Just [named] -> Just (Modification.SetName mode (NameSource.Printed named))
+          _ -> Nothing
         Modification.SetName {} -> Just m
         Modification.InsertNameWords _ -> Just m
+        Modification.DeleteNameInitial -> Just m
         -- The extra text's own quantities are its own, as GainAbility's are.
         Modification.HasFullText _ -> Just m
         Modification.AssignCombatDamage _ -> Just m
@@ -2673,6 +2672,7 @@ quantitiesOf m = case m of
   Modification.GainAbilitiesOfSource _ -> []
   Modification.GainThisAbility -> []
   Modification.GainChosenKeyword -> []
+  Modification.GainAbilitiesOfChosenCard -> []
   Modification.GainKeywordsAmong {} -> []
   Modification.GainCardAbilities _ -> []
   Modification.GainLentKeyword _ -> []
@@ -2708,6 +2708,7 @@ quantitiesOf m = case m of
   Modification.AddNamesMatching _ -> []
   Modification.SetName {} -> []
   Modification.InsertNameWords _ -> []
+  Modification.DeleteNameInitial -> []
   Modification.HasFullText _ -> []
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
@@ -2735,6 +2736,7 @@ referenceQuery m = case m of
   Modification.AddNamesMatching f -> Just f
   Modification.SetName {} -> Nothing
   Modification.InsertNameWords _ -> Nothing
+  Modification.DeleteNameInitial -> Nothing
   Modification.HasFullText _ -> Nothing
   Modification.SetBasePowerToughness _ -> Nothing
   Modification.ModifyPowerToughness _ -> Nothing
@@ -2747,6 +2749,7 @@ referenceQuery m = case m of
   Modification.GainAbilitiesOfSource _ -> Nothing
   Modification.GainThisAbility -> Nothing
   Modification.GainChosenKeyword -> Nothing
+  Modification.GainAbilitiesOfChosenCard -> Nothing
   Modification.GainKeywordsAmong {} -> Nothing
   Modification.GainCardAbilities _ -> Nothing
   Modification.GainLentKeyword _ -> Nothing
@@ -2833,6 +2836,7 @@ setsLandSubtype m = case m of
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
   Modification.GainChosenKeyword -> False
+  Modification.GainAbilitiesOfChosenCard -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -2880,6 +2884,7 @@ setsLandSubtype m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   Modification.HasFullText _ -> False
   Modification.AssignCombatDamage _ -> False
   Modification.AssignCombatDamageAs {} -> False
@@ -4435,6 +4440,7 @@ removesAbilities m = case m of
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
   Modification.GainChosenKeyword -> False
+  Modification.GainAbilitiesOfChosenCard -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -4459,6 +4465,7 @@ removesAbilities m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   -- False: the abilities a static ability generates are gathered off the
   -- copiable values, which CR 612.6 leaves alone, so the full-text ability
   -- keeps generating the effect that replaced its text (CR 613.6).
@@ -4739,7 +4746,15 @@ asGranted sa = sa {StaticAbility.characteristicDefining = False}
 -- printed modification first: the parts grantedDefiningParts then mints are no
 -- card text.
 staticParts :: [(TextWord.TextWord, TextWord.TextWord)] -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> NonEmpty.NonEmpty Rewrite.Modification
-staticParts changes sa = StaticAbility.modifications sa >>= grantedDefiningParts . Rewrite.rewriteModification changes
+staticParts changes sa =
+  let -- CR 612.3: what follows this arm is the chosen card's (View.stampedStaticsOf),
+      -- granted in layer 6 and so no text of this object's
+      -- (cr-612-3-a-sleighted-polis-the-planeshifter-still-makes-red-spells-cheaper).
+      rewritten lent ms = case ms of
+        [] -> []
+        m : rest -> (if lent then m else Rewrite.rewriteModification changes m) : rewritten (lent || m == Modification.GainAbilitiesOfChosenCard) rest
+      first :| others = StaticAbility.modifications sa
+   in (Rewrite.rewriteModification changes first :| rewritten (first == Modification.GainAbilitiesOfChosenCard) others) >>= grantedDefiningParts
 
 -- The "as long as" gate (CR 611.3a) for ONE printed static ability, asked at CR
 -- 613.6's decision point. Shared so gatherStatic and textChangeStaticsGiven
@@ -5289,7 +5304,8 @@ filterReads f = case f of
   -- CR 106.7 reads every ability of both objects, which no one Aspect names.
   Filter.Type.CouldProduceTypeOf _ -> everyAspect
   -- CR 201.1's names have no Aspect, so CR 613.8a's dependency cannot turn on
-  -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords).
+  -- the layer-3 writes of them (AddNamesMatching, SetName, InsertNameWords,
+  -- DeleteNameInitial).
   Filter.Type.HasName _ -> Set.empty
   Filter.Type.NameContains _ -> Set.empty
   Filter.Type.NameAlliterates -> Set.empty
@@ -5518,6 +5534,8 @@ filterReads f = case f of
   Filter.Type.IsCombined -> Set.empty
   -- CR 109.3: nor is the printing, which no Modification writes.
   Filter.Type.Printed _ -> Set.empty
+  -- RepresentedByCard's reason: the printed card's text, which no layer reaches.
+  Filter.Type.CreatesToken _ -> Set.empty
   -- CR 109.3 / 613.1f: the aspect GainAbility, LoseNamedAbility and
   -- LoseAllAbilities write, Aspect having no finer grain than "the abilities".
   --
@@ -5638,6 +5656,7 @@ filterReadsPeers f = case f of
   -- DESCENT for Controls' reason: CR 708.12's nest is matched against
   -- viewOfCard, which takes no `peers`.
   Filter.Type.RepresentedByCard _ g -> filterReadsPeers g
+  Filter.Type.CreatesToken token -> Foldable.any filterReadsPeers token
   -- DESCENT: CR 113.7's source view comes through `peers`.
   Filter.Type.FromSource g -> filterReadsPeers g
   Filter.Type.And fs -> Foldable.any filterReadsPeers fs
@@ -5850,6 +5869,7 @@ modificationWrites m = case m of
   Modification.GainAbilitiesOfSource _ -> Set.singleton Keywords
   Modification.GainThisAbility -> Set.singleton Keywords
   Modification.GainChosenKeyword -> Set.singleton Keywords
+  Modification.GainAbilitiesOfChosenCard -> Set.singleton Keywords
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
   Modification.GainCardAbilities _ -> Set.singleton Keywords
   Modification.GainLentKeyword _ -> Set.singleton Keywords
@@ -5899,6 +5919,7 @@ modificationWrites m = case m of
   Modification.AddNamesMatching _ -> Set.empty
   Modification.SetName {} -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
+  Modification.DeleteNameInitial -> Set.empty
   -- CR 612.6 writes the whole card. Not Controller, which is layer 2's.
   Modification.HasFullText _ -> Set.fromList [Types, Subtypes, Supertypes, Colors, Keywords, PowerA]
   -- CR 205.1a: the set strips subtypes along with the types that carried them.
@@ -5973,6 +5994,7 @@ modificationReads m = case m of
   Modification.GainAbilitiesOfSource _ -> Set.empty
   Modification.GainThisAbility -> Set.empty
   Modification.GainChosenKeyword -> Set.empty
+  Modification.GainAbilitiesOfChosenCard -> Set.empty
   -- CR 702.1c's grant reads the keywords of the objects its Filter matches,
   -- which layer 6 writes (changesGrant).
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
@@ -6011,6 +6033,7 @@ modificationReads m = case m of
   Modification.AddNamesMatching _ -> Set.empty
   Modification.SetName {} -> Set.empty
   Modification.InsertNameWords _ -> Set.empty
+  Modification.DeleteNameInitial -> Set.empty
   -- Reads a graveyard card's copiable values, never this object.
   Modification.HasFullText _ -> Set.empty
   Modification.AssignCombatDamage _ -> Set.empty
@@ -8204,6 +8227,7 @@ grantsKeywordWhere p m = case m of
   Modification.GainThisAbility -> False
   -- Over-approximates: the choice is on the source, not in the modification.
   Modification.GainChosenKeyword -> True
+  Modification.GainAbilitiesOfChosenCard -> True
   -- The keywords are on the objects swept and not in the modification, so the
   -- designator answers where it writes one and True over-approximates where it
   -- names a family.
@@ -8257,6 +8281,7 @@ grantsKeywordWhere p m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   -- CR 612.6 copies whatever keywords the top card prints, which are asked
   -- about elsewhere: grantsMintingType opens replacementsAffecting's gate, and
   -- Parun.Engine.CombatRestriction reads fullTextOf. Its extra text is whole
@@ -8312,6 +8337,7 @@ grantsMintingType m = case m of
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
   Modification.GainChosenKeyword -> False
+  Modification.GainAbilitiesOfChosenCard -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -8344,6 +8370,7 @@ grantsMintingType m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   -- Writes whatever type line the top card prints, which this function cannot
   -- see; True, since a wrong True costs only a projection. It is also what
   -- opens replacementsAffecting's gate to the top card's replacement effects
@@ -8425,6 +8452,7 @@ grantsAbilityWhere p m = case m of
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
   Modification.GainChosenKeyword -> False
+  Modification.GainAbilitiesOfChosenCard -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -8457,6 +8485,7 @@ grantsAbilityWhere p m = case m of
   Modification.AddNamesMatching _ -> False
   Modification.SetName {} -> False
   Modification.InsertNameWords _ -> False
+  Modification.DeleteNameInitial -> False
   -- The extra text is the one quoted ability this arm hands out.
   Modification.HasFullText ft -> Foldable.any (\g -> p g || grantedStaticWrites (grantsAbilityWhere p) g) (FullText.alsoHas ft)
   Modification.AssignCombatDamage _ -> False
