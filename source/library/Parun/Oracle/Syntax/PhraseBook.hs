@@ -1034,7 +1034,7 @@ entries =
     after [slot "sacrificed"] "~ enters with two +1/+1 counters on it for each creature sacrificed this way" (Instructed (stocked (Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal 2) (Quantity.Count (amongst_ (slot "sacrificed") Aggregation.Members))))))),
     after [slot "shown"] "~ enters with X +1/+1 counters on it, where X is the total mana value of all cards revealed this way" (Instructed (stocked (Quantity.Count (amongst_ (slot "shown") (Aggregation.Total (Quantity.Measure Measure.ManaValue)))))),
     entry "if ~ was kicked, it enters with flying and with X +1/+1 counters on it, where X is the discarded card's mana value" $
-      let paid = Quantity.TimesPaid (KeywordDesignator.Printed KeywordFamily.Kicker)
+      let paid = Quantity.TimesPaid (KeywordDesignator.Printed (Just KeywordFamily.Kicker))
        in Replaces PrintedReplacement.MkPrintedReplacement {PrintedReplacement.condition = Just (least 1 paid), PrintedReplacement.effect = entering Filter.IsSource (EntryRewrite.EntersWith EntersWith.MkEntersWith {EntersWith.counters = Just (WithCounters.MkWithCounters (Map.singleton CounterKind.PlusOnePlusOne (Quantity.Count (amongst_ (slot "thatDiscardedCard") (Aggregation.Total (Quantity.Measure Measure.ManaValue)))))), EntersWith.keywords = Set.singleton Keyword.Flying, EntersWith.abilities = Seq.empty, EntersWith.creatureTypes = Set.empty}), PrintedReplacement.functionsFrom = Set.empty, PrintedReplacement.name = Nothing},
     -- The spell itself is one (CR 601.2i).
     entry "~ enters with a +1/+1 counter on it for each other spell cast this turn" . replacing . entering Filter.IsSource $

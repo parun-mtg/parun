@@ -37,8 +37,14 @@ spec s = Spec.describe s "Parun.Codec.KeywordDesignator" $ do
     CommonSpec.assertCodec
       s
       codec
-      (KeywordDesignator.Printed KeywordFamily.Gift)
+      (KeywordDesignator.Printed (Just KeywordFamily.Gift))
       " {\"type\":\"Printed\",\"value\":\"Gift\"} "
+  Spec.it s "Printed, of any keyword" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (KeywordDesignator.Printed Nothing)
+      " {\"type\":\"Printed\",\"value\":null} "
 
   -- CR 702.56b: the second of a spell's identical replicate instances, which a
   -- minted replicate trigger names.

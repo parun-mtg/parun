@@ -826,7 +826,7 @@ settleStartingLife :: Staged.Staged -> Staged.Staged
 settleStartingLife board =
   let gs = Staged.state board
       seats = Foldable.length (GameState.seating gs)
-      record pid p = p {Player.startingLife = Setup.startingLifeOf (MatchScope.settings (GameState.match gs)) seats pid (Player.commander p) (Setup.lifeModifierOf pid gs)}
+      record pid p = p {Player.startingLife = Setup.startingLifeOf (MatchScope.settings (GameState.match gs)) seats pid (Player.commander p) (Setup.lifeModifierOf pid gs) + Setup.commanderIncreaseOf pid gs}
    in board {Staged.state = gs {GameState.players = Map.mapWithKey record (GameState.players gs)}}
 
 -- | CR 905.1d: which seats' card pools started the game whole, as setup would

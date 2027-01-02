@@ -186,6 +186,7 @@ import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordExpansion as KeywordExpansion
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.Layout as Layout
@@ -380,6 +381,8 @@ expansionOf keyword = case keyword of
   Keyword.Landwalk _ -> mempty
   Keyword.Lifelink -> mempty
   Keyword.Tantrum -> mempty
+  Keyword.Nimble -> mempty
+  Keyword.Thoughtweft -> mempty
   Keyword.LivingMetal -> mempty
   Keyword.MoreThanMeetsTheEye _ -> mempty
   Keyword.Protection protection ->
@@ -2361,6 +2364,8 @@ numberOf keyword = case keyword of
   Keyword.Indestructible -> Nothing
   Keyword.Lifelink -> Nothing
   Keyword.Tantrum -> Nothing
+  Keyword.Nimble -> Nothing
+  Keyword.Thoughtweft -> Nothing
   Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Nothing
   Keyword.Reach -> Nothing
@@ -3887,7 +3892,33 @@ mintedStaticAbilityOf keyword = case keyword of
   Keyword.Blitz _ -> Just (whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste :| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)]))
   Keyword.Reconfigure _ -> Just reconfigured
   Keyword.Impending _ -> Just impendingNotCreature
+  Keyword.Thoughtweft -> Just thoughtweft
   _ -> Nothing
+
+-- Does this keyword mint a static ability that asks nothing of how its object
+-- was cast, and so means the same given to a permanent by a static ability?
+mintsUnpaidStatic :: Keyword.Keyword -> Bool
+mintsUnpaidStatic keyword = Maybe.isJust (mintedStaticAbilityOf keyword) && not (linksCastPayment keyword)
+
+-- Thoughtweft, by Brigid, Who's Seen Some Stuff's reminder text.
+thoughtweft :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
+thoughtweft =
+  let others =
+        Filter.And
+          [ Filter.HasCardType CardType.Creature,
+            Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You),
+            Filter.HasKeyword Keyword.Thoughtweft,
+            Filter.Not Filter.IsSource
+          ]
+   in StaticAbility.MkStaticAbility
+        { StaticAbility.affected = Affected.Matching Filter.IsSource,
+          StaticAbility.condition = Nothing,
+          StaticAbility.functionsFrom = Set.empty,
+          StaticAbility.lingers = Nothing,
+          StaticAbility.name = Nothing,
+          StaticAbility.characteristicDefining = False,
+          StaticAbility.modifications = NonEmpty.singleton (Modification.GainKeywordsAmong (KeywordDesignator.Printed Nothing) (KeywordHolders.InZone Zone.Battlefield) others)
+        }
 
 -- CR 702.109a's and CR 702.152a's "as long as this permanent's [dash or blitz]
 -- cost was paid".
@@ -4505,6 +4536,8 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.LevelUp _ -> True
   Keyword.Lifelink -> True
   Keyword.Tantrum -> True
+  Keyword.Nimble -> True
+  Keyword.Thoughtweft -> True
   Keyword.LivingMetal -> True
   Keyword.LivingWeapon -> True
   Keyword.Melee -> True
@@ -4665,8 +4698,8 @@ designates designator keyword = case designator of
   -- data/scenarios/sticker/cr-702-33e-* (Faerie Squadron) proves it. Which
   -- instances are the object's own is timesPaid's question, since a keyword cannot say.
   KeywordDesignator.Printed family -> case keyword of
-    Keyword.StickerKicker _ -> False
-    _ -> familyOf keyword == Just family
+    Keyword.StickerKicker _ -> Maybe.isNothing family
+    _ -> maybe True ((== familyOf keyword) . Just) family
   KeywordDesignator.OfInstance whole _ -> paymentKey whole == paymentKey keyword
 
 -- | CR 118.9 / 607.5: does a designator name the ability whose alternative cost
@@ -4944,6 +4977,8 @@ familyOf keyword = case keyword of
   Keyword.Indestructible -> Nothing
   Keyword.Lifelink -> Nothing
   Keyword.Tantrum -> Nothing
+  Keyword.Nimble -> Nothing
+  Keyword.Thoughtweft -> Nothing
   Keyword.LivingMetal -> Nothing
   Keyword.MoreThanMeetsTheEye _ -> Just KeywordFamily.MoreThanMeetsTheEye
   Keyword.Reach -> Nothing
@@ -6618,6 +6653,7 @@ tokenCard name typeLine colors stats abilities =
               Face.startingIntensity = Nothing,
               Face.vanguard = Nothing,
               Face.canBeYourCommander = False,
+              Face.commanderLife = Nothing,
               Face.claimsStartingPlayer = False,
               Face.additionalHand = Nothing,
               Face.startingHandSize = Nothing,
