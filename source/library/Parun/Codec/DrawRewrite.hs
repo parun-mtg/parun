@@ -9,6 +9,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Codec.KeepOneOfTop as KeepOneOfTop
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Arm as Arm
@@ -29,6 +30,7 @@ codec effectCodec =
       Arm.payload "Dredge" Common.natural DrawRewrite.Dredge (\x -> case x of DrawRewrite.Dredge y -> Just y; _ -> Nothing),
       Arm.nullary "YouDraw" DrawRewrite.YouDraw,
       Arm.payload "OthersMayPayLife" Common.natural DrawRewrite.OthersMayPayLife (\x -> case x of DrawRewrite.OthersMayPayLife y -> Just y; _ -> Nothing),
+      Arm.payload "UnlessPays" ManaCost.codec DrawRewrite.UnlessPays (\x -> case x of DrawRewrite.UnlessPays y -> Just y; _ -> Nothing),
       Arm.payload "FromGraveyardOrLose" fromGraveyardOrLose (uncurry DrawRewrite.FromGraveyardOrLose) (\x -> case x of DrawRewrite.FromGraveyardOrLose filter_ destination -> Just (filter_, destination); _ -> Nothing),
       Arm.payload "RevealUntilChosenKind" CardSelection.codec DrawRewrite.RevealUntilChosenKind (\x -> case x of DrawRewrite.RevealUntilChosenKind y -> Just y; _ -> Nothing),
       Arm.payload "DrawInstead" Common.natural DrawRewrite.DrawInstead (\x -> case x of DrawRewrite.DrawInstead y -> Just y; _ -> Nothing),
@@ -59,6 +61,7 @@ tagOf x = case x of
   DrawRewrite.Dredge {} -> "Dredge"
   DrawRewrite.YouDraw {} -> "YouDraw"
   DrawRewrite.OthersMayPayLife {} -> "OthersMayPayLife"
+  DrawRewrite.UnlessPays {} -> "UnlessPays"
   DrawRewrite.FromGraveyardOrLose {} -> "FromGraveyardOrLose"
   DrawRewrite.RevealUntilChosenKind {} -> "RevealUntilChosenKind"
   DrawRewrite.DrawInstead {} -> "DrawInstead"

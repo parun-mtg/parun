@@ -567,7 +567,6 @@ section 6 says what is out of scope and why.
 | The Octopus Official | UNK | Not yet | Four piles of two cards kept as a bracket, and one card cast four times | #16731 |
 | The Philosopher | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Playful Winners | UNK | Impossible | A tally mark kept from game to game |  |
-| The Pleasant Taxer | UNK | Not yet | A tax on searching a library, and one on a draw | #16731 |
 | The Policy Maker | UNK | Impossible | People outside the game |  |
 | The Pro Tour | OUNK | Impossible | A card drafted from a booster pack |  |
 | The Protector | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

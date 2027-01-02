@@ -15,6 +15,8 @@ import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
@@ -70,6 +72,13 @@ spec s = Spec.describe s "Parun.Codec.DrawRewrite" $ do
       (DrawRewrite.codec Common.natural)
       (DrawRewrite.OthersMayPayLife 2)
       " {\"type\":\"OthersMayPayLife\",\"value\":2} "
+  -- CR 614.10: The Pleasant Taxer.
+  Spec.it s "UnlessPays" $
+    CommonSpec.assertCodec
+      s
+      (DrawRewrite.codec Common.natural)
+      (DrawRewrite.UnlessPays (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
+      " {\"type\":\"UnlessPays\",\"value\":[{\"type\":\"Generic\",\"value\":1}]} "
   -- CR 614.6 / 104.3e: Forbidden Crypt.
   Spec.it s "FromGraveyardOrLose" $
     CommonSpec.assertCodec

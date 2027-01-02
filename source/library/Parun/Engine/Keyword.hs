@@ -3962,7 +3962,7 @@ handReplacementsOf keywords = Monad.guard (not (Foldable.null (madnessCosts keyw
 -- has no controller, and CR 108.4a substitutes its owner.
 graveyardReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 graveyardReplacementsOf =
-  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
+  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
 
 -- CR 702.35a's FIRST ability. `whenDestination = Just Graveyard`, because rule
 -- 702.35a redirects the graveyard alone, so a discard some other effect has

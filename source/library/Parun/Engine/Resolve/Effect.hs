@@ -1202,8 +1202,30 @@ settleWith runSubgame =
       Settle.scrycast = \pid looked -> do
         offered <- keywordCasts (\keyword -> case keyword of Keyword.Type.Scrycast cost -> Just cost; _ -> Nothing) looked
         offerKeywordCasts runSubgame pid offered,
-      Settle.proliferate = \source pid times -> Monad.void (Common.inTurn (List.genericReplicate times (Common.proliferate source pid)))
+      Settle.proliferate = \source pid times -> Monad.void (Common.inTurn (List.genericReplicate times (Common.proliferate source pid))),
+      Settle.payMana = offerMana runSubgame
     }
+
+-- CR 608.2g: offer `payer` this mana cost `source`'s effect puts on what they
+-- are doing, and whether they paid it. Not asked of a player who can't pay (CR
+-- 118.3) or has left the game (CR 800.4f); a payment that fails returns them to
+-- the choice (CR 734.1).
+offerMana :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PayOffer.PayOffer -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Type.Game Bool
+offerMana runSubgame source offer payer price =
+  let cost = Cost.Type.MkCost (Just price) []
+      subject = PaymentSubject.ForNeither Nothing ManaNarrowing.none
+      attempt failed = do
+        gs <- State.get
+        decision <-
+          if Foldable.elem payer (Game.stillPlaying gs) && Cost.canPay subject payer source cost gs
+            then Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer source offer cost Seq.empty)
+            else pure PaymentDecision.Declines
+        if decision == PaymentDecision.Declines
+          then pure False
+          else do
+            (paid, answers) <- payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty subject payer source cost
+            Common.payAgain failed answers paid Maybe.isJust attempt
+   in attempt Set.empty
 
 -- The alternative costs `costOf` reads off the keywords of these library cards
 -- (CR 613.1f), each with the keyword offering it and the cards having it.
@@ -3033,11 +3055,12 @@ payGateCostThen runSubgame moment slots subject payer source cost = do
   --
   -- CR 601.2f's totalling is the identity: parun gathers cost adjustments for a
   -- SPELL and for an ACTIVATION and nowhere else, so the announced cost IS the
-  -- cost paid. A card that reduced a CR 118.12 cost would refute that;
-  -- data/cards/ prints none. It also keeps the offer exactly as permissive as
-  -- `Cost.canPay`, so Mana.announce's no-payable-route fallback stays
-  -- unreachable from here. CR 701.67a's taps are folded into the totalling for
-  -- the same reason. Discarded: rule 702.150a asks about a spell's own cost.
+  -- cost paid, but for the price of its draws, which Cost.payReadingThen adds
+  -- and Cost.canPay counts. A card that reduced a CR 118.12 cost would refute
+  -- that; data/cards/ prints none. It also keeps the offer exactly as
+  -- permissive as `Cost.canPay`, so Mana.announce's no-payable-route fallback
+  -- stays unreachable from here. CR 701.67a's taps are folded into the totalling
+  -- for the same reason. Discarded: rule 702.150a asks about a spell's own cost.
   (announced, _, _) <- Cost.announce subject ManaSpending.AsProduced payer source (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components cost) slots payer source gs) pure) cost
   -- DuringResolution, so the payment's events keep the resolution's cause
   -- (Cost.payComponent). CR 734.1's reversal base: rule 118.12's payment IS the

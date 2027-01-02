@@ -1618,7 +1618,7 @@ replacementRowReads re = case re of
   ReplacementEffect.LifeLossR {} -> ([], [])
   ReplacementEffect.LifeGainR {} -> ([], [])
   ReplacementEffect.CounterLossR r -> ([CounterLossR.onWhat r], [])
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
   ReplacementEffect.DrawCountR {} -> ([], [])
   ReplacementEffect.InstructionR row -> maybe id addFilter (InstructionR.spellFilter row) $ case InstructionR.rewrite row of
     InstructionRewrite.PutCountersInstead instead -> ([CountersInstead.filter instead], [])
@@ -1732,6 +1732,7 @@ drawRewriteReads rewrite = case rewrite of
   DrawRewrite.Dredge _ -> ([], [])
   DrawRewrite.YouDraw -> ([], [])
   DrawRewrite.OthersMayPayLife _ -> ([], [])
+  DrawRewrite.UnlessPays _ -> ([], [])
   DrawRewrite.FromGraveyardOrLose filter_ _ -> ([filter_], [])
   DrawRewrite.RevealUntilChosenKind _ -> ([], [])
   DrawRewrite.DrawInstead _ -> ([], [])
@@ -1875,7 +1876,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.LifeLossR _ -> []
   ReplacementEffect.LifeGainR _ -> []
   ReplacementEffect.CounterLossR _ -> []
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> Foldable.toList effects
   ReplacementEffect.DrawR _ -> []
   ReplacementEffect.DrawCountR _ -> []
   ReplacementEffect.InstructionR _ -> []
