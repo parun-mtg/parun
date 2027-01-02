@@ -5419,7 +5419,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (named general > 0) "the real The Convincing General names them"
     Spec.assertBool s (offends general {Face.gameStartActions = [], Face.openingHandActions = Face.gameStartActions general}) "an opening-hand action naming them is rejected"
   -- CR 307.5: Parun.Engine.Action.sorcerySpeedGrants reads a sorcery-timed
-  -- special action off a face-up plane alone.
+  -- special action off a face-up plane, or a permanent with a plane's abilities.
   Spec.it s "only a plane grants a sorcery-timed special action" $ do
     ps <- S.allPrintings s corpus
     let grants c =

@@ -526,6 +526,7 @@ quiet gs =
     && Maybe.isNothing (Scratch.refusedEntries (GameState.scratch gs))
     && Map.null (Scratch.enteringCounters (GameState.scratch gs))
     && Map.null (Scratch.copyExceptionCounters (GameState.scratch gs))
+    && Seq.null (Scratch.owedLoyalty (GameState.scratch gs))
     && Map.null (GameState.detachedBindings gs)
     && Maybe.isNothing (Scratch.enteringTogether (GameState.scratch gs))
     && Foldable.all Seq.null (Scratch.arrivals (GameState.scratch gs))

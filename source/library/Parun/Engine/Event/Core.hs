@@ -3309,7 +3309,7 @@ putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems
 -- osseous-sticktwister-s-infect-puts-no-counters-on-pariah-s-host-beside-a-sacrificed-solemnity).
 --
 -- Loyalty on a permanent whose loyalty is its toughness moves that instead,
--- past the loop (Modification.LoyaltyIsToughness).
+-- past the loop (LoyaltyMeasure.Toughness).
 putCountersTogether :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
 putCountersTogether totalAtMost cause placements =
   -- Every share, one a replacement made its own included (Replacement.replaceShares).
@@ -3331,7 +3331,7 @@ putSharesTogether totalAtMost placements = do
     pure (oid, fmap fst split, settled)
   board <- State.get
   let capped target = maybe id (\total -> Replacement.reshare board (Just . CounterCause.putter) (\kind n -> min n (Natural.minusSaturating total (already target kind)))) totalAtMost
-      already target kind = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target board)
+      already target kind = Projection.counterCount kind target board
       settling (_, _, settled) = case settled of
         Nothing -> []
         Just (target, shares) -> fmap (\(cause, kinds) -> (cause, target, kinds)) (Map.toAscList (capped target shares))

@@ -328,7 +328,7 @@ held =
 -- | "That card", the one the cards went on until, or "those cards", several.
 found :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 found =
-  let among pile = fmap (ObjectRef.EachCardFromAmong . EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile)) (Scope.sought pile)
+  let among pile = fmap (\f -> ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) f False)) (Scope.sought pile)
       said number literal =
         let admits pile = Monad.guard (not (Scope.parted pile) && Scope.several pile == (number == Oracle.Filter.Plural)) *> fmap ((,) number) (among pile)
          in from (\pile () -> admits pile) (\pile r -> Monad.guard (Just r == admits pile)) (\_ pile -> pile {Scope.parted = True}) (Grammar.word literal)
@@ -348,7 +348,7 @@ found =
 -- | "All land cards revealed this way", "all Goblin cards from among them".
 eachOf :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 eachOf =
-  let ref pile f = (Oracle.Filter.Plural, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) f))
+  let ref pile f = (Oracle.Filter.Plural, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) f False))
       described = numbered Oracle.Filter.Plural
       numbered number admits =
         from
@@ -376,7 +376,7 @@ entire =
          in from (\pile () -> admits pile) (\pile r -> Monad.guard (Just r == admits pile)) (\_ pile -> pile {Scope.parted = True, Scope.left = Just 0}) (Grammar.word literal)
       -- "Reveal cards until you reveal two creature cards. Put those cards ...":
       -- the ones sought, if there is a rest.
-      ones pile = Monad.guard (Scope.act pile == Scope.Revealed && Scope.several pile && not (Scope.parted pile)) *> fmap (\f -> (Oracle.Filter.Plural, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) f))) (Scope.sought pile)
+      ones pile = Monad.guard (Scope.act pile == Scope.Revealed && Scope.several pile && not (Scope.parted pile)) *> fmap (\f -> (Oracle.Filter.Plural, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) f False))) (Scope.sought pile)
       lumped = Grammar.admitting (\s _ -> not (Foldable.any Scope.several (Scope.pile s))) (all_ Scope.Revealed "those cards")
       sought_ = from (\pile () -> ones pile) (\pile r -> Monad.guard (Just r == ones pile)) (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing}) (Grammar.word "those cards")
    in Reference.forgetting . Grammar.choice $
@@ -477,7 +477,7 @@ rest_ =
       -- may not have been able to go there; what was picked is a new object if it
       -- did (CR 400.7).
       remaining pile = Just (Maybe.fromMaybe (all_ pile) (others pile))
-      others pile = fmap (\f -> (number pile, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) (Filter.Not f)))) (Scope.sought pile)
+      others pile = fmap (\f -> (number pile, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) (Filter.Not f) False))) (Scope.sought pile)
       remains pile = Scope.parted pile && Scope.left pile /= Just 0
       left literal agrees =
         let being what = from (\pile () -> Monad.guard (remains pile && agrees pile) *> what pile) (\pile r -> Monad.guard (remains pile && agrees pile && Just r == what pile)) (\_ pile -> pile {Scope.left = Just 0}) (Grammar.word literal)
@@ -1189,7 +1189,7 @@ permitted =
       -- The source, exiled to pay the cost (CR 400.7j).
       itself = Grammar.exactly ("you may cast " <> Reference.self <> " for as long as it remains exiled") (permission Duration.Indefinite PermissionVerb.Cast (ObjectRef.InSlot Target.exiledSlot) ManaSpending.AsProduced)
       -- The source, which has died, where you own the card (CR 716.3).
-      adventuring = Grammar.exactly "you may cast it from your graveyard as an Adventure until the end of your next turn" (granting (\g -> g {GrantPlayFromExile.zone = GrantZone.Graveyard}) (permission Duration.UntilEndOfYourNextTurn PermissionVerb.CastAsAdventure (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong Target.becameSlot (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)))) ManaSpending.AsProduced))
+      adventuring = Grammar.exactly "you may cast it from your graveyard as an Adventure until the end of your next turn" (granting (\g -> g {GrantPlayFromExile.zone = GrantZone.Graveyard}) (permission Duration.UntilEndOfYourNextTurn PermissionVerb.CastAsAdventure (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong Target.becameSlot (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)) False)) ManaSpending.AsProduced))
    in Grammar.choice [whole shaped, whole suited, gated, during, living, dearer, itself, Grammar.admitting (\s _ -> Scope.departed s == Just Target.becameSlot || Foldable.elem Target.becameSlot (Scope.antecedent s)) adventuring]
 
 -- | What is paid for a spell cast so, said in a sentence of its own (CR 118.9).

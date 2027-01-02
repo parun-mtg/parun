@@ -184,6 +184,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
@@ -2184,17 +2185,22 @@ combine resolution (Combine.MkCombine card host _ as) = do
       Monad.when merged . Foldable.for_ (Game.lookupObject joining gs) $ \left ->
         State.modify' (Event.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame joining (Object.zone left) GameExit.IntoPermanent True)))
 
--- Augment's half of `combine`: the card goes over the host.
+-- Augment's half of `combine`: the card goes over the host. A permanent that has
+-- left, phased out (CR 702.26b) or is no host any more takes no card.
+-- (data/scenarios/augment/dr-julius-jumblemorph-combines-nothing-with-a-creature-no-longer-a-host.json)
 augmentOnto :: Resolution.Resolution -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
 augmentOnto resolution joining onto = do
   gs <- State.get
-  -- Two hosts combined into one creature have an ability each, and the
-  -- player augmenting it says which the card covers (Grusilda, Monster
-  -- Masher's rulings, 2018-01-19).
-  let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
-  place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
-  let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
-  Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over
+  if Set.member onto (GameState.battlefield gs) && Projection.isHost (Projection.project onto gs)
+    then do
+      -- Two hosts combined into one creature have an ability each, and the
+      -- player augmenting it says which the card covers (Grusilda, Monster
+      -- Masher's rulings, 2018-01-19).
+      let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
+      place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
+      let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
+      Event.merge (Projection.withAugment covered) (Just (PermanentAction.Augment, Resolution.controller resolution)) joining onto MutateSide.Over
+    else pure False
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters

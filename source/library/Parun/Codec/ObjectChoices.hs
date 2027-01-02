@@ -13,6 +13,7 @@ import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PrintedQuality as PrintedQuality
+import qualified Parun.Codec.PrintingId as PrintingId
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ObjectChoices as ObjectChoices
@@ -33,3 +34,4 @@ fields =
     <*> Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) ObjectChoices.objects
     <*> Fields.defaulted "chosenKeyword" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec Keyword.codec)) ObjectChoices.keyword
     <*> Fields.defaulted "chosenPrinted" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PrintedQuality.codec Common.text)))) ObjectChoices.printed
+    <*> Fields.defaulted "chosenCard" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec PrintingId.codec)) ObjectChoices.card

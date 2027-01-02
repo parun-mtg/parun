@@ -136,7 +136,7 @@ data Player = MkPlayer
     leftCardsOut :: Bool,
     -- | CR 103.2b \/ 702.139a: the card this player revealed as their companion, and any an effect added.
     --
-    -- NOT taken out of `outsideTheGame` when it is chosen: CR 116.2g spends it.
+    -- NOT taken out of `outsideTheGame` when it is chosen: CR 116.2g, or its cast, spends it.
     companions :: Seq.Seq Companion.Companion,
     -- | CR 404.3: whether this player arranges the cards put into their graveyard together.
     graveyardOrder :: GraveyardOrder.GraveyardOrder,

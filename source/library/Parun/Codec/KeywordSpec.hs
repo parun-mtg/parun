@@ -20,6 +20,8 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.CompanionCondition as CompanionCondition
+import qualified Parun.Types.CompanionUse as CompanionUse
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Craft as Craft
@@ -1422,6 +1424,18 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.ChooseABackground
       " {\"type\":\"ChooseABackground\"} "
+  Spec.it s "Companion" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Companion CompanionUse.PutIntoHand (CompanionCondition.CardsOverMinimum 20))
+      " {\"type\":\"Companion\",\"value\":{\"condition\":{\"type\":\"CardsOverMinimum\",\"value\":20}}} "
+  Spec.it s "Companion, cast" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Companion CompanionUse.Cast (CompanionCondition.CardsOverMinimum 20))
+      " {\"type\":\"Companion\",\"value\":{\"use\":\"Cast\",\"condition\":{\"type\":\"CardsOverMinimum\",\"value\":20}}} "
   Spec.it s "DoctorsCompanion" $
     CommonSpec.assertCodec
       s

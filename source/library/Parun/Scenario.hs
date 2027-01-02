@@ -2055,7 +2055,7 @@ observe gs asked check = case check of
     pure (if actual == Just tapped then Nothing else Just (Text.pack (maybe "no such object" show actual)))
   Check.Counters (CountersAre.MkCountersAre ref kind count) -> do
     oid <- resolveObject ref gs
-    let actual = fmap (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
+    let actual = Projection.counterCount kind oid gs <$ Game.lookupObject oid gs
     pure (if actual == Just count then Nothing else Just (Text.pack (maybe "no such object" show actual)))
   -- The projected types (CR 613.1d), never the printed card's.
   Check.Types (TypesAre.MkTypesAre ref types) -> do
