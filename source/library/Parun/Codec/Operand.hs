@@ -26,7 +26,8 @@ codec =
       Arm.nullary "EnclosingAmount" Operand.EnclosingAmount,
       Arm.payload "OfEachOtherCandidate" OtherCandidates.codec Operand.OfEachOtherCandidate (\x -> case x of Operand.OfEachOtherCandidate y -> Just y; _ -> Nothing),
       Arm.payload "Yours" PlayerMeasure.codec Operand.Yours (\x -> case x of Operand.Yours y -> Just y; _ -> Nothing),
-      Arm.nullary "ChosenNumber" Operand.ChosenNumber
+      Arm.nullary "ChosenNumber" Operand.ChosenNumber,
+      Arm.nullary "ChosenYear" Operand.ChosenYear
     ]
 
 tagOf :: Operand.Operand -> String
@@ -41,3 +42,4 @@ tagOf x = case x of
   Operand.OfEachOtherCandidate {} -> "OfEachOtherCandidate"
   Operand.Yours {} -> "Yours"
   Operand.ChosenNumber {} -> "ChosenNumber"
+  Operand.ChosenYear {} -> "ChosenYear"

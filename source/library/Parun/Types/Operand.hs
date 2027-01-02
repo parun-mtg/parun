@@ -34,4 +34,6 @@ data Operand
     Yours PlayerMeasure.PlayerMeasure
   | -- | CR 607.2d: the number the source chose.
     ChosenNumber
+  | -- | The year chosen for the source as its deck's commander (Printing.chosenYear).
+    ChosenYear
   deriving (Eq, Ord, Show)

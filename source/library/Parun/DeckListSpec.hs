@@ -74,7 +74,7 @@ withPool dataRoot label action =
         spires <- S.committedJson dataRoot "cryptic-spires.json"
         piper <- S.committedJson dataRoot "the-prismatic-piper.json"
         spdr <- S.committedJson dataRoot "sp-dr-piloted-by-peni.json"
-        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json", "animus-of-predation.json", "unknown-event-shores.json", "common-curve-filler.json", "built-bear.json", "awoken-nephilim.json", "your-favorite-missing-character.json"]
+        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json", "animus-of-predation.json", "unknown-event-shores.json", "common-curve-filler.json", "built-bear.json", "awoken-nephilim.json", "your-favorite-missing-character.json", "the-generational-historian.json"]
         S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry >=> action . withData bySlug)
 
 -- Two Bumper Cars printings and a Goblin Piker, as data/printings.json holds
@@ -603,6 +603,28 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
       Spec.assertBool s (Text.isInfixOf (Text.pack "\nCommander\n1 The Prismatic Piper {color: G}\n") text) ("the choice: " <> show text)
       again <- deckOf s "chosen-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
+
+  Spec.it s "an annotation chooses The Generational Historian's year as its deck's commander, and a rendered list writes it back"
+    . withPool dataRoot "year"
+    $ \registry -> do
+      deck <- deckOf s "year" registry "4 Goblin Piker\n\nCommander\nThe Generational Historian {year: 1994}\n"
+      Spec.assertEqWith s "1994" (fmap Printing.chosenYear (Map.keys (Deck.commander deck))) [Just 1994]
+      let text = DeckList.render registry Nothing deck
+      Spec.assertBool s (Text.isInfixOf (Text.pack "\nCommander\n1 The Generational Historian {year: 1994}\n") text) ("the choice: " <> show text)
+      again <- deckOf s "year-again" registry (Text.unpack text)
+      Spec.assertEqWith s "the same deck" again deck
+      problems <- problemsOf s "bad-year" registry "1 The Generational Historian {year: 1994}\n1 The Generational Historian\n1 Goblin Piker {year: 1994}\nCommander\n1 The Generational Historian\n1 The Generational Historian {year: soon}\n1 The Generational Historian {year: 1993 1994}\n"
+      let named = CardName.MkCardName . Text.pack
+      Spec.assertEqWith
+        s
+        "each line"
+        problems
+        [ DeckList.ChoiceNotMade 1 (named "The Generational Historian") DeckList.CommanderYear,
+          DeckList.ChoiceNotMade 3 (named "Goblin Piker") DeckList.CommanderYear,
+          DeckList.ChoiceMissing 5 (named "The Generational Historian") DeckList.CommanderYear,
+          DeckList.BadAnnotation 6 (Text.pack "year: soon"),
+          DeckList.BadAnnotation 7 (Text.pack "year: 1993 1994")
+        ]
 
   -- CR 903.13e: two of one commander, the same printing twice.
   Spec.it s "CR 903.13e a Commander section keeps its count, and a rendered list writes it back"

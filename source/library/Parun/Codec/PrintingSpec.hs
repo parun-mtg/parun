@@ -67,6 +67,12 @@ spec s = Spec.describe s "Parun.Codec.Printing" $ do
       Printing.codec
       circledMountain
       (" " <> circledMountainJson <> " ")
+  Spec.it s "a printing's chosen year is written beside the card" $
+    CommonSpec.assertCodec
+      s
+      Printing.codec
+      (Printing.ofCard CardSpec.mountainCard) {Printing.chosenYear = Just 1994}
+      (CommonSpec.withMembers mountainJson "\"chosenYear\":1994")
   Spec.it s "a printing's identity and facts are written beside the card" $
     CommonSpec.assertCodec
       s

@@ -58,6 +58,8 @@ data Measure
     ReleaseCount
   | -- | Its printing's collector number, no characteristic (CR 109.3); none for one with no digit.
     CollectorNumber
+  | -- | The year its printing was released (PrintingFacts.year), no characteristic (CR 109.3).
+    ReleaseYear
   deriving (Eq, Ord, Show)
 
 -- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
@@ -87,6 +89,7 @@ every =
     CastOrdinal,
     NameWords,
     ReleaseCount,
-    CollectorNumber
+    CollectorNumber,
+    ReleaseYear
   ]
     <> fmap TotalKeywordValue [minBound .. maxBound]

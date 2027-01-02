@@ -35,7 +35,7 @@ data DeckOption card = MkDeckOption
     activatedAbilities :: [ActivatedAbility.ActivatedAbility card (GrantedAbility.GrantedAbility card)],
     playerAbilities :: [PlayerStaticAbility.PlayerStaticAbility],
     triggeredAbilities :: [TriggeredAbility.TriggeredAbility card (GrantedAbility.GrantedAbility card)],
-    -- | What it writes into each blank of the printed triggers' conditions, a Filter.Or of nothing.
+    -- | What it writes into each blank of the card's triggers' conditions, printed or added, a Filter.Or of nothing.
     fills :: [Filter.Filter Keyword.Keyword],
     -- | The card whose copy the whole card becomes, keeping its printed supertypes.
     --

@@ -5183,6 +5183,7 @@ operandReads operand = case operand of
   Operand.Yours _ -> Set.empty
   -- The source's choice, a field of the object no layer writes.
   Operand.ChosenNumber -> Set.empty
+  Operand.ChosenYear -> Set.empty
   -- Another object's projection, declared as the candidate's (Aspect's note).
   Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates measure scope) ->
     measureReads measure <> case scope of
@@ -5214,6 +5215,7 @@ operandReadsOthers operand = case operand of
   Operand.EnclosingAmount -> False
   Operand.Yours _ -> False
   Operand.ChosenNumber -> False
+  Operand.ChosenYear -> False
 
 -- CR 208.1 / 613.4: power and toughness are layer 7's, CR 105.2's colours layer
 -- 5's (CR 613.1e). CR 202.3 reads the mana cost, which no Modification writes.
@@ -5264,6 +5266,7 @@ measureReads measure = case measure of
   Measure.ReleaseCount -> Set.empty
   -- CR 109.3: a printing is no characteristic.
   Measure.CollectorNumber -> Set.empty
+  Measure.ReleaseYear -> Set.empty
 
 -- Which aspects a Trait's values read.
 traitReads :: Trait.Trait -> Set.Set Aspect
@@ -6256,6 +6259,7 @@ aggregationReads a = case a of
   -- CR 109.3: a printing is no characteristic.
   Aggregation.Distinct DistinctOf.ExpansionSymbols -> Set.empty
   Aggregation.Distinct DistinctOf.ReleaseYears -> Set.empty
+  Aggregation.Distinct DistinctOf.Artists -> Set.empty
   Aggregation.MostSharing trait -> traitReads trait
   -- CR 201.1 likewise.
   Aggregation.DistinctNames -> Set.empty

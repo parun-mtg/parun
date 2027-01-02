@@ -664,6 +664,27 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "Glint-Eye, all but white" (led ["glint-eye"] awoken) (outside ["Plains"])
     Spec.assertEqWith s "white and red" (led ["white", "red", "surveil"] (DeckOption.rename (nameOf "Zed the Lost") character)) (outside ["Forest", "Island", "Swamp"])
 
+  -- docs/decisions/whether-the-generational-historian-must-be-released-in-its-year.md
+  Spec.it s "The Generational Historian's deck holds only cards released in the year chosen for it" $ do
+    let list year = "99 Forest (3ED) 304\n\nCommander\n1 The Generational Historian" <> year <> "\n"
+        mixed = "97 Forest (3ED) 304\n1 Grizzly Bears (3ED) 201\n1 Giant Growth (10E) 266\n\nCommander\n1 The Generational Historian {year: 1994}\n"
+        judged text = do
+          parsed <- DeckList.parse registry (Text.pack text)
+          listed <- either (Spec.assertFailure s . show) pure parsed
+          pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing (DeckList.deck listed))
+        refused card = Violation.ProhibitedCard (nameOf card) (nameOf "The Generational Historian")
+    kept <- judged (list " {year: 1994}")
+    Spec.assertEqWith s "a 2026 Historian leads 1994's Forests" kept []
+    wrong <- judged (list " {year: 1993}")
+    Spec.assertEqWith s "but not as 1993's" wrong [refused "Forest"]
+    one <- judged mixed
+    Spec.assertEqWith s "2007's Giant Growth alone is refused" one [refused "Giant Growth"]
+    historian <- S.printingOf s registry "The Generational Historian"
+    -- Of no known printing, so of no year either.
+    forests <- deckOf s registry [("Forest", 99)] []
+    let unchosen = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing forests {Deck.commander = Map.singleton historian 1}
+    Spec.assertEqWith s "no year, no card" unchosen [refused "Forest"]
+
   Spec.it s "a Built Bear with nothing circled is legal" $ do
     bare <- violations s registry RuleFamily.Constructed [("Mountain", 59), ("Built Bear", 1)] []
     Spec.assertEqWith s "nothing circled" bare []

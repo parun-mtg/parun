@@ -79,3 +79,9 @@ spec s = Spec.describe s "Parun.Codec.Operand" $ do
       Operand.codec
       Operand.ChosenNumber
       " {\"type\":\"ChosenNumber\"} "
+  Spec.it s "ChosenYear" $
+    CommonSpec.assertCodec
+      s
+      Operand.codec
+      Operand.ChosenYear
+      " {\"type\":\"ChosenYear\"} "

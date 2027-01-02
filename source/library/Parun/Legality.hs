@@ -68,6 +68,7 @@ import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.RuleFamily as RuleFamily
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
@@ -109,7 +110,7 @@ rules table settings format cardPool =
         let brawl = family == RuleFamily.Brawl
             draft = family == RuleFamily.CommanderDraft
             size = RuleFamily.Engine.minimumDeckSize family
-         in [\deck -> atLeastReduced (ledMinimum size deck) withCommander deck, prohibitedBeside, conspiraciesInDeck]
+         in [\deck -> atLeastReduced (ledMinimum size deck) withCommander deck, prohibitedBeside, releasedInChosenYear, conspiraciesInDeck]
               <> ( do
                      Monad.guard (not draft)
                      [commanderAtMost size]
@@ -181,6 +182,19 @@ prohibitedBeside deck = Set.toList . Set.fromList $ do
   printing <- Map.keys (withCommander deck)
   Monad.guard (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfPrinting printing) matching)
   pure (Violation.ProhibitedCard (Card.deckName printing) (Face.name beside))
+
+-- CR 101.1 / 903.5e: no card but one released in the year chosen for a
+-- commander that asks for one, that commander aside, so none where no year was
+-- chosen
+-- (docs/decisions/whether-the-generational-historian-must-be-released-in-its-year.md).
+releasedInChosenYear :: Deck.Deck -> [Violation.Violation]
+releasedInChosenYear deck = Set.toList . Set.fromList $ do
+  commander <- Map.keys (Deck.commander deck)
+  let face = Card.frontFace (Printing.card commander)
+  Monad.guard (Set.member DeckRule.ReleasedInChosenYear (Face.deckRules face))
+  printing <- filter (/= commander) (Map.keys (withCommander deck))
+  Monad.guard (Maybe.isNothing (Printing.chosenYear commander) || (Printing.facts printing >>= PrintingFacts.year) /= Printing.chosenYear commander)
+  pure (Violation.ProhibitedCard (Card.deckName printing) (Face.name face))
 
 -- CR 903.5a / 903.12d: a maximum deck size, counting as `atLeast` does.
 atMost :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]

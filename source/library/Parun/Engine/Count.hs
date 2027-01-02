@@ -150,6 +150,7 @@ import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -868,6 +869,7 @@ aggregate quantityOf evaluated aggregation members =
         -- CR 109.3: a token or a card made by name alone has no printing.
         Aggregation.Distinct DistinctOf.ExpansionSymbols -> toInteger (Set.size (Set.unions (fmap (Filter.expansionSymbols . snd) members)))
         Aggregation.Distinct DistinctOf.ReleaseYears -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (Filter.releaseYear . snd) members)))
+        Aggregation.Distinct DistinctOf.Artists -> toInteger (Set.size (Set.unions (fmap (Filter.traitValues Trait.Artist . snd) members)))
         -- The size of the largest group of members holding one value in common,
         -- not "pairwise sharing", which is not transitive. A member joins a
         -- group per value (CR 205.2b, 105.2b, 702.73a); one with no value joins
