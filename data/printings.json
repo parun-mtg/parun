@@ -106709,9 +106709,7 @@
       "70": {"card":"Zzzyxas's Abyss","rarity":"rare","border":"silver","marks":"f"}
     },
     "UNK": {
-      "20230201": {"card":"Crux of Mirrodin","rarity":"rare","marks":"p"},
       "20230801": {"card":"Gen, Confider of Ages","rarity":"mythic","marks":"frp"},
-      "20230732": {"card":"Lona, Tracker of the Known","rarity":"rare","marks":"fp"},
       "20230510": {"card":"Shadowmoor Draw Spell","marks":"p"},
       "20250901": {"card":"17-Year Cicadas","rarity":"uncommon","marks":"p","year":2025},
       "20260506": {"card":"A Chaotic Night in Vegas","rarity":"rare","marks":"rp","year":2026},
@@ -106767,6 +106765,7 @@
       "20230246": {"card":"Compleated Clone Shell","rarity":"uncommon","marks":"p"},
       "20261121": {"card":"Critter, Behind the Camera","rarity":"rare","marks":"p","year":2026},
       "20260533": {"card":"Crow Scarer","rarity":"uncommon","marks":"p","year":2026},
+      "20230201": {"card":"Crux of Mirrodin","rarity":"rare","marks":"p"},
       "20230909": {"card":"Dan, Shrewd Trader","rarity":"rare","marks":"fp"},
       "20250212": {"card":"Davvol's Birthdaymobile","rarity":"rare","marks":"fp","year":2025},
       "20230746": {"card":"Daxiver, Izzet Electromancer","rarity":"rare","marks":"p"},
@@ -106858,6 +106857,7 @@
       "20240220": {"card":"Life at Stake","marks":"p","year":2024},
       "20250801": {"card":"Literal Delver of Secrets","marks":"rp","year":2025},
       "20230235": {"card":"Locus Cobra","rarity":"rare","marks":"p"},
+      "20230732": {"card":"Lona, Tracker of the Known","rarity":"rare","marks":"fp"},
       "20230219": {"card":"Long-Term Phyresis Study","marks":"rp"},
       "20250905": {"card":"Lord of Atlanta","rarity":"rare","marks":"rp","year":2025},
       "20230713": {"card":"Lorthos, Tentacled Terror","rarity":"rare","marks":"rp"},
