@@ -10650,7 +10650,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
             Event.gainLifeTotal player settled
           PlayerCostAction.DrawCards n -> Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other Set.empty player n
           PlayerCostAction.CreateToken token ->
-            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty False))
+            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty [] Nothing Set.empty False))
         pure bindsNothing
   -- CR 106.3 / 106.4: one mana of the type into the payer's pool. CR 605.5a:
   -- paid while a triggered ability resolves, which is no mana ability, so the

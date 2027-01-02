@@ -4226,6 +4226,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep. Silver Surfer, Cosmic Voyager prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any conditions . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning its lands tapped"
     Spec.assertEqWith s "only a move onto the battlefield enters tapped on a condition (CR 614.12)" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: EntryRiders.stickers anywhere but a Create, the one carrier that
+  -- reads it.
+  Spec.it s "only a created token enters with stickers" $ do
+    let offends effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> not (Foldable.null (EntryRiders.stickers riders))
+          Effect.CreateCopy copy -> not (Foldable.null (EntryRiders.stickers (CreateCopy.riders copy)))
+          Effect.Meld meld -> not (Foldable.null (EntryRiders.stickers (Meld.riders meld)))
+          _ -> False
+        creates effect = case effect of
+          Effect.Create create -> not (Foldable.null (EntryRiders.stickers (Create.riders create)))
+          _ -> False
+        offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    -- Guards against a vacuous sweep. Animate Object prints them.
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any creates . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a stickered token"
+    Spec.assertEqWith s "only a created token enters with stickers (CR 123.3)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 101.1's override of CR 400.4a is about a CARD entering the battlefield,
   -- so it rides the MoveToZone road alone and only to the battlefield.
   Spec.it s "only a move onto the battlefield admits an instant or sorcery" $ do
