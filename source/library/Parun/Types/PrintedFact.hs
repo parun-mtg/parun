@@ -22,4 +22,6 @@ data PrintedFact
     Marked PrintingMark.PrintingMark
   | -- | It has this watermark (PrintingEntry.watermark), or any for Nothing.
     Watermarked (Maybe Text.Text)
+  | -- | Its card is printed sideways (docs/decisions/which-spells-have-landscape-orientation.md).
+    Landscape
   deriving (Eq, Ord, Show)

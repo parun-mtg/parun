@@ -122,6 +122,7 @@ import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.Label as Label
+import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTally as LoopTally
@@ -572,6 +573,7 @@ fixtureRegistry reference =
       Registry.cards = pure (Right reference),
       Registry.characteristics = pure (Right reference),
       Registry.printings = PrintingTable.empty,
+      Registry.legalities = LegalityTable.empty,
       Registry.firstPrinted = const Nothing,
       Registry.printedIn = const Set.empty,
       Registry.stickerSheets = Map.empty

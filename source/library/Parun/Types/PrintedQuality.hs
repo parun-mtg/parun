@@ -9,4 +9,6 @@ data PrintedQuality
     Watermark
   | -- | CR 206.1: a set, chosen by name and kept by its code (PrintingIdentity.set).
     Set
+  | -- | An artist (PrintingFacts.artists).
+    Artist
   deriving (Bounded, Enum, Eq, Ord, Show)

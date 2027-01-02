@@ -49,6 +49,7 @@ import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.Codec.Measures as Measures
 import qualified Parun.Codec.NameChooser as NameChooser
+import qualified Parun.Codec.NamePlace as NamePlace
 import qualified Parun.Codec.NoteList as NoteList
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Operand as Operand
@@ -95,6 +96,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.KeywordFamily as KeywordFamily.Type
 import qualified Parun.Types.Lookback as Lookback.Type
 import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.NamePlace as NamePlace.Type
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -123,7 +125,7 @@ codec keywordCodec =
       Arm.payload "CouldProduceTypeOf" ProducedType.codec Filter.CouldProduceTypeOf (\x -> case x of Filter.CouldProduceTypeOf y -> Just y; _ -> Nothing),
       Arm.payload "HasName" CardName.codec Filter.HasName (\x -> case x of Filter.HasName y -> Just y; _ -> Nothing),
       Arm.payload "HasNameOriginallyPrintedIn" Expansion.codec Filter.HasNameOriginallyPrintedIn (\x -> case x of Filter.HasNameOriginallyPrintedIn y -> Just y; _ -> Nothing),
-      Arm.payload "NameContains" Common.text Filter.NameContains (\x -> case x of Filter.NameContains y -> Just y; _ -> Nothing),
+      Arm.payload "NameContains" nameContains (uncurry Filter.NameContains) (\x -> case x of Filter.NameContains p t -> Just (p, t); _ -> Nothing),
       Arm.payload "TextHasWord" Common.text Filter.TextHasWord (\x -> case x of Filter.TextHasWord y -> Just y; _ -> Nothing),
       Arm.nullary "NameAlliterates" Filter.NameAlliterates,
       Arm.payload "NameHasChosenLetter" LetterPlace.codec Filter.NameHasChosenLetter (\x -> case x of Filter.NameHasChosenLetter y -> Just y; _ -> Nothing),
@@ -387,6 +389,14 @@ hasActivatedAbility =
     (,)
       <$> Fields.defaulted "kind" Nothing (Common.maybe AbilityKind.codec) fst
       <*> Fields.defaulted "costs" ProhibitedCost.Type.EveryCost ProhibitedCost.codec snd
+
+-- | The text, and where in the name it is, anywhere unless said.
+nameContains :: Codec.Codec (NamePlace.Type.NamePlace, Text.Text)
+nameContains =
+  Fields.object $
+    (,)
+      <$> Fields.defaulted "place" NamePlace.Type.Anywhere NamePlace.codec fst
+      <*> Fields.required "text" Common.text snd
 
 -- | Which of the candidate's players, and how it relates to the perspective.
 heldBy :: Codec.Codec (Holder.Holder, ControllerRelation.ControllerRelation)

@@ -946,6 +946,7 @@ counterLimitNames asking = Const.getConst . Children.counterLimitChildren (ruleV
 deckRuleNames :: (Monoid r) => Asking r -> DeckRule.DeckRule -> r
 deckRuleNames asking x = case x of
   DeckRule.NoMaximumDeckSize -> mempty
+  DeckRule.ReleasedInChosenYear -> mempty
   DeckRule.AnyColorIdentity matching -> filterNames asking matching
   DeckRule.ChosenExtraColor matching -> filterNames asking matching
   DeckRule.MinimumReducedBy _ -> mempty
@@ -1288,6 +1289,7 @@ measureNames asking x = case x of
   Measure.NameWords -> mempty
   Measure.ReleaseCount -> mempty
   Measure.CollectorNumber -> mempty
+  Measure.ReleaseYear -> mempty
   Measure.CapitalLetterCount -> mempty
   Measure.NamedAbilityCount -> mempty
   Measure.Power -> mempty
@@ -1413,6 +1415,7 @@ operandNames asking x = case x of
   Operand.Yours _measure -> mempty
   -- The source's choice, the same for every candidate.
   Operand.ChosenNumber -> mempty
+  Operand.ChosenYear -> mempty
 
 payGateNames :: (Monoid r) => Asking r -> PayGate.PayGate -> r
 payGateNames asking = Const.getConst . Children.payGateChildren (countVisitors asking)

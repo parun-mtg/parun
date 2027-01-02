@@ -17,6 +17,7 @@ import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.Filter as Filter
@@ -37,7 +38,7 @@ import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.48a's third sentence. CR 205.3: Lesson is a subtype, so the quality is
 -- HasSubtype and not a card type.
-lessonFromOutside :: FromOutsideTheGame.FromOutsideTheGame
+lessonFromOutside :: FromOutsideTheGame.FromOutsideTheGame Keyword.Keyword
 lessonFromOutside =
   FromOutsideTheGame.MkFromOutsideTheGame
     { FromOutsideTheGame.count = 1,
@@ -48,7 +49,11 @@ lessonFromOutside =
       FromOutsideTheGame.differentIn = Set.empty,
       FromOutsideTheGame.pick = Nothing,
       FromOutsideTheGame.sample = Nothing,
-      FromOutsideTheGame.exiledFaceDown = False
+      FromOutsideTheGame.exiledFaceDown = False,
+      FromOutsideTheGame.selection = CardSelection.ByChoice,
+      FromOutsideTheGame.sharing = Nothing,
+      FromOutsideTheGame.intoCommanderGames = False,
+      FromOutsideTheGame.slot = Nothing
     }
 
 -- | CR 701.48a / 614.1a, once per time the proposal's outcome names. A replaced
@@ -84,7 +89,7 @@ learnOnce settle pid resolving source = do
   mode <- Game.mayChooseAmong (\decider who -> Prompt.ChooseLearn decider who resolving) pid offered
   case mode of
     Nothing -> pure ()
-    Just LearnMode.TakeLesson -> Event.bringInto lessonFromOutside source pid
+    Just LearnMode.TakeLesson -> Monad.void (Event.bringInto lessonFromOutside source pid)
     Just LearnMode.DiscardAndDraw -> do
       picked <- Game.chooseAmong (\decider asked -> Prompt.ChooseCardInHand decider asked resolving) pid hand
       Foldable.for_ picked $ \discarded -> do

@@ -3332,7 +3332,9 @@ namedTokens =
       -- Koma and Toski's "token named Toski's Coil".
       CardName.MkCardName (Text.pack "Toski's Coil"),
       -- Boulder Jockey's "Construct artifact creature token named Boulder".
-      CardName.MkCardName (Text.pack "Boulder")
+      CardName.MkCardName (Text.pack "Boulder"),
+      -- Convention Maro's "green Elemental creature token named Maro".
+      CardName.MkCardName (Text.pack "Maro")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -4112,6 +4114,8 @@ costComponentFilters component = case component of
   CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
   CostComponent.GiveFromOutsideTheGame f -> [f]
+  -- Greatest Show in the Multiverse's "instant and/or sorcery cards".
+  CostComponent.FromOutsideTheGame payload -> [FromOutsideTheGame.filter payload]
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []
@@ -9085,7 +9089,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.DeckList writes each by its name, a word among others in braces.
   Spec.it s "a card offers options to its deck's builder exactly when it prints them, each named by a word of its own" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from", "During deck construction, name a", "During deckbuilding, choose any two colors", "Before the game beings, choose a", "choose a faction during deck building", "Before the game starts, choose a keyword"]
+    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from", "During deck construction, name a", "During deckbuilding, choose any two colors", "Before the game beings, choose a", "As you create your deck, choose an", "choose a faction during deck building", "Before the game starts, choose a keyword"]
         word name = not (Text.null name) && name == Text.toLower name && not (Text.any (\c -> Char.isSpace c || Foldable.elem c "{}") name)
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
@@ -9113,6 +9117,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Right card | Foldable.any (maybe False (Text.isInfixOf (Text.pack "it's a copy of your other commander")) . Face.oracleText) (Card.Type.faces card) /= Foldable.any (Set.member DeckRule.CopiesPartner . Face.deckRules) (Card.Type.faces card) -> Just path
           _ -> Nothing
     Spec.assertEqWith s "every card printing it" (Maybe.mapMaybe says corpus) []
+  -- Parun.DeckList and Parun.Legality read the rule and never the text.
+  Spec.it s "a card has a year chosen for it exactly when it prints that" $ do
+    let offends (path, result) = case result of
+          Left reason -> Just (path <> ": " <> Text.unpack reason)
+          Right card ->
+            let faces = Foldable.toList (Card.Type.faces card)
+                prints = Foldable.any (maybe False (Text.isInfixOf (Text.pack "choose a year")) . Face.oracleText) faces
+                carries = Foldable.any (Set.member DeckRule.ReleasedInChosenYear . Face.deckRules) faces
+             in if prints == carries then Nothing else Just (path <> ": prints a year " <> show prints <> " but carries one " <> show carries)
+    Spec.assertEqWith s "every card printing the choice makes it, and only those" (Maybe.mapMaybe offends corpus) []
   Spec.it s "a card an option makes of another is that card in the pool" $ do
     let made = do
           (path, Right card) <- corpus

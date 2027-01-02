@@ -58,6 +58,8 @@ data Measure
     ReleaseCount
   | -- | Its printing's collector number, no characteristic (CR 109.3); none for one with no digit.
     CollectorNumber
+  | -- | The year its printing was released (PrintingFacts.year), no characteristic (CR 109.3).
+    ReleaseYear
   | -- | CR 207.1: how many capital letters are in its rules text (RulesText.capitalLetters).
     CapitalLetterCount
   | -- | CR 207.2c / 701 / 702: how many keywords and ability words it has (Trait.NamedAbility).
@@ -92,6 +94,7 @@ every =
     NameWords,
     ReleaseCount,
     CollectorNumber,
+    ReleaseYear,
     CapitalLetterCount,
     NamedAbilityCount
   ]

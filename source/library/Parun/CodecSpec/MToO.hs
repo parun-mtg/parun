@@ -69,6 +69,7 @@ import qualified Parun.Codec.MovedBetweenSpec
 import qualified Parun.Codec.MovedKindsSpec
 import qualified Parun.Codec.MovedSpec
 import qualified Parun.Codec.NameChooserSpec
+import qualified Parun.Codec.NamePlaceSpec
 import qualified Parun.Codec.NameSourceSpec
 import qualified Parun.Codec.NamedCopySourceSpec
 import qualified Parun.Codec.NamesAreSpec
@@ -190,6 +191,7 @@ spec s = do
   Parun.Codec.MoveSpec.spec s
   Parun.Codec.MoveToZoneSpec.spec s
   Parun.Codec.NameChooserSpec.spec s
+  Parun.Codec.NamePlaceSpec.spec s
   Parun.Codec.NamesAreSpec.spec s
   Parun.Codec.NinjutsuSpec.spec s
   Parun.Codec.NoteFoldSpec.spec s

@@ -155,7 +155,7 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
   Spec.it s "a bundled table decodes each card's legalities apart" $ do
     let bundle = Text.pack "Abundance\0{oh no\0Shock\0{\"modern\":\"Legal\"}\0"
     table <- S.withCorpusDir "legalities" [("legalities.bundle", bundle)] $ \root -> do
-      table <- Legality.loadBundle (Legality.bundlePath (DataRoot.MkDataRoot root))
+      table <- Registry.loadLegalityBundle (Registry.legalityBundlePath (DataRoot.MkDataRoot root))
       table <$ Spec.assertEqWith s "the cards named" (Map.keys (LegalityTable.cards table)) (fmap Text.pack ["Abundance", "Shock"])
     Spec.assertEqWith s "Shock's" (Map.lookup (Text.pack "Shock") (LegalityTable.cards table)) (Just (Map.singleton (Text.pack "modern") Legality.Type.Legal))
 
@@ -494,13 +494,13 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
             pure pool
         )
         (traverse (Legality.loadFormat root) names)
-    table <- Legality.loadTable (Legality.tablePath dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
+    table <- Registry.loadLegalities (Registry.legalitiesPath dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
     let known = foldMap Map.keysSet (LegalityTable.cards table)
     Spec.assertEqWith s "unknown pools" (filter (\x -> Set.notMember x known) pools) []
 
   Spec.it s "the shipped table renders back to its own file" $ do
-    let path = Legality.tablePath dataRoot
-    table <- Legality.loadTable path >>= either (Spec.assertFailure s . Text.unpack) pure
+    let path = Registry.legalitiesPath dataRoot
+    table <- Registry.loadLegalities path >>= either (Spec.assertFailure s . Text.unpack) pure
     bytes <- ByteString.readFile path
     Spec.assertEqWith s "rendered" (Encoding.encodeUtf8 (Legality.renderTable table)) bytes
 
@@ -673,6 +673,27 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "Abzan, all but the Island" (check deck {Deck.commander = Map.singleton abzan 1}) [Violation.OutsideColorIdentity (nameOf "Island")]
     Spec.assertEqWith s "no faction" (refusals (check deck {Deck.commander = Map.singleton dragon 1})) [Violation.MischosenCard (nameOf "The Faction Dragon") Set.empty]
     Spec.assertEqWith s "in the deck, with and without" (fmap (\held -> refusals (check deck {Deck.cards = Map.insert held 1 (Deck.cards deck)})) [abzan, dragon]) [[Violation.MischosenCard (nameOf "The Faction Dragon") (Set.singleton (Text.pack "abzan"))], []]
+
+  -- docs/decisions/whether-the-generational-historian-must-be-released-in-its-year.md
+  Spec.it s "The Generational Historian's deck holds only cards released in the year chosen for it" $ do
+    let list year = "99 Forest (3ED) 304\n\nCommander\n1 The Generational Historian" <> year <> "\n"
+        mixed = "97 Forest (3ED) 304\n1 Grizzly Bears (3ED) 201\n1 Giant Growth (10E) 266\n\nCommander\n1 The Generational Historian {year: 1994}\n"
+        judged text = do
+          parsed <- DeckList.parse registry (Text.pack text)
+          listed <- either (Spec.assertFailure s . show) pure parsed
+          pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing (DeckList.deck listed))
+        refused card = Violation.ProhibitedCard (nameOf card) (nameOf "The Generational Historian")
+    kept <- judged (list " {year: 1994}")
+    Spec.assertEqWith s "a 2026 Historian leads 1994's Forests" kept []
+    wrong <- judged (list " {year: 1993}")
+    Spec.assertEqWith s "but not as 1993's" wrong [refused "Forest"]
+    one <- judged mixed
+    Spec.assertEqWith s "2007's Giant Growth alone is refused" one [refused "Giant Growth"]
+    historian <- S.printingOf s registry "The Generational Historian"
+    -- Of no known printing, so of no year either.
+    forests <- deckOf s registry [("Forest", 99)] []
+    let unchosen = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing forests {Deck.commander = Map.singleton historian 1}
+    Spec.assertEqWith s "no year, no card" unchosen [refused "Forest"]
 
   Spec.it s "a Built Bear with nothing circled is legal" $ do
     bare <- violations s registry RuleFamily.Constructed [("Mountain", 59), ("Built Bear", 1)] []

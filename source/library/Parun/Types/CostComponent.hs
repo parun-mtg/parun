@@ -20,6 +20,7 @@ import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaSubstitute as ManaSubstitute
@@ -148,6 +149,8 @@ data CostComponent keyword
     GainControl (Filter.Filter keyword)
   | -- | CR 108.3b: give an opponent a matching card the payer owns from outside the game.
     GiveFromOutsideTheGame (Filter.Filter keyword)
+  | -- | CR 400.11c: bring in cards the payer owns from outside the game, linked if exiled (CR 607.2q).
+    FromOutsideTheGame (FromOutsideTheGame.FromOutsideTheGame keyword)
   | -- | CR 702.174a: promise this gift to an opponent, recorded in ObjectChoices.players.
     ChooseOpponent Gift.Gift
   | -- | CR 601.2h: the paying player chooses this quality, recorded on the object the cost is on.

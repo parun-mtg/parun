@@ -1,0 +1,563 @@
+{
+  "faces": [
+    {
+      "deckOptions": {
+        "choices": [
+          {
+            "atMost": 1,
+            "fewest": 1,
+            "options": [
+              {
+                "fills": [
+                  {
+                    "type": "HasSubtype",
+                    "value": "Elemental"
+                  }
+                ],
+                "name": "a1"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "Watermarked"
+                        }
+                      },
+                      {
+                        "type": "Printed",
+                        "value": {
+                          "type": "Landscape"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "name": "a2"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "TargetsMatching",
+                    "value": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsInZone",
+                          "value": "Battlefield"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "name": "a3"
+              }
+            ]
+          },
+          {
+            "atMost": 1,
+            "fewest": 1,
+            "options": [
+              {
+                "name": "b1",
+                "triggeredAbilities": [
+                  {
+                    "condition": {
+                      "type": "SpellCast",
+                      "value": {
+                        "scope": {
+                          "type": "PlayersTurn",
+                          "value": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          }
+                        },
+                        "spell": {
+                          "type": "Matching",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
+                              },
+                              {
+                                "type": "Or",
+                                "value": []
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "Create",
+                                  "value": {
+                                    "card": {
+                                      "faces": [
+                                        {
+                                          "characteristicPT": {
+                                            "power": {
+                                              "type": "Count",
+                                              "value": {
+                                                "aggregation": {
+                                                  "type": "Members"
+                                                },
+                                                "filter": {
+                                                  "type": "And",
+                                                  "value": []
+                                                },
+                                                "scope": {
+                                                  "type": "InZone",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "You"
+                                                    },
+                                                    "zone": "Hand"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "toughness": {
+                                              "type": "Count",
+                                              "value": {
+                                                "aggregation": {
+                                                  "type": "Members"
+                                                },
+                                                "filter": {
+                                                  "type": "And",
+                                                  "value": []
+                                                },
+                                                "scope": {
+                                                  "type": "InZone",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "You"
+                                                    },
+                                                    "zone": "Hand"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "colorIndicator": [
+                                            "Green"
+                                          ],
+                                          "name": "Maro",
+                                          "power": {
+                                            "type": "Star"
+                                          },
+                                          "toughness": {
+                                            "type": "Star"
+                                          },
+                                          "typeLine": {
+                                            "subtypes": [
+                                              "Elemental"
+                                            ],
+                                            "types": [
+                                              "Creature"
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "b2",
+                "triggeredAbilities": [
+                  {
+                    "condition": {
+                      "type": "SpellCast",
+                      "value": {
+                        "scope": {
+                          "type": "PlayersTurn",
+                          "value": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          }
+                        },
+                        "spell": {
+                          "type": "Matching",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
+                              },
+                              {
+                                "type": "Or",
+                                "value": []
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "Create",
+                                  "value": {
+                                    "card": {
+                                      "faces": [
+                                        {
+                                          "characteristicPT": {
+                                            "power": {
+                                              "type": "Count",
+                                              "value": {
+                                                "aggregation": {
+                                                  "type": "Distinct",
+                                                  "value": "CardTypes"
+                                                },
+                                                "filter": {
+                                                  "type": "And",
+                                                  "value": []
+                                                },
+                                                "scope": {
+                                                  "type": "InZone",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "You"
+                                                    },
+                                                    "zone": "Graveyard"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "toughness": {
+                                              "type": "Count",
+                                              "value": {
+                                                "aggregation": {
+                                                  "type": "Distinct",
+                                                  "value": "CardTypes"
+                                                },
+                                                "filter": {
+                                                  "type": "And",
+                                                  "value": []
+                                                },
+                                                "scope": {
+                                                  "type": "InZone",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "You"
+                                                    },
+                                                    "zone": "Graveyard"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "colorIndicator": [
+                                            "Green"
+                                          ],
+                                          "name": "Maro",
+                                          "power": {
+                                            "type": "Star"
+                                          },
+                                          "toughness": {
+                                            "type": "Star"
+                                          },
+                                          "typeLine": {
+                                            "subtypes": [
+                                              "Elemental"
+                                            ],
+                                            "types": [
+                                              "Creature"
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "b3",
+                "triggeredAbilities": [
+                  {
+                    "condition": {
+                      "type": "SpellCast",
+                      "value": {
+                        "scope": {
+                          "type": "PlayersTurn",
+                          "value": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          }
+                        },
+                        "spell": {
+                          "type": "Matching",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
+                              },
+                              {
+                                "type": "Or",
+                                "value": []
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "Create",
+                                  "value": {
+                                    "card": {
+                                      "faces": [
+                                        {
+                                          "characteristicPT": {
+                                            "power": {
+                                              "type": "Count",
+                                              "value": {
+                                                "aggregation": {
+                                                  "type": "Distinct",
+                                                  "value": "Artists"
+                                                },
+                                                "filter": {
+                                                  "type": "And",
+                                                  "value": [
+                                                    {
+                                                      "type": "Not",
+                                                      "value": {
+                                                        "type": "HasCardType",
+                                                        "value": "Land"
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "Not",
+                                                      "value": {
+                                                        "type": "IsToken"
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "HeldBy",
+                                                      "value": {
+                                                        "holder": "Controller",
+                                                        "relation": "You"
+                                                      }
+                                                    }
+                                                  ]
+                                                },
+                                                "scope": {
+                                                  "type": "InZone",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "AnyPlayer"
+                                                    },
+                                                    "zone": "Battlefield"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "toughness": {
+                                              "type": "Count",
+                                              "value": {
+                                                "aggregation": {
+                                                  "type": "Distinct",
+                                                  "value": "Artists"
+                                                },
+                                                "filter": {
+                                                  "type": "And",
+                                                  "value": [
+                                                    {
+                                                      "type": "Not",
+                                                      "value": {
+                                                        "type": "HasCardType",
+                                                        "value": "Land"
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "Not",
+                                                      "value": {
+                                                        "type": "IsToken"
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "HeldBy",
+                                                      "value": {
+                                                        "holder": "Controller",
+                                                        "relation": "You"
+                                                      }
+                                                    }
+                                                  ]
+                                                },
+                                                "scope": {
+                                                  "type": "InZone",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "AnyPlayer"
+                                                    },
+                                                    "zone": "Battlefield"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "colorIndicator": [
+                                            "Green"
+                                          ],
+                                          "name": "Maro",
+                                          "power": {
+                                            "type": "Star"
+                                          },
+                                          "toughness": {
+                                            "type": "Star"
+                                          },
+                                          "typeLine": {
+                                            "subtypes": [
+                                              "Elemental"
+                                            ],
+                                            "types": [
+                                              "Creature"
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "MonocoloredHybrid",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "MonocoloredHybrid",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Convention Maro",
+      "oracleText": "Whenever you cast a spell that [CHOICE A], create a green Elemental creature token named Maro with \"This creature's power and toughness are each equal to the number of [CHOICE B].\"\n— As you create your deck, choose an [A] and a [B] —\n• [A1] \"is an Elemental\" | [A2] \"has a watermark or landscape orientation\" | [A3] \"targets a creature you control\"\n• [B1] \"cards in your hand\" | [B2] \"card types among cards in your graveyard\" | [B3] \"artists among nonland, nontoken permanents you control\"",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Elemental",
+          "Gamer"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

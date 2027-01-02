@@ -215,7 +215,7 @@ inferring dataRoot registry meta pool = case (meta, pool) of
 poolIn :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Maybe Format.Format -> IO Sample.Prior
 poolIn dataRoot registry format = do
   cards <- orExit (pure (Bifunctor.bimap (pure . Text.pack . Exception.displayException) (fmap Right) (Identity.runIdentity (Registry.cards registry))))
-  orExit (pooled (Legality.loadTable (Legality.tablePath dataRoot)) format cards)
+  orExit (pooled (Registry.loadLegalities (Registry.legalitiesPath dataRoot)) format cards)
 
 -- | The search bot dealing from `format`'s pool among `cards` ('poolOf'), or
 -- why it can't: the table unread, or no card in the pool.

@@ -68,10 +68,12 @@ releasesAmong :: PrintingTable -> Set.Set Text.Text -> Map.Map Text.Text SetEntr
 releasesAmong table = Map.filter (not . SetEntry.digital) . Map.restrictKeys (sets table)
 
 -- | Every value of the quality in the table, by the word a player chooses it by:
--- a watermark by itself, and a set's code by its name
+-- a watermark or an artist by itself, and a set's code by its name
 -- (docs/decisions/what-a-watermark-is-and-which-may-be-chosen.md,
--- docs/decisions/what-an-expansion-symbol-is-and-which-set-may-be-chosen.md).
+-- docs/decisions/what-an-expansion-symbol-is-and-which-set-may-be-chosen.md,
+-- docs/decisions/which-artists-may-be-chosen.md).
 choosable :: PrintedQuality.PrintedQuality -> PrintingTable -> Map.Map Text.Text Text.Text
 choosable quality table = case quality of
   PrintedQuality.Watermark -> Map.fromSet id (foldMap (Set.fromList . Maybe.mapMaybe PrintingEntry.watermark . Map.elems) (printings table))
   PrintedQuality.Set -> Map.fromList (fmap (\(code, set) -> (SetEntry.name set, code)) (Map.toList (sets table)))
+  PrintedQuality.Artist -> Map.fromSet id (Foldable.fold (PrintingArt.credits (art table)))

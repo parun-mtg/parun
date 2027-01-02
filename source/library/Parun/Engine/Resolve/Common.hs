@@ -2392,8 +2392,8 @@ boundMembers legal resolving slot gs = case Slots.slotGroup slot resolving gs of
 
 -- | CR 108.1: up to @count@ distinct cards of the Oracle reference the pick
 -- admits, chosen at random and interned. The interpreter answers which cards
--- the filter and set admit, off the pre-effect board, and each answer is
--- filtered back, its set taken on trust (Prompt.ReferenceCards): a reference
+-- the pick admits, off the pre-effect board, and each answer is filtered
+-- back, its set and pool taken on trust (Prompt.ReferenceCards): a reference
 -- admitting nothing yields nothing (CR 609.3).
 drawReferenceCards :: Resolution.Resolution -> Natural.Type.Natural -> FromReference.FromReference -> Game.Type.Game [PrintingId.PrintingId]
 drawReferenceCards resolution count = pickReferenceCards resolution (Game.drawDistinct Prompt.RandomCard count)
@@ -2411,7 +2411,7 @@ pickReferenceCards resolution pick from = do
   gs <- State.get
   let predicate = FromReference.filter from
       amount = referenceAmount resolution from gs
-  names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
+  names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from) (FromReference.pool from))
   picked <- pick (ListUtils.nubOrd names)
   Maybe.catMaybes <$> traverse (Event.admittedReferenceCard predicate amount) picked
 

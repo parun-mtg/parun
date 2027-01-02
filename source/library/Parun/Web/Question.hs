@@ -1855,7 +1855,7 @@ form naming request texts picked focused typed =
                   <> [Element.el "div" ["passes"] [] [primary (MkAnswer (R.Text (Text.pack (fst yes)))) (Text.pack (snd yes)), button (MkAnswer (R.Text (Text.pack (fst no)))) (Text.pack (snd no))]]
         kind
           | Just shown <- Request.view request,
-            Just (options', name) <- Monad.mplus (fmap (\o -> (o, Offer.optionName naming shown)) (Protocol.field "options" offer >>= Protocol.arrayOf)) (fmap (\o -> (o, \option -> asSeat naming shown (Offer.playerOf option) (Offer.playerName naming option))) (Protocol.field "players" offer >>= Protocol.arrayOf)) ->
+            Just (options', name) <- Monad.mplus (fmap (\o -> (o, Offer.optionNameOf (Question.kind (Request.question request)) naming shown)) (Protocol.field "options" offer >>= Protocol.arrayOf)) (fmap (\o -> (o, \option -> asSeat naming shown (Offer.playerOf option) (Offer.playerName naming option))) (Protocol.field "players" offer >>= Protocol.arrayOf)) ->
               let entries = foldMap (fmap Just) (Protocol.field "entries" offer >>= Protocol.arrayOf) <> repeat Nothing
                   -- The object each option stands for, its own or its entry's.
                   objects = do
@@ -2420,6 +2420,7 @@ stepChoices naming shown taken =
         ("ChooseToPay", Just "Pays") -> Text.pack "pay"
         ("ChooseToPay", Just "Declines") -> Text.pack "decline to pay"
         ("ChooseRoom", _) | Just n <- answer >>= Protocol.naturalOf -> Text.pack ("choose room " <> show (n + 1))
+        ("ChooseWord", Just word) -> verbOf kind <> Text.pack (": " <> word)
         _ -> verbOf kind <> foldMap (\x -> Text.pack ": " <> Offer.chosenName naming shown x) answer
    in do
         choice <- Foldable.fold (Protocol.field "choices" taken >>= Protocol.arrayOf)

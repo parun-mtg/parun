@@ -327,7 +327,7 @@ held slot loose words_ plural s = s {Scope.antecedent = [slot], Scope.called = w
 -- | So many cards of the reference (CR 108.1), which is all a name alone tells of
 -- one.
 reference :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureCards.ConjureCards Card.Card
-reference f n = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = Nothing}
+reference f n = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = Nothing, FromReference.pool = Nothing}
 
 -- | "A card named Ornithopter", "four cards named Lightning Bolt".
 called :: Grammar Conjured
@@ -489,8 +489,8 @@ picked =
                 (Grammar.both phrase (Grammar.before " with mana value X plus " Grammar.digits))
       within = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before " " PhraseBook.sets)]
    in Grammar.embed
-        (\((f, n), set) -> (Quantity.Literal 1, (ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = set}, CardSelection.AtRandom)))
-        (\(_, (cards, _)) -> case cards of ConjureCards.Reference r | not (titles (FromReference.filter r)) -> Just ((FromReference.filter r, FromReference.amount r), FromReference.set r); _ -> Nothing)
+        (\((f, n), set) -> (Quantity.Literal 1, (ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = n, FromReference.set = set, FromReference.pool = Nothing}, CardSelection.AtRandom)))
+        (\(_, (cards, _)) -> case cards of ConjureCards.Reference r | not (titles (FromReference.filter r)), Maybe.isNothing (FromReference.pool r) -> Just ((FromReference.filter r, FromReference.amount r), FromReference.set r); _ -> Nothing)
         (Grammar.before "a random " (Grammar.both (Grammar.choice [described, raised]) within))
 
 -- | Whether it is nothing but names.

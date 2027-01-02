@@ -18,6 +18,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
@@ -43,6 +44,8 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Legality as Legality
+import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.Measure as Measure
@@ -51,6 +54,7 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingArt as PrintingArt
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
@@ -346,7 +350,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
     let files = ["joven-and-chandler.json", "joven-and-chandler-unknown-event.json", "lava-axe.json", "lava-axe-unknown-event.json"]
     contents <- traverse (S.committedJson dataRoot) files
     withCorpus "variant-picks" (zip files contents) $ \_ registry -> do
-      names <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceCards (Filter.And []) Nothing Nothing}
+      names <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceCards (Filter.And []) Nothing Nothing Nothing}
       Spec.assertEq s (List.sort (fmap (Text.unpack . CardName.unwrap) names)) ["Joven and Chandler", "Lava Axe", "Lava, Axe"]
 
   -- Registry.ambiguities refuses a name two cards own and a card repeating its
@@ -501,7 +505,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       Spec.assertEqWith s "a restriction characteristics don't decide reads the cards whole" whole (Left corpus)
 
   -- Spell Snare is here printed twice, and Ashling is keyed by both its faces.
-  Spec.it s "CR 108.1 a reference pick from one set is answered with the cards printed in it, reprints included" $ do
+  Spec.it s "CR 108.1 a reference pick from one set is answered with the cards printed in it, reprints included, and from one pool with those legal or restricted there" $ do
     let files = ["ashling-rekindled-ashling-rimebound.json", "lightning-bolt.json", "spell-snare.json"]
         printed set number card = Map.singleton (Text.pack set) (Map.singleton (Text.pack number) (PrintingEntry.plain (Text.pack card) Rarity.MkCommon))
         table = Map.unionsWith Map.union [printed "DIS" "33" "Spell Snare", printed "ECL" "71" "Spell Snare", printed "ECL" "124" "Ashling, Rekindled // Ashling, Rimebound", printed "LEA" "161" "Lightning Bolt"]
@@ -510,24 +514,31 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       loaded <- Registry.loadRoot root
       let registry :: Registry.Registry IO
           registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table}) (Registry.registryOver root loaded)
-          picked set = do
-            names <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceCards (Filter.And []) Nothing (fmap Text.pack set)}
+          legal = LegalityTable.empty {LegalityTable.cards = Map.fromList (fmap (Bifunctor.bimap Text.pack (Map.singleton (Text.pack "vintage"))) [("Ashling, Rekindled // Ashling, Rimebound", Legality.Banned), ("Lightning Bolt", Legality.Legal), ("Spell Snare", Legality.Restricted)])}
+          picked known set pool = do
+            names <- Interpreter.lookingUpCards known (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceCards (Filter.And []) Nothing (fmap Text.pack set) (fmap Text.pack pool)}
             pure (List.sort (fmap (Text.unpack . CardName.unwrap) names))
-      answers <- traverse picked [Just "ECL", Just "LEA", Just "ECX", Nothing]
+      answers <- traverse (\set -> picked registry set Nothing) [Just "ECL", Just "LEA", Just "ECX", Nothing]
       Spec.assertEq s answers [["Ashling, Rekindled", "Spell Snare"], ["Lightning Bolt"], [], ["Ashling, Rekindled", "Lightning Bolt", "Spell Snare"]]
+      pools <- traverse (picked registry {Registry.legalities = legal} Nothing . Just) ["vintage", "modern"]
+      Spec.assertEqWith s "by pool, a banned card and one without an entry left out" pools [["Lightning Bolt", "Spell Snare"], []]
+      unknown <- picked registry Nothing (Just "vintage")
+      Spec.assertEqWith s "a registry without legalities has none legal" unknown []
 
-  Spec.it s "the watermarks a choice offers are those the table's printings have, each once, and the sets are all it knows, by name" $ do
+  Spec.it s "the watermarks a choice offers are those the table's printings have, each once, and the sets and artists are all it knows, by name" $ do
     let marked number watermark = (Text.pack number, (PrintingEntry.plain (Text.pack "Forest") Rarity.MkCommon) {PrintingEntry.watermark = fmap Text.pack watermark})
         table = Map.fromList [(Text.pack "GK1", Map.fromList [marked "76" (Just "golgari"), marked "127" (Just "selesnya")]), (Text.pack "RAV", Map.fromList [marked "1" (Just "golgari"), marked "2" Nothing])]
         registry :: Registry.Registry IO
         sets = Map.fromList [(Text.pack "RAV", SetEntry.MkSetEntry (Text.pack "Ravnica: City of Guilds") (Text.pack "2005-10-07") (Text.pack "expansion") False), (Text.pack "UNH", SetEntry.MkSetEntry (Text.pack "Unhinged") (Text.pack "2004-11-19") (Text.pack "funny") False)]
-        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table, PrintingTable.sets = sets}) (Registry.registryOver "" [])
+        registry = Registry.withPrintings (PrintingTable.empty {PrintingTable.printings = table, PrintingTable.sets = sets, PrintingTable.art = PrintingArt.empty {PrintingArt.credits = Seq.fromList (fmap (Set.fromList . fmap Text.pack) [["Zoltan Boros", "Gabor Szikszai"], ["Gabor Szikszai"]])}}) (Registry.registryOver "" [])
         offered quality = Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferencePrinted quality}
         known = Map.fromList . fmap (Bifunctor.bimap Text.pack Text.pack)
     watermarks <- offered PrintedQuality.Watermark
     Spec.assertEqWith s "watermarks" watermarks (known [("golgari", "golgari"), ("selesnya", "selesnya")])
     chosen <- offered PrintedQuality.Set
     Spec.assertEqWith s "sets" chosen (known [("Ravnica: City of Guilds", "RAV"), ("Unhinged", "UNH")])
+    artists <- offered PrintedQuality.Artist
+    Spec.assertEqWith s "artists, each of a credit's its own" artists (known [("Gabor Szikszai", "Gabor Szikszai"), ("Zoltan Boros", "Zoltan Boros")])
 
   -- A name two sets had would offer but one of them.
   Spec.it s "no two sets of the shipped table have one name" $ do
@@ -586,6 +597,7 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
         bolt = PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon
         credits = record "credits" "[[\"Dan Frazier\"],[\"Christopher Rush\"]]"
+        legal = record "Lightning Bolt" "{\"vintage\":\"Legal\"}"
         drawn = record "LEA" "{\"numbers\":[\"161\"],\"artists\":[[1]]}" <> record "M10" "{oh no"
     S.withCorpusDir "bundled" [] $ \root -> do
       Directory.createDirectoryIfMissing True (root <> "/sticker-sheets")
@@ -594,12 +606,14 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       ByteString.writeFile (root <> "/credits.bundle") credits
       ByteString.writeFile (root <> "/printing-art.bundle") drawn
       ByteString.writeFile (root <> "/sets.bundle") sets
+      ByteString.writeFile (root <> "/legalities.bundle") legal
       registry <- Registry.bundledRegistry (DataRoot.MkDataRoot root) [] :: IO (Registry.Registry IO)
       Spec.assertEqWith s "a printing" (Registry.printingAt registry (at "LEA" "161")) (Just bolt)
       Spec.assertEqWith s "a card's first" (Registry.firstPrinted registry (Text.pack "Lightning Bolt")) (Just (at "LEA" "161", bolt))
       Spec.assertEqWith s "its artists" (Registry.artistsOf (at "LEA" "161") (PrintingTable.art (Registry.printings registry))) [Set.singleton (Text.pack "Christopher Rush")]
       let facts = Printing.facts (Registry.printedAs registry CardSpec.mountainCard (at "LEA" "161") bolt)
       Spec.assertEqWith s "the set it was first in, and its releases" (fmap (\f -> (PrintingFacts.originally f, PrintingFacts.releases f)) facts) (Just (Set.singleton (Text.pack "LEA"), 2))
+      Spec.assertEqWith s "its legalities" (LegalityTable.cards (Registry.legalities registry)) (Map.singleton (Text.pack "Lightning Bolt") (Map.singleton (Text.pack "vintage") Legality.Legal))
       Spec.assertEqWith s "no such set" (Registry.printingAt registry (at "M11" "149")) Nothing
       Spec.assertEqWith s "a set that does not decode" (Registry.printingAt registry (at "M10" "146")) Nothing
       Spec.assertEqWith s "the sets that decode" (fmap SetEntry.year (PrintingTable.sets (Registry.printings registry))) (Map.fromList [(Text.pack "A25", Just 2018), (Text.pack "LEA", Just 1993), (Text.pack "PRM", Just 2002)])

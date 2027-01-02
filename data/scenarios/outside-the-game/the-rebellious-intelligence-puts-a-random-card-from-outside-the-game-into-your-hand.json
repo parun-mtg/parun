@@ -1,0 +1,150 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "The Rebellious Intelligence",
+            "label": "rebel"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice",
+        "outsideTheGame": [
+          {
+            "key": "Forest",
+            "value": 2
+          },
+          {
+            "key": "Goblin Piker",
+            "value": 1
+          },
+          {
+            "key": "Hill Giant",
+            "value": 1
+          },
+          {
+            "key": "Wind Drake",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "library": [
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob",
+        "outsideTheGame": [
+          {
+            "key": "Plains",
+            "value": 1
+          }
+        ]
+      }
+    ],
+    "step": "EndStep"
+  },
+  "description": "CR 400.11c: at alice's upkeep The Rebellious Intelligence puts a random card from her sideboard into her hand, chosen by nobody and shown to nobody else",
+  "note": "Five cards outside the game, two of them Forests, each as likely. Bob's sideboard is no part of it.",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "RandomNumber",
+          "with": 5
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Wind Drake"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "alice"
+          ],
+          "object": "Wind Drake",
+          "of": "Seers"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Witnessed",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              "Forest",
+              2
+            ],
+            [
+              "Goblin Piker",
+              1
+            ],
+            [
+              "Hill Giant",
+              1
+            ]
+          ],
+          "of": "OutsideTheGame",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    }
+  ]
+}

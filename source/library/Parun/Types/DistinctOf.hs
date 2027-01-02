@@ -43,6 +43,8 @@ data DistinctOf
     ExpansionSymbols
   | -- | The years their printings were released (PrintingFacts.year), likewise.
     ReleaseYears
+  | -- | The artists of their printings, on the faces they show (Trait.Artist), likewise.
+    Artists
   | -- | CR 207.2c / 701 / 702: keywords and ability words, by name alone (Trait.NamedAbility).
     NamedAbilities
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -41,3 +41,6 @@ spec s = Spec.describe s "Parun.Codec.DeckRule" $ do
 
   Spec.it s "CopiesPartner" $
     CommonSpec.assertCodec s DeckRule.codec DeckRule.CopiesPartner " {\"type\":\"CopiesPartner\"} "
+
+  Spec.it s "ReleasedInChosenYear" $
+    CommonSpec.assertCodec s DeckRule.codec DeckRule.ReleasedInChosenYear " {\"type\":\"ReleasedInChosenYear\"} "

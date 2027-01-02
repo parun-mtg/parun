@@ -95,7 +95,6 @@ section 6 says what is out of scope and why.
 | Chief Medical Officer (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Chivalrous Chevalier | UST | Impossible | What a player says, does, knows or is |  |
 | Chronobot | CMB1, CMB2 | Not yet | Two players switch upkeep steps | #16663 |
-| Circle of Protection: Art | PAL04, UNH | Not yet | A card's artist | #16625 |
 | City of Ass | UNH | Impossible | One and one-half mana of any one color; every amount is a finite whole number |  |
 | Claire D'Loon, Joy Sculptor | UNF | Impossible | Tokens you own become cards that are still tokens, and go on existing in any zone |  |
 | Clam Session | UGL | Impossible | What a player says, does, knows or is |  |
@@ -105,7 +104,6 @@ section 6 says what is out of scope and why.
 | Clocknapper | ULST, UST | Not yet | One phase of another player's turn taken as your own | #16689 |
 | Common Courtesy | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Consuming Rage | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Convention Maro | PF24 | Not yet | Artists and a card's orientation | #16625 |
 | Cover the Spot | UNF | Impossible | A physical act or object |  |
 | Cramped Bunker | ULST, UST | Impossible | A physical act or object |  |
 | Creature Guy | UNH | Impossible | What a player says, does, knows or is |  |
@@ -132,7 +130,6 @@ section 6 says what is out of scope and why.
 | Double Play | UGL | Impossible | An effect that waits for the next game |  |
 | Double Take | UGL | Impossible | An effect that waits for the next game |  |
 | Draw Team Lines | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
-| Drawn Together | UNH | Not yet | A card's artist | #16625 |
 | Drive to Work | UNK | Impossible | What a player says, does, knows or is (a story told) |  |
 | Dumb Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Eggnogger's 'Stache | HHO | Impossible | What a player says, does, knows or is |  |
@@ -153,7 +150,6 @@ section 6 says what is out of scope and why.
 | Fascist Art Director | UNH | Not yet | A card's artist | #16625 |
 | Fat Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Fear of Going 0-2 Drop | UNK | Impossible | A player's record in an event |  |
-| Fear of the Unknown | UNK | Not yet | A playtest card from outside the game, exiled, then castable | #16714 |
 | Fear of Unsleeved Decks | UNK | Impossible | A physical act or object (whether the deck is sleeved) |  |
 | Feldon's Candy Cane | HHO | Impossible | What a player says, does, knows or is |  |
 | Fifth Stage of Magic Design | UNK | Impossible | People outside the game |  |
@@ -166,7 +162,6 @@ section 6 says what is out of scope and why.
 | Focused Funambulist | UNF | Impossible | People outside the game |  |
 | Form of the Approach of the Second Sun | UNF | Impossible | A physical act or object |  |
 | Fraction Jackson | UNH | Impossible | ½ power or toughness, and a card with a ½ on it; every amount is a finite whole number |  |
-| Framed! | UNH | Not yet | A card's artist | #16625 |
 | Frankie Peanuts | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Fraternal Exaltation | PCEL | Impossible | What a player says, does, knows or is |  |
 | Frazzled Editor | UNH | Impossible | Printed lines of text |  |
@@ -191,10 +186,8 @@ section 6 says what is out of scope and why.
 | Good Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
 | Goramou the Coral-Taken | NAU | Not yet | Its release: the set is not out yet |  |
 | Granny's Payback | PAL04, UNH | Impossible | What a player says, does, knows or is |  |
-| Graphic Violence | UNH | Not yet | A card's artist | #16625 |
 | Graveyard Busybody | ULST, UST | Not yet | Flavor text, and every graveyard being also yours | #16689 |
 | Greater Morphling | UNH | Not yet | A card's artist and expansion symbol, and changing both | #16625 |
-| Greatest Show in the Multiverse | UNF | Not yet | A card's artist | #16625 |
 | Grimlock, Dinobot Leader // Grimlock, Ferocious King | H17 | Impossible | A physical act or object (a toy) |  |
 | Grown from the Stump | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Guess Who it Is! | UNK | Impossible | What a player says, does, knows or is |  |
@@ -266,7 +259,6 @@ section 6 says what is out of scope and why.
 | Magical Hacker | UNH | Not yet | A text change of + to -: a mark on `PutCounters`, `ModifyPowerToughness` and the cards tokens are defined by, for a sign the card's text does not print (Adapt, a doubled power, a Role token), which a swap leaves alone, and an `AddLoyaltyToThis` that can hold the X of a [−X] turned [+X] | #16682 |
 | Magik, Illyana Rasputin // Darkchild, Demon Uncaged | MDD | Not yet | Its release: the set is not out yet |  |
 | Man of Measure | UNH | Impossible | What a player says, does, knows or is |  |
-| Mana Flair | UNH | Not yet | A card's artist | #16625 |
 | Mark Ritual | UNK | Impossible | A physical act or object (a signature on the card) |  |
 | Maro's Gone Nuts | CMB1, CMB2 | Not yet | Every effect that doubles quadruples | #16678 |
 | Massacre Totem | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -455,7 +447,6 @@ section 6 says what is out of scope and why.
 | The Game-Changing Host | UNK | Not yet | Effects that apply to a permanent entering after they were done, and the list of game changers | #16731 |
 | The Gaming Explainer | UNK | Not yet | Whether a spell, permanent or ability has reminder text | #16731 |
 | The General | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Generational Historian | UNK | Not yet | A year chosen before the game, and the year each printing was released | #16731 |
 | The Good Gamers | UNK | Not yet | Names given on resolution, and any damage counted as a commander's | #16731 |
 | The Grand Calcutron | ULST, UST | Impossible | A hand that is an ordered row of revealed cards |  |
 | The Harvester | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -477,9 +468,7 @@ section 6 says what is out of scope and why.
 | The Pro Tour | OUNK | Impossible | A card drafted from a booster pack |  |
 | The Protector | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Provider | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Rebellious Intelligence | UNK | Not yet | A random card from outside the game | #16731 |
 | The Rhystic Storyteller | UNK | Impossible | A physical act or object (a deck that can't use sleeves) |  |
-| The Sabertooth Wizard | UNK | Not yet | A name beginning with a word | #16731 |
 | The Salubrious Philosopher | UNK | Not yet | Cards sorted by what they do: mana base, removal or win condition | #16731 |
 | The Savant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |
@@ -488,13 +477,10 @@ section 6 says what is out of scope and why.
 | The Superlatorium | UNF | Impossible | People outside the game |  |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Ultimate Nightmare of Wizards of the Coast® Customer Service | UGL | Not yet | {X}{Y}{Z}. CR 107.3p has Y follow X's rules | #16669 |
-| The Urza Finder | UNK | Not yet | A random card legal in a format | #16731 |
 | The Vanquisher | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warmonger | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warrior | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Wheeling Runner | UNK | Not yet | Four random cards legal in Vintage, and mana of any type for cards not from your deck | #16731 |
 | The Whiteboarder | UNK | Not yet | A permanent's border color, and abilities noted to be given to a token | #16731 |
-| The Wizardly Barge | UNK | Not yet | A random tournament-legal card, as The Urza Finder wants | #16731 |
 | The Wondrous Architect | UNK | Not yet | Basic lands that become other cards before the game begins | #16731 |
 | The Zabulous Cosplayer | UNK | Not yet | Entering as a copy of a random tournament-legal card of the reference | #16731 |
 | Third Stage of Magic Design | UNK | Impossible | Whether letters spell a word, which the players settle |  |
@@ -552,6 +538,5 @@ section 6 says what is out of scope and why.
 | You, Magic Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
-| Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zone of Flame | MB2 | Not yet | An Aura enchanting a zone | #16691 |
 | \_\_\_\_\_\_ | UNK | Impossible | What a player says, does, knows or is |  |

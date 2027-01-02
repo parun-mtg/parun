@@ -169,17 +169,18 @@ data Prompt r where
   LookUpCard :: CardName.CardName -> Prompt (Maybe Card.Card)
   -- | CR 108.1: the names of the Oracle reference's cards the filter admits, one to be picked.
   --
-  -- The Integer is the bound Filter.Measures' EnclosingAmount reads. The Text is
-  -- the set code one of the card's printings is in, if the pick names one, which
-  -- the engine takes on trust: no printing's set is in the game state.
-  ReferenceCards :: Filter.Filter Keyword.Keyword -> Maybe Integer -> Maybe Text.Text -> Prompt [CardName.CardName]
+  -- The Integer is the bound Filter.Measures' EnclosingAmount reads. The Texts are
+  -- the set code one of the card's printings is in and the pool the card is legal
+  -- in, if the pick names one, which the engine takes on trust: neither is in the
+  -- game state.
+  ReferenceCards :: Filter.Filter Keyword.Keyword -> Maybe Integer -> Maybe Text.Text -> Maybe Text.Text -> Prompt [CardName.CardName]
   -- | CR 108.1: every name the filter admits in the Oracle reference, judged as printed.
   --
   -- Asked once per filter a live Modification.AddNamesMatching carries
   -- (CR 612.7), since the projection that reads the answer cannot ask, and by a
   -- random card name (CR 201.4).
   ReferenceNames :: NameReading.NameReading -> Filter.Filter Keyword.Keyword -> Prompt [CardName.CardName]
-  -- | Every watermark or set in the reference's printing table, each by the word it is chosen by.
+  -- | Every watermark, set or artist in the reference's printing table, each by the word it is chosen by.
   ReferencePrinted :: PrintedQuality.PrintedQuality -> Prompt (Map.Map Text.Text Text.Text)
   -- | CR 706.4: which of a roll's results the roller uses, an index in roll order.
   --

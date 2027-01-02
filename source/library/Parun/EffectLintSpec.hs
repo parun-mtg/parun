@@ -264,6 +264,7 @@ import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
+import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
@@ -2496,7 +2497,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "BecomeCopy's original is never a reference pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
     let doctored original = Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False)
-        any_ = FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing
+        any_ = FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing Nothing
     Spec.assertBool s (Foldable.all (becomesPicked . doctored) [CopyOriginal.AtRandom CopyPart.Whole any_, CopyOriginal.Choosing any_]) "a picked BecomeCopy offends"
   -- Unprinted: half of a card that is no Room (CopyPart.OneHalf,
   -- Parun.Engine.Resolve.Arms.Objects.chosenHalf); Blu, Mansion Prince copies
@@ -2554,8 +2555,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         asked = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap conjures . CardSpec.surveyedAuthoredEffects) surveys)) pool)
     Spec.assertBool s (not (Foldable.null asked)) "no card conjures one by name"
     Spec.assertEqWith s "conjured, but no pool card" (filter (not . Foldable.null . snd) (fmap (fmap (filter (\name -> Set.notMember name known))) asked)) []
-  -- A reference pick from a set the printing table lacks finds nothing.
-  Spec.it s "every set a reference pick names is in the printing table" $ do
+  -- A reference pick from a set the printing table lacks, or a pool the legality
+  -- table does, finds nothing.
+  Spec.it s "every set and pool a reference pick names is in its table" $ do
     let picks :: Effect.Effect card ability -> [FromReference.FromReference]
         picks effect = case effect of
           Effect.Conjure x -> conjuredFromReference x
@@ -2572,12 +2574,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         table = PrintingTable.printings (Registry.printings registry)
         sets = Maybe.mapMaybe FromReference.set . picks
         unknown = filter (\code -> Map.notMember code table) . sets
+        formats = foldMap Map.keysSet (LegalityTable.cards (Registry.legalities registry))
+        pools = Maybe.mapMaybe FromReference.pool . picks
+        unheard = filter (\name -> Set.notMember name formats) . pools
         named f = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap f . CardSpec.surveyedAuthoredEffects) surveys)) pool)
-        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield)
+        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)) Nothing)) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield)
     Spec.assertBool s (not (Foldable.null (named sets))) "no card names a set"
     Spec.assertEqWith s "a set the table lacks" (named unknown) []
     -- Not vacuous: a doctored code offends, its case counting, and a real one does not.
     Spec.assertEqWith s "a typo offends" (fmap (unknown . doctored) ["ECX", "ecl", "ECL"]) [[Text.pack "ECX"], [Text.pack "ecl"], []]
+    Spec.assertBool s (not (Foldable.null (named pools))) "no card names a pool"
+    Spec.assertEqWith s "a pool the table lacks" (named unheard) []
   -- One amount over "each creature and each planeswalker" is dealt once to what
   -- is both (docs/decisions/whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md),
   -- so it is one part over an Or. Parts sharing a card type are left alone:
