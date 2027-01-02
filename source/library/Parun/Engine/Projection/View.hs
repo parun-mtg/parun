@@ -45,6 +45,7 @@ import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.NamesApart as NamesApart
+import qualified Parun.Engine.Numeral as Numeral
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity
@@ -174,7 +175,7 @@ viewOfCard = viewOfCardLapsed Set.empty
 viewOfPrinting :: Printing.Printing -> Filter.View
 viewOfPrinting printing =
   let card = Printing.card printing
-   in (viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card, Filter.printing = Just printing, Filter.createdTokens = createdTokensOf card}
+   in (viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card, Filter.printing = Just (Game.printingShowing Nothing printing), Filter.createdTokens = createdTokensOf card}
 
 -- viewOfCard less the activated abilities whose "as long as" clause (CR 611.3a)
 -- is in `lapsed`: for a token lot's given text, all of whose clauses
@@ -216,6 +217,7 @@ viewOfCardLapsed lapsed face =
           Filter.manaValue = Just (Quantity.manaValueOf face),
           -- CR 202.1b: Nothing for a land, which still has a mana value of 0.
           Filter.manaCost = Face.manaCost face,
+          Filter.numerals = foldMap Numeral.inCost (Face.manaCost face) <> foldMap Numeral.inText (Face.oracleText face) <> Numeral.inBoxes face,
           Filter.controller = Nothing,
           Filter.owner = Nothing,
           Filter.zone = Nothing,
@@ -544,6 +546,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 202.1 / 707.2: so CR 700.5's devotion counts a Clone's copied
       -- symbols (data/scenarios/devotion/).
       Filter.manaCost = PC.manaCost pc,
+      Filter.numerals = Numeral.shown pc,
       Filter.controller = controller,
       -- CR 108.3 / 110.2 / 111.2: off the OBJECT rather than the `controller`
       -- parameter, since layer 2 moves control and nothing moves ownership.
@@ -818,7 +821,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CardSide.Original is a token's too (CR 111.3): the values a token copy
       -- was created with, or the face the token was made from.
       Filter.representedCard =
-        let sided face = (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}
+        let sided face = (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Just (Face.name face)) (Object.source obj) gs}
             front = fmap (Game.resolveFaceFor Nothing) (Game.cardOf oid gs)
             sides faces = fmap sided (Map.mapMaybe id (Map.fromList faces))
          in if Game.isCardObject oid gs
@@ -1268,6 +1271,7 @@ applyCopyException this own snapshot exception = case exception of
         PC.baseToughness = Just t,
         PC.printedPower = Just p,
         PC.printedToughness = Just t,
+        PC.boxNumerals = Numeral.inInteger p <> Numeral.inInteger t,
         PC.characteristicPT = Nothing
       }
   -- CR 707.9a / 604.3a(2): the quoted ability joins the copiable values as a
@@ -1299,6 +1303,7 @@ applyCopyException this own snapshot exception = case exception of
           PC.baseToughness = PC.toughness mine,
           PC.printedPower = PC.power mine,
           PC.printedToughness = PC.toughness mine,
+          PC.boxNumerals = PC.boxNumerals mine,
           PC.characteristicPT = Nothing
         }
   -- CR 707.9a: unionWith (+) and not a plain union, since an instance gained
@@ -2243,6 +2248,8 @@ noCharacteristics =
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
       PC.textSymbols = Set.empty,
+      PC.textNumerals = Set.empty,
+      PC.boxNumerals = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.countsAsCreatures = Nothing,
@@ -2472,6 +2479,8 @@ baseCharacteristics printed oid gs = case printed of
               -- Cryptic Spires").
               PC.circled = Game.circledOf oid gs,
               PC.textSymbols = foldMap (Set.fromList . ManaSymbolText.textSymbols) (Face.oracleText face),
+              PC.textNumerals = foldMap Numeral.inText (Face.oracleText face),
+              PC.boxNumerals = Numeral.inBoxes face,
               -- CR 607.2p: copiable, for enchant's reason.
               PC.characteristicColors = Face.characteristicColors face,
               -- CR 707.2: copiable.
@@ -2527,6 +2536,7 @@ inPrototypeFrame frame pc =
       PC.baseToughness = Just (Prototype.toughness frame),
       PC.printedPower = Just (Prototype.power frame),
       PC.printedToughness = Just (Prototype.toughness frame),
+      PC.boxNumerals = Numeral.inInteger (Prototype.power frame) <> Numeral.inInteger (Prototype.toughness frame),
       PC.prototyped = True
     }
 
@@ -2619,6 +2629,7 @@ withMergedAbilities donor base =
           PC.enchant = PC.enchant base <> PC.enchant donor,
           -- With the abilities they are written in.
           PC.textSymbols = Set.union (PC.textSymbols base) (PC.textSymbols donor),
+          PC.textNumerals = Set.union (PC.textNumerals base) (PC.textNumerals donor),
           PC.castingPermissions = PC.castingPermissions base <> PC.castingPermissions donor,
           -- CR 613.11's families, through Parun.Types.RuleAbilities' Semigroup,
           -- so a new family cannot be added and left out here.
@@ -2688,6 +2699,7 @@ withAugment nth donor base =
             PC.baseToughness = summed PC.baseToughness,
             PC.printedPower = summed PC.printedPower,
             PC.printedToughness = summed PC.printedToughness,
+            PC.boxNumerals = Set.union (PC.boxNumerals base) (PC.boxNumerals donor),
             PC.activatedAbilities = Maybe.mapMaybe (\ability -> fmap (\modal -> ability {ActivatedAbility.modal = modal}) (completed (ActivatedAbility.modal ability))) (PC.activatedAbilities base),
             PC.triggeredAbilities = Maybe.mapMaybe (\ability -> fmap (\modal -> ability {TriggeredAbility.modal = modal}) (completed (TriggeredAbility.modal ability))) (PC.triggeredAbilities base)
           }
@@ -2733,6 +2745,7 @@ withTotal donor base =
             PC.baseToughness = summed PC.baseToughness,
             PC.printedPower = summed PC.printedPower,
             PC.printedToughness = summed PC.printedToughness,
+            PC.boxNumerals = Set.union (PC.boxNumerals base) (PC.boxNumerals donor),
             PC.loyalty = oneOf PC.loyalty,
             PC.defense = oneOf PC.defense,
             PC.intensity = summed PC.intensity,

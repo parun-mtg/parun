@@ -2002,8 +2002,8 @@ effectObjectRefs effect =
         Effect.ExchangeValues (ExchangeValues.MkExchangeValues one other _) -> read_ (foldMap Resolve.exchangedObjectRefs [one, other])
         Effect.ExchangeZones {} -> []
         -- The aura swap's hand card (CR 702.65a) is the one question a gameplay
-        -- test asks there, and only on the second side.
-        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other) -> [([], one), ([CardInHand], other)]
+        -- test asks on the second side, and Mary O'Kill's permanent on the first.
+        Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones one other inPlace) -> [(if inPlace then [OnePermanent] else [], one), ([CardInHand], other)]
         Effect.SetLifeTotal {} -> []
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
@@ -2051,7 +2051,7 @@ effectObjectRefs effect =
               pure ([CardFromAmong, RandomAmong, ChosenAmong], ref)
           )
             <> read_ [subject]
-        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets _ _ _ _ carrier) -> read_ (ref : CardSpec.copyTargetsRefs targets <> Foldable.toList carrier)
+        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets _ _ _ _ carrier _) -> read_ (ref : CardSpec.copyTargetsRefs targets <> Foldable.toList carrier)
         Effect.SetX (SetX.MkSetX _ ref) -> read_ [ref]
         Effect.Replace {} -> []
         Effect.SkipPhase {} -> []
@@ -3599,7 +3599,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- A copy's per-candidate ref may be an AllOf (Radiate); its own ref and a
     -- stated target may not.
     let both = ObjectRef.AllOf (ObjectRef.EachMatching anyCard :| [ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)])
-        copies ref targets = Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing)
+        copies ref targets = Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing Nothing)
         spell = ObjectRef.EachMatching anyCard
     Spec.assertEqWith
       s
@@ -5451,6 +5451,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
     Spec.assertBool s (grants gates && not (offends gates)) "the real Talon Gates is accepted"
     Spec.assertBool s (offends bears {Face.specialActions = Face.specialActions gates}) "Grizzly Bears granting it is rejected"
+  -- CR 311.2: Parun.Engine.Planechase.enteringCounters reads nothing else.
+  Spec.it s "a plane enters with counters alone" $ do
+    ps <- S.allPrintings s corpus
+    let other row = case PrintedReplacement.effect row of
+          ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource rewrite) -> case rewrite of
+            EntryRewrite.WithCounters _ -> False
+            _ -> True
+          _ -> False
+        offends c = Set.member CardType.Plane (TypeLine.types (Face.typeLine c)) && Foldable.any other (Face.replacementEffects c)
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
+        tapped = PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) Set.empty Nothing
+    Spec.assertEqWith s "no plane in the pool says how else it enters" (fmap (S.nameOf . Printing.card) offenders) []
+    plane <- S.combinedFace <$> S.printingOf s registry "No Way Out (Plane)"
+    Spec.assertBool s (not (Foldable.null (Face.replacementEffects plane)) && not (offends plane)) "the real No Way Out is accepted"
+    Spec.assertBool s (offends plane {Face.replacementEffects = [tapped]}) "No Way Out entering tapped is rejected"
   -- Parun.Engine.Motivate.motivateCost and Parun.Engine.EndEffect.priceOf charge
   -- the first cost they find.
   Spec.it s "no card has two motivate or two ransom costs" $ do

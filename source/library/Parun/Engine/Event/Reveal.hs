@@ -12,6 +12,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Carry
@@ -141,6 +142,7 @@ revealOf event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -273,7 +275,8 @@ heldInLibrary gs =
 -- | CR 708.9: the reveals a face-down permanent's or spell's owner owes as it
 -- leaves the game, read off `asOf`, the board it is leaving; and CR 702.143f's
 -- for a face-down foretold card in exile and CR 702.106e's for a face-down
--- conspiracy, plain reveals. Nothing for a phased-out permanent (CR 702.26b).
+-- conspiracy, and by its likeness a secret commander's, plain reveals. Nothing
+-- for a phased-out permanent (CR 702.26b).
 -- (Parun.FaceDownSpec's "CR 708.9 a face-down spell is revealed when its owner
 -- leaves the game", data/scenarios/exile's "CR 702.143f a face-down foretold
 -- card is revealed when its owner leaves the game", the cr-702-106e scenarios in
@@ -288,6 +291,7 @@ leavingReveals asOf oid =
               | Object.zone obj == Zone.Stack && faceDown = Just RevealCause.FaceDownSpell
               | Object.zone obj == Zone.Exile && Object.exiledFaceDown obj && Maybe.isJust (Object.foretold obj) = Just RevealCause.Ordinary
               | Conspiracy.isFaceDownConspiracy oid asOf = Just RevealCause.Ordinary -- CR 702.106e
+              | Commander.isSecret oid asOf = Just RevealCause.Ordinary
               | otherwise = Nothing
         cause <- causeOf
         revealedOn cause (Object.owner obj) oid asOf
@@ -381,7 +385,7 @@ revealUnderStatics pid drawn nth timing = do
 --
 -- CR 702.94b's lasting reveal is CR 701.20a's: until the next time a player
 -- would receive priority, and then until the triggered ability leaves the stack
--- (Engine.placeBorne's stamp). The card leaving the hand ends both.
+-- (TriggerPlacement.placeBorne's stamp). The card leaving the hand ends both.
 -- (Parun.VisibilitySpec's "CR 701.20a a miracle card is revealed while an
 -- earlier-placed trigger chooses its targets")
 offerMiracleReveal :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
@@ -431,10 +435,13 @@ offerMiracleReveal pid drawn = do
 -- permanent it became
 -- (arsenal-thresher-entering-beside-a-metamorph-copying-bears-reveals-a-metamorph).
 -- Outside an entry loop that board is `gs`.
+--
+-- A secret commander revealed is face up from then on.
 reveal :: RevealCause.RevealCause -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 reveal cause pid oid = do
   gs <- State.get
   Foldable.traverse_ (State.modify' . Record.recordEvent) (revealedOn cause pid oid (Projection.boardAsEntering gs))
+  State.modify' (Commander.unveil oid)
 
 -- | CR 701.20a: an effect's reveal, kept "for as long as necessary to complete
 -- the parts of the effect that card is relevant to", read as the rest of the

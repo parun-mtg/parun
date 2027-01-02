@@ -1,0 +1,110 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Honor of the Pure",
+            "printing": {
+              "number": "16",
+              "set": "M10"
+            }
+          },
+          {
+            "card": "Serra Angel",
+            "printing": {
+              "number": "40",
+              "set": "2ED"
+            }
+          },
+          {
+            "card": "Phantom Warrior",
+            "printing": {
+              "number": "96",
+              "set": "10E"
+            }
+          }
+        ],
+        "hand": [
+          {
+            "card": "Erase (Not the Urza's Legacy One)",
+            "label": "erase"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Leyline of Singularity",
+            "label": "leyline"
+          },
+          {
+            "card": "Serra Angel",
+            "printing": {
+              "number": "39",
+              "set": "10E"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.9: Erase (Not the Urza's Legacy One) is not free when the artist in common is another colour's or an opponent's permanent's",
+  "note": "Greg Staples drew all but alice's second Serra Angel, which is Douglas Shuler's; alice has no mana.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$erase"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

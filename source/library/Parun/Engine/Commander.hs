@@ -23,6 +23,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.DeckOption as DeckOption.Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Types.Card as Card.Type
@@ -31,7 +32,10 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommanderLife as CommanderLife
+import qualified Parun.Types.DeckOption as DeckOption
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownReason as FaceDownReason
+import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -143,6 +147,30 @@ isFaceUpCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFaceUpCommander oid gs = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj -> not (Game.isHiddenZone (Object.zone obj) || Facing.isFaceDown (Object.facing obj) || Object.exiledFaceDown obj) && isCommander oid gs
+
+-- | Command From the Shadows: is this a commander still face down and secret in
+-- the command zone? Every commander that isn't has been revealed, so a player
+-- with none has revealed them all
+-- (docs/decisions/whether-a-player-with-no-commander-has-revealed-them-all.md).
+isSecret :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isSecret oid gs =
+  let secret facing = case facing of
+        Facing.FaceDown state -> FaceDownState.reason state == FaceDownReason.SecretCommander
+        Facing.FaceUp -> False
+   in Set.member oid (GameState.command gs) && maybe False (secret . Object.facing) (Game.lookupObject oid gs)
+
+-- | This player's commanders that are still secret.
+secretsOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+secretsOf pid gs = filter (\oid -> isSecret oid gs) (commandersOf pid gs)
+
+-- | Command From the Shadows: every commander in the command zone face down.
+-- Asked only as a game is set up, so none once revealed is turned down again.
+hideAll :: GameState.GameState -> GameState.GameState
+hideAll gs = Foldable.foldl' (flip (Game.turnFacing (Facing.faceDown FaceDownReason.SecretCommander))) gs (filter (\oid -> isCommander oid gs) (Set.toList (GameState.command gs)))
+
+-- | Turn a secret commander face up for good; anything else is left alone.
+unveil :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+unveil oid gs = if isSecret oid gs then Game.turnFacing Facing.FaceUp oid gs else gs
 
 -- | CR 903.3's designation, read off the cards representing this object: the
 -- printing and identity of each designated one.
@@ -272,7 +300,8 @@ startingLifeChanges pid gs = do
 
 -- | CR 903.4, over every face (CR 903.4d, 903.4e). Rules text is Face.oracleText
 -- less its reminder text (CR 903.4c), plus the symbols circled on this copy
--- (CR 207.5) and the colour chosen for it as a commander (CR 903.4b).
+-- (CR 207.5), the colour chosen for it as a commander (CR 903.4b) and those an
+-- option chosen for it gives its identity alone (The Strixhaven-Lorwyn Rover).
 colorIdentity :: Printing.Printing -> Set.Set Color.Color
 colorIdentity printing =
   let ofFace face =
@@ -282,7 +311,7 @@ colorIdentity printing =
           <> symbolColors (foldMap ManaSymbolText.rulesTextSymbols (Face.oracleText face))
       symbolColors :: [ManaSymbol.ManaSymbol] -> Set.Set Color.Color
       symbolColors = Set.fromList . Foldable.concatMap ManaSymbolText.symbolColors
-   in Printing.circled printing <> foldMap ofFace (Card.Type.faces (Printing.card printing))
+   in Printing.circled printing <> foldMap DeckOption.identityColors (DeckOption.Engine.chosen printing) <> foldMap ofFace (Card.Type.faces (Printing.card printing))
 
 -- | CR 604.3 / 903.4b: the colours a colour-defining ability defines, given
 -- the colour chosen for it before the game, if any (CR 607.5a).

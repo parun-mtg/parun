@@ -188,7 +188,7 @@ codec =
       -- CR 701.37c's number, with the same designation on the wire that
       -- HasDesignation above carries: which mark's value is asked is a value.
       Arm.nullary "StoredResultsOfSameValue" Quantity.StoredResultsOfSameValue,
-      Arm.payload "Tracked" (TrackerPlace.codec codec) Quantity.Tracked (\x -> case x of Quantity.Tracked y -> Just y; _ -> Nothing),
+      Arm.payload "Tracked" (TrackerPlace.codec PlayerRef.codec codec) Quantity.Tracked (\x -> case x of Quantity.Tracked y -> Just y; _ -> Nothing),
       Arm.nullary "ItsDieResult" Quantity.ItsDieResult,
       Arm.payload "DesignationValue" Designation.codec Quantity.DesignationValue (\x -> case x of Quantity.DesignationValue y -> Just y; _ -> Nothing),
       -- CR 702.143c, nothing on the wire: the object is whichever one the
@@ -311,6 +311,7 @@ codec =
       Arm.payload "Commanders" PlayerRef.codec (Quantity.Recorded PlayerRecord.Commanders) (\x -> case x of Quantity.Recorded PlayerRecord.Commanders y -> Just y; _ -> Nothing),
       Arm.payload "CommanderCasts" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderCasts) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderCasts y -> Just y; _ -> Nothing),
       Arm.payload "CommanderTax" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderTax) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderTax y -> Just y; _ -> Nothing),
+      Arm.payload "SecretCommanders" PlayerRef.codec (Quantity.Recorded PlayerRecord.SecretCommanders) (\x -> case x of Quantity.Recorded PlayerRecord.SecretCommanders y -> Just y; _ -> Nothing),
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
       Arm.payload "CompanionsAdded" PlayerRef.codec (Quantity.Recorded PlayerRecord.CompanionsAdded) (\x -> case x of Quantity.Recorded PlayerRecord.CompanionsAdded y -> Just y; _ -> Nothing),
       Arm.payload "Coolness" PlayerRef.codec (Quantity.Recorded PlayerRecord.Coolness) (\x -> case x of Quantity.Recorded PlayerRecord.Coolness y -> Just y; _ -> Nothing),
@@ -586,6 +587,7 @@ tagOf x = case x of
   Quantity.Recorded PlayerRecord.Commanders _ -> "Commanders"
   Quantity.Recorded PlayerRecord.CommanderCasts _ -> "CommanderCasts"
   Quantity.Recorded PlayerRecord.CommanderTax _ -> "CommanderTax"
+  Quantity.Recorded PlayerRecord.SecretCommanders _ -> "SecretCommanders"
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"
   Quantity.Recorded PlayerRecord.CompanionsAdded _ -> "CompanionsAdded"
   Quantity.Recorded PlayerRecord.Coolness _ -> "Coolness"

@@ -30,6 +30,8 @@ data Violation
     MiscircledCard CardName.CardName Natural.Natural Natural.Natural
   | -- | A card left with options its text does not let its player choose (Parun.Types.DeckOptions).
     MischosenCard CardName.CardName (Set.Set Text.Text)
+  | -- | A card left without the name its player gives it, or given one that is a card's.
+    MisnamedCard CardName.CardName (Maybe CardName.CardName)
   | -- | CR 315.1: a conspiracy card in a constructed deck or sideboard.
     ConspiracyCard CardName.CardName
   | -- | CR 315.3: a conspiracy card in the deck itself.

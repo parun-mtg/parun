@@ -7,6 +7,7 @@ module Parun.Engine.Event.Trigger where
 
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
+import qualified Data.Bifoldable as Bifoldable
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -198,6 +199,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
+import qualified Parun.Types.TrackerChange as TrackerChange
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerEntry as TriggerEntry
@@ -630,6 +632,7 @@ movedOf event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -800,6 +803,7 @@ participants event =
         GameEvent.DaytimeChanged _ -> ([], [])
         GameEvent.GameBegan -> ([], [])
         GameEvent.ClassLevelSet c -> one (ClassLevelChange.object c)
+        GameEvent.TrackerChanged c -> ([TrackerChange.object c], Bifoldable.bifoldMap pure (const []) (TrackerChange.place c))
         GameEvent.Plotted oid -> one oid
         GameEvent.BecameTapped t -> one (BecameTapped.permanent t)
         GameEvent.TappedToPay t -> one (TappedToPay.permanent t)
@@ -924,6 +928,7 @@ looksBack condition = case condition of
   TriggerCondition.LifeChanges _ -> False
   TriggerCondition.CountersChange _ -> False
   TriggerCondition.SelfBecomesClassLevel _ -> False
+  TriggerCondition.TrackerChanges _ -> False
   TriggerCondition.SpellCast {} -> False
   TriggerCondition.AbilityActivated _ -> False
   TriggerCondition.PutOntoStack _ -> False
@@ -1131,6 +1136,7 @@ batchScoped matches condition = case condition of
     CounterGrouping.EachPermanent -> True
     CounterGrouping.EachCounter -> False
   TriggerCondition.SelfBecomesClassLevel _ -> False
+  TriggerCondition.TrackerChanges _ -> False
   TriggerCondition.SpellCast {} -> False
   TriggerCondition.AbilityActivated _ -> False
   TriggerCondition.PutOntoStack _ -> False
@@ -1413,6 +1419,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.DaytimeChanged _ -> Map.empty
         GameEvent.GameBegan -> Map.empty
         GameEvent.ClassLevelSet _ -> Map.empty
+        GameEvent.TrackerChanged _ -> Map.empty
         GameEvent.Plotted _ -> Map.empty
         GameEvent.PermanentActed _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
@@ -1843,6 +1850,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.DaytimeChanged _ -> Map.empty
         GameEvent.GameBegan -> Map.empty
         GameEvent.ClassLevelSet _ -> Map.empty
+        GameEvent.TrackerChanged _ -> Map.empty
         GameEvent.Plotted _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
         GameEvent.AttackersDeclared _ -> Map.empty
@@ -1957,6 +1965,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.DaytimeChanged _ -> Map.empty
         GameEvent.GameBegan -> Map.empty
         GameEvent.ClassLevelSet _ -> Map.empty
+        GameEvent.TrackerChanged _ -> Map.empty
         GameEvent.Plotted _ -> Map.empty
         GameEvent.BecameAttacked _ -> Map.empty
         GameEvent.AttackersDeclared _ -> Map.empty
@@ -2489,6 +2498,7 @@ zonesTriggeredFrom cond =
         -- (data/scenarios/special-action/cr-113-6b-a-suspended-benalish-*.json)
         TriggerCondition.CountersChange _ -> battlefield
         TriggerCondition.SelfBecomesClassLevel _ -> battlefield
+        TriggerCondition.TrackerChanges _ -> battlefield
         -- A Self subject is on the stack (CR 601.2a); eventTriggers' `spellCast`
         -- serves it.
         TriggerCondition.SpellCast c -> case SpellCast.spell c of
@@ -2648,6 +2658,7 @@ stateTriggersOn board =
               TriggerCondition.PermanentSacrificed {} -> []
               TriggerCondition.CountersChange _ -> []
               TriggerCondition.SelfBecomesClassLevel _ -> []
+              TriggerCondition.TrackerChanges _ -> []
               TriggerCondition.SpellCast {} -> []
               TriggerCondition.AbilityActivated _ -> []
               TriggerCondition.PutOntoStack _ -> []
@@ -3058,7 +3069,7 @@ triggerFrame live pending =
       oid = case PendingTrigger.source pending of
         TriggerSource.OfObject bearer -> bearer
         TriggerSource.Sourceless -> Bookkeeping.nextObjectId (GameState.bookkeeping gs)
-      -- CR 113.7a: the source slot Engine.placeBorne stamps, so a source that
+      -- CR 113.7a: the source slot TriggerPlacement.placeBorne stamps, so a source that
       -- died is read off its last known information at both checks.
       bindings = case PendingTrigger.source pending of
         TriggerSource.OfObject bearer -> Binding.setTriggerSource bearer (PendingTrigger.bindings pending)
@@ -3310,6 +3321,7 @@ resnapshot gs without event =
         GameEvent.DaytimeChanged {} -> Just event
         GameEvent.GameBegan -> Just event
         GameEvent.ClassLevelSet {} -> Just event
+        GameEvent.TrackerChanged {} -> Just event
         GameEvent.Plotted {} -> Just event
         GameEvent.BecameTapped {} -> Just event
         GameEvent.BecameUntapped {} -> Just event

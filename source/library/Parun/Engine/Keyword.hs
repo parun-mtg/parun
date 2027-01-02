@@ -116,6 +116,9 @@ import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterName as CounterName
+import qualified Parun.Types.CounterPattern as CounterPattern
+import qualified Parun.Types.CounterR as CounterR
+import qualified Parun.Types.CounterSubject as CounterSubject
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.CountersOnThis as CountersOnThis
@@ -297,6 +300,7 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
+import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
@@ -1164,6 +1168,30 @@ expansionOf keyword = case keyword of
   -- Mints nothing: Parun.Engine.Saga reads the keyword where CR 715.3a's
   -- ability and CR 715.3c's action are decided.
   Keyword.BedtimeStory -> mempty
+  -- MEMBERSHIP: a second instance flips no second coin. The row is the Saga's
+  -- own, so it reaches the counter it enters with too
+  -- (docs/decisions/what-flip-ahead-does-with-each-lore-counter.md).
+  Keyword.FlipAhead ->
+    mempty
+      { KeywordExpansion.replacements =
+          const
+            [ ReplacementEffect.CounterR
+                CounterR.MkCounterR
+                  { CounterR.matching =
+                      CounterPattern.MkCounterPattern
+                        { CounterPattern.whichKind = Just CounterKind.Lore,
+                          CounterPattern.subject = CounterSubject.ByPlayer (ControllerRelation.Related PlayerRelation.You),
+                          CounterPattern.whose = ControllerRelation.Related PlayerRelation.AnyPlayer,
+                          CounterPattern.onWhat = Filter.IsSource,
+                          CounterPattern.onWho = Nothing,
+                          CounterPattern.whichPlayerKind = Nothing
+                        },
+                    CounterR.scaling = Scaling.Multiply 1,
+                    CounterR.barsAdditional = False,
+                    CounterR.perCoin = True
+                  }
+            ]
+      }
   Keyword.Ravenous ->
     mempty
       { -- CR 702.156a's triggered half, one per instance (CR 113.2c). No
@@ -2615,6 +2643,7 @@ numberOf keyword = case keyword of
   Keyword.Reconfigure _ -> Nothing
   Keyword.ReadAhead -> Nothing
   Keyword.BedtimeStory -> Nothing
+  Keyword.FlipAhead -> Nothing
   Keyword.Training -> Nothing
   Keyword.StartYourEngines -> Nothing
   Keyword.Ascend -> Nothing
@@ -3126,7 +3155,7 @@ reconfigureOff costs =
 auraSwap :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 auraSwap cost =
   let chosen = ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) (Filter.HasSubtype (Subtype.Listed ListedSubtype.Aura)) HowMany.one Nothing
-      effect = Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (ObjectRef.InSlot Binding.triggerSource) (ObjectRef.ChosenCardInHand chosen))
+      effect = Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (ObjectRef.InSlot Binding.triggerSource) (ObjectRef.ChosenCardInHand chosen) False)
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost,
@@ -4825,6 +4854,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Reach -> True
   Keyword.ReadAhead -> True
   Keyword.BedtimeStory -> True
+  Keyword.FlipAhead -> True
   Keyword.Reconfigure _ -> True
   Keyword.Renown _ -> True
   Keyword.Riot -> True
@@ -5353,6 +5383,7 @@ familyOf keyword = case keyword of
   Keyword.Reconfigure _ -> Just KeywordFamily.Reconfigure
   Keyword.ReadAhead -> Nothing
   Keyword.BedtimeStory -> Nothing
+  Keyword.FlipAhead -> Nothing
   Keyword.Training -> Nothing
   Keyword.StartYourEngines -> Nothing
   Keyword.Ascend -> Nothing
@@ -7084,6 +7115,7 @@ tokenCard name typeLine colors stats abilities =
               Face.canBeYourCommander = False,
               Face.commanderLife = Nothing,
               Face.claimsStartingPlayer = False,
+              Face.hidesCommanders = False,
               Face.additionalHand = Nothing,
               Face.startingHandSize = Nothing,
               Face.anteOnly = False,
@@ -7557,7 +7589,8 @@ copiesOf quantity exceptions =
                 CopyStackObject.copier = CopyStackObject.defaultCopier,
                 CopyStackObject.exceptions = exceptions,
                 CopyStackObject.slot = Nothing,
-                CopyStackObject.carrier = Nothing
+                CopyStackObject.carrier = Nothing,
+                CopyStackObject.chapter = Nothing
               }
         )
     )
@@ -7624,7 +7657,8 @@ demonstrate =
               CopyStackObject.copier = copier,
               CopyStackObject.exceptions = [],
               CopyStackObject.slot = Nothing,
-              CopyStackObject.carrier = Nothing
+              CopyStackObject.carrier = Nothing,
+              CopyStackObject.chapter = Nothing
             }
       yours =
         Mint.youMay
@@ -8043,7 +8077,8 @@ epicCopy =
               -- archived snapshot instead (withoutEpic).
               CopyStackObject.exceptions = [],
               CopyStackObject.slot = Nothing,
-              CopyStackObject.carrier = Nothing
+              CopyStackObject.carrier = Nothing,
+              CopyStackObject.chapter = Nothing
             }
    in Mint.trigger Mint.yourUpkeep (Seq.singleton effect)
 

@@ -14,4 +14,6 @@ data CopyDomain
     InPile ExiledPile.ExiledPile
   | -- | CR 608.2h / 707.2: the object an installing resolution's slot names, last known if it left.
     InSlot SlotName.SlotName
+  | -- | CR 710.1b: the source's own alternative half, which it need not be flipped for (Curse of the Fire Penguin).
+    FlipHalf
   deriving (Eq, Ord, Show)

@@ -1464,6 +1464,7 @@ exchangeTextBoxFrom from pc =
       -- exchanges a Cryptic Spires' text.
       PC.circled = PC.circled from,
       PC.textSymbols = PC.textSymbols from,
+      PC.textNumerals = PC.textNumerals from,
       PC.characteristicColors = PC.characteristicColors from,
       PC.countsAsNamedFor = PC.countsAsNamedFor from,
       PC.countsAsCreatures = PC.countsAsCreatures from
@@ -1496,6 +1497,7 @@ fullTextFrom from pc =
       PC.baseToughness = PC.baseToughness from,
       PC.printedPower = PC.printedPower from,
       PC.printedToughness = PC.printedToughness from,
+      PC.boxNumerals = PC.boxNumerals from,
       PC.loyalty = PC.loyalty from,
       PC.defense = PC.defense from,
       PC.hasFullText = True
@@ -5283,6 +5285,9 @@ traitReads trait = case trait of
   Trait.ManaValue -> Set.empty
   -- IsAttackingPlaneswalker's, and likewise a regression fence.
   Trait.Attacked -> Set.fromList [Controller, Types]
+  -- CR 109.3, as Filter.Printed is below.
+  Trait.Artist -> Set.empty
+  Trait.Illustration -> Set.empty
   -- Filter.Printed's reason.
   Trait.Watermark -> Set.empty
 
@@ -5598,6 +5603,7 @@ filterReads f = case f of
   Filter.Type.MeasureParity measure _ -> measureReads measure
   Filter.Type.ManaCostRepeatsSymbol -> Set.empty
   Filter.Type.ManaCostHasSymbol _ -> Set.empty
+  Filter.Type.HasNumeral _ -> Set.empty
   Filter.Type.HasManaCost _ -> Set.empty
   Filter.Type.And fs -> foldMap filterReads fs
   Filter.Type.Or fs -> foldMap filterReads fs
@@ -5818,6 +5824,7 @@ filterReadsPeers f = case f of
   Filter.Type.MeasureParity {} -> False
   Filter.Type.ManaCostRepeatsSymbol -> False
   Filter.Type.ManaCostHasSymbol _ -> False
+  Filter.Type.HasNumeral _ -> False
   Filter.Type.HasManaCost _ -> False
 
 -- filterReadsPeers through an affected set. TheseObjects names ids (CR 611.2c)

@@ -222,6 +222,9 @@ data View = MkView
     -- CR 202.1: the mana cost itself, read where `manaValue` is, and Nothing
     -- also for a CR 202.1b land. Not recoverable from the value.
     manaCost :: Maybe ManaCost.ManaCost,
+    -- CR 207.1 / 208.1: the digits written in its mana cost, text box, power and
+    -- toughness (Parun.Engine.Numeral.shown).
+    numerals :: Set.Set Natural.Natural,
     controller :: Maybe PlayerId.PlayerId,
     -- CR 108.3 / 111.2: the candidate's OWNER, off Object.owner, which only
     -- Game.setOwner rewrites, so no projection is consulted.
@@ -948,6 +951,7 @@ nobodyView =
       intensity = Nothing,
       manaValue = Nothing,
       manaCost = Nothing,
+      numerals = Set.empty,
       controller = Nothing,
       owner = Nothing,
       commander = False,
@@ -2121,6 +2125,8 @@ sharesAnchored trait anchor =
           Trait.ManaValue -> Nothing
           -- CR 508.1b (the Kitesail Skirmisher scenarios).
           Trait.Attacked -> Just (\context view -> meets (attackTargets view) (sourceAttacked context))
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
           Trait.Watermark -> Just (\context view -> meets (watermarks view) (sourceWatermarks context))
         -- The slot narrowed to the members the candidate's controller controls,
         -- so a group's other members lend the candidate nothing (the Winnowing
@@ -2140,6 +2146,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
@@ -2173,6 +2181,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Just (\context view -> meets (nameInitials (names view)) (nameInitials (Map.findWithDefault Set.empty slot (slotNames context))))
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
         Anchor.Evaluated -> case trait of
           -- The object the surrounding quantity is aimed at (CR 613.4c), and
@@ -2194,6 +2204,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
         -- Some object of the pool the nest admits, matched in the OUTER
         -- context, so its "you", its "another" and an IsExiledWithSource's pile
@@ -2287,6 +2299,10 @@ sharesAnchored trait anchor =
                 Trait.NameWord -> Nothing
                 Trait.NameInitial -> Nothing
                 Trait.CardTypeSet -> Nothing
+                -- No characteristics (CR 109.3): the Bursting Beebles, Artful
+                -- Looter and Park Map scenarios.
+                Trait.Artist -> peerShares (traitValues trait)
+                Trait.Illustration -> peerShares (traitValues trait)
                 Trait.Attacked -> Nothing
                 Trait.Watermark -> Nothing
                 Trait.Owner -> Nothing
@@ -2307,6 +2323,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
         -- CR 700.9: the candidate's own host, off attachedToView, so an
         -- attacher reached through Filter.HasAttached compares against the
@@ -2325,6 +2343,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
         -- A slot naming nothing, or a spell nothing was spliced onto, leaves
         -- the spliced side empty (the Minamo's Meddling scenario).
@@ -2342,6 +2362,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
         -- CR 106.1a / 106.1b: colourless mana adds no colour, so a payment of
         -- it alone shares a colour with nothing (the Protective Sphere
@@ -2361,6 +2383,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
           Trait.Watermark -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player relate
@@ -2637,6 +2661,7 @@ matches context view predicate = case predicate of
   -- stands in for the mana cost (CR 602.2b).
   Filter.ManaCostHasSymbol kind ->
     Foldable.any (ManaSymbolText.isOfKind kind) (foldMap ManaCost.unwrap (manaCost view) <> foldMap ManaCost.unwrap (activationCost view))
+  Filter.HasNumeral digit -> Set.member digit (numerals view)
   -- CR 202.1: the same cost by manaCostKey. An object with no mana cost (CR
   -- 202.1b) has none to be the same, and {0} is a mana cost (CR 118.5a).
   Filter.HasManaCost wanted ->
@@ -3556,6 +3581,7 @@ manaValueThresholds predicate = case predicate of
   Filter.MeasureParity {} -> []
   Filter.ManaCostRepeatsSymbol -> []
   Filter.ManaCostHasSymbol _ -> []
+  Filter.HasNumeral _ -> []
   Filter.HasManaCost _ -> []
   Filter.HasCardType _ -> []
   Filter.HasSupertype _ -> []
@@ -3749,6 +3775,7 @@ statesAQuality predicate = case predicate of
   Filter.MeasureParity {} -> True
   Filter.ManaCostRepeatsSymbol -> True
   Filter.ManaCostHasSymbol _ -> True
+  Filter.HasNumeral _ -> True
   Filter.HasManaCost _ -> True
   Filter.HasCardType _ -> True
   Filter.HasSupertype _ -> True
@@ -3930,6 +3957,7 @@ readsSourceValues predicate = case predicate of
     ParityOperand.ChosenParity -> True
   Filter.ManaCostRepeatsSymbol -> False
   Filter.ManaCostHasSymbol _ -> False
+  Filter.HasNumeral _ -> False
   Filter.HasManaCost _ -> False
   Filter.HasCardType _ -> False
   Filter.HasSupertype _ -> False
@@ -3953,6 +3981,8 @@ readsSourceValues predicate = case predicate of
       Trait.NameInitial -> False
       Trait.ManaValue -> False
       Trait.Attacked -> False
+      Trait.Artist -> False
+      Trait.Illustration -> False
       Trait.Watermark -> True
     Anchor.Bound _ _ -> False
     Anchor.Evaluated -> False
@@ -4130,6 +4160,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.MeasureParity {} -> False
   Filter.ManaCostRepeatsSymbol {} -> False
   Filter.ManaCostHasSymbol {} -> False
+  Filter.HasNumeral {} -> False
   Filter.HasManaCost {} -> False
   Filter.HasCardType {} -> False
   Filter.HasSupertype {} -> False
@@ -4347,6 +4378,11 @@ traitValues trait view = case trait of
   Trait.CardTypeSet -> if Set.null (cardTypes view) then Set.empty else Set.singleton (DifferingValue.MkCardTypeSet (cardTypes view))
   Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
   Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
+  Trait.Artist -> foldMap (foldMap (Set.map DifferingValue.MkWord) . PrintingFacts.artists) (printing view >>= Printing.facts)
+  -- CR 123.9: an art sticker changes the art (Park Map's ruling of 2022-10-07).
+  Trait.Illustration
+    | Foldable.any ((== StickerKind.Art) . stickerKindOf) (stickers view) -> Set.empty
+    | otherwise -> foldMap (Set.fromList . fmap (DifferingValue.MkNumber . toInteger) . PrintingFacts.illustrations) (printing view >>= Printing.facts)
   Trait.Watermark -> Set.map DifferingValue.MkWord (watermarks view)
 
 -- The watermarks of the text box the candidate has, its printing's own unless an

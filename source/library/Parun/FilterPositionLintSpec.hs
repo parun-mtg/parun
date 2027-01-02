@@ -802,6 +802,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.MeasureParity {} -> False
   Filter.Type.ManaCostRepeatsSymbol {} -> False
   Filter.Type.ManaCostHasSymbol {} -> False
+  Filter.Type.HasNumeral {} -> False
   Filter.Type.HasManaCost {} -> False
   Filter.Type.HasCardType {} -> False
   Filter.Type.HasSupertype {} -> False
@@ -2144,6 +2145,8 @@ pooledAtom atom = case atom of
           Trait.CreatureType -> True
           Trait.CardType _ -> True
           Trait.ManaValue -> True
+          Trait.Artist -> True
+          Trait.Illustration -> True
           Trait.Owner -> False
           Trait.Sector -> False
           Trait.CardTypeSet -> False
@@ -2176,6 +2179,8 @@ pooledAtom atom = case atom of
 --   for a printed trigger, so it stays an offence; so does a pooled atom in a
 --   trigger that also counts casts, Match.castOrdinal matching the earlier
 --   casts against the live pools rather than `atEvent`'s.
+-- - A printed CR 603.6a enters trigger's permanent filter (entersTriggerCriteria),
+--   the battlefield pool's atoms alone.
 -- - A CR 608.2g cast offer's restriction (offerRestrictionCriteria), the pooled
 --   atoms alone, matched per half (CR 709.3a, 716.3a).
 -- - A static ability's or a restriction's affected set, the battlefield pool's
@@ -2197,6 +2202,7 @@ framedNameCounts card
           inside =
             Foldable.sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria card <> triggeredManaCounts (CardSpec.surveyedFace card)))
               + Foldable.sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria card))
+              + Foldable.sum (fmap (permanentPoolAtoms . atomJson) (entersTriggerCriteria (CardSpec.surveyedFace card)))
               + Foldable.sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
               + Foldable.sum (fmap (\(_, f) -> castPoolAtoms (atomJson f) + permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.PlayerEffectFramed) . fst) (CardSpec.surveyedFilters card)))
               + Foldable.sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
@@ -2259,6 +2265,20 @@ castTriggerCriteria card =
         cast <- casts (TriggeredAbility.condition ability)
         Monad.guard (Maybe.isNothing (SpellCast.ordinal cast))
         ActingPermanent.Matching f <- [SpellCast.spell cast]
+        pure f
+
+-- The permanent filters of this face's printed CR 603.6a enters triggers, each
+-- among cardFilters' TriggerConditionFramed positions.
+entersTriggerCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
+entersTriggerCriteria card =
+  let enters condition = case condition of
+        TriggerCondition.Enters entering -> [entering]
+        TriggerCondition.AnyOf conditions -> Foldable.concatMap enters conditions
+        _ -> []
+   in do
+        ability <- Face.triggeredAbilities card
+        entering <- enters (TriggeredAbility.condition ability)
+        ActingPermanent.Matching f <- [EntersTrigger.permanent entering]
         pure f
 
 -- The restrictions of this face's CR 608.2g cast offers, each among cardFilters'
@@ -3595,9 +3615,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- rejects in the safe direction only; framedNameOffends for the two offences;
   -- and Framing for why CR 303.4a's enchant slot is not one of the safe
   -- positions.
-  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a repeat's condition, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction, an affected set, a static player effect or a static protection grant" $ do
+  Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a repeat's condition, a stored player effect, a discard cost, a cast trigger's spell, an enters trigger's permanent, a cast offer's restriction, an affected set, a static player effect or a static protection grant" $ do
     let offenders = fmap fst (filter (Foldable.any framedNameOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a repeat condition's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's, an affected set's, a static player effect's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a repeat condition's, a stored player effect's, a discard cost's, a cast trigger spell's, an enters trigger permanent's, a cast offer restriction's, an affected set's, a static player effect's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous, the way the sibling sweeps would be alone: the pool authors the
     -- atom, and the cards that do are ACCEPTED here rather than skipped -- one in
     -- each admitted position, so no member of the set is unwitnessed.
@@ -3614,6 +3634,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Harness the Storm", 1), -- its trigger's target slot
         ("Herald of Vengeance", 1), -- its destruction's ObjectRef, against last turn's sources of damage
         ("Bifurcate", 1), -- its search's filter
+        ("Park Map", 1), -- its search's filter, Illustration at AnyPermanent
         ("Grizzled Huntmaster", 1), -- its search's filter, against the card it exiled
         ("Unexpected Conversion", 1), -- its search's filter, against the card it exiled
         ("Pack Hunt", 1), -- Bifurcate's search filter, for up to three cards
@@ -3626,6 +3647,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cabal Shrine", 1), -- its discard count's Count filter
         ("Nantuko Shrine", 1), -- its token count's Count filter
         ("Cephalid Shrine", 1), -- its pay gate's X
+        ("Artful Looter", 1), -- its enters trigger's permanent filter, Artist at AnyOtherPermanent
         ("Invoke Prejudice", 1), -- its cast trigger's spell filter, negated, Color at AnyPermanent
         ("Haunting Echoes", 1), -- its search's filter
         ("Summoner's Bond", 1), -- its search's filter, against its trigger's spell
@@ -5412,7 +5434,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         scaling kind onWhat =
           [ PrintedReplacement.MkPrintedReplacement
               Nothing
-              (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) onWhat Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False))
+              (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) onWhat Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False False))
               Set.empty
               Nothing
           ]
@@ -5555,7 +5577,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Quantity.ObjectCounters' kind", holds (CardSpec.quantityFilters (Quantity.Type.ObjectCounters kind))),
             ("CR 715.2b's threshold", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 2) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))))),
             ("CR 603.2c's batch placement", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))))),
-            ("CR 614.1's scaling pattern", holds (CardSpec.replacementEffectFilters (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) (Filter.Type.HasCardType CardType.Creature) Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False)))),
+            ("CR 614.1's scaling pattern", holds (CardSpec.replacementEffectFilters (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern (Just kind) CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) (Filter.Type.HasCardType CardType.Creature) Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False False)))),
             ("CR 614.1c's as-enters sacrifice", holds (CardSpec.entryRewriteFilters (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) (Just kind) one (EntryAct.Sacrifice SacrificeCause.Ordinary) EntryExtent.AnyNumber Nothing)))),
             -- Its MULTIPLIER, a road of its own: the field is a Quantity, so the
             -- kind rides in a number here rather than in the row's own `kind`,
@@ -6962,7 +6984,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 { Face.replacementEffects =
                     [ PrintedReplacement.MkPrintedReplacement
                         Nothing
-                        (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern Nothing CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) buried Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False))
+                        (ReplacementEffect.CounterR (CounterR.MkCounterR (CounterPattern.MkCounterPattern Nothing CounterSubject.ByAnything (ControllerRelation.Related PlayerRelation.You) buried Nothing Nothing) (Scaling.AddMore (Quantity.Type.Literal 1)) False False))
                         Set.empty
                         Nothing
                     ]

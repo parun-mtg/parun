@@ -629,6 +629,41 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     none <- holding [Map.singleton filler 4]
     Spec.assertEqWith s "no number" none [Violation.MischosenCard (nameOf "Common Curve Filler") Set.empty]
 
+  -- docs/decisions/which-name-a-deck-holds-a-renamed-card-under.md
+  Spec.it s "CR 100.2a: a card renamed in deck building counts by its own name, which its new one may not share with a card" $ do
+    character <- S.printingOf s registry "Your Favorite Missing Character"
+    awoken <- S.printingOf s registry "Awoken Nephilim"
+    checker <- checkerNamed (Text.pack "constructed")
+    let options = Set.fromList . fmap Text.pack
+        called name = DeckOption.rename (nameOf name) (DeckOption.choose (options ["white", "red", "surveil"]) character)
+        nephilim name = DeckOption.choose (options [name]) awoken
+        holding extra = do
+          deck <- deckOf s registry [("Mountain", 56), ("Glint-Eye Nephilim", 4)] []
+          either (Spec.assertFailure s . Text.unpack) (\known -> pure (known GameSettings.plain Nothing deck {Deck.cards = Map.unionsWith (+) (Deck.cards deck : extra)})) checker
+        own = nameOf "Your Favorite Missing Character"
+    fine <- holding [Map.singleton (called "Zed the Lost") 4, Map.singleton (nephilim "glint-eye") 4]
+    Spec.assertEqWith s "four of each" fine []
+    many <- holding [Map.singleton (called "Zed the Lost") 3, Map.singleton (called "Zed the Found") 2, Map.singleton (nephilim "glint-eye") 3, Map.singleton (nephilim "witch-maw") 2]
+    Spec.assertEqWith s "five of each" many [Violation.TooManyCopies Nothing (nameOf "Awoken Nephilim") 5 4, Violation.TooManyCopies Nothing own 5 4]
+    taken <- holding [Map.fromList (fmap (\name -> (called name, 1)) ["shivan dragon", "Wane"])]
+    Spec.assertEqWith s "a card's name, or a half's" taken [Violation.MisnamedCard own (Just (nameOf "Wane")), Violation.MisnamedCard own (Just (nameOf "shivan dragon"))]
+    unnamed <- holding [Map.singleton (DeckOption.choose (options ["white", "red", "surveil"]) character) 1]
+    Spec.assertEqWith s "no name" unnamed [Violation.MisnamedCard own Nothing]
+    short <- holding [Map.singleton (DeckOption.rename (nameOf "Zed the Lost") (DeckOption.choose (options ["white", "surveil"]) character)) 1]
+    Spec.assertEqWith s "one colour" short [Violation.MischosenCard own (options ["white", "surveil"])]
+
+  Spec.it s "CR 903.4 a commander's identity is its college's colours, or those of the Nephilim or the colours chosen for it" $ do
+    rover <- S.printingOf s registry "The Strixhaven-Lorwyn Rover"
+    awoken <- S.printingOf s registry "Awoken Nephilim"
+    character <- S.printingOf s registry "Your Favorite Missing Character"
+    deck <- deckOf s registry [("Plains", 20), ("Swamp", 20), ("Mountain", 20), ("Forest", 20), ("Island", 19)] []
+    let led names printing = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing deck {Deck.commander = Map.singleton (DeckOption.choose (Set.fromList (fmap Text.pack names)) printing) 1}
+        outside :: [String] -> [Violation.Violation]
+        outside = fmap (Violation.OutsideColorIdentity . nameOf)
+    Spec.assertEqWith s "Silverquill" (led ["silverquill", "giant"] rover) (outside ["Forest", "Island", "Mountain"])
+    Spec.assertEqWith s "Glint-Eye, all but white" (led ["glint-eye"] awoken) (outside ["Plains"])
+    Spec.assertEqWith s "white and red" (led ["white", "red", "surveil"] (DeckOption.rename (nameOf "Zed the Lost") character)) (outside ["Forest", "Island", "Swamp"])
+
   Spec.it s "a Built Bear with nothing circled is legal" $ do
     bare <- violations s registry RuleFamily.Constructed [("Mountain", 59), ("Built Bear", 1)] []
     Spec.assertEqWith s "nothing circled" bare []

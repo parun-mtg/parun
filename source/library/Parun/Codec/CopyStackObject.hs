@@ -17,7 +17,7 @@ import qualified Parun.Types.CopyTargets as CopyTargets
 
 -- | Each key is ELIDED at its default: CR 707.10's @Copied@ targets, a count of
 -- one, @copier@ for "the player under whose control it was put on the stack",
--- @exceptions@ and @slot@ where none is printed, and @carrier@.
+-- @exceptions@ and @slot@ where none is printed, @carrier@ and @chapter@.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (CopyStackObject.CopyStackObject ability)
 codec abilityCodec =
   Fields.object $
@@ -29,3 +29,4 @@ codec abilityCodec =
       <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec Quantity.codec abilityCodec)) CopyStackObject.exceptions
       <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CopyStackObject.slot
       <*> Fields.defaulted "carrier" Nothing (Common.maybe ObjectRef.codec) CopyStackObject.carrier
+      <*> Fields.defaulted "chapter" Nothing (Common.maybe Common.natural) CopyStackObject.chapter

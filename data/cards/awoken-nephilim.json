@@ -1,0 +1,797 @@
+{
+  "faces": [
+    {
+      "deckOptions": {
+        "choices": [
+          {
+            "atMost": 1,
+            "fewest": 1,
+            "options": [
+              {
+                "becomes": {
+                  "faces": [
+                    {
+                      "activatedAbilities": [
+                        {
+                          "cost": {
+                            "components": [
+                              {
+                                "type": "DiscardCards",
+                                "value": {
+                                  "count": {
+                                    "type": "Fixed",
+                                    "value": 1
+                                  },
+                                  "whichCards": {
+                                    "type": "And",
+                                    "value": []
+                                  }
+                                }
+                              }
+                            ],
+                            "mana": [
+                              {
+                                "type": "Generic",
+                                "value": 1
+                              }
+                            ]
+                          },
+                          "modal": {
+                            "modes": [
+                              {
+                                "clauses": [
+                                  {
+                                    "effects": [
+                                      {
+                                        "type": "ModifyTarget",
+                                        "value": {
+                                          "duration": {
+                                            "type": "UntilEndOfTurn"
+                                          },
+                                          "modification": {
+                                            "type": "ModifyPowerToughness",
+                                            "value": {
+                                              "power": {
+                                                "type": "Literal",
+                                                "value": 1
+                                              },
+                                              "toughness": {
+                                                "type": "Literal",
+                                                "value": 1
+                                              }
+                                            }
+                                          },
+                                          "ref": {
+                                            "type": "InSlot",
+                                            "value": "self"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "manaCost": [
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Blue"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Black"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Red"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Green"
+                          }
+                        }
+                      ],
+                      "name": "Glint-Eye Nephilim",
+                      "oracleText": "Whenever this creature deals combat damage to a player, draw that many cards.\n{1}, Discard a card: This creature gets +1/+1 until end of turn.",
+                      "power": {
+                        "type": "Literal",
+                        "value": 2
+                      },
+                      "toughness": {
+                        "type": "Literal",
+                        "value": 2
+                      },
+                      "triggeredAbilities": [
+                        {
+                          "condition": {
+                            "type": "DealsDamage",
+                            "value": {
+                              "actor": {
+                                "type": "Self"
+                              },
+                              "kind": "Combat",
+                              "recipients": [
+                                {
+                                  "type": "Player",
+                                  "value": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "modal": {
+                            "modes": [
+                              {
+                                "clauses": [
+                                  {
+                                    "effects": [
+                                      {
+                                        "type": "Draw",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "You"
+                                          },
+                                          "quantity": {
+                                            "type": "InSlot",
+                                            "value": "thatMuch"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "typeLine": {
+                        "subtypes": [
+                          "Nephilim"
+                        ],
+                        "types": [
+                          "Creature"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "name": "glint-eye"
+              },
+              {
+                "becomes": {
+                  "faces": [
+                    {
+                      "manaCost": [
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Black"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Red"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Green"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "White"
+                          }
+                        }
+                      ],
+                      "name": "Dune-Brood Nephilim",
+                      "oracleText": "Whenever this creature deals combat damage to a player, create a 1/1 colorless Sand creature token for each land you control.",
+                      "power": {
+                        "type": "Literal",
+                        "value": 3
+                      },
+                      "toughness": {
+                        "type": "Literal",
+                        "value": 3
+                      },
+                      "triggeredAbilities": [
+                        {
+                          "condition": {
+                            "type": "DealsDamage",
+                            "value": {
+                              "actor": {
+                                "type": "Self"
+                              },
+                              "kind": "Combat",
+                              "recipients": [
+                                {
+                                  "type": "Player",
+                                  "value": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "modal": {
+                            "modes": [
+                              {
+                                "clauses": [
+                                  {
+                                    "effects": [
+                                      {
+                                        "type": "Create",
+                                        "value": {
+                                          "card": {
+                                            "faces": [
+                                              {
+                                                "name": "Sand Token",
+                                                "power": {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                },
+                                                "toughness": {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                },
+                                                "typeLine": {
+                                                  "subtypes": [
+                                                    "Sand"
+                                                  ],
+                                                  "types": [
+                                                    "Creature"
+                                                  ]
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "quantity": {
+                                            "type": "Count",
+                                            "value": {
+                                              "aggregation": {
+                                                "type": "Members"
+                                              },
+                                              "filter": {
+                                                "type": "And",
+                                                "value": [
+                                                  {
+                                                    "type": "HasCardType",
+                                                    "value": "Land"
+                                                  },
+                                                  {
+                                                    "type": "HeldBy",
+                                                    "value": {
+                                                      "holder": "Controller",
+                                                      "relation": "You"
+                                                    }
+                                                  }
+                                                ]
+                                              },
+                                              "scope": {
+                                                "type": "InZone",
+                                                "value": {
+                                                  "player": {
+                                                    "type": "Relative",
+                                                    "value": "AnyPlayer"
+                                                  },
+                                                  "zone": "Battlefield"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "typeLine": {
+                        "subtypes": [
+                          "Nephilim"
+                        ],
+                        "types": [
+                          "Creature"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "name": "dune-brood"
+              },
+              {
+                "becomes": {
+                  "faces": [
+                    {
+                      "manaCost": [
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Red"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Green"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "White"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Blue"
+                          }
+                        }
+                      ],
+                      "name": "Ink-Treader Nephilim",
+                      "oracleText": "Whenever a player casts an instant or sorcery spell, if that spell targets only this creature, copy the spell for each other creature that spell could target. Each copy targets a different one of those creatures.",
+                      "power": {
+                        "type": "Literal",
+                        "value": 3
+                      },
+                      "toughness": {
+                        "type": "Literal",
+                        "value": 3
+                      },
+                      "triggeredAbilities": [
+                        {
+                          "condition": {
+                            "type": "SpellCast",
+                            "value": {
+                              "scope": {
+                                "type": "PlayersTurn",
+                                "value": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                }
+                              },
+                              "spell": {
+                                "type": "Matching",
+                                "value": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "Or",
+                                      "value": [
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Instant"
+                                        },
+                                        {
+                                          "type": "HasCardType",
+                                          "value": "Sorcery"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "TargetsOnlyOne",
+                                      "value": {
+                                        "type": "IsSource"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "intervening": {
+                            "type": "Compares",
+                            "value": {
+                              "comparison": "AtLeast",
+                              "measured": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "TargetsOnlyOne",
+                                    "value": {
+                                      "type": "IsSource"
+                                    }
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "thatSpell"
+                                  }
+                                }
+                              },
+                              "threshold": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          },
+                          "modal": {
+                            "modes": [
+                              {
+                                "clauses": [
+                                  {
+                                    "effects": [
+                                      {
+                                        "type": "CopyStackObject",
+                                        "value": {
+                                          "ref": {
+                                            "type": "InSlot",
+                                            "value": "thatSpell"
+                                          },
+                                          "targets": {
+                                            "type": "ForEach",
+                                            "value": {
+                                              "type": "EachMatching",
+                                              "value": {
+                                                "type": "HasCardType",
+                                                "value": "Creature"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "typeLine": {
+                        "subtypes": [
+                          "Nephilim"
+                        ],
+                        "types": [
+                          "Creature"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "name": "ink-treader"
+              },
+              {
+                "becomes": {
+                  "faces": [
+                    {
+                      "manaCost": [
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Green"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "White"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Blue"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Black"
+                          }
+                        }
+                      ],
+                      "name": "Witch-Maw Nephilim",
+                      "oracleText": "Whenever you cast a spell, you may put two +1/+1 counters on this creature.\nWhenever this creature attacks, it gains trample until end of turn if its power is 10 or greater.",
+                      "power": {
+                        "type": "Literal",
+                        "value": 1
+                      },
+                      "toughness": {
+                        "type": "Literal",
+                        "value": 1
+                      },
+                      "triggeredAbilities": [
+                        {
+                          "condition": {
+                            "type": "SpellCast",
+                            "value": {
+                              "scope": {
+                                "type": "PlayersTurn",
+                                "value": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                }
+                              },
+                              "spell": {
+                                "type": "Matching",
+                                "value": {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "modal": {
+                            "modes": [
+                              {
+                                "clauses": [
+                                  {
+                                    "effects": [
+                                      {
+                                        "type": "PutCounters",
+                                        "value": {
+                                          "kind": {
+                                            "type": "PlusOnePlusOne"
+                                          },
+                                          "quantity": {
+                                            "type": "Literal",
+                                            "value": 2
+                                          },
+                                          "ref": {
+                                            "type": "InSlot",
+                                            "value": "self"
+                                          }
+                                        }
+                                      }
+                                    ],
+                                    "optionality": {
+                                      "type": "Optional"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "condition": {
+                            "type": "Attacks",
+                            "value": {
+                              "type": "Attacker",
+                              "value": {}
+                            }
+                          },
+                          "modal": {
+                            "modes": [
+                              {
+                                "clauses": [
+                                  {
+                                    "condition": {
+                                      "type": "Compares",
+                                      "value": {
+                                        "comparison": "AtLeast",
+                                        "measured": {
+                                          "type": "Measure",
+                                          "value": "Power"
+                                        },
+                                        "threshold": {
+                                          "type": "Literal",
+                                          "value": 10
+                                        }
+                                      }
+                                    },
+                                    "effects": [
+                                      {
+                                        "type": "ModifyTarget",
+                                        "value": {
+                                          "duration": {
+                                            "type": "UntilEndOfTurn"
+                                          },
+                                          "modification": {
+                                            "type": "GainKeyword",
+                                            "value": {
+                                              "type": "Trample"
+                                            }
+                                          },
+                                          "ref": {
+                                            "type": "InSlot",
+                                            "value": "self"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "typeLine": {
+                        "subtypes": [
+                          "Nephilim"
+                        ],
+                        "types": [
+                          "Creature"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "name": "witch-maw"
+              },
+              {
+                "becomes": {
+                  "faces": [
+                    {
+                      "manaCost": [
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "White"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Blue"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Black"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "Red"
+                          }
+                        }
+                      ],
+                      "name": "Yore-Tiller Nephilim",
+                      "oracleText": "Whenever this creature attacks, return target creature card from your graveyard to the battlefield tapped and attacking.",
+                      "power": {
+                        "type": "Literal",
+                        "value": 2
+                      },
+                      "toughness": {
+                        "type": "Literal",
+                        "value": 2
+                      },
+                      "triggeredAbilities": [
+                        {
+                          "condition": {
+                            "type": "Attacks",
+                            "value": {
+                              "type": "Attacker",
+                              "value": {}
+                            }
+                          },
+                          "modal": {
+                            "modes": [
+                              {
+                                "clauses": [
+                                  {
+                                    "effects": [
+                                      {
+                                        "type": "MoveToZone",
+                                        "value": {
+                                          "ref": {
+                                            "type": "InSlot",
+                                            "value": "target"
+                                          },
+                                          "riders": {
+                                            "attacking": {
+                                              "type": "Chosen"
+                                            },
+                                            "tapped": "Tapped"
+                                          },
+                                          "zone": "Battlefield"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "targetSlots": {
+                                  "target": {
+                                    "filter": {
+                                      "type": "HasCardType",
+                                      "value": "Creature"
+                                    },
+                                    "pool": {
+                                      "type": "CardsInGraveyard",
+                                      "value": {
+                                        "type": "Scoped",
+                                        "value": {
+                                          "type": "You"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "typeLine": {
+                        "subtypes": [
+                          "Nephilim"
+                        ],
+                        "types": [
+                          "Creature"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "name": "yore-tiller"
+              }
+            ]
+          }
+        ]
+      },
+      "name": "Awoken Nephilim",
+      "oracleText": "During deck construction, name a Nephilim card originally printed in Guildpact. Awoken Nephilim has that card's color identity and is a copy of that card in all zones except it's also Legendary.",
+      "power": {
+        "type": "Literal",
+        "value": 0
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 0
+      },
+      "typeLine": {
+        "subtypes": [
+          "Nephilim"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

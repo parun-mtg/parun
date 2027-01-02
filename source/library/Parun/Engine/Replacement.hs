@@ -1009,7 +1009,7 @@ matchesPrinted viewOf gs event candidate =
         -- earlier row cut to zero is no longer one it would apply to; the player
         -- arm below and matchingEnteringCounters gate likewise
         -- (hardened-scales-adds-nothing-to-counters-vorinclex-already-halved-to-zero).
-        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutCounters oid shares) ->
+        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _ _), ProposedEvent.WouldPutCounters oid shares) ->
           -- CR 110.1 / 122.6: the pattern's object is a permanent, so a card
           -- given counters in another zone is none of its business, whatever
           -- its filter says
@@ -1018,7 +1018,7 @@ matchesPrinted viewOf gs event candidate =
             && Set.member oid (GameState.battlefield gs)
             && matchesController gs candidate (CounterPattern.whose pat) oid
             && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
-        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutPlayerCounters pid shares) ->
+        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _ _), ProposedEvent.WouldPutPlayerCounters pid shares) ->
           not (Map.null (matchingShares gs candidate pat (matchingPlayerCounters pat) shares))
             && maybe False (\rel -> matchesPlayer gs candidate rel pid) (CounterPattern.onWho pat)
         -- CR 614.16 at the entry level: the counters this permanent is entering
@@ -1035,7 +1035,7 @@ matchesPrinted viewOf gs event candidate =
         -- (cr-614-12-conclave-mentor-scales-another-creature-s-entering-counters-and-not-its-own),
         -- and one confined to its source does
         -- (mowu-enters-with-one-more-plus-one-counter).
-        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldEnter oid) ->
+        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _ _), ProposedEvent.WouldEnter oid) ->
           not (Map.null (matchingEnteringCounters gs candidate pat oid))
             && matchesController gs candidate (CounterPattern.whose pat) oid
             && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
@@ -3342,7 +3342,7 @@ outsideReaches :: GameState.GameState -> Set.Set ObjectId.ObjectId -> Bool
 outsideReaches gs arriving =
   let general effect = case effect of
         ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> not (Filter.confinedToSource matching)
-        ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _) -> not (Filter.confinedToSource (CounterPattern.onWhat pat))
+        ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _ _) -> not (Filter.confinedToSource (CounterPattern.onWhat pat))
         _ -> False
       printed (_, (source, _, effect)) = not (Set.member source arriving) && general effect
    in Foldable.any (general . ActiveReplacement.effect) (StoredEffects.replacements (GameState.stored gs))
@@ -3383,7 +3383,7 @@ outsideRows arriving kinds lastly oid board =
       evaluated candidate = entryAmount viewOf board candidate oid
       placing candidate = case ReplacementCandidate.effect candidate of
         ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> fmap (evaluated candidate) (rewriteCounters (kindsAmong viewOf board candidate) rewrite)
-        ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling _) ->
+        ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling _ _) ->
           foldMap (fmap (Just . toInteger . scale countered candidate scaling)) (matchingEnteringCounters countered candidate pat oid)
         _ -> Map.empty
    in fmap (\candidate -> (candidate, placing candidate)) (rowsOn countered)
@@ -3756,6 +3756,16 @@ boundToGranter granter ability =
            in if refers (Right bound) then GrantedAbility.Triggered bound else ability
         _ -> ability
 
+-- CR 201.5a: boundToGranter over the triggered abilities of a half `granter`
+-- lends its host (CopyDomain.FlipHalf), which may call by name the Aura the
+-- half came on. No such half has an ability of another kind naming it.
+halfNaming :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+halfNaming granter pc =
+  let bound t = case boundToGranter granter (GrantedAbility.Triggered t) of
+        GrantedAbility.Triggered t' -> t'
+        _ -> t
+   in pc {PC.triggeredAbilities = fmap bound (PC.triggeredAbilities pc)}
+
 -- CR 707.5 / 708.11: does the row make the object entering or turned face up a
 -- copy? One making its host a copy instead does not.
 copiesSubject :: ReplacementEffect.ReplacementEffect card ability effect -> Bool
@@ -3806,6 +3816,7 @@ legalCopyTargets context batch filter_ among self gs =
         CopyDomain.InSlot _ -> Filter.perspective context
         CopyDomain.InZone _ -> Projection.controllerOf self gs
         CopyDomain.InPile _ -> Projection.controllerOf self gs
+        CopyDomain.FlipHalf -> Nothing
       eligible oid =
         oid /= self
           && not (Set.member oid batch)
@@ -3821,7 +3832,11 @@ legalCopyTargets context batch filter_ among self gs =
           let src = Maybe.fromMaybe self (Filter.source context)
            in Game.linkedPile (Filter.perspective context) Nothing (Count.readerAcquisition context src gs) pile src gs
         CopyDomain.InSlot slot -> Set.toAscList (Map.findWithDefault Set.empty slot (Filter.slotObjects context))
-   in filter eligible domain
+        CopyDomain.FlipHalf -> []
+   in case among of
+        -- Its own other half, which nothing chooses.
+        CopyDomain.FlipHalf -> Monad.guard (Game.hasFlipHalf self gs) *> [self]
+        _ -> filter eligible domain
 
 -- CR 614.12a: the board an entry's copy choice finds its original on: the live
 -- one, but for the cards of a zone the members entering beside it may have left
@@ -3832,6 +3847,7 @@ copyBoard among gs = case among of
   CopyDomain.InZone _ -> Projection.cardsAsEntering gs
   CopyDomain.InPile _ -> gs
   CopyDomain.InSlot _ -> gs
+  CopyDomain.FlipHalf -> gs
 
 -- CR 603.11 / 707.9g: the triggered ability linked to a replacement ("When
 -- you do, ..."). TriggerCondition.Reflexive: the entry's existence is the "you

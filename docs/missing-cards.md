@@ -26,7 +26,6 @@ section 6 says what is out of scope and why.
 | Acornelia, Fashionable Filcher | ULST, UND | Impossible | Its art |  |
 | Advanced Tactics | UNK | Impossible | A 5x5 grid of creatures, moved a space at a time, and blocks only between neighbours |  |
 | Aesthetic Consultation | UNH | Not yet | A card's artist | #16625 |
-| Aggressive Detective | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Agoraphobic Phyrexian | UNK | Impossible | The plane effects of one 2023 event, which no game has |  |
 | Alesha, Who Makes History | PUNK | Impossible | Which characters are trans, which no card data holds |  |
 | Alexander Clamilton | ULST, UND | Impossible | Printed lines of text |  |
@@ -40,7 +39,6 @@ section 6 says what is out of scope and why.
 | Animate Library | ULST, UST | Impossible | A library that is also an artifact creature on the battlefield |  |
 | Applejack | SLD | Impossible | A physical act or object (a toy) |  |
 | Art Appreciation | UNF | Impossible | People outside the game |  |
-| Artful Looter | UNH | Not yet | A card's artist | #16625 |
 | Artist Alley | UNK | Impossible | A physical act or object (signatures on the card) |  |
 | Ashnod's Coupon | PAL04, UGL | Impossible | A physical act or object (a drink) |  |
 | Ass Whuppin' | PUNH, UNH | Impossible | People outside the game |  |
@@ -52,13 +50,11 @@ section 6 says what is out of scope and why.
 | A-Town | UNK | Impossible | The players' surroundings or belongings (the city) |  |
 | Autograph Book | UNF | Impossible | People outside the game |  |
 | Avatar of Me | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
-| Awoken Nephilim | UNK | Not yet | A name or a number chosen in deck building and written on the card | #16705 |
 | Axe of the Warmonger | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Bad Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Bad Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
 | Bag Check | UNF | Impossible | People outside the game |  |
 | Bar Entry | UNF | Impossible | Its art |  |
-| Baron Von Count | ULST, UST | Not yet | A counter at a numeral, and which numerals a spell's text holds | #16689 |
 | Better Than One | ULST, UST | Impossible | People outside the game |  |
 | B.F.M. (Big Furry Monster) | UGL | Not yet | Two cards cast together as one spell and one 99/99 permanent | #16669 |
 | Bicycle Elemental | PF26 | Impossible | Whether letters spell a word, which the players settle |  |
@@ -78,7 +74,6 @@ section 6 says what is out of scope and why.
 | Bronze Calendar | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Brushstroke Paintermage | UNH | Not yet | A card's artist, and changing it | #16625 |
 | Bureaucracy | UGL | Impossible | What a player says, does, knows or is |  |
-| Bursting Beebles | UNH | Not yet | A card's artist | #16625 |
 | Byode, Inverse Sun | PH21 | Impossible | Which universe a card is from |  |
 | Calmwater Mentor | NAU | Not yet | Its release: the set is not out yet |  |
 | capital offense | UST | Not yet | The capital letters in a rules text | #16626 |
@@ -109,14 +104,12 @@ section 6 says what is out of scope and why.
 | Clay Pigeon | UGL | Impossible | A physical act or object |  |
 | Cloak of the Philosopher | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Clocknapper | ULST, UST | Not yet | One phase of another player's turn taken as your own | #16689 |
-| Command From the Shadows | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Common Courtesy | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Consuming Rage | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Convention Maro | PF24 | Not yet | Artists and a card's orientation | #16625 |
 | Cover the Spot | UNF | Impossible | A physical act or object |  |
 | Cramped Bunker | ULST, UST | Impossible | A physical act or object |  |
 | Creature Guy | UNH | Impossible | What a player says, does, knows or is |  |
-| Curse of the Fire Penguin // Curse of the Fire Penguin Creature | UNH | Not yet | An Aura that flips and gives its lower half to the creature it enchants, which then returns the card as it dies | #16682 |
 | D00-DL, Caricaturist | UNF | Impossible | A physical act or object |  |
 | Dance of Flame | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Dance of Panic | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -128,7 +121,6 @@ section 6 says what is out of scope and why.
 | Defender of the Queue | MB2 | Not yet | Creatures kept in an order from left to right | #16673 |
 | Delphia, Undecided | UNK | Impossible | Which team won one 2023 event |  |
 | Demo Tables | OUNK | Impossible | What a player says, does, knows or is |  |
-| Demon Detective | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Descend on the Prey | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Devil K. Nevil | UNF | Impossible | A physical act or object |  |
 | Disorienting Glower | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -144,14 +136,12 @@ section 6 says what is out of scope and why.
 | Drawn Together | UNH | Not yet | A card's artist | #16625 |
 | Drive to Work | UNK | Impossible | What a player says, does, knows or is (a story told) |  |
 | Dumb Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
-| Educated Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | Eggnogger's 'Stache | HHO | Impossible | What a player says, does, knows or is |  |
 | Elvish House Party | UNH | Impossible | The players' surroundings or belongings (the hour of the day) |  |
 | Emcee | UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Enolc, Perfect Clone | UNK | Not yet | A commander that is a copy of its partner commander, or is cast as though a copy of any of your commanders | #16714 |
 | Enter the Eternities | YFRA | Impossible | Three pools of abilities to draft from, which no published list names |  |
 | Entirely Normal Armchair | UND, UST | Impossible | A physical act or object |  |
-| Erase (Not the Urza's Legacy One) | UNH | Not yet | A card's artist | #16625 |
 | Ersta, Friend to All | PH21 | Impossible | One of the five cards it copies by name is Booster Tutor, which opens a booster pack |  |
 | Everythingamajig | ULST, UST | Not yet | A way to tell the variants apart (a collector number, say); one variant has a player say a card's flavor text, and one reads a border | #16689 |
 | Evil Presents | HHO | Not yet | A creature that attacks its own controller | #16646 |
@@ -190,7 +180,7 @@ section 6 says what is out of scope and why.
 | Get Your Head in the Game | UNF | Impossible | What a player says, does, knows or is |  |
 | Ghazbán Ogress | UGL | Impossible | Games won that day |  |
 | Gimme Five | UST | Impossible | What a player says, does, knows or is |  |
-| Glimpse, the Unthinkable | MB2 | Not yet | A permanent, and a card name, that can't be chosen; and one slug with Glimpse the Unthinkable | #16673 |
+| Glimpse, the Unthinkable | MB2 | Not yet | A permanent its text's "choose" can't pick, by its rulings: `Effect.ChoosePermanents` and `ObjectRef.ChosenPermanents` carry a worded choice and an unworded one (Ancestral Statue's "return a nonland permanent you control") alike, so neither says which a card has; then a name that can't be chosen (`Interpreter.legalCardName`) |  |
 | Gluetius Maximus | UNH | Impossible | What a player says, does, knows or is |  |
 | Goblin Cruciverbalist | UNF | Impossible | Whether letters spell a word, which the players settle |  |
 | Goblin Girder Gang | UNF | Impossible | Its art |  |
@@ -208,7 +198,6 @@ section 6 says what is out of scope and why.
 | Greater Morphling | UNH | Not yet | A card's artist and expansion symbol, and changing both | #16625 |
 | Greatest Show in the Multiverse | UNF | Not yet | A card's artist | #16625 |
 | Grimlock, Dinobot Leader // Grimlock, Ferocious King | H17 | Impossible | A physical act or object (a toy) |  |
-| Growing Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | Grown from the Stump | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Guess Who it Is! | UNK | Impossible | What a player says, does, knows or is |  |
 | Guess Your Fate | UNF | Impossible | People outside the game |  |
@@ -234,7 +223,6 @@ section 6 says what is out of scope and why.
 | Hydra's Impenetrable Hide | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Icing Manipulator | UNF | Not yet | Each +1/+1 counter on a creature you control "is also a Food token" | #16718 |
 | Ignacio of Myra's Marvels | UNF | Impossible | Its art |  |
-| Illuminating Detective | UNK | Not yet | Whether all of your commanders have been revealed, and opponents revealing theirs | #16705 |
 | I'm Rubber, You're Glue | UGL | Impossible | What a player says, does, knows or is |  |
 | Imaginary Friends (Plane) | PSSC | Not yet | A spell cast as another card legal in the format | #16507 |
 | Impounding Lot-Bot | UNF | Impossible | What a player says, does, knows or is |  |
@@ -286,7 +274,6 @@ section 6 says what is out of scope and why.
 | Marchesa's Surprise Party | MB2 | Not yet | A secret mission, chosen before the game, revealed as its condition is met, the card then turned face down | #16691 |
 | Mark Ritual | UNK | Impossible | A physical act or object (a signature on the card) |  |
 | Maro's Gone Nuts | CMB1, CMB2 | Not yet | Every effect that doubles quadruples | #16678 |
-| Mary O'Kill | ULST, UST | Not yet | A permanent and a card in hand switched in place, status, counters and attachments kept | #16689 |
 | Massacre Totem | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Masterful Ninja | ULST, UST | Impossible | One card in two zones |  |
 | May of the Machine | UNK | Impossible | The players' surroundings or belongings (today's date) |  |
@@ -318,7 +305,6 @@ section 6 says what is out of scope and why.
 | Nerf War | H17 | Impossible | A physical act or object |  |
 | New Player's Journey | OUNK | Impossible | What a player says, does, knows or is |  |
 | Nightmare Moon // Princess Luna | PTG | Impossible | Its art |  |
-| No Way Out (Plane) | OUNK | Not yet | A planeswalk replaced while the plane has dread counters | #16868 |
 | Nocturno of Myra's Marvels | UNF | Impossible | Whether letters spell a word, which the players settle |  |
 | Now THIS Is Aether Racing | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Now You See Me . . . | UNF | Impossible | The players' surroundings or belongings |  |
@@ -336,7 +322,6 @@ section 6 says what is out of scope and why.
 | Our Market Research Shows That Players Like Really Long Card Names So We Made this Card to Have the Absolute Longest Card Name Ever Elemental | UNH | Impossible | Its art |  |
 | Over My Dead Bodies | ULST, UST | Impossible | Cards in graveyards attacking and blocking |  |
 | Ow | UGL | Impossible | What a player says, does, knows or is |  |
-| Park Map | UNF | Not yet | Whether two cards have the same art, a fact of the printing as the artist is | #16625 |
 | Park Re-Entry | UNF | Impossible | Its art |  |
 | Party Crasher | UST | Not yet | An attack in an opponent's combat | #16689 |
 | Penance Stare | MDD | Not yet | Its release: the set is not out yet |  |
@@ -346,7 +331,6 @@ section 6 says what is out of scope and why.
 | Phone a Friend | UNF | Impossible | People outside the game |  |
 | Photo Op | UNF | Impossible | People outside the game |  |
 | Phyrexian Librarian | UNH | Impossible | A physical act or object |  |
-| Pick Your Poison (playtest) | CMB1, CMB2 | Not yet | Modes whose worth totals exactly 4 | #16868 |
 | Pie-Eating Contest | UNF | Impossible | What a player says, does, knows or is |  |
 | Pietra, Crafter of Clowns | UNF | Impossible | People outside the game |  |
 | Pin Collector's Booth | OUNK | Impossible | What a player says, does, knows or is |  |
@@ -367,10 +351,9 @@ section 6 says what is out of scope and why.
 | Rarity | PTG | Impossible | What a player says, does, knows or is |  |
 | Rat in the Hat | UNF | Impossible | Its art |  |
 | R&D's Secret Lair | UNH | Impossible | Every permanent as its own printing words it |  |
-| Red Herring (playtest) | CMB1, CMB2 | Not yet | A card in hand exchanged with a permanent or spell, and made the target in its place | #16868 |
+| Red Herring (playtest) | CMB1, CMB2 | Not yet | A card that takes a permanent's place with its counters, attachments, effects, combat and status, by its rulings, where `Resolve.Arms.Zones.exchangeCardZones` moves each card as a new object with its host alone; the same for a spell on the stack, cast by no one; and a target changed to a stated object |  |
 | Red-Hot Hottie | UNH | Impossible | What a player says, does, knows or is |  |
 | Refreshing Elixir | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Remodel | UNH | Not yet | A card's artist | #16625 |
 | Retto, Family Racer | UNK | Impossible | What a player says, does, knows or is (a phrase said aloud) |  |
 | Ring of Unity | NAU | Not yet | Its release: the set is not out yet |  |
 | Rings a Bell | UND | Impossible | What a player says, does, knows or is |  |
@@ -381,7 +364,6 @@ section 6 says what is out of scope and why.
 | Royal Booster | OUNK | Impossible | A booster pack opened as a deck the monarch draws from |  |
 | Runed Terror | MB2 | Impossible | Players take their phases in turn, so several turns are under way at once |  |
 | Sacrifice Play | UST | Impossible | People outside the game |  |
-| Saga of Krark Losing His Thumb | UNK | Not yet | Flip ahead, a coin flipped in place of a lore counter, the chapter repeated on a loss | #16731 |
 | Salinae, the Ocean Mother | NAU | Not yet | Its release: the set is not out yet |  |
 | Sauté | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Save Life | UNH | Impossible | What a player says, does, knows or is |  |
@@ -406,7 +388,6 @@ section 6 says what is out of scope and why.
 | Slaying Mantis | UND, UST | Impossible | A physical act or object |  |
 | Sly Spy | UST | Not yet | A way to tell the variants apart (a collector number, say); two variants read which way a creature faces in its art, and one takes a player's finger out of the game | #16689 |
 | Smart Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
-| Smelt // Herd // Saw | CMB1, CMB2 | Not yet | Nothing known; its halves' names are other cards', so it is a variant | #16868 |
 | Snapsail Rider | UNK | Impossible | A match's tournament points |  |
 | Solaflora, Intergalactic Icon | UNF | Impossible | Auras, Equipment, counters and stickers on it affect other creatures as though they were on them, with nothing in fact attached to or on those (its rulings) |  |
 | Sole Performer | UNF | Not yet | {T} as something a player has and spends for a {T} cost in place of tapping, though not under CR 302.6 and only for the symbol (its rulings). The payment planner prices a mana ability's {T} as a claim on its source (`Parun.Engine.Cost.claimOf`), at most once (`uncountedCeiling`), so each such route needs a second way to be paid out of an amount every source shares: a field of `Activations` and `Commitment` read wherever `Parun.Engine.Mana` walks `energy`, beside the cost checks and the payment | #16726 |
@@ -494,7 +475,6 @@ section 6 says what is out of scope and why.
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |
 | The Local Guides | UNK | Impossible | The players' surroundings or belongings (the city) |  |
 | The Majestic Duo | UNK | Impossible | What a player says, does, knows or is (good luck wished, and a high-five) |  |
-| The Many Deeds of Belzenlok | MB2 | Not yet | A copy of one chapter ability of a card in exile, put onto the stack | #16691 |
 | The Meld Hound | UNK | Not yet | A spell melded with an exiled card, whatever the two are | #16731 |
 | The Mox Painter | UNK | Impossible | A Mox Lotus token, whose mana is infinite; every amount is a finite whole number |  |
 | The Multiplayer Nitpickers | UNK | Not yet | One more player or opponent wherever an effect counts them | #16731 |
@@ -515,7 +495,6 @@ section 6 says what is out of scope and why.
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |
 | The Slayer | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Snapstone Wielder | UNK | Not yet | A deck rule without lands, counters spent as mana, and a random card cast with random targets | #16731 |
-| The Strixhaven-Lorwyn Rover | UNK | Not yet | A college and a creature type chosen before the game, the college giving its color identity | #16705 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -565,7 +544,6 @@ section 6 says what is out of scope and why.
 | Vitality Salve | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Volrath's Motion Sensor | UGL | Impossible | A physical act or object |  |
 | Vorthos, Steward of Myth | UNF | Impossible | Its art |  |
-| Water Gun Balloon Game | UND, UNF, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Weaponized Scrap | CMB1, CMB2 | Impossible | Upgrade, a card that moves onto a permanent without entering and stays joined to it |  |
 | Wet Willie of the Damned | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Wheel of Not Ideal | UNK | Not yet | A library passed to the next player, who draws from it | #16731 |
@@ -584,7 +562,6 @@ section 6 says what is out of scope and why.
 | You, Iterative Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | You, Magic Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |
-| Your Favorite Missing Character | UNK | Not yet | Colors, creature types, a name and an ability chosen in deck building | #16705 |
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
 | Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zone of Flame | MB2 | Not yet | An Aura enchanting a zone | #16691 |

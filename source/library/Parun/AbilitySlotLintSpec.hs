@@ -81,6 +81,7 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.Batching as Batching
@@ -112,6 +113,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
+import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAmount as CostAmount
@@ -302,7 +304,7 @@ modalCountsOffend modal =
 --
 --   * Binding.triggerSource (CR 113.7), Binding.you (CR 109.5) and
 --     Binding.thisAbility (CR 603.3), stamped for EVERY triggered ability as it is
---     placed (Engine.placeBorne).
+--     placed (TriggerPlacement.placeBorne).
 --   * Binding.attachedHost: what the bearer was attached to as it triggered
 --     (Event.Trigger.hostIfReferredTo).
 --   * Event.eventBindingSlots, the condition-SPECIFIC half (CR 400.7e's `became`),
@@ -1733,7 +1735,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             EntryAct.RemoveCounters -> []
           _ -> []
         -- CR 107.3m: an enters-the-battlefield trigger's effects read the X
-        -- announced for the spell (Engine.placeBorne's enteredX), so a face
+        -- announced for the spell (TriggerPlacement.placeBorne's enteredX), so a face
         -- whose spell cost declares X may read it there (Pin Collection);
         -- CR 107.3i's cast trigger likewise (Genesis Hydra).
         enteredX face ability =
@@ -1742,9 +1744,18 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             else Set.empty
         -- Per face over withMinted, so a minted face inherits only what its OWN
         -- costs bound.
-        cardOffends face = Foldable.any (\ability -> triggeredAbilityOffendsGiven (CardSpec.armedReads face) (inherited face <> enteredX face ability) ability) (Face.triggeredAbilities face)
+        cardOffendsGiven lent face = Foldable.any (\ability -> triggeredAbilityOffendsGiven (CardSpec.armedReads face) (lent <> inherited face <> enteredX face ability) ability) (Face.triggeredAbilities face)
+        cardOffends = cardOffendsGiven Set.empty
         sweeps = CardSpec.anyFaceOrMinted (cardOffends . CardSpec.surveyedFace)
-        offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (cardOffends . CardSpec.surveyedFace) . snd) pool)
+        -- CR 201.5a: a flip half lent to an Aura's host names the Aura
+        -- (Replacement.halfNaming).
+        granterOf card =
+          let copying asCopy = AsCopy.among asCopy == CopyDomain.FlipHalf
+              lends effect = case PrintedReplacement.effect effect of
+                ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) -> copying asCopy
+                _ -> False
+           in if Foldable.any (Foldable.any lends . Face.replacementEffects) (Card.Type.faces card) then Set.singleton Binding.grantingPermanent else Set.empty
+        offenders = fmap fst (filter (\(printing, surveyed) -> CardSpec.anySurveyedOrMinted (cardOffendsGiven (granterOf (Printing.card printing)) . CardSpec.surveyedFace) surveyed) pool)
         -- Rule 702.70a's shape, as a targetless read of "that player". No
         -- committed card misauthors the pairing, so the pair below and not the
         -- sweep is what proves the lint.

@@ -291,7 +291,7 @@ function setProp(element, name, value) {
   if (name === "open" && element.tagName === "DETAILS") heldOpen.set(element, element.open);
   element.setAttribute(name, value);
   if (name === "value" && ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)) {
-    if (element.value !== value) element.value = value;
+    if (!typedOver(element, value) && element.value !== value) element.value = value;
   } else if ((name === "checked" && element.tagName === "INPUT") || (name === "selected" && element.tagName === "OPTION")) {
     if (!element[name]) element[name] = true;
   }
@@ -851,6 +851,8 @@ function apply(json) {
       case "arrange": {
         const current = Array.from(node.childNodes);
         node.replaceChildren(...patch.sources.map((source) => ("kept" in source ? current[source.kept] : build(source.node, inSvg(node)))));
+        // A box typed in that moved with its keyed section is typed in still.
+        if (focused?.isConnected && focused !== document.activeElement && focused.matches("input, textarea")) focused.focus({ preventScroll: true });
         break;
       }
       default:
@@ -997,6 +999,48 @@ function pathOf(target) {
   return path.join(".");
 }
 
+// Typing faster than the engine answers: one letter is sent at a time, and the
+// box typed in since is sent as it then stands once that one is answered. Sent
+// each at once, they are answered out of order, and an answer to an early one
+// would take back the letters after it (setProp). A line dropped unanswered
+// (Parun.Browser.flush) holds the next back no longer than this.
+const typedWait = 1000;
+let typingWaits = 0;
+let typedSince = null;
+// The box last sent, and what it held each time it was, one box after another.
+let sentBox = null;
+let sentValues = [];
+function awaitTyped(box) {
+  sentValues = box === sentBox ? [...sentValues, box.value] : [box.value];
+  sentBox = box;
+  clearTimeout(typingWaits);
+  typingWaits = setTimeout(answerTyped, typedWait);
+}
+function answerTyped() {
+  const box = typedSince;
+  if (sendTyped()) awaitTyped(box);
+  else {
+    clearTimeout(typingWaits);
+    typingWaits = 0;
+  }
+}
+
+// Whether this value is only what the box being typed in held some letters ago,
+// as a view drawn on the way to the answer shows.
+function typedOver(box, value) {
+  return box === typedSince || (box === sentBox && box === document.activeElement && sentValues.slice(0, -1).includes(value));
+}
+
+// Sends the box typed in since, if any, before anything after it.
+function sendTyped() {
+  const box = typedSince;
+  typedSince = null;
+  const path = box && pathOf(box);
+  if (!path) return false;
+  engine.postMessage({ type: "input", version: shownVersion, path, value: box.value });
+  return true;
+}
+
 for (const type of events) {
   root.addEventListener(type, (event) => {
     const path = pathOf(event.target);
@@ -1050,6 +1094,13 @@ for (const type of events) {
       if (file) file.text().then((text) => engine.postMessage({ type, version, path, value: text }));
       return;
     }
+    if (type === "input" && typingWaits) {
+      if (typedSince !== event.target) sendTyped();
+      typedSince = event.target;
+      return;
+    }
+    sendTyped();
+    if (type === "input") awaitTyped(event.target);
     engine.postMessage({ type, version: shownVersion, path, value: String(event.target.value ?? "") });
     // A typed line is sent once; the box is ready for the next. A filter
     // (an "input" handler) keeps what is typed.
@@ -1678,9 +1729,13 @@ document.addEventListener("keydown", (event) => {
 });
 
 engine.onmessage = ({ data }) => {
-  if ("patches" in data) apply(data.patches);
-  else if ("dropped" in data) idle();
-  else if ("phase" in data) note(data.phase);
+  if ("patches" in data) {
+    apply(data.patches);
+    answerTyped();
+  } else if ("dropped" in data) {
+    idle();
+    answerTyped();
+  } else if ("phase" in data) note(data.phase);
   else if ("save" in data) localStorage.setItem(deckKey + data.save.slug, data.save.text);
   else if ("forget" in data) localStorage.removeItem(deckKey + data.forget);
   else if ("name" in data) {

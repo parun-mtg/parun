@@ -133,6 +133,7 @@ blackCreature =
       -- it -- CR 700.5's devotion is the one reader and it is a Quantity, not a
       -- filter -- so it is here to keep the record whole.
       Filter.manaCost = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2, ManaSymbol.OfType (ManaType.Colored Color.Black)]),
+      Filter.numerals = Set.empty,
       Filter.controller = Just (PlayerId.MkPlayerId 0),
       -- CR 108.3: OWNED by player 1 while CONTROLLED by player 0, the one board
       -- shape that tells HeldBy Owner and HeldBy Controller apart (Garland, Royal
@@ -290,6 +291,7 @@ devoidBigCreature =
       -- CR 202.1: devoid, so the cost totalling the 5 above carries no coloured
       -- symbol.
       Filter.manaCost = Just (ManaCost.MkManaCost [ManaSymbol.Generic 5]),
+      Filter.numerals = Set.empty,
       Filter.controller = Nothing,
       Filter.owner = Nothing,
       Filter.zone = Nothing,

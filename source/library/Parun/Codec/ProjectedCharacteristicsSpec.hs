@@ -196,6 +196,8 @@ testCharacteristics =
       PC.copyability = Copyability.CantBeCopied,
       PC.circled = Set.fromList [Color.Blue, Color.Black],
       PC.textSymbols = Set.singleton (ManaSymbol.Generic 2),
+      PC.textNumerals = Set.singleton 2,
+      PC.boxNumerals = Set.fromList [3, 4],
       -- Synthetic for prepare's reason: a Mountain has no colour-defining
       -- ability (CR 604.3).
       PC.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.singleton Color.White, CharacteristicColors.chosen = True, CharacteristicColors.outsideIdentity = False},
@@ -276,6 +278,8 @@ testCharacteristicsJson =
     <> "\"copyability\":\"CantBeCopied\","
     <> "\"circled\":[\"Blue\",\"Black\"],"
     <> "\"textSymbols\":[{\"type\":\"Generic\",\"value\":2}],"
+    <> "\"textNumerals\":[2],"
+    <> "\"boxNumerals\":[3,4],"
     <> "\"characteristicColors\":{\"colors\":[\"White\"],\"chosen\":true},"
     <> "\"countsAsNamedFor\":[\"Muscle Burst\"],"
     <> "\"countsAsCreatures\":5,"
@@ -361,6 +365,8 @@ minimalCharacteristics =
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
       PC.textSymbols = Set.empty,
+      PC.textNumerals = Set.empty,
+      PC.boxNumerals = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.countsAsCreatures = Nothing,

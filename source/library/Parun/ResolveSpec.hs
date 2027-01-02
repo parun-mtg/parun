@@ -1838,6 +1838,7 @@ subgameSpellOn borrowed name effects gs0 =
             Face.canBeYourCommander = False,
             Face.commanderLife = Nothing,
             Face.claimsStartingPlayer = False,
+            Face.hidesCommanders = False,
             Face.additionalHand = Nothing,
             Face.startingHandSize = Nothing,
             Face.anteOnly = False,

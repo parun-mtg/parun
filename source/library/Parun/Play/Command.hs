@@ -31,6 +31,7 @@ import qualified Parun.Codec.Scenario as Codec.Scenario
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.AskedOf as AskedOf
+import qualified Parun.Engine.Commander.Designation as Designation
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Engine.Game
 import qualified Parun.Engine.Restart as Restart
@@ -204,7 +205,7 @@ priorOf dataRoot registry options format = Maybe.fromMaybe (poolIn dataRoot regi
 -- (Sample.pooled), the data directory's; Nothing when neither is given.
 inferring :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Maybe FilePath -> Maybe Text.Text -> Maybe (IO Sample.Prior)
 inferring dataRoot registry meta pool = case (meta, pool) of
-  (Just path, _) -> Just (Sample.inferred (foldMap (agendasAmong . fmap Just) (Identity.runIdentity (Registry.cards registry))) . fmap (fmap (DeckList.deck . snd)) <$> loadMeta registry path)
+  (Just path, _) -> Just (Sample.inferred (foldMap (concealableAmong . fmap Just) (Identity.runIdentity (Registry.cards registry))) . fmap (fmap (DeckList.deck . snd)) <$> loadMeta registry path)
   (Nothing, Just name) -> Just (poolIn dataRoot registry . Just =<< orExit (fmap (Bifunctor.first pure) (Legality.shipped dataRoot name)))
   (Nothing, Nothing) -> Nothing
 
@@ -219,13 +220,16 @@ poolIn dataRoot registry format = do
 -- | The search bot dealing from `format`'s pool among `cards` ('poolOf'), or
 -- why it can't: the table unread, or no card in the pool.
 pooled :: IO (Either Text.Text LegalityTable.LegalityTable) -> Maybe Format.Format -> [Either Text.Text Card.Card] -> IO (Either [Text.Text] Sample.Prior)
-pooled table format cards = fmap (>>= maybe (Left [Text.pack "no card in the pool"]) Right . Sample.pooled (agendasAmong (fmap (either (const Nothing) Just) cards))) (poolOf table format cards)
+pooled table format cards = fmap (>>= maybe (Left [Text.pack "no card in the pool"]) Right . Sample.pooled (concealableAmong (fmap (either (const Nothing) Just) cards))) (poolOf table format cards)
 
--- | Each of `cards` that is a conspiracy with a hidden agenda (CR 702.106a), a
--- format's pool or not: one face down in a game is there whatever the pool
--- says. Reads every card, once a game has one.
-agendasAmong :: [Maybe Card.Card] -> [Printing.Printing]
-agendasAmong = filter (Maybe.isJust . Sample.agendaNames) . fmap Printing.ofCard . filter (not . Card.synthetic) . Maybe.catMaybes
+-- | Each of `cards` that may lie face down in a command zone, a conspiracy with a
+-- hidden agenda (CR 702.106a) or one that can be a commander by itself (CR
+-- 903.3), in a format's pool or not: one face down in a game is there whatever
+-- the pool says. Reads every card, once a game has one.
+concealableAmong :: [Maybe Card.Card] -> [Printing.Printing]
+concealableAmong =
+  let concealable printing = Maybe.isJust (Sample.agendaNames printing) || Designation.soleCommander GameSettings.plain printing
+   in filter concealable . fmap Printing.ofCard . filter (not . Card.synthetic) . Maybe.catMaybes
 
 -- | Each of `cards` as a candidate of `format`'s pool (Sample.pooled): its
 -- printing if it is in the pool, else Nothing, read only once asked. The pool
@@ -238,7 +242,7 @@ poolOf :: IO (Either Text.Text LegalityTable.LegalityTable) -> Maybe Format.Form
 poolOf table format cards = do
   standing <- case Format.pool =<< format of
     Nothing -> pure (Right (const True))
-    Just key -> fmap (fmap (\t card -> Foldable.elem (Legality.poolStanding t key card) [Just (Just Legality.Type.Legal), Just (Just Legality.Type.Restricted)])) table
+    Just key -> fmap (fmap (\t card -> Foldable.elem (Legality.poolStanding t key (Printing.ofCard card)) [Just (Just Legality.Type.Legal), Just (Just Legality.Type.Restricted)])) table
   let library card = not (Card.synthetic card) && not (Engine.Game.isNontraditional card) && Foldable.all (Set.notMember CardType.Conspiracy . TypeLine.types . Face.typeLine) (Card.faces card)
       candidate legal = either (const Nothing) (\card -> if library card && legal card then Just (Printing.ofCard card) else Nothing)
   pure (either (Left . pure) (\legal -> Right (Seq.fromList (fmap (candidate legal) cards))) standing)

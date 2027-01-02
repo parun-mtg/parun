@@ -585,14 +585,19 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         sets = record "LEA" "{\"name\":\"Limited Edition Alpha\",\"released\":\"1993-08-05\",\"type\":\"core\"}" <> record "A25" "{\"name\":\"Masters 25\",\"released\":\"2018-03-16\",\"type\":\"masters\"}" <> record "M10" "{oh no" <> record "PRM" "{\"name\":\"Magic Online Promos\",\"released\":\"2002-06-24\",\"type\":\"promo\",\"digital\":true}"
         at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
         bolt = PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon
+        credits = record "credits" "[[\"Dan Frazier\"],[\"Christopher Rush\"]]"
+        drawn = record "LEA" "{\"numbers\":[\"161\"],\"artists\":[[1]]}" <> record "M10" "{oh no"
     S.withCorpusDir "bundled" [] $ \root -> do
       Directory.createDirectoryIfMissing True (root <> "/sticker-sheets")
       ByteString.writeFile (root <> "/printings.bundle") printings
       ByteString.writeFile (root <> "/first-printings.bundle") firsts
+      ByteString.writeFile (root <> "/credits.bundle") credits
+      ByteString.writeFile (root <> "/printing-art.bundle") drawn
       ByteString.writeFile (root <> "/sets.bundle") sets
       registry <- Registry.bundledRegistry (DataRoot.MkDataRoot root) [] :: IO (Registry.Registry IO)
       Spec.assertEqWith s "a printing" (Registry.printingAt registry (at "LEA" "161")) (Just bolt)
       Spec.assertEqWith s "a card's first" (Registry.firstPrinted registry (Text.pack "Lightning Bolt")) (Just (at "LEA" "161", bolt))
+      Spec.assertEqWith s "its artists" (Registry.artistsOf (at "LEA" "161") (PrintingTable.art (Registry.printings registry))) [Set.singleton (Text.pack "Christopher Rush")]
       let facts = Printing.facts (Registry.printedAs registry CardSpec.mountainCard (at "LEA" "161") bolt)
       Spec.assertEqWith s "the set it was first in, and its releases" (fmap (\f -> (PrintingFacts.originally f, PrintingFacts.releases f)) facts) (Just (Set.singleton (Text.pack "LEA"), 2))
       Spec.assertEqWith s "no such set" (Registry.printingAt registry (at "M11" "149")) Nothing

@@ -284,7 +284,7 @@ chooseOneOrBothSpec s = Spec.describe s "ChooseOneOrBoth (CR 700.2)" $ do
     let sizes = fmap Seq.length . Modal.selections three . Modal.withAdditional 1 3
         three = Set.fromList (fmap ModeIndex.MkModeIndex [0, 1, 2])
         modes = Seq.fromList . fmap ModeIndex.MkModeIndex
-        pawprints = Modal.withAdditional 1 3 (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True 0))
+        pawprints = Modal.withAdditional 1 3 (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True False 0))
         chooseX = Modal.withAdditional 1 3 (ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot (SlotName.MkSlotName (Text.pack "X"))))
     Spec.assertEqWith s "choose one" (sizes (ModeSelection.ChooseExactly 1)) [1, 1, 1, 2, 2, 2]
     Spec.assertEqWith s "choose all" (sizes (ModeSelection.ChooseExactly 3)) [3]
@@ -293,6 +293,16 @@ chooseOneOrBothSpec s = Spec.describe s "ChooseOneOrBoth (CR 700.2)" $ do
     Spec.assertEqWith s "repeats go past the modes printed" (ListUtils.nubOrd (sizes (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 3)))) [3, 4]
     Spec.assertEqWith s "one mode past the pawprint budget" (fmap (Modal.selectionSatisfiedBy three pawprints . modes) [[1, 2], [2, 2], [1, 2, 2], [2, 2, 2], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]]) [True, True, True, False, True, False]
     Spec.assertEqWith s "X is the number or one less" (Modal.announcedXs chooseX (modes [0, 0, 1])) (Just [3, 2])
+
+  -- CR 700.2: modes worth 1, 2 and 4 that must total 4
+  -- (data/cards/pick-your-poison-playtest.json).
+  Spec.it s "CR 700.2 modes that must total a number fall neither short of it nor past it" $ do
+    let totalling worths = ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 4) (Seq.fromList worths) True True 0)
+        modes = Seq.fromList . fmap ModeIndex.MkModeIndex
+        legal = Set.fromList . fmap ModeIndex.MkModeIndex
+    Spec.assertEqWith s "every selection" (Modal.selections (legal [0, 1, 2]) (totalling [1, 2, 4])) (fmap modes [[2], [1, 1], [0, 0, 1], [0, 0, 0, 0]])
+    Spec.assertEqWith s "one mode past it" (fmap (Modal.selectionSatisfiedBy (legal [0, 1, 2]) (Modal.withAdditional 1 3 (totalling [1, 2, 4])) . modes) [[2], [1, 2], [1, 1, 1], [0, 1], [0, 2, 2]]) [True, True, True, False, False]
+    Spec.assertEqWith s "possible only where the legal modes reach it" (fmap (Modal.selectionPossible (legal [0]) . totalling) [[2, 4], [3, 4]]) [True, False]
 
   -- CR 700.2: alternatives in no bulleted list are no modes, and a list whose
   -- modes make one object together is left alone (#16977).

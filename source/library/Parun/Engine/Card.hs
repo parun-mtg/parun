@@ -51,6 +51,7 @@ import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -103,6 +104,7 @@ faceDownFace listed =
           Face.canBeYourCommander = False,
           Face.commanderLife = Nothing,
           Face.claimsStartingPlayer = False,
+          Face.hidesCommanders = False,
           Face.additionalHand = Nothing,
           Face.startingHandSize = Nothing,
           Face.anteOnly = False,
@@ -214,6 +216,17 @@ lookupName :: Card.Card -> CardName.CardName
 lookupName card
   | Maybe.isJust (Card.variant card) = CardName.MkCardName (cardKey card)
   | otherwise = Face.name (NonEmpty.head (Card.faces card))
+
+-- | 'cardKey' of the card a printing is of, whatever name was chosen for it as
+-- its deck was built.
+printingKey :: Printing.Printing -> Text.Text
+printingKey printing = maybe (cardKey (Printing.card printing)) CardName.unwrap (Printing.filedAs printing)
+
+-- | The name a deck holds a printing under, its copies counted by it (CR
+-- 100.2a): its card's own, whatever name was chosen for it as the deck was built
+-- (docs/decisions/which-name-a-deck-holds-a-renamed-card-under.md).
+deckName :: Printing.Printing -> CardName.CardName
+deckName printing = Maybe.fromMaybe (Face.name (combined (Printing.card printing))) (Printing.filedAs printing)
 
 -- CR 612.7 / 108.1: each name a card of the Oracle card reference has, paired
 -- with the characteristics a "nonlegendary creature card" test judges it by. A

@@ -101,4 +101,4 @@ takeOut named parts (MkTaken cards at n) state =
 takenOf :: GameState.GameState -> PrintingId.PrintingId -> Natural.Natural -> Maybe Taken
 takenOf gs printingId n = do
   found <- Game.printingOf printingId gs
-  pure (MkTaken (Removal.namesOf (Printing.card found)) (fmap (\x -> (PrintingIdentity.set x, PrintingIdentity.number x)) (Printing.identity found)) n)
+  pure (MkTaken (maybe (Removal.namesOf (Printing.card found)) Set.singleton (Printing.filedAs found)) (fmap (\x -> (PrintingIdentity.set x, PrintingIdentity.number x)) (Printing.identity found)) n)
