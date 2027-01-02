@@ -8,54 +8,56 @@
         {
           "type": "Companion",
           "value": {
-            "type": "EachCard",
-            "value": {
-              "type": "Or",
-              "value": [
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "Or",
-                    "value": [
-                      {
-                        "type": "HasCardType",
-                        "value": "Artifact"
-                      },
-                      {
-                        "type": "HasCardType",
-                        "value": "Battle"
-                      },
-                      {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      },
-                      {
-                        "type": "HasCardType",
-                        "value": "Enchantment"
-                      },
-                      {
-                        "type": "HasCardType",
-                        "value": "Land"
-                      },
-                      {
-                        "type": "HasCardType",
-                        "value": "Planeswalker"
+            "condition": {
+              "type": "EachCard",
+              "value": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Artifact"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Battle"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Enchantment"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Land"
+                        },
+                        {
+                          "type": "HasCardType",
+                          "value": "Planeswalker"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "Measures",
+                    "value": {
+                      "comparison": "AtMost",
+                      "measure": "ManaValue",
+                      "operand": {
+                        "type": "Literal",
+                        "value": 2
                       }
-                    ]
-                  }
-                },
-                {
-                  "type": "Measures",
-                  "value": {
-                    "comparison": "AtMost",
-                    "measure": "ManaValue",
-                    "operand": {
-                      "type": "Literal",
-                      "value": 2
                     }
                   }
-                }
-              ]
+                ]
+              }
             }
           }
         }

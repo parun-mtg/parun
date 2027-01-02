@@ -372,7 +372,6 @@ section 6 says what is out of scope and why.
 | Pithing Spyglass | CMB1, CMB2 | Not yet | Naming a keyword or an ability word, and removing its abilities from every card in every zone | #16678 |
 | Plant a Sapling // Fully-Grown Treefolk | MB2 | Impossible | A physical act or object (a card turned over in its sleeve) |  |
 | Plate Spinning | UNF | Impossible | A physical act or object |  |
-| Playtest Wish | UNK | Not yet | Whether a card is a playtest card, which neither card data nor a filter records (Fear of the Unknown on #16714 wants the same) | #16727 |
 | Plundered Statue | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Pointy Finger of Doom | UND, UNH | Impossible | A physical act or object |  |
 | Polis the Planeshifter | UNK | Not yet | A random plane of the reference, whose abilities a permanent has, and its chaos ability run by an effect | #16727 |
@@ -500,7 +499,6 @@ section 6 says what is out of scope and why.
 | The Clever Magician | UNK | Impossible | What a player says, does, knows or is (a rule the players agree to) |  |
 | The Collector | UNK | Impossible | A physical act or object (signatures) |  |
 | The Commander Recommender | UNK | Impossible | The players' surroundings or belongings (another deck brought) |  |
-| The Companion of the Wilds | UNK | Not yet | A companion whose deck is of two sets and playtest cards, castable from outside the game | #16727 |
 | The Convention Enthusiast | UNK | Impossible | The players' surroundings or belongings (other games' cards) |  |
 | The Darkhold | MDD | Not yet | Its release: the set is not out yet |  |
 | The Destined | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
