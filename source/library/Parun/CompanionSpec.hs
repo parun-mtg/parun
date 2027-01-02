@@ -4,8 +4,8 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers rule 702.139 end to end: Parun.Types.Player's startingDeck, companion
--- and companionTaken with Parun.Engine.Setup.createDeck that writes the first of
+-- Covers rule 702.139 end to end: Parun.Types.Player's startingDeck and
+-- companions with Parun.Engine.Setup.createDeck that writes the first of
 -- them, Parun.Engine.Companion's condition, reveal round and special action, the
 -- Parun.Types.Keyword.Companion arm that carries the condition, and
 -- Parun.Types.Action's PutCompanionIntoHand with Parun.Engine.Action's offer and
@@ -32,6 +32,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -47,6 +48,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Companion as Companion.Type
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
@@ -121,8 +123,13 @@ decks s registry = do
   let shared = [(mountain, 20), (birds, 4), (bolt, 4)]
   pure (zirda, deckOf zirda shared, deckOf zirda ((traveler, 4) : shared))
 
+isTaking :: Action.Type.Action -> Bool
+isTaking action = case action of
+  Action.Type.PutCompanionIntoHand _ -> True
+  _ -> False
+
 companionOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe OutsideCard.OutsideCard
-companionOf pid gs = Map.lookup pid (GameState.players gs) >>= Player.companion
+companionOf pid gs = fmap Companion.Type.card . Maybe.listToMaybe . Foldable.toList . Player.companions =<< Map.lookup pid (GameState.players gs)
 
 startingDeckOf :: PlayerId.PlayerId -> GameState.GameState -> Map.Map PrintingId.PrintingId Natural.Natural
 startingDeckOf pid gs =
@@ -180,7 +187,7 @@ revealing s registry = Spec.describe s "CR 103.2b the reveal" $ do
     proclamation <- S.printingOf s registry "Advantageous Proclamation"
     let limited = GameSettings.plain {GameSettings.format = Just (Format.MkFormat RuleFamily.Limited Nothing Set.empty)}
         revealed conspiring =
-          fmap (Maybe.isJust . Player.companion) . Map.lookup S.alice . GameState.players $
+          fmap (not . Foldable.null . Player.companions) . Map.lookup S.alice . GameState.players $
             setupWith limited revealingAnswer (deckOf yorion [(forest, 55)]) {Deck.conspiracies = conspiring} (Deck.fromCards (Map.singleton forest 40))
     Spec.assertEqWith s "55 of 35" (revealed (Map.singleton proclamation 1)) (Just True)
     Spec.assertEqWith s "55 of 40" (revealed Map.empty) (Just False)
@@ -344,7 +351,7 @@ mainGameCompanion s registry = Spec.describe s "CR 730.4 a subgame's companion" 
                     TurnRegisters.priority = Just S.alice
                   }
             }
-        taken = S.runPure S.identityAnswer ready (Companion.take S.manaPerformer S.alice)
+        taken = S.runPure S.identityAnswer ready (Companion.take S.manaPerformer S.alice (OutsideCard.InAnotherGame zirdaInHand))
         zirdasInHand gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just (CardName.MkCardName (Text.pack "Zirda, the Dawnwaker"))) (Game.zoneMembers Zone.Hand S.alice gs)
     Spec.assertEqWith s "CR 103.2b / 730.4: she reveals the Zirda in her main-game hand, not the face-down one" (companionOf S.alice sub) (Just (OutsideCard.InAnotherGame zirdaInHand))
     Spec.assertEqWith s "CR 116.2g: paying {3} puts it into her subgame hand" (Foldable.length (zirdasInHand taken)) 1
@@ -355,7 +362,7 @@ mainGameCompanion s registry = Spec.describe s "CR 730.4 a subgame's companion" 
 -- 103.2b's reveal named it. bob is seated and has neither.
 --
 -- TWO copies, which makes CR 116.2g's once-per-game clause observable: with one
--- the pool guard in Companion.canTake refuses the second action whatever the
+-- the pool guard in Companion.takeable refuses the second action whatever the
 -- flag says.
 --
 -- Hand-built rather than played on from `setup` above, because CR 116.2g's
@@ -367,7 +374,7 @@ actionBoard mountain zirda chosen lands =
       stock p =
         p
           { Player.outsideTheGame = Map.singleton zirdaId 2,
-            Player.companion = if chosen then Just (OutsideCard.InPool zirdaId) else Nothing
+            Player.companions = if chosen then Seq.singleton (Companion.ofCard False (OutsideCard.InPool zirdaId)) else Seq.empty
           }
    in ( zirdaId,
         gs1
@@ -413,8 +420,8 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
         commanded = ready (aliceDeck {Deck.commander = Map.singleton zirda 1})
         plain = ready aliceDeck
     Spec.assertBool s (Maybe.isJust (companionOf S.alice commanded)) "CR 103.2b: she reveals the companion"
-    Spec.assertBool s (Foldable.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice commanded)) "CR 903.11a: but may not take it"
-    Spec.assertBool s (Foldable.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice plain)) "with no commander she may"
+    Spec.assertBool s (not (Foldable.any isTaking (Action.legalActions S.alice commanded))) "CR 903.11a: but may not take it"
+    Spec.assertBool s (Foldable.any isTaking (Action.legalActions S.alice plain)) "with no commander she may"
 
   -- CR 903.11a's two name limbs apart. "Owns in the current game": a Zirda in
   -- her hand that was never in her starting deck bars the action, and only in a
@@ -426,7 +433,7 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
     let (zirdaId, plain) = actionBoard mountain zirda True 3
         commanded = commandedBoard [aurelia] zirdaId plain
         holding = snd . S.addHandCard zirda S.alice
-        offeredOn gs = Foldable.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice gs)
+        offeredOn gs = Foldable.any isTaking (Action.legalActions S.alice gs)
     Spec.assertBool s (offeredOn commanded) "CR 702.139d: a Commander game offers the action"
     Spec.assertBool s (not (offeredOn (holding commanded))) "CR 903.11a: not with a Zirda in her hand"
     Spec.assertBool s (offeredOn (holding plain)) "CR 903.11: outside a Commander game the Zirda in hand is no bar"
@@ -441,7 +448,7 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
         commanded = commandedBoard [aurelia] zirdaId plain
         stamp p = p {Player.startingDeck = Map.insert zirdaId 1 (Player.startingDeck p)}
         stamped = commanded {GameState.players = Map.adjust stamp S.alice (GameState.players commanded)}
-    Spec.assertBool s (Foldable.notElem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice stamped)) "CR 903.11a: a Zirda in her starting deck bars it"
+    Spec.assertBool s (not (Foldable.any isTaking (Action.legalActions S.alice stamped))) "CR 903.11a: a Zirda in her starting deck bars it"
 
   -- The colour-identity limb: Zirda is red and white. Shimatsu's red alone bars
   -- her, and so does Rograkh's; Aurelia's red and white admit her, and so do
@@ -454,7 +461,7 @@ commanderGame s registry = Spec.describe s "CR 903.11a a Commander game" $ do
     rograkh <- S.printingOf s registry "Rograkh, Son of Rohgahh"
     sidar <- S.printingOf s registry "Sidar Kondo of Jamuraa"
     let (zirdaId, plain) = actionBoard mountain zirda True 3
-        offeredUnder commanders = Foldable.elem Action.Type.PutCompanionIntoHand (Action.legalActions S.alice (commandedBoard commanders zirdaId plain))
+        offeredUnder commanders = Foldable.any isTaking (Action.legalActions S.alice (commandedBoard commanders zirdaId plain))
     Spec.assertBool s (not (offeredUnder [shimatsu])) "CR 903.11a: not under a mono-red commander"
     Spec.assertBool s (offeredUnder [aurelia]) "CR 903.4: a red and white commander admits her"
     Spec.assertBool s (not (offeredUnder [rograkh])) "CR 903.4: Rograkh's colour indicator is red alone"

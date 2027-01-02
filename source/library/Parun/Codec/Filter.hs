@@ -169,6 +169,7 @@ codec keywordCodec =
       Arm.payload "WouldDestroy" (codec keywordCodec) Filter.WouldDestroy (\x -> case x of Filter.WouldDestroy y -> Just y; _ -> Nothing),
       Arm.payload "TargetsPlayer" PlayerRelation.codec Filter.TargetsPlayer (\x -> case x of Filter.TargetsPlayer y -> Just y; _ -> Nothing),
       Arm.payload "IsBound" SlotName.codec Filter.IsBound (\x -> case x of Filter.IsBound y -> Just y; _ -> Nothing),
+      Arm.payload "AmountBound" SlotName.codec Filter.AmountBound (\x -> case x of Filter.AmountBound y -> Just y; _ -> Nothing),
       Arm.nullary "IsTarget" Filter.IsTarget,
       Arm.payload "CouldBeTargetedBy" SlotName.codec Filter.CouldBeTargetedBy (\x -> case x of Filter.CouldBeTargetedBy y -> Just y; _ -> Nothing),
       Arm.payload "ControllerRelatesToBound" relatesToBound (\(r, h, y) -> Filter.ControllerRelatesToBound r h y) (\x -> case x of Filter.ControllerRelatesToBound r h y -> Just (r, h, y); _ -> Nothing),
@@ -363,10 +364,11 @@ hasCounters keywordCodec =
       <*> Fields.required "kind" (CounterKind.codec keywordCodec) (\(_, _, k) -> k)
 
 -- | Which way the counters moved, a put's putter related to the perspective,
--- and their kind.
+-- and their kind. Refuses CounterMotion.TakenOff, whose damage no tally holds
+-- (Parun.Engine.Filter.countersMoved).
 countersMovedThisTurn :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (CounterMotion.CounterMotion, Maybe (CounterKind.CounterKind keyword))
 countersMovedThisTurn keywordCodec =
-  Fields.object $
+  Fields.objectWith (\moved -> case fst moved of CounterMotion.TakenOff _ -> Left (Text.pack "CountersMovedThisTurn: no tally holds what damage took off"); _ -> Right moved) $
     (,)
       <$> Fields.required "motion" CounterMotion.codec fst
       <*> Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec keywordCodec)) snd
@@ -508,6 +510,7 @@ tagOf x = case x of
   Filter.TargetsPlayer {} -> "TargetsPlayer"
   Filter.WouldDestroy {} -> "WouldDestroy"
   Filter.IsBound {} -> "IsBound"
+  Filter.AmountBound {} -> "AmountBound"
   Filter.IsTarget {} -> "IsTarget"
   Filter.CouldBeTargetedBy {} -> "CouldBeTargetedBy"
   Filter.ControllerRelatesToBound {} -> "ControllerRelatesToBound"

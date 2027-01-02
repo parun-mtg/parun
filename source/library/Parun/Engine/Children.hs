@@ -341,6 +341,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.Gift as Gift
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -464,6 +465,7 @@ import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidExpiry as PaidExpiry
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayGate as PayGate
@@ -785,6 +787,7 @@ filterChildren children predicate = case predicate of
   Filter.TargetsPlayer _ -> pure predicate
   -- MANY: the whole bound set, so a group is every one of its members.
   Filter.IsBound name -> fmap Filter.IsBound (slot children SlotArity.Many name)
+  Filter.AmountBound name -> fmap Filter.AmountBound (slot children SlotArity.Amount name)
   Filter.IsTarget -> pure predicate
   -- ONE: the slot holds the one spell or ability whose targets are asked of.
   Filter.CouldBeTargetedBy name -> fmap Filter.CouldBeTargetedBy (slot children SlotArity.One name)
@@ -1464,6 +1467,8 @@ effectChildren c effect = case effect of
   Effect.LoseGame who -> fmap Effect.LoseGame (onPlayer c who)
   Effect.WinGame who -> fmap Effect.WinGame (onPlayer c who)
   Effect.ResetCommanderTax who -> fmap Effect.ResetCommanderTax (onPlayer c who)
+  Effect.AddCompanions _ -> pure effect
+  Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame filter_ recipient given) -> fmap Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame <$> onFilter c filter_ <*> onSlot c recipient <*> onSlot c given)
   Effect.BecomeStartingPlayer who -> fmap Effect.BecomeStartingPlayer (onPlayer c who)
   Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) -> fmap Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage <$> onObjectRef c commanders <*> onPlayer c from)
   Effect.RemoveFromGame removal -> fmap Effect.RemoveFromGame $ case removal of
@@ -1594,7 +1599,7 @@ effectChildren c effect = case effect of
   Effect.Goad ref named -> Effect.Goad <$> onObjectRef c ref <*> traverse (onSlot c) named
   Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf ref which) -> fmap (\named -> Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf named which)) (onObjectRef c ref)
   Effect.ChooseSides ref -> fmap Effect.ChooseSides (onObjectRef c ref)
-  Effect.Pair ref -> fmap Effect.Pair (onObjectRef c ref)
+  Effect.Pair (Pair.MkPair ref partnerType) -> fmap Effect.Pair (Pair.MkPair <$> onObjectRef c ref <*> pure partnerType)
   Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext ref steps) -> fmap (\rewritten -> Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext rewritten steps)) (onObjectRef c ref)
   Effect.ReturnDuringNextUntap ref -> fmap Effect.ReturnDuringNextUntap (onObjectRef c ref)
   Effect.Transform ref -> fmap Effect.Transform (onObjectRef c ref)
@@ -2491,6 +2496,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Miracle (KeywordCost.Stated cost) -> fmap (Keyword.Miracle . KeywordCost.Stated) (keywordCost c cost)
   Keyword.Miracle (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Soulbond -> pure keyword_
+  Keyword.Battlebond -> pure keyword_
   Keyword.Overload cost -> fmap Keyword.Overload (keywordCost c cost)
   Keyword.Unleash -> pure keyword_
   Keyword.Cipher -> pure keyword_
@@ -2730,6 +2736,7 @@ costComponentChildren c component = case component of
   CostComponent.RevealSecretChoice -> pure component
   CostComponent.UnstoreResult _ -> pure component
   CostComponent.GiveUpLandPlay -> pure component
+  CostComponent.GiveFromOutsideTheGame criterion -> CostComponent.GiveFromOutsideTheGame <$> costFilter c criterion
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, left as written rather than through
   -- costSubtype. Parun.Codec.CostComponent refuses it.

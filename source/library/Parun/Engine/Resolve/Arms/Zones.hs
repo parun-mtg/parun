@@ -553,6 +553,10 @@ exchangeZones settle resolution (ExchangeZones.MkExchangeZones player pair) = do
 -- group). The no-host and self-host halves are regression fences, as is judging
 -- the entering card as the resolving controller's.
 --
+-- Where `one` is a card held outside the game (Event.holdFound), which is no
+-- zone (CR 400.11), it is brought in where `other` was, and `other` is put
+-- outside the game (the scenarios named wizened-arbiter-*).
+--
 -- Implementation-defined: a library card from neither end of its library, which
 -- LibraryPosition cannot name, sends the other card to the bottom. CR 701.12d
 -- names no position, and no printed card exchanges with a card inside a
@@ -591,17 +595,19 @@ exchangeCardZones settle resolution chosen (ExchangeCardZones.MkExchangeCardZone
                   Relocation.under = if to == Zone.Battlefield then Just (Resolution.controller resolution) else Nothing
                 }
           ownerOf oid = fmap Object.owner (Game.lookupObject oid before)
+          -- `a` stands for a card outside the game, its zone a placeholder.
+          outside = Map.member a (GameState.outsideFinds before)
       case ListUtils.nubOrd others of
         [b]
           | a /= b,
             Common.exchangeable b before,
             Just zoneA <- zoneOf a,
             Just zoneB <- zoneOf b,
-            zoneA /= zoneB,
+            zoneA /= zoneB || outside,
             ownerOf a == ownerOf b -> do
               seeds <- (,) <$> entering a b <*> entering b a
               case seeds of
-                (Just seedA, Just seedB) -> Event.simultaneously (move a b zoneB seedA >> Monad.void (move b a zoneA seedB))
+                (Just seedA, Just seedB) -> Event.simultaneously (move a b zoneB seedA >> if outside then Event.putOutside b else Monad.void (move b a zoneA seedB))
                 _ -> pure ()
         _ -> pure ()
     _ -> pure ()
@@ -1543,9 +1549,12 @@ draw settle resolution (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong 
       -- write drewFromEmpty.
       --
       -- Every amount is read off the same pre-effect `gs`, so a seat drawing
-      -- first cannot change what a later seat draws.
+      -- first cannot change what a later seat draws. Summed, as gainLife's are,
+      -- for a seat named twice:
+      -- data/scenarios/cleaver-blow-paid-three-times-destroys-your-own-black-four-drop.json
       instructed =
-        Map.fromList
+        Map.fromListWith
+          (+)
           ( do
               pid <- named
               Just n <- [Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity]

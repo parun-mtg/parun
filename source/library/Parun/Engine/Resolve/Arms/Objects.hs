@@ -25,6 +25,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
@@ -39,6 +40,7 @@ import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Merge as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Specialize as Event
 import qualified Parun.Engine.Event.Status as Event
@@ -96,6 +98,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -152,6 +155,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -176,6 +180,7 @@ import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
@@ -2213,6 +2218,25 @@ exploit settle resolution = do
 -- triggered ability.
 giveGift :: PlayerId.PlayerId -> Game.Type.Game ()
 giveGift controller = State.modify' (Event.recordAct PlayerAction.GiveGift controller)
+
+-- CR 108.3b: `Event.giveFromOutside`, binding the opponent and an object that
+-- stands for the card, which is theirs and still outside the game, for a later
+-- clause to offer them (CR 608.2c).
+-- docs/decisions/where-the-charitable-kids-gift-is-cast-from.md
+giveFromOutsideTheGame :: Resolution.Resolution -> GiveFromOutsideTheGame.GiveFromOutsideTheGame -> Game.Type.Game ()
+giveFromOutsideTheGame resolution payload = do
+  given <- Event.giveFromOutside (GiveFromOutsideTheGame.filter payload) (Resolution.source resolution) (Resolution.controller resolution)
+  Foldable.for_ given $ \(recipient, printings) -> do
+    State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) (GiveFromOutsideTheGame.player payload) (Set.singleton recipient))
+    held <- traverse (State.state . Event.standInLone recipient . OutsideCard.InPool) printings
+    Common.bindObjects (Resolution.resolving resolution) (Just (GiveFromOutsideTheGame.slot payload)) (Maybe.catMaybes held)
+
+-- CR 702.139a: the controller gains a companion of each name, each looked up in
+-- the card reference (CR 108.1). One the reference lacks adds none.
+addCompanions :: Resolution.Resolution -> NonEmpty.NonEmpty CardName.CardName -> Game.Type.Game ()
+addCompanions resolution names = do
+  found <- traverse Game.lookUpCard names
+  State.modify' (Companion.add (Resolution.controller resolution) (Maybe.catMaybes (NonEmpty.toList found)))
 
 -- CR 732.1: the GAME gains the designation; Parun.Engine.Daytime has what that
 -- entails.

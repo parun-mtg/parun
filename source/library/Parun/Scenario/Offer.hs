@@ -17,6 +17,7 @@ import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Reply as Codec.Reply
 import qualified Parun.Codec.TurnUpProcedure as Codec.TurnUpProcedure
 import qualified Parun.Engine.EndEffect as EndEffect
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
@@ -37,7 +38,7 @@ import qualified Parun.Types.Reply as R
 
 -- | An action as fields: its constructor, the object it acts on, then what tells
 -- it from the constructor's other offers on that object: the face or half a
--- Play, Cast or Unlock names, a face-down Cast's reason (CR 708.6), an
+-- Play, Cast or Unlock names, the card of a PutCompanionIntoHand, a face-down Cast's reason (CR 708.6), an
 -- Activate's place among its source's abilities (Projection.abilitiesOf, as a
 -- scenario's Activation names it) and its Oracle text where that renders, and
 -- the choice a TurnFaceUp, Ignore or Plot carries. An EndEffect's `offer` is
@@ -67,7 +68,7 @@ offer namer gs action =
         Action.Plot oid cost -> ("Plot", on oid <> [("cost", Reply.encode (Reply.viaCodec (Codec.Cost.codec Codec.Keyword.codec)) namer cost)])
         Action.Foretell oid -> ("Foretell", on oid)
         Action.Suspend oid -> ("Suspend", on oid)
-        Action.PutCompanionIntoHand -> ("PutCompanionIntoHand", [])
+        Action.PutCompanionIntoHand card -> ("PutCompanionIntoHand", foldMap named (Event.nameOutside card gs))
         Action.EndEffect oid resolution -> ("EndEffect", on oid <> [("offer", natural (Int.toNaturalSaturating (EndEffect.offerIndex oid resolution gs) + 1))])
         Action.MakeLaterPayment oid _ -> ("MakeLaterPayment", on oid)
         Action.PerformAsASorcery oid -> ("PerformAsASorcery", on oid)

@@ -216,6 +216,8 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.LoseGame {} -> Set.empty
         Effect.WinGame {} -> Set.empty
         Effect.ResetCommanderTax {} -> Set.empty
+        Effect.AddCompanions {} -> Set.empty
+        Effect.GiveFromOutsideTheGame {} -> Set.empty
         Effect.BecomeStartingPlayer {} -> Set.empty
         Effect.RemoveCommanderDamage {} -> Set.empty
         Effect.RemoveFromGame {} -> Set.empty
