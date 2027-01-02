@@ -39,6 +39,7 @@ import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Flip as Event
+import qualified Parun.Engine.Event.Loyalty as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -482,7 +483,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             pricedOn board = Cost.withVariableIs (CastOffer.x offer) $ Projection.faceAsCast (Cost.asSpellProjected caster oid board) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
             -- CR 601.2f: the offer's own reduction rides every candidate, so it
             -- applies after any increase.
-            lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
+            lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing []]}
             -- CR 118.8 / 601.2f: the offer's additional mana is appended, so
             -- the printed mana cost stays its prefix (Cost.overPrinted,
             -- Cast.manaCostPaid).
@@ -1194,6 +1195,9 @@ runEntryEffect runSubgame pending = do
 -- `instead`). The queue is empty at every priority window.
 runReplacementEffects :: Runner.Runner -> Game.Type.Game ()
 runReplacementEffects runSubgame = do
+  -- A loyalty that counts permanents pays them out first, for damage before any
+  -- state-based action (B.O.B.'s ruling of 2020-02-29).
+  Event.settleLoyalty (settleWith runSubgame)
   queued <- State.gets (StoredEffects.pendingReplacementEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = Seq.empty}})
   Foldable.traverse_ (runDamageRewriteEffect runSubgame) queued

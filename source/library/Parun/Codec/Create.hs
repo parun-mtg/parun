@@ -60,6 +60,5 @@ printable create =
         | Maybe.isJust (Create.die create) = refused "die"
         | Maybe.isJust (Create.triggeredAbilitiesOf create) = refused "triggeredAbilitiesOf"
         | not (Foldable.null (EntryRiders.characteristics (Create.riders create))) = refused "characteristics"
-        | Maybe.isJust (EntryRiders.attachedTo (Create.riders create)) = refused "attachedTo"
         | otherwise = Right create
    in beside

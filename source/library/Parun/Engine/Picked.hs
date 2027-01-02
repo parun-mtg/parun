@@ -11,6 +11,8 @@ import qualified Data.Maybe as Maybe
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Resolve as Resolve
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -54,7 +56,7 @@ picked gs prompt answer =
           GraveyardArrangement.InOrder order -> each ShortcutPick.Objects cards order
         Prompt.OrderCostComponents _ _ parts -> each ShortcutPick.CostParts (fmap snd parts) answer
         Prompt.ChooseEntryOption _ _ _ options -> one ShortcutPick.Shape options answer
-        Prompt.ChooseTokenKind _ _ _ kinds -> one ShortcutPick.TokenKind (NonEmpty.toList kinds) answer
+        Prompt.ChooseTokenKind _ _ _ kinds -> one ShortcutPick.TokenKind (fmap (Face.name . NonEmpty.head . Card.faces) (NonEmpty.toList kinds)) answer
         Prompt.OrderComponentCards _ _ _ printings -> each ShortcutPick.Printings printings answer
         Prompt.ChooseStickerKeeper _ _ printings -> each ShortcutPick.Printings (NonEmpty.toList printings) [answer]
         _ -> Nothing

@@ -536,6 +536,7 @@ startingLoyalty loyalty =
   Text.pack "has starting loyalty " <> case loyalty of
     Loyalty.Literal n -> Text.pack (show n)
     Loyalty.Variable -> Text.pack "X"
+    Loyalty.Star -> Text.pack "*"
 
 -- | What a gift is (CR 702.174d-i).
 gift :: Gift.Gift -> Text.Text

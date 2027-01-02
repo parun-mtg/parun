@@ -86,6 +86,7 @@ import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CausedBy as CausedBy
+import qualified Parun.Types.ChaosCause as ChaosCause
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.CoinFlipped as CoinFlipped
@@ -795,7 +796,7 @@ participants event =
         GameEvent.RolledToVisit r -> (Foldable.toList (VisitRoll.visited r), [DieResult.roller (VisitRoll.rolled r)])
         GameEvent.PlanarDieRolled r -> player (PlanarDieRolled.roller r)
         GameEvent.TurnedUpOffDeck e -> ([TurnedUpOffDeck.card e], [TurnedUpOffDeck.player e])
-        GameEvent.ChaosEnsued on -> (Maybe.maybeToList on, [])
+        GameEvent.ChaosEnsued cause -> (case cause of ChaosCause.PlanarDie -> []; ChaosCause.Instruction on -> Maybe.maybeToList on, [])
         GameEvent.DaytimeChanged _ -> ([], [])
         GameEvent.GameBegan -> ([], [])
         GameEvent.ClassLevelSet c -> one (ClassLevelChange.object c)
@@ -1743,7 +1744,7 @@ eventTriggersGiven scope standing events gs =
       -- controller, CR 311.7 naming one "current planar controller" of
       -- several.
       chaosEnsuedOn logged = case LoggedEvent.event logged of
-        GameEvent.ChaosEnsued (Just oid)
+        GameEvent.ChaosEnsued (ChaosCause.Instruction (Just oid))
           | Set.notMember oid (commandAfter logged),
             Just face <- Game.faceOfWithLastKnown oid gs,
             Plane.isPlanarFace face,
@@ -2382,8 +2383,9 @@ zonesTriggeredFrom cond =
         TriggerCondition.PlacesSticker _ -> battlefield
         TriggerCondition.PlayerRollsPlanarDie _ -> battlefield
         TriggerCondition.PlayerRollsResult _ -> battlefield
-        -- CR 311.7 / 901.7: a chaos ability triggers from the face-up plane.
-        TriggerCondition.ChaosEnsues -> Set.singleton Zone.Command
+        -- CR 311.7 / 901.7: a chaos ability triggers from the face-up plane, or
+        -- from a permanent that has the plane's abilities.
+        TriggerCondition.ChaosEnsues -> Set.fromList [Zone.Battlefield, Zone.Command]
         TriggerCondition.DaytimeChanges _ -> battlefield
         TriggerCondition.PlayersFinishVoting -> battlefield
         -- A vanguard's reaches the command zone by CR 902.7

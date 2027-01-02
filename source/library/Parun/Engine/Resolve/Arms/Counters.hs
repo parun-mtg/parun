@@ -97,6 +97,7 @@ import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.ChaosCause as ChaosCause
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -884,7 +885,7 @@ moveCounters settle resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot 
                     -- absent, Object.counters keeping a key whose counters have
                     -- all been removed.
                     MovedKinds.EachAbsentKind ->
-                      let onTo = Map.filter (> 0) (maybe Map.empty Object.counters (Game.lookupObject to gs))
+                      let onTo = Map.filter (> 0) (Projection.countersOn to gs)
                           absent = Map.keys (Map.withoutKeys onFrom (Map.keysSet onTo))
                        in fmap (Map.unionsWith (+)) (traverse (\x -> move x 1) absent)
                     -- The prompt is raised for a SINGLE candidate too, since
@@ -1365,10 +1366,10 @@ planeswalk resolution p = do
 -- event each.
 chaosEnsues :: Resolution.Resolution -> Maybe ObjectRef.ObjectRef -> Game.Type.Game ()
 chaosEnsues resolution ref = case ref of
-  Nothing -> State.modify' (Event.recordEvent (GameEvent.ChaosEnsued Nothing))
+  Nothing -> State.modify' (Event.recordEvent (GameEvent.ChaosEnsued (ChaosCause.Instruction Nothing)))
   Just r -> do
     gs <- State.get
-    Foldable.traverse_ (State.modify' . Event.recordEvent . GameEvent.ChaosEnsued . Just) (Slots.objectRefObjects resolution gs r)
+    Foldable.traverse_ (State.modify' . Event.recordEvent . GameEvent.ChaosEnsued . ChaosCause.Instruction . Just) (Slots.objectRefObjects resolution gs r)
 
 -- CR 901.9: a roll by instruction, which the rule's cost does not count.
 rollPlanarDie :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type.Natural])) -> PlayerId.PlayerId -> Game.Type.Game ()

@@ -1,0 +1,141 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Stet, Draconic Proofreader",
+            "label": "stet"
+          }
+        ],
+        "manaPool": "WW"
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "CR 514.2 Stet deletes a permanent's first letter at a time, word by word, until end of turn",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$stet",
+          "targets": [
+            "$giant"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Names": {
+          "object": "$giant",
+          "names": [
+            "ill Giant"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$stet",
+          "targets": [
+            "$giant"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Names": {
+          "object": "$giant",
+          "names": [
+            "ll Giant"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Names": {
+          "object": "$giant",
+          "names": [
+            "Hill Giant"
+          ]
+        }
+      },
+      "step": "Upkeep",
+      "turn": 2,
+      "player": "bob"
+    }
+  ]
+}

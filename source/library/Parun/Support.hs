@@ -572,6 +572,7 @@ fixtureRegistry reference =
       Registry.characteristics = pure (Right reference),
       Registry.printings = PrintingTable.empty,
       Registry.firstPrinted = const Nothing,
+      Registry.printedIn = const Set.empty,
       Registry.stickerSheets = Map.empty
     }
 
@@ -1730,8 +1731,7 @@ addPlayerCounter kind n pid gs =
 -- How many counters of a kind an object has (absent kind = zero). The object
 -- mirror of playerCounterOf below.
 counterOf :: CounterKind.CounterKind Keyword.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-counterOf kind oid gs =
-  maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
+counterOf = Projection.counterCount
 
 -- Is this object still on the battlefield? A zone read, not a set-membership
 -- one, so it stays correct for an object whose incarnation changed (CR 400.7).
@@ -2067,6 +2067,7 @@ stubView table oid =
                 Filter.doubleFaced = False,
                 Filter.combined = False,
                 Filter.printing = Nothing,
+                Filter.createdTokens = [],
                 Filter.textBoxPrint = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,

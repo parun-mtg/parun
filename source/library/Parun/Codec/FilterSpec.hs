@@ -1067,12 +1067,30 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.RepresentedByCard CardSide.Original (Filter.HasCardType CardType.Creature))
       " {\"type\":\"WasOriginally\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "CreatesToken, any at all" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.CreatesToken Nothing)
+      " {\"type\":\"CreatesToken\",\"value\":null} "
+  Spec.it s "CreatesToken, of a kind" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.CreatesToken (Just (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"CreatesToken\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "Printed, in a set" $
     CommonSpec.assertCodec
       s
       codec
       (Filter.Printed (PrintedFact.InSet (Text.pack "MOM")))
       " {\"type\":\"Printed\",\"value\":{\"type\":\"InSet\",\"value\":\"MOM\"}} "
+  Spec.it s "Printed, its card originally in a set" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.OriginallyIn (Text.pack "MRD")))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"OriginallyIn\",\"value\":\"MRD\"}} "
   Spec.it s "Printed, at a rarity" $
     CommonSpec.assertCodec
       s

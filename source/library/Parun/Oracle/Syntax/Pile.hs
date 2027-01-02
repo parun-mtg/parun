@@ -191,7 +191,8 @@ walked until_ whose =
               TopOfLibraryUntil.weight = Quantity.Literal 1,
               TopOfLibraryUntil.count = n,
               TopOfLibraryUntil.cap = Nothing,
-              TopOfLibraryUntil.deck = Nothing
+              TopOfLibraryUntil.deck = Nothing,
+              TopOfLibraryUntil.end = LibraryPosition.Top
             }
       match r = case r of
         ObjectRef.TopOfLibraryUntil t -> Just (TopOfLibraryUntil.player t, (TopOfLibraryUntil.count t, TopOfLibraryUntil.filter t))

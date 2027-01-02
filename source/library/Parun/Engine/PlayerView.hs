@@ -23,6 +23,7 @@ import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Cost as Cost
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
@@ -489,7 +490,7 @@ objectView viewpoint gs oid = do
         ObjectView.controller = Projection.View.controllerOf oid gs,
         ObjectView.tapped = Object.tapped object,
         ObjectView.damage = Object.damage object,
-        ObjectView.counters = Object.counters object,
+        ObjectView.counters = Count.countersGiven projected (Object.counters object),
         ObjectView.attachedTo = Monad.mfilter mayName (Object.attachedTo object),
         ObjectView.characteristics =
           if shown
@@ -545,7 +546,8 @@ objectView viewpoint gs oid = do
               ObjectChoices.numberBy = ObjectChoices.numberBy (Object.chosen object),
               ObjectChoices.objects = chosen Chosen.Objects,
               ObjectChoices.keyword = chosen Chosen.Keyword,
-              ObjectChoices.printed = chosen Chosen.Printed
+              ObjectChoices.printed = chosen Chosen.Printed,
+              ObjectChoices.card = chosen Chosen.Card
             },
         ObjectView.links = objectLinks gs oid,
         ObjectView.affectedBy = if shown then affectedBy viewpoint gs gathered (projected, decided) oid else Seq.empty,

@@ -88,7 +88,7 @@ printed :: (Monad m) => Registry.Registry m -> Text.Text -> Maybe PrintingIdenti
 printed registry written identity =
   let name = CardName.MkCardName written
       at = fmap (\(PrintingIdentity.MkPrintingIdentity set number) -> (set, number)) identity
-      printing = DeckList.printingOf (Registry.printings registry) (Registry.firstPrinted registry) 0 name at
+      printing = DeckList.printingOf registry 0 name at
       found card = either (const Nothing) Just (card >>= printing)
    in fmap found <$> DeckList.resolve registry 0 name
 

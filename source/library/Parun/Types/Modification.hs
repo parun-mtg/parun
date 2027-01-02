@@ -28,6 +28,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.NameInsertion as NameInsertion
@@ -81,6 +82,10 @@ data Modification ability
     -- Parun.AbilitySlotLintSpec's "CR 607.2d no card writes a resolving grant of
     -- a chosen keyword" keeps it out of card data.
     GainChosenKeyword
+  | -- | Layer 6, CR 613.1f / 607.2d: has every ability of the card last chosen for the source (ObjectChoices.card).
+    --
+    -- Unprinted: a resolving grant of it, which the same lint keeps out.
+    GainAbilitiesOfChosenCard
   | -- | Layer 6, CR 613.1f / 702.1c: gains each designated keyword one of the named objects has.
     GainKeywordsAmong (KeywordDesignator.KeywordDesignator Keyword.Keyword) KeywordHolders.KeywordHolders (Filter.Filter Keyword.Keyword)
   | -- | Layer 6, CR 613.1f: has the activated (and maybe triggered) abilities of each card named.
@@ -166,6 +171,8 @@ data Modification ability
     SetName ChangeMode.ChangeMode NameSource.NameSource
   | -- | Layer 3, CR 123.6 / 612.9: a name sticker's word in its names; no card authors it.
     InsertNameWords NameInsertion.NameInsertion
+  | -- | Layer 3, CR 612.1: each of its names loses its first letter (NameWords.deleteInitial).
+    DeleteNameInitial
   | -- | Layer 2, CR 613.1b: sets its controller, baked at effect creation (CR 608.2h).
     --
     -- Runtime-only: card JSON could author one, so Parun.CardSpec lints the
@@ -211,9 +218,8 @@ data Modification ability
     SetManaCost ManaCost.ManaCost
   | -- | Its mana value is treated as this, whatever its mana cost (Irrefutable Evidence).
     SetManaValue Natural.Natural
-  | -- | Its toughness becomes its loyalty, in no CR rule
-    -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
-    LoyaltyIsToughness
+  | -- | Its loyalty is this in place of the loyalty counters put on it, in no CR rule.
+    LoyaltyIs LoyaltyMeasure.LoyaltyMeasure
   | -- | CR 122.1a / 613.4c: each +1\/+1 counter on it gives -1\/-1, and each -1\/-1 counter +1\/+1.
     ExchangeCounterBonuses
   | -- | CR 120.6 / 704.5g: lethal damage to it is read as the LethalDamage says.
