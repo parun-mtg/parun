@@ -165,6 +165,7 @@ import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.Surveil as Surveil
 import qualified Parun.Codec.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Codec.Tap as Tap
+import qualified Parun.Codec.Transform as Transform
 import qualified Parun.Codec.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Codec.TurnFaceDown as TurnFaceDown
 import qualified Parun.Codec.Undesignate as Undesignate
@@ -177,6 +178,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Crown as Crown.Type
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Transform as Transform.Type
 import qualified Parun.Types.Untap as Untap.Type
 
 -- Exhaustive, not over Parun.Engine.Children: the codec is an interpreter, every constructor an arm of its own.
@@ -344,7 +346,8 @@ codec cardCodec abilityCodec =
           Arm.payload "Pair" Pair.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
           Arm.payload "ReturnDuringNextUntap" ObjectRef.codec Effect.ReturnDuringNextUntap (\x -> case x of Effect.ReturnDuringNextUntap y -> Just y; _ -> Nothing),
-          Arm.payload "Transform" ObjectRef.codec Effect.Transform (\x -> case x of Effect.Transform y -> Just y; _ -> Nothing),
+          Arm.payload "Transform" ObjectRef.codec (Effect.Transform . Transform.Type.plain) (\x -> case x of Effect.Transform (Transform.Type.MkTransform y Nothing) -> Just y; _ -> Nothing),
+          Arm.payload "TransformInto" (Transform.codec cardCodec) Effect.Transform (\x -> case x of Effect.Transform y -> Just y; _ -> Nothing),
           Arm.payload "Convert" ObjectRef.codec Effect.Convert (\x -> case x of Effect.Convert y -> Just y; _ -> Nothing),
           Arm.payload "Flip" ObjectRef.codec Effect.Flip (\x -> case x of Effect.Flip y -> Just y; _ -> Nothing),
           Arm.payload "Meld" meldCodec Effect.Meld (\x -> case x of Effect.Meld y -> Just y; _ -> Nothing),
@@ -572,7 +575,8 @@ tagOf x = case x of
   Effect.Pair {} -> "Pair"
   Effect.DoesNotUntapNext {} -> "DoesNotUntapNext"
   Effect.ReturnDuringNextUntap {} -> "ReturnDuringNextUntap"
-  Effect.Transform {} -> "Transform"
+  Effect.Transform (Transform.Type.MkTransform _ Nothing) -> "Transform"
+  Effect.Transform {} -> "TransformInto"
   Effect.Convert {} -> "Convert"
   Effect.Flip {} -> "Flip"
   Effect.Meld {} -> "Meld"

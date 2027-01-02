@@ -856,7 +856,8 @@ turnedOver mName card = case Card.layout card of
   Layout.Meld {} -> Nothing
 
 -- turnedOver's rotation, for the two layouts CR 712.7 lets a permanent turn
--- over.
+-- over. A third side is the last
+-- (docs/decisions/what-a-tokens-third-side-is.md).
 nextFace :: Maybe CardName.CardName -> Card.Card -> Maybe CardName.CardName
 nextFace mName card =
   let faces = NonEmpty.toList (Card.faces card)
@@ -867,6 +868,7 @@ nextFace mName card =
       after = drop (showing + 1) faces <> take (showing + 1) faces
    in case after of
         [] -> Nothing
+        _ | isThreeSided card && showing + 1 == Foldable.length faces -> Nothing
         next : _ -> if isInstant next || isSorcery next then Nothing else Just (Face.name next)
 
 -- CR 712.10: takes the face the SPELL showed on the stack (Object.face) and
@@ -961,10 +963,15 @@ isDoubleFaced card = case Card.layout card of
   Layout.ModalDoubleFaced -> True
   Layout.Meld {} -> False
 
+-- | Has an instruction given this double-faced token a third side
+-- (Parun.Engine.Game.withThirdSide)?
+isThreeSided :: Card.Card -> Bool
+isThreeSided card = isDoubleFaced card && NonEmpty.length (Card.faces card) > 2
+
 -- CR 731.2i / 707.8a: this card as the one face it shows, `shown` (Nothing for
 -- its front), for a token copying a merged permanent it tops, since a merged
--- permanent is not a double-faced permanent. A card that is not double-faced is
--- itself.
+-- permanent is not a double-faced permanent, or a token's third side. A card
+-- that is not double-faced is itself.
 singleFacedAt :: Maybe CardName.CardName -> Card.Card -> Card.Card
 singleFacedAt shown card
   | isDoubleFaced card = card {Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton (Maybe.fromMaybe (frontFace card) (shown >>= (\x -> faceNamed x card)))}

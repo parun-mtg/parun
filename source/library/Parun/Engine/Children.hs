@@ -631,6 +631,7 @@ import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 import qualified Parun.Types.TransformTrigger as TransformTrigger
@@ -1604,7 +1605,7 @@ effectChildren c effect = case effect of
   Effect.Pair (Pair.MkPair ref partnerType) -> fmap Effect.Pair (Pair.MkPair <$> onObjectRef c ref <*> pure partnerType)
   Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext ref steps) -> fmap (\rewritten -> Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext rewritten steps)) (onObjectRef c ref)
   Effect.ReturnDuringNextUntap ref -> fmap Effect.ReturnDuringNextUntap (onObjectRef c ref)
-  Effect.Transform ref -> fmap Effect.Transform (onObjectRef c ref)
+  Effect.Transform (Transform.MkTransform ref into) -> fmap Effect.Transform (Transform.MkTransform <$> onObjectRef c ref <*> traverse (onCard c) into)
   Effect.Convert ref -> fmap Effect.Convert (onObjectRef c ref)
   Effect.Flip ref -> fmap Effect.Flip (onObjectRef c ref)
   Effect.Meld (Meld.MkMeld objects result riders) -> fmap Effect.Meld (Meld.MkMeld <$> onObjectRef c objects <*> traverse (onMelded c) result <*> onEntryRiders c riders)

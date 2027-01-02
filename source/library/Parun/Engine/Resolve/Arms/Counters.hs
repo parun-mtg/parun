@@ -76,6 +76,7 @@ import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Ring as Ring
 import qualified Parun.Engine.Side as Side
 import qualified Parun.Engine.Soulbond as Soulbond
+import qualified Parun.Engine.Station as Station
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TimeTravel as TimeTravel
@@ -169,6 +170,8 @@ import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseGrant as PhaseGrant
 import qualified Parun.Types.PhaseOut as PhaseOut
@@ -214,6 +217,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -340,6 +344,12 @@ putCounters resolution chosen put@PutCounters.MkPutCounters {PutCounters.totalAt
           landed <- Event.simultaneously (Event.putCountersTogether totalAtMost cause placements)
           pure (filter ((> 0) . snd) (zip (fmap fst placements) (fmap Foldable.sum landed)))
     _ -> pure []
+  -- "Fully station": the station ability's own placement alone, by its
+  -- controller (CR 702.184a).
+  Monad.when (Station.isStation (Resolution.resolving resolution) gs) $ do
+    after <- State.get
+    Foldable.for_ (filter (Station.unlocked gs after . fst) placed) $ \(target, _) ->
+      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.FullyStation target Nothing Nothing [Resolution.controller resolution] Nothing)))
   -- The recipients the funnel settled at least one counter on, and beside them
   -- the counters it settled in all, a replacement's included (CR 614.16). On
   -- `resolving` alone, never the source, so a later activation that places
@@ -1821,12 +1831,12 @@ returnDuringNextUntap resolution ref =
     let mark o = o {Object.returnsDuringUntap = Set.insert (Resolution.controller resolution) (Object.returnsDuringUntap o)}
      in gs {GameState.objects = Foldable.foldr (Map.adjust mark) (GameState.objects gs) (Slots.objectRefObjects resolution gs ref)}
 
-transform :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+transform :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Transform.Transform Card.Type.Card -> Game.Type.Game ()
 transform = Common.turnPermanentsOver
 
 -- CR 701.28a routes a convert through rules 701.27a-g unchanged.
 convert :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-convert = Common.turnPermanentsOver
+convert resolution chosen = Common.turnPermanentsOver resolution chosen . Transform.plain
 
 flipArm :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 flipArm resolution ref =

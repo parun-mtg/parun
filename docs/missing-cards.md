@@ -252,7 +252,6 @@ section 6 says what is out of scope and why.
 | Impulsive Destruction | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Impulsive Return | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | In Residence | PF26 | Impossible | What a player says, does, knows or is |  |
-| Incubation Triformer | UNK | Not yet | A third side for a transformed token | #16714 |
 | Ineffable Blessing | ULST, UST | Not yet | A way to tell the variants apart (a collector number, say); variants read a border, flavor text, an artist, rarity, collector numbers and the words of a name | #16689 |
 | Infernal Spawn of Evil | OLEP, UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Infernal Spawn of Infernal Spawn of Evil | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
@@ -263,7 +262,6 @@ section 6 says what is out of scope and why.
 | Interplanar Brushwagg | CMB1, CMB2 | Impossible | A permanent nobody controls |  |
 | Intervention of Keranos | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | It That Gets Left Hanging | UST | Impossible | People outside the game |  |
-| Item Crate | UNK | Not yet | Tokens with no card type | #16714 |
 | Jermane, Pride of the Circus | UNF | Impossible | Its art |  |
 | Jiffy, Vehicle Repairer | UNK | Not yet | Spells cast with jump-start that aren't exiled | #16714 |
 | Juggletron | UNF | Impossible | Its art |  |
@@ -372,7 +370,6 @@ section 6 says what is out of scope and why.
 | Pin Collector's Booth | OUNK | Impossible | What a player says, does, knows or is |  |
 | Pin Trading | OUNK | Impossible | What a player says, does, knows or is |  |
 | Pinkie Pie | SLD | Impossible | Its art |  |
-| Pirk, Heroic Captain | UNK | Not yet | A trigger on a Spacecraft reaching its highest station number | #16727 |
 | Pithing Spyglass | CMB1, CMB2 | Not yet | Naming a keyword or an ability word, and removing its abilities from every card in every zone | #16678 |
 | Plant a Sapling // Fully-Grown Treefolk | MB2 | Impossible | A physical act or object (a card turned over in its sleeve) |  |
 | Plate Spinning | UNF | Impossible | A physical act or object |  |
@@ -552,7 +549,6 @@ section 6 says what is out of scope and why.
 | The Snapstone Wielder | UNK | Not yet | A deck rule without lands, counters spent as mana, and a random card cast with random targets | #16731 |
 | The Strixhaven-Lorwyn Rover | UNK | Not yet | A college and a creature type chosen before the game, the college giving its color identity | #16705 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
-| The Tokenator | UNK | Not yet | A token whose creator chooses its color, type and how a sum divides between power and toughness | #16731 |
 | The Traveling Postman | UNK | Not yet | Which tokens a card can create | #16731 |
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

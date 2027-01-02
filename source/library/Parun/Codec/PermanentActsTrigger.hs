@@ -48,7 +48,7 @@ codec =
 payerOnPayment :: PermanentActsTrigger.PermanentActsTrigger -> Either Text.Text PermanentActsTrigger.PermanentActsTrigger
 payerOnPayment watched =
   let acted = PermanentActsTrigger.acted watched
-   in if Maybe.isJust (PermanentActed.payer acted) && Foldable.notElem (PermanentActed.action acted) [PermanentAction.Type.PayEcho, PermanentAction.Type.PayCumulativeUpkeep]
+   in if Maybe.isJust (PermanentActed.payer acted) && Foldable.notElem (PermanentActed.action acted) [PermanentAction.Type.PayEcho, PermanentAction.Type.PayCumulativeUpkeep, PermanentAction.Type.FullyStation]
         then Left (Text.pack "PermanentActs: a payer beside an action nobody pays for is unprinted and not supported")
         else Right watched
 

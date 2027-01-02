@@ -286,6 +286,26 @@
                               }
                             }
                           }
+                        },
+                        {
+                          "type": "RemovePlayerCounters",
+                          "value": {
+                            "kind": "Token",
+                            "player": {
+                              "type": "InSlot",
+                              "value": "player"
+                            },
+                            "quantity": {
+                              "type": "PlayerCounters",
+                              "value": {
+                                "kind": "Token",
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                }
+                              }
+                            }
+                          }
                         }
                       ],
                       "ref": {

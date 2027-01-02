@@ -116,13 +116,14 @@ codec cardCodec =
       <$> Fields.required "name" CardName.codec Face.name
       <*> Fields.defaulted "oracleText" Nothing (Common.maybe Common.text) Face.oracleText
       <*> Fields.defaulted "manaCost" Nothing (Common.maybe ManaCost.codec) Face.manaCost
-      -- CR 205.1 puts a type line on every card and CR 114.3 gives an emblem no
-      -- types at all, so the key is optional and its absence means the latter: an
-      -- emblem's face is authored as the payload of Effect.CreateEmblem and decoded
-      -- through this same codec. A key that IS present must still name a card type,
-      -- which is Parun.Codec.TypeLine's own reading of CR 205.1. Which faces may
-      -- leave it out is a question about the corpus rather than about the wire, and
-      -- Parun.CardSpec's lint -- "only an emblem's face has no card type" -- asks it.
+      -- CR 205.1 puts a type line on every card, CR 114.3 gives an emblem no
+      -- types at all, and Item Crate's text gives its tokens none (CR 111.3), so
+      -- the key is optional and its absence means none: each such face is authored
+      -- as an effect's payload and decoded through this same codec. A key that IS
+      -- present must still name a card type, which is Parun.Codec.TypeLine's own
+      -- reading of CR 205.1. Which faces may leave it out is a question about the
+      -- corpus rather than about the wire, and Parun.EffectLintSpec's "only an
+      -- emblem's face and Item Crate's tokens have no card type" asks it.
       <*> Fields.defaulted "typeLine" TypeLine.empty TypeLine.codec Face.typeLine
       <*> Fields.defaulted "power" Nothing (Common.maybe Power.codec) Face.power
       <*> Fields.defaulted "toughness" Nothing (Common.maybe Toughness.codec) Face.toughness

@@ -3,22 +3,11 @@
     "active": "alice",
     "seats": [
       {
-        "battlefield": [
-          {
-            "card": "Plains",
-            "label": "p1",
-            "ready": true
-          },
-          {
-            "card": "Plains",
-            "label": "p2",
-            "ready": true
-          }
-        ],
+        "battlefield": [],
         "hand": [
           {
-            "card": "Suncleanser",
-            "label": "sun"
+            "card": "Final Act",
+            "label": "fa"
           }
         ],
         "library": [
@@ -41,6 +30,7 @@
             "card": "Colossal Dreadmaw"
           }
         ],
+        "manaPool": "BBBBBB",
         "name": "alice"
       },
       {
@@ -53,6 +43,10 @@
           {
             "key": "Merch",
             "value": 3
+          },
+          {
+            "key": "Token",
+            "value": 4
           }
         ],
         "library": [
@@ -80,36 +74,16 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Suncleanser takes spark and merch counters",
+  "description": "Final Act takes spark, merch and token counters",
   "note": "The card's list of player counter kinds is written out, so a kind it left out would stay as it was.",
   "timeline": [
     {
       "do": {
         "Cast": {
-          "mana": [
-            "$p1",
-            "$p2"
+          "modes": [
+            4
           ],
-          "object": "$sun"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            1
-          ]
+          "object": "$fa"
         }
       },
       "player": "alice",
@@ -139,6 +113,18 @@
         "PlayerCounters": {
           "count": 0,
           "kind": "Merch",
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PlayerCounters": {
+          "count": 0,
+          "kind": "Token",
           "player": "bob"
         }
       },

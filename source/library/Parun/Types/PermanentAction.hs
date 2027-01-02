@@ -43,4 +43,6 @@ data PermanentAction
     ChosenAsRingBearer
   | -- | Alchemy's specialize, digital-only: it became another card, which is what then triggers.
     Specialize
+  | -- | Pirk, Heroic Captain: station unlocked its highest station number (Parun.Engine.Station).
+    FullyStation
   deriving (Bounded, Enum, Eq, Ord, Show)

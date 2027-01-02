@@ -63,6 +63,7 @@ ofPlayer kind =
     PlayerCounterKind.Contract -> "contract"
     PlayerCounterKind.Merch -> "merch"
     PlayerCounterKind.Spark -> "spark"
+    PlayerCounterKind.Token -> "token"
 
 -- | CR 122.1: the kinds of counter a permanent refers to: what its abilities
 -- name, what the keyword abilities it has put or read by their rules, and what
