@@ -687,8 +687,11 @@ entryName naming view entry
         Nothing -> Text.pack "Use the stored " <> landedName number <> Text.pack " for the die showing " <> landedName result
   | Just measure <- Protocol.field "measure" entry >>= decoded Codec.Measure.codec =
       Text.concat (take 1 (Oracle.Target.measure measure)) <> foldMap (\amount -> Text.pack (" (" <> show amount <> ")")) (Protocol.field "amount" entry >>= Protocol.naturalOf)
-  | Just shape <- decoded (Codec.EntryOption.codec (Codec.GrantedAbility.codec Codec.Card.codec)) entry =
-      PromptOffer.shapeName shape
+  -- A shape may leave out any of its fields, so any object reads as one that
+  -- states nothing.
+  | Just shape <- fmap PromptOffer.shapeName (decoded (Codec.EntryOption.codec (Codec.GrantedAbility.codec Codec.Card.codec)) entry),
+    not (Text.null shape) =
+      shape
   | Just event <- decoded Codec.GameEvent.codec entry =
       Maybe.fromMaybe (Common.render (Codec.Reply.toValue entry)) (Wording.event naming Nothing view (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event))
   | Just reached <- Protocol.field "appliesTo" entry >>= Protocol.arrayOf =
