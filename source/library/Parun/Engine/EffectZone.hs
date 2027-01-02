@@ -261,6 +261,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Detain _ -> Set.empty
         Effect.Goad _ -> Set.empty
         Effect.TriggerAbilityOf _ -> Set.empty
+        Effect.ChooseSides _ -> Set.empty
         Effect.Pair _ -> Set.empty
         Effect.GrantLookAtExiled _ -> Set.empty
         Effect.MakePlotted _ -> Set.empty

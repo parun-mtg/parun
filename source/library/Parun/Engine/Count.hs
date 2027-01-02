@@ -242,6 +242,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         Scope.OverPlayers ref -> do
           let tallied = case aggregation of
                 Aggregation.Greatest quantity -> talliesWhatHappened quantity
+                Aggregation.LongestRun quantity -> talliesWhatHappened quantity
                 Aggregation.Total quantity -> talliesWhatHappened quantity
                 Aggregation.Members -> Filter.talliesWhatHappened predicate
                 Aggregation.Distinct _ -> False
@@ -265,6 +266,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               shared = case aggregation of
                 Aggregation.Total quantity -> candidateCounters quantity
                 Aggregation.Greatest _ -> []
+                Aggregation.LongestRun _ -> []
                 Aggregation.Members -> []
                 Aggregation.Distinct _ -> []
                 Aggregation.MostSharing _ -> []
@@ -767,7 +769,7 @@ oneOfEach wanting =
    in Map.size (Foldable.foldl' grow Map.empty (Map.keys numbered))
 
 -- An InHistory member has no object, only the view of a CR 608.2i snapshot, so
--- Greatest and Total hand the reader both.
+-- Greatest, LongestRun and Total hand the reader both.
 --
 -- `evaluated` is the view of the object the surrounding quantity is evaluated
 -- against (Filter.evaluatedView), which CardTypesShared intersects with.
@@ -856,6 +858,13 @@ aggregate quantityOf evaluated aggregation members =
         Aggregation.Greatest quantity -> case memberValues quantity of
           [] -> 0
           value : rest -> Foldable.foldl' max value rest
+        -- docs/decisions/the-curve-keeper-counts-mana-values-not-permanents.md. A
+        -- member whose quantity cannot be determined adds no value.
+        Aggregation.LongestRun quantity ->
+          let values = Set.fromList (Maybe.mapMaybe (\(identity, view) -> quantityOf identity view quantity) members)
+              runFrom value = toInteger (Foldable.length (takeWhile (\x -> Set.member x values) (iterate (+ 1) value)))
+              starts = filter (\value -> Set.notMember (value - 1) values) (Set.toList values)
+           in Foldable.foldl' max 0 (fmap runFrom starts)
         -- CR 107.2: a member whose quantity cannot be determined adds 0.
         Aggregation.Total quantity -> Foldable.sum (memberValues quantity)
 
@@ -1135,7 +1144,7 @@ snapshotView viewOf context gs shape event = case event of
         -- vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json,
         -- rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json,
         -- kadena-discounts-only-the-first-face-down-creature-spell-each-turn.json).
-        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.printing = Game.sourceOfWithLastKnown spell gs >>= \source -> Game.shownPrinting faceDown source gs, Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: the caster the event recorded is the view's controller.
           -- The view is of the stack object the cast made, so
@@ -1574,7 +1583,7 @@ arrivalMatches arrival zc =
 departedView :: ViewOf -> GameState.GameState -> ZoneChange.ZoneChange -> PC.ProjectedCharacteristics -> Filter.View
 departedView viewOf gs zc snapshot = case Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)) of
   Just lastKnown -> lastKnownView viewOf (ZoneChange.departed zc) gs lastKnown {LastKnown.characteristics = snapshot}
-  Nothing -> (viewOfSnapshot (deployIn gs (ZoneChange.from zc)) Nothing Nothing (Game.isToken (ZoneChange.object zc) gs) Map.empty (ZoneChange.from zc) Zone.Battlefield Set.empty snapshot) {Filter.isCard = Game.isCardObject (ZoneChange.object zc) gs, Filter.doubleFaced = Game.isDoubleFacedCard (ZoneChange.object zc) gs}
+  Nothing -> (viewOfSnapshot (deployIn gs (ZoneChange.from zc)) Nothing Nothing (Game.isToken (ZoneChange.object zc) gs) Map.empty (ZoneChange.from zc) Zone.Battlefield Set.empty snapshot) {Filter.isCard = Game.isCardObject (ZoneChange.object zc) gs, Filter.doubleFaced = Game.isDoubleFacedCard (ZoneChange.object zc) gs, Filter.printing = Game.shownPrintingOf (ZoneChange.object zc) gs}
 
 -- CR 113.7a / 608.2h: `live`'s view of an object that exists, else the view of
 -- the record filed under its id once it has left (lastKnownView), else Nothing.
@@ -1663,6 +1672,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.targetCount = Foldable.sum (fmap Natural.Extra.length (Map.elems (LastKnown.targets lastKnown))),
           Filter.isCard = Game.sourceIsCard (LastKnown.source lastKnown),
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
+          Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.source lastKnown) gs,
           Filter.tapped = LastKnown.tapped lastKnown,
           Filter.faceDown = LastKnown.faceDown lastKnown,
           -- CR 608.2h: the designations it had as it left, and their values
@@ -2254,7 +2264,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.tapped = False,
       Filter.faceDown = False,
       -- CR 708.12: a snapshot holds no printed face.
-      Filter.representedCard = Nothing,
+      Filter.representedCard = Map.empty,
       -- CR 406.3: the rider is the object's.
       Filter.exiledFaceDown = False,
       Filter.exileMarks = Set.empty,
@@ -2265,6 +2275,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- CR 712.1: each caller holding the object overlays it, as `isCard`
       -- above.
       Filter.doubleFaced = False,
+      -- Likewise.
+      Filter.printing = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this
       -- comes from the caller, off CR 608.2h's record for a move and empty for
@@ -2283,6 +2295,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- 608.2h's record.
       Filter.designations = Set.empty,
       Filter.designationValues = Map.empty,
+      -- Read only as blockers are declared, of permanents on the battlefield.
+      Filter.sides = Map.empty,
       Filter.storedResults = Map.empty,
       -- Object.die, no characteristic.
       Filter.dieResult = Nothing,

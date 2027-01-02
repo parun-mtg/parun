@@ -319,6 +319,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
           Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
           Arm.payload "TriggerAbilityOf" ObjectRef.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
+          Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
           Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
           Arm.payload "ReturnDuringNextUntap" ObjectRef.codec Effect.ReturnDuringNextUntap (\x -> case x of Effect.ReturnDuringNextUntap y -> Just y; _ -> Nothing),
@@ -535,6 +536,7 @@ tagOf x = case x of
   Effect.Assimilate {} -> "Assimilate"
   Effect.Goad {} -> "Goad"
   Effect.TriggerAbilityOf {} -> "TriggerAbilityOf"
+  Effect.ChooseSides {} -> "ChooseSides"
   Effect.Pair {} -> "Pair"
   Effect.DoesNotUntapNext {} -> "DoesNotUntapNext"
   Effect.ReturnDuringNextUntap {} -> "ReturnDuringNextUntap"

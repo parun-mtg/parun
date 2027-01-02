@@ -64,6 +64,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Saga as Saga
 import qualified Parun.Engine.Shown as Shown
+import qualified Parun.Engine.Side as Side
 import qualified Parun.Engine.SpaceSculptor as SpaceSculptor
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Throwing as Throwing
@@ -127,6 +128,7 @@ import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DrawCountR as DrawCountR
 import qualified Parun.Types.DrawCountRewrite as DrawCountRewrite
 import qualified Parun.Types.DrawKind as DrawKind
+import qualified Parun.Types.DrawPlace as DrawPlace
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
 import qualified Parun.Types.Drew as Drew
@@ -220,6 +222,7 @@ import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
@@ -1438,6 +1441,13 @@ apply settle batch applied batchPrevented candidate event =
               OptionalDecision.Exercises -> Counters.addEnteringCounters Nothing oid CounterKind.PlusOnePlusOne 1
               OptionalDecision.Declines -> pure ()
             pure (Just event)
+      -- CR 614.1c: to one side of the row's source, as the permanent's own
+      -- controller chooses (Problematic Volcano).
+      EntryRewrite.ChooseSide -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        gs <- State.get
+        Foldable.for_ (Projection.controllerOf oid gs) $ \controller -> Side.choose (ReplacementCandidate.source candidate) controller oid
+        pure (Just event)
       -- CR 702.104a / 614.1c: tribute N. The controller chooses an opponent,
       -- who decides whether the counters go on. Where they can't be put,
       -- tribute wasn't paid and nobody is asked (CR 702.104b;
@@ -2173,6 +2183,26 @@ apply settle batch applied batchPrevented candidate event =
                 }
         State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> queued}})
         pure Nothing
+      -- CR 614.1a / 614.6: Lich's Duel Mastery. Queued, for
+      -- DamageRewrite.RunEffects' reason.
+      LifeLossRewrite.RunEffects effects ifCant -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        replacedLoss <- State.gets Game.gainOrDrawCause
+        Foldable.for_ (ReplacementCandidate.controller candidate) $ \controller -> do
+          let queued =
+                PendingReplacementEffect.MkPendingReplacementEffect
+                  { PendingReplacementEffect.effects = effects,
+                    PendingReplacementEffect.ifCant = ifCant,
+                    PendingReplacementEffect.targets = Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate))) (ReplacementCandidate.slots candidate),
+                    PendingReplacementEffect.controller = controller,
+                    PendingReplacementEffect.source = ReplacementCandidate.source candidate,
+                    PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                    PendingReplacementEffect.replaced = replacedLoss,
+                    PendingReplacementEffect.amount = Just n,
+                    PendingReplacementEffect.spent = Step.spentWith candidate applied
+                  }
+          State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) |> queued}})
+        pure Nothing
     -- Unreachable: `applies` admits LifeLossR only against WouldLoseLife.
     (ReplacementEffect.LifeLossR {}, _) -> pure (Just event)
     -- CR 614.1a / 120.4c: Deification's floor, converted into the event's
@@ -2217,7 +2247,7 @@ apply settle batch applied batchPrevented candidate event =
     -- CR 609.1 / 614.1: what a rewrite does in the draw's place is the effect
     -- of the row's ability (candidateCause), but a gain or a draw it
     -- substitutes is substitutedCause's, of the replaced draw's cause.
-    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind) -> Caused.asRowEffect candidate $ \replaced -> case rewrite of
+    (ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ rewrite), ProposedEvent.WouldDraw pid drawKind settledOn) -> Caused.asRowEffect candidate $ \replaced -> case rewrite of
       -- Words of Worship. Through resolveLifeGainSpent, so a LifeGainR row
       -- resizes it.
       DrawRewrite.GainLife n -> do
@@ -2269,9 +2299,10 @@ apply settle batch applied batchPrevented candidate event =
       -- it (the card's ruling).
       DrawRewrite.OthersMayPayLife n -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
+        -- The drawer names the card where they may, and it is the one drawn.
+        revealed <- drawnCard pid settledOn
         gs <- State.get
         let source = ReplacementCandidate.source candidate
-            revealed = nextDraw pid gs
             cost = Cost.MkCost Nothing [CostComponent.PayLife (CostAmount.Fixed n)]
             ask earlier payer = do
               now <- State.get
@@ -2287,7 +2318,7 @@ apply settle batch applied batchPrevented candidate event =
               pure payer
         Foldable.traverse_ (\payer -> payLife settle payer n) payers
         if Foldable.null payers
-          then pure (Just event)
+          then pure (Just (ProposedEvent.WouldDraw pid drawKind revealed))
           else do
             -- CR 400.7: "that card" is the revealed object, so a card a
             -- replacement on the payment moved away is not chased.
@@ -2464,9 +2495,9 @@ apply settle batch applied batchPrevented candidate event =
       -- (data/scenarios/blood-scrivener-*).
       DrawRewrite.RunEffects optional effects -> do
         gs <- State.get
-        let causedFrom =
+        let causedFrom undrawn =
               maybe id (Map.insert Binding.causingSource . Set.singleton . Recipient.ToObject . Cause.source) replaced
-                . maybe id (Map.insert Binding.undrawnCard . Set.singleton . Recipient.ToObject) (nextDraw pid gs)
+                . maybe id (Map.insert Binding.undrawnCard . Set.singleton . Recipient.ToObject) undrawn
                 . Map.insert Binding.triggerPlayer (Set.singleton (Recipient.ToPlayer pid))
                 . Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate)))
         answer <-
@@ -2477,6 +2508,8 @@ apply settle batch applied batchPrevented candidate event =
           OptionalDecision.Declines -> pure (Just event)
           OptionalDecision.Exercises -> do
             Replacement.consume (ReplacementCandidate.identity candidate)
+            -- Only effects naming the card have its drawer settle on one.
+            undrawn <- if Set.member Binding.undrawnCard (Replacement.slotsNamed effects) then drawnCard pid settledOn else pure Nothing
             Foldable.for_ (ReplacementCandidate.controller candidate) $ \controller ->
               State.modify' $ \g ->
                 g
@@ -2487,7 +2520,7 @@ apply settle batch applied batchPrevented candidate event =
                               |> PendingReplacementEffect.MkPendingReplacementEffect
                                 { PendingReplacementEffect.effects = effects,
                                   PendingReplacementEffect.ifCant = Seq.empty,
-                                  PendingReplacementEffect.targets = causedFrom (ReplacementCandidate.slots candidate),
+                                  PendingReplacementEffect.targets = causedFrom undrawn (ReplacementCandidate.slots candidate),
                                   PendingReplacementEffect.controller = controller,
                                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                   PendingReplacementEffect.origin = PendingOrigin.Ordinary,
@@ -4666,29 +4699,45 @@ drawCardSpentReturning kind settle spent pid = do
   if forbidden
     then pure Nothing
     else do
-      outcome <- applyReplacementsIn settle Nothing Set.empty spent (ProposedEvent.WouldDraw pid kind)
+      outcome <- applyReplacementsIn settle Nothing Set.empty spent (ProposedEvent.WouldDraw pid kind Nothing)
       case outcome >>= Replacement.asDraw of
         -- CR 614.6: a replacement took the draw.
         Nothing -> pure Nothing
-        Just (drawer, drawn) -> performDraw settle drawn drawer
+        Just (drawer, drawn, settledOn) -> performDraw settle drawn settledOn drawer
 
 -- The card a draw by this player would take (CR 121.1), the bottom one where an
 -- effect says so. A token waiting there for CR 704.5d (CR 111.7) is no card
 -- (data/scenarios/game-outcome/cr-111-7-lich-s-mirror-draws-seven-cards-past-a-token-it-shuffled-in.json).
 -- A rewrite that prints "the top card" reads the library itself, not this.
-nextDraw :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
-nextDraw pid gs =
+--
+-- `settledOn` is the card WouldDraw carries, still taken if it is still there.
+--
+-- A player who may draw from anywhere names a place from the top and sees
+-- nothing (Heart of a Duelist), asked for each draw (its ruling of 2024-11-08),
+-- whatever other effect names an end
+-- (docs/decisions/whether-heart-of-a-duelist-reaches-a-draw-from-the-bottom.md).
+drawnCard :: PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Game.Type.Game (Maybe ObjectId.ObjectId)
+drawnCard pid settledOn = do
+  gs <- State.get
   let cards = Game.cardsIn Zone.Library pid gs
-   in Maybe.listToMaybe (if PlayerEffect.drawsFromBottom pid gs || Bookkeeping.drawingFromBottom (GameState.bookkeeping gs) then reverse cards else cards)
+      fromBottom = not (Foldable.null (PlayerEffect.drawsFrom DrawPlace.Bottom pid gs)) || Bookkeeping.drawingFromBottom (GameState.bookkeeping gs)
+      most = Natural.length cards
+      permitting = Maybe.mapMaybe RowSource.object (PlayerEffect.drawsFrom DrawPlace.Anywhere pid gs)
+  case (Monad.mfilter (\card -> Foldable.elem card cards) settledOn, permitting, cards) of
+    (Just card, _, _) -> pure (Just card)
+    (Nothing, source : _, _ : _ : _) -> do
+      place <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid source 1 NumberFloor.FromTop (Just most) Set.empty)
+      pure (Maybe.listToMaybe (List.genericDrop (Natural.minusSaturating (min most place) 1) cards))
+    _ -> pure (Maybe.listToMaybe (if fromBottom then reverse cards else cards))
 
 -- The draw itself. The proposal runs before this looks at the library, so a row
 -- applies even when it is empty (CR 614.11).
-performDraw :: Settle.Settle -> DrawKind.DrawKind -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
-performDraw settle kind pid = do
-  gs <- State.get
-  case nextDraw pid gs of
+performDraw :: Settle.Settle -> DrawKind.DrawKind -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
+performDraw settle kind settledOn pid = do
+  card <- drawnCard pid settledOn
+  case card of
     Nothing -> do
-      State.put gs {GameState.drewFromEmpty = Set.insert pid (GameState.drewFromEmpty gs)}
+      State.modify' (\gs -> gs {GameState.drewFromEmpty = Set.insert pid (GameState.drewFromEmpty gs)})
       pure Nothing
     Just next -> do
       moved <- changeZoneReturning settle next Zone.Hand

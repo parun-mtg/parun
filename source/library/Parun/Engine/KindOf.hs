@@ -140,6 +140,7 @@ promptKindOf prompt = case prompt of
   Prompt.CastWhileSearching {} -> PromptKind.CastWhileSearching
   Prompt.ChooseX {} -> PromptKind.ChooseX
   Prompt.ChooseMutateSide {} -> PromptKind.ChooseMutateSide
+  Prompt.ChooseSide {} -> PromptKind.ChooseSide
   Prompt.ChooseForage {} -> PromptKind.ChooseForage
   Prompt.ChooseLearn {} -> PromptKind.ChooseLearn
   Prompt.ChooseTimeTravel {} -> PromptKind.ChooseTimeTravel

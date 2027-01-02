@@ -195,7 +195,11 @@ seen memory viewer gs owner =
 -- | These cards by which card they are, whichever printing of it each is: a
 -- deck the viewer imagines need not name the printings it met.
 byCard :: Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural
-byCard = Map.mapKeysWith (+) (\printing -> printing {Printing.identity = Nothing})
+byCard = Map.mapKeysWith (+) anyPrinting
+
+-- | The card with nothing of which printing of it this is.
+anyPrinting :: Printing.Printing -> Printing.Printing
+anyPrinting printing = printing {Printing.identity = Nothing, Printing.facts = Nothing}
 
 -- | A deck's cards less those shown, each the very printing where the deck
 -- has it, else another of the same card.
@@ -204,7 +208,7 @@ remainder cards shown =
   let minus :: Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural
       minus = Map.differenceWith (\k s -> if k > s then Just (k - s) else Nothing)
       take' (left, owed) printing n =
-        let key = printing {Printing.identity = Nothing}
+        let key = anyPrinting printing
             taken = min n (Map.findWithDefault 0 key owed)
          in (minus left (Map.singleton printing taken), Map.adjust (\n' -> Natural.minusSaturating n' taken) key owed)
       rest = minus cards shown

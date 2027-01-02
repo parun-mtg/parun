@@ -716,9 +716,9 @@ perColor context c =
         s : others <- Maybe.maybeToList (traverse slotNamed (NonEmpty.toList refs))
         slots <- Maybe.maybeToList (traverse (\x -> Map.lookup x (Target.slots context)) (s : others))
         first <- take 1 slots
-        bases <- Maybe.maybeToList (traverse colorless (zip [minBound ..] slots))
+        bases <- Maybe.maybeToList (traverse colorless (zip Color.five slots))
         base <- take 1 bases
-        Monad.guard (Foldable.length slots == Foldable.length [minBound .. maxBound :: Color.Color] && Foldable.all (== base) bases)
+        Monad.guard (Foldable.length slots == Foldable.length Color.five && Foldable.all (== base) bases)
         Monad.guard (Foldable.all (\slot -> slot {TargetSlot.filter = Nothing} == first {TargetSlot.filter = Nothing}) slots)
         let context' = context {Target.slots = Map.insert s first {TargetSlot.filter = Just base} (Target.slots context)}
         predicates <- instructions context' [Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot s}]
@@ -1540,6 +1540,7 @@ effect context e = case e of
   Effect.Detain {} -> []
   Effect.Goad {} -> []
   Effect.TriggerAbilityOf {} -> []
+  Effect.ChooseSides {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
   Effect.ReturnDuringNextUntap {} -> []

@@ -79,7 +79,10 @@ import qualified Parun.Codec.NinjutsuSpec
 import qualified Parun.Codec.NinjutsuVariantSpec
 import qualified Parun.Codec.NoteFoldSpec
 import qualified Parun.Codec.NoteKindSpec
+import qualified Parun.Codec.NoteListSpec
+import qualified Parun.Codec.NotePeriodSpec
 import qualified Parun.Codec.NoteReadingSpec
+import qualified Parun.Codec.NoteTallySpec
 import qualified Parun.Codec.NumberClassSpec
 import qualified Parun.Codec.NumberFloorSpec
 import qualified Parun.Codec.NumberGuessSpec
@@ -213,6 +216,9 @@ spec s = do
   Parun.Codec.NextDamageOutcomeSpec.spec s
   Parun.Codec.ObjectRestrictionSpec.spec s
   Parun.Codec.NoteKindSpec.spec s
+  Parun.Codec.NoteListSpec.spec s
+  Parun.Codec.NotePeriodSpec.spec s
+  Parun.Codec.NoteTallySpec.spec s
   Parun.Codec.NoteReadingSpec.spec s
   Parun.Codec.ModeMemorySpec.spec s
   Parun.Codec.NameSourceSpec.spec s

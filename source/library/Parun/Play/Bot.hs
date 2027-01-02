@@ -55,6 +55,7 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
@@ -331,6 +332,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseForage {} -> Generator.pick (ForageMode.ExileCards :| [ForageMode.SacrificeFood])
   Prompt.ChooseParity {} -> Generator.pick (Parity.Odd :| [Parity.Even])
   Prompt.ChooseMutateSide {} -> Generator.pick (MutateSide.Over :| [MutateSide.Under])
+  Prompt.ChooseSide {} -> Generator.pick (SeatSide.Leftward :| [SeatSide.Rightward])
   Prompt.ChooseLibraryEnd {} -> Generator.pick (LibraryPosition.Top :| [LibraryPosition.Bottom])
   Prompt.ChooseClash {} -> Generator.pick (LibraryPosition.Top :| [LibraryPosition.Bottom])
   Prompt.ReturnCommander {} -> Generator.pick (CommandZoneDecision.Leaves :| [CommandZoneDecision.Returns])

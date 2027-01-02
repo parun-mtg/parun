@@ -124,6 +124,7 @@ data PromptKind
   | CastWhileSearching
   | ChooseX
   | ChooseMutateSide
+  | ChooseSide
   | ChooseForage
   | ChooseLearn
   | ChooseTimeTravel

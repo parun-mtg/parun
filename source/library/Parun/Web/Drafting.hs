@@ -13,6 +13,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Draft as Draft
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
@@ -21,7 +22,6 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Rarity as Rarity
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Web.CardIndex as CardIndex
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
@@ -278,13 +278,7 @@ tableView shown now =
 
 -- | A note in words.
 noteText :: Drafting -> DraftNote.DraftNote -> Text.Text
-noteText shown note = case note of
-  DraftNote.Number n -> Text.pack (show n)
-  DraftNote.Color color -> colorName color
-  DraftNote.Name name -> CardName.unwrap name
-  DraftNote.CreatureType subtype -> Subtype.subtypeWord subtype
-  DraftNote.Player pid -> seatName shown (Natural.toIntSaturating (PlayerId.unwrap pid))
-  DraftNote.Removed name _ -> CardName.unwrap name
+noteText shown = Wording.note (seatName shown . Natural.toIntSaturating . PlayerId.unwrap)
 
 -- | The card of this printing, if known.
 cardOf :: Drafting -> PrintingIdentity.PrintingIdentity -> Maybe Card.Card

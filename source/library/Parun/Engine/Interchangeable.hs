@@ -1073,6 +1073,7 @@ namedByAnother oid gs =
                  || Object.creator obj == Just oid
                  || Object.preparedCopyOf obj == Just oid
                  || Map.member oid (Object.damageBySource obj)
+                 || Map.member oid (Object.sides obj)
                  || textNames oid gs obj
              )
    in Foldable.any names (Map.toList (GameState.objects gs))

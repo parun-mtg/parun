@@ -229,6 +229,12 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       EntryRewrite.Unleash
       " {\"type\":\"Unleash\"} "
     Spec.assertBool s (Codec.encode (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) EntryRewrite.Unleash /= Codec.encode (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) EntryRewrite.Riot) "unleash and riot encode differently"
+  Spec.it s "ChooseSide (Problematic Volcano)" $
+    CommonSpec.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      EntryRewrite.ChooseSide
+      " {\"type\":\"ChooseSide\"} "
   -- CR 702.44a: sunburst's rewrite, payload-free for riot's reason -- rule
   -- 702.44a fixes both the counter kinds and where the count comes from. Encoded
   -- distinctly from Unleash, since a transcript of one must not decode as the

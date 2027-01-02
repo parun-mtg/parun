@@ -4069,6 +4069,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Detain {} -> False
         Effect.Goad {} -> False
         Effect.TriggerAbilityOf {} -> False
+        Effect.ChooseSides {} -> False
         Effect.Pair {} -> False
         Effect.DoesNotUntapNext {} -> False
         Effect.ReturnDuringNextUntap {} -> False

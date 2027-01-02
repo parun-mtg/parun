@@ -224,6 +224,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseForage {} -> True
   Prompt.ChooseParity {} -> True
   Prompt.ChooseMutateSide {} -> True
+  Prompt.ChooseSide {} -> True
   Prompt.ChooseLibraryEnd {} -> True
   Prompt.OfferedCast {} -> True
   Prompt.OfferedTokenCopy {} -> True

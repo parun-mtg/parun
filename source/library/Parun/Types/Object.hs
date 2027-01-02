@@ -39,6 +39,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RoomIndex as RoomIndex
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
@@ -173,6 +174,8 @@ data Object = MkObject
     designations :: Set.Set Designation.Designation,
     -- | CR 701.37c: the X this permanent became monstrous with, absent for a mark with no number.
     designationValues :: Map.Map Designation.Designation Natural.Natural,
+    -- | The side of each permanent its controller put this creature to (Problematic Volcano).
+    sides :: Map.Map ObjectId.ObjectId SeatSide.SeatSide,
     -- | CR 706.8a: the die results stored on it, by the storing ability's acquisition (CR 706.8c).
     --
     -- (data/scenarios/copy/cr-607-5-vesuvan-doppelganger-recopying-a-centaur-sees-none-of-its-stored-results.json)
@@ -335,6 +338,7 @@ new o s z t =
       unlockedHalves = Set.empty,
       designations = Set.empty,
       designationValues = Map.empty,
+      sides = Map.empty,
       storedResults = Map.empty,
       die = Nothing,
       acquisition = Acquisition.Own,

@@ -52,10 +52,12 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "DraftNotes",
+                "type": "NoteTally",
                 "value": {
-                  "card": "Spire Phantasm",
                   "fold": "Total",
+                  "list": {
+                    "card": "Spire Phantasm"
+                  },
                   "player": {
                     "type": "Relative",
                     "value": "You"

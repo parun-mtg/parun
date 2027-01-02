@@ -1762,6 +1762,7 @@ form naming request texts picked focused typed =
                     | kind == "ChooseX" = Text.pack "Choose " <> Foldable.fold (Protocol.field "variable" offer >>= Offer.textOf) <> Text.pack " for " <> self
                     -- CR 601.2b: how many times the keyword's or printed optional cost is paid.
                     | kind == "ChooseKicker" = Text.pack "How many times do you pay " <> Maybe.fromMaybe (Text.pack "its cost") (Protocol.field "keyword" offer >>= Offer.decoded Codec.Keyword.codec >>= Maybe.listToMaybe . Oracle.Keyword.printed self) <> Text.pack " for " <> self <> Text.pack "?"
+                    | kind == "ChooseNumber", Protocol.field "floor" offer == Just (R.Text (Text.pack "FromTop")) = Text.pack "Draw which card, counting down from the top of your library"
                     | kind == "ChooseNumber" = Text.pack "Choose a number" <> (if Text.null self then Text.empty else Text.pack " for " <> self)
                     | otherwise = capitalized (Question.kind question) <> (if Text.null self then Text.empty else Text.pack " for " <> self)
                   range = maybe (" (at least " <> show least' <> ")") (\g -> " (" <> show least' <> " to " <> show g <> ")") greatest
@@ -2223,6 +2224,7 @@ yesOrNo naming shown request =
                 CombatDamageOption.DividedAmongDefender -> ": divide its combat damage among the defending player and creatures they control?"
           Just (self <> wording, ("Exercises", "Yes"), ("Declines", "No"))
         "ChooseGuess" -> Just (self <> Text.pack ": guess whether it is as its text says.", ("Holds", "It is"), ("DoesNotHold", "It isn't"))
+        "ChooseSide" -> Just (Text.pack "Put " <> self <> Text.pack " to the left or right of " <> foldMap (Offer.objectName shown) (Protocol.field "onto" offer) <> Text.pack "?", ("Leftward", "Left"), ("Rightward", "Right"))
         "ReturnCommander" -> Just (Text.pack "Put " <> self <> Text.pack " into the command zone?", ("Returns", "Command zone"), ("Leaves", "Don't"))
         "Rethrow" -> fmap (\asked -> (asked, ("Exercises", if Maybe.isJust (Protocol.field "face" offer) then "Reflip" else "Reroll"), ("Declines", "Keep it"))) (Offer.rerollQuestion naming shown self offer)
         _ -> Nothing
