@@ -1,0 +1,885 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Trample"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "B-I-N-G-O",
+      "oracleText": "Trample\nWhenever a player casts a spell, put a chip counter on its mana value.\nThis creature gets +9/+9 for each set of three numbers in a row with chip counters on them.",
+      "power": {
+        "type": "Literal",
+        "value": 1
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "modifications": [
+            {
+              "type": "ModifyPowerToughness",
+              "value": {
+                "power": {
+                  "type": "Times",
+                  "value": {
+                    "factor": {
+                      "type": "Literal",
+                      "value": 9
+                    },
+                    "quantity": {
+                      "type": "Plus",
+                      "value": {
+                        "left": {
+                          "type": "Times",
+                          "value": {
+                            "factor": {
+                              "type": "Tracked",
+                              "value": {
+                                "type": "Numbered",
+                                "value": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            },
+                            "quantity": {
+                              "type": "Times",
+                              "value": {
+                                "factor": {
+                                  "type": "Tracked",
+                                  "value": {
+                                    "type": "Numbered",
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 4
+                                    }
+                                  }
+                                },
+                                "quantity": {
+                                  "type": "Tracked",
+                                  "value": {
+                                    "type": "Numbered",
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 7
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "right": {
+                          "type": "Plus",
+                          "value": {
+                            "left": {
+                              "type": "Times",
+                              "value": {
+                                "factor": {
+                                  "type": "Tracked",
+                                  "value": {
+                                    "type": "Numbered",
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 8
+                                    }
+                                  }
+                                },
+                                "quantity": {
+                                  "type": "Times",
+                                  "value": {
+                                    "factor": {
+                                      "type": "Tracked",
+                                      "value": {
+                                        "type": "Numbered",
+                                        "value": {
+                                          "type": "Literal",
+                                          "value": 5
+                                        }
+                                      }
+                                    },
+                                    "quantity": {
+                                      "type": "Tracked",
+                                      "value": {
+                                        "type": "Numbered",
+                                        "value": {
+                                          "type": "Literal",
+                                          "value": 3
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "right": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "Times",
+                                  "value": {
+                                    "factor": {
+                                      "type": "Tracked",
+                                      "value": {
+                                        "type": "Numbered",
+                                        "value": {
+                                          "type": "Literal",
+                                          "value": 2
+                                        }
+                                      }
+                                    },
+                                    "quantity": {
+                                      "type": "Times",
+                                      "value": {
+                                        "factor": {
+                                          "type": "Tracked",
+                                          "value": {
+                                            "type": "Numbered",
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 0
+                                            }
+                                          }
+                                        },
+                                        "quantity": {
+                                          "type": "Tracked",
+                                          "value": {
+                                            "type": "Numbered",
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 6
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Times",
+                                      "value": {
+                                        "factor": {
+                                          "type": "Tracked",
+                                          "value": {
+                                            "type": "Numbered",
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 1
+                                            }
+                                          }
+                                        },
+                                        "quantity": {
+                                          "type": "Times",
+                                          "value": {
+                                            "factor": {
+                                              "type": "Tracked",
+                                              "value": {
+                                                "type": "Numbered",
+                                                "value": {
+                                                  "type": "Literal",
+                                                  "value": 8
+                                                }
+                                              }
+                                            },
+                                            "quantity": {
+                                              "type": "Tracked",
+                                              "value": {
+                                                "type": "Numbered",
+                                                "value": {
+                                                  "type": "Literal",
+                                                  "value": 2
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Plus",
+                                      "value": {
+                                        "left": {
+                                          "type": "Times",
+                                          "value": {
+                                            "factor": {
+                                              "type": "Tracked",
+                                              "value": {
+                                                "type": "Numbered",
+                                                "value": {
+                                                  "type": "Literal",
+                                                  "value": 4
+                                                }
+                                              }
+                                            },
+                                            "quantity": {
+                                              "type": "Times",
+                                              "value": {
+                                                "factor": {
+                                                  "type": "Tracked",
+                                                  "value": {
+                                                    "type": "Numbered",
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 5
+                                                    }
+                                                  }
+                                                },
+                                                "quantity": {
+                                                  "type": "Tracked",
+                                                  "value": {
+                                                    "type": "Numbered",
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 0
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "Plus",
+                                          "value": {
+                                            "left": {
+                                              "type": "Times",
+                                              "value": {
+                                                "factor": {
+                                                  "type": "Tracked",
+                                                  "value": {
+                                                    "type": "Numbered",
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 7
+                                                    }
+                                                  }
+                                                },
+                                                "quantity": {
+                                                  "type": "Times",
+                                                  "value": {
+                                                    "factor": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 3
+                                                        }
+                                                      }
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 6
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "right": {
+                                              "type": "Plus",
+                                              "value": {
+                                                "left": {
+                                                  "type": "Times",
+                                                  "value": {
+                                                    "factor": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 1
+                                                        }
+                                                      }
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Times",
+                                                      "value": {
+                                                        "factor": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 5
+                                                            }
+                                                          }
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 6
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                "right": {
+                                                  "type": "Times",
+                                                  "value": {
+                                                    "factor": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 7
+                                                        }
+                                                      }
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Times",
+                                                      "value": {
+                                                        "factor": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 5
+                                                            }
+                                                          }
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 2
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "toughness": {
+                  "type": "Times",
+                  "value": {
+                    "factor": {
+                      "type": "Literal",
+                      "value": 9
+                    },
+                    "quantity": {
+                      "type": "Plus",
+                      "value": {
+                        "left": {
+                          "type": "Times",
+                          "value": {
+                            "factor": {
+                              "type": "Tracked",
+                              "value": {
+                                "type": "Numbered",
+                                "value": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            },
+                            "quantity": {
+                              "type": "Times",
+                              "value": {
+                                "factor": {
+                                  "type": "Tracked",
+                                  "value": {
+                                    "type": "Numbered",
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 4
+                                    }
+                                  }
+                                },
+                                "quantity": {
+                                  "type": "Tracked",
+                                  "value": {
+                                    "type": "Numbered",
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 7
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "right": {
+                          "type": "Plus",
+                          "value": {
+                            "left": {
+                              "type": "Times",
+                              "value": {
+                                "factor": {
+                                  "type": "Tracked",
+                                  "value": {
+                                    "type": "Numbered",
+                                    "value": {
+                                      "type": "Literal",
+                                      "value": 8
+                                    }
+                                  }
+                                },
+                                "quantity": {
+                                  "type": "Times",
+                                  "value": {
+                                    "factor": {
+                                      "type": "Tracked",
+                                      "value": {
+                                        "type": "Numbered",
+                                        "value": {
+                                          "type": "Literal",
+                                          "value": 5
+                                        }
+                                      }
+                                    },
+                                    "quantity": {
+                                      "type": "Tracked",
+                                      "value": {
+                                        "type": "Numbered",
+                                        "value": {
+                                          "type": "Literal",
+                                          "value": 3
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "right": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "Times",
+                                  "value": {
+                                    "factor": {
+                                      "type": "Tracked",
+                                      "value": {
+                                        "type": "Numbered",
+                                        "value": {
+                                          "type": "Literal",
+                                          "value": 2
+                                        }
+                                      }
+                                    },
+                                    "quantity": {
+                                      "type": "Times",
+                                      "value": {
+                                        "factor": {
+                                          "type": "Tracked",
+                                          "value": {
+                                            "type": "Numbered",
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 0
+                                            }
+                                          }
+                                        },
+                                        "quantity": {
+                                          "type": "Tracked",
+                                          "value": {
+                                            "type": "Numbered",
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 6
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "right": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Times",
+                                      "value": {
+                                        "factor": {
+                                          "type": "Tracked",
+                                          "value": {
+                                            "type": "Numbered",
+                                            "value": {
+                                              "type": "Literal",
+                                              "value": 1
+                                            }
+                                          }
+                                        },
+                                        "quantity": {
+                                          "type": "Times",
+                                          "value": {
+                                            "factor": {
+                                              "type": "Tracked",
+                                              "value": {
+                                                "type": "Numbered",
+                                                "value": {
+                                                  "type": "Literal",
+                                                  "value": 8
+                                                }
+                                              }
+                                            },
+                                            "quantity": {
+                                              "type": "Tracked",
+                                              "value": {
+                                                "type": "Numbered",
+                                                "value": {
+                                                  "type": "Literal",
+                                                  "value": 2
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Plus",
+                                      "value": {
+                                        "left": {
+                                          "type": "Times",
+                                          "value": {
+                                            "factor": {
+                                              "type": "Tracked",
+                                              "value": {
+                                                "type": "Numbered",
+                                                "value": {
+                                                  "type": "Literal",
+                                                  "value": 4
+                                                }
+                                              }
+                                            },
+                                            "quantity": {
+                                              "type": "Times",
+                                              "value": {
+                                                "factor": {
+                                                  "type": "Tracked",
+                                                  "value": {
+                                                    "type": "Numbered",
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 5
+                                                    }
+                                                  }
+                                                },
+                                                "quantity": {
+                                                  "type": "Tracked",
+                                                  "value": {
+                                                    "type": "Numbered",
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 0
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "Plus",
+                                          "value": {
+                                            "left": {
+                                              "type": "Times",
+                                              "value": {
+                                                "factor": {
+                                                  "type": "Tracked",
+                                                  "value": {
+                                                    "type": "Numbered",
+                                                    "value": {
+                                                      "type": "Literal",
+                                                      "value": 7
+                                                    }
+                                                  }
+                                                },
+                                                "quantity": {
+                                                  "type": "Times",
+                                                  "value": {
+                                                    "factor": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 3
+                                                        }
+                                                      }
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 6
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "right": {
+                                              "type": "Plus",
+                                              "value": {
+                                                "left": {
+                                                  "type": "Times",
+                                                  "value": {
+                                                    "factor": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 1
+                                                        }
+                                                      }
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Times",
+                                                      "value": {
+                                                        "factor": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 5
+                                                            }
+                                                          }
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 6
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                "right": {
+                                                  "type": "Times",
+                                                  "value": {
+                                                    "factor": {
+                                                      "type": "Tracked",
+                                                      "value": {
+                                                        "type": "Numbered",
+                                                        "value": {
+                                                          "type": "Literal",
+                                                          "value": 7
+                                                        }
+                                                      }
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Times",
+                                                      "value": {
+                                                        "factor": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 5
+                                                            }
+                                                          }
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Tracked",
+                                                          "value": {
+                                                            "type": "Numbered",
+                                                            "value": {
+                                                              "type": "Literal",
+                                                              "value": 2
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 1
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": []
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtMost",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Total",
+                              "value": {
+                                "type": "Measure",
+                                "value": "ManaValue"
+                              }
+                            },
+                            "filter": {
+                              "type": "IsBound",
+                              "value": "thatSpell"
+                            },
+                            "scope": {
+                              "type": "OverBound",
+                              "value": "thatSpell"
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 8
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "MarkTracker",
+                        "value": {
+                          "place": {
+                            "type": "Numbered",
+                            "value": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Total",
+                                  "value": {
+                                    "type": "Measure",
+                                    "value": "ManaValue"
+                                  }
+                                },
+                                "filter": {
+                                  "type": "IsBound",
+                                  "value": "thatSpell"
+                                },
+                                "scope": {
+                                  "type": "OverBound",
+                                  "value": "thatSpell"
+                                }
+                              }
+                            }
+                          },
+                          "value": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Dog"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ],
+  "unCard": true
+}

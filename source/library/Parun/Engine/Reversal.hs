@@ -374,6 +374,11 @@ withoutAnnouncement before entry between closed =
         gameNumber <- one (MatchScope.gameNumber . GameState.match)
         limits <- one (MatchScope.limits . GameState.match)
         removals <- one (MatchScope.removals . GameState.match)
+        -- What a subgame played in the window did to the match stands.
+        losses <- newest (MatchScope.losses . GameState.match)
+        banked <- newest (MatchScope.banked . GameState.match)
+        decides <- one (MatchScope.decides . GameState.match)
+        wonBy <- newest (MatchScope.wonBy . GameState.match)
         turnAnchor <- one (TurnRegisters.turnAnchor . GameState.turn)
         extraTurnUnderWay <- one (TurnRegisters.extraTurnUnderWay . GameState.turn)
         -- Written only between priority decisions, which no announcement spans.
@@ -406,7 +411,11 @@ withoutAnnouncement before entry between closed =
                     MatchScope.gamesThisMatch = gamesThisMatch,
                     MatchScope.gameNumber = gameNumber,
                     MatchScope.limits = limits,
-                    MatchScope.removals = removals
+                    MatchScope.removals = removals,
+                    MatchScope.losses = losses,
+                    MatchScope.banked = banked,
+                    MatchScope.decides = decides,
+                    MatchScope.wonBy = wonBy
                   },
               GameState.objects = objects,
               GameState.library = library,
@@ -721,6 +730,7 @@ objectWith before entry between closed =
         designationValues <- field Object.designationValues
         sides <- field Object.sides
         storedResults <- field Object.storedResults
+        tracker <- field Object.tracker
         die <- field Object.die
         acquisition <- field Object.acquisition
         paidCosts <- field Object.paidCosts
@@ -816,6 +826,7 @@ objectWith before entry between closed =
               Object.designationValues = designationValues,
               Object.sides = sides,
               Object.storedResults = storedResults,
+              Object.tracker = tracker,
               Object.die = die,
               Object.acquisition = acquisition,
               Object.paidCosts = paidCosts,

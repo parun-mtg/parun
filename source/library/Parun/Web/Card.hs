@@ -89,6 +89,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Vanguard as Vanguard
@@ -426,6 +427,15 @@ marked naming o =
            [("On an adventure", "On an adventure: it may be played from exile, though not as its Adventure (CR 716.3d)")]
        )
     <> fmap (\d -> Monad.join (,) (designationWord d <> foldMap (\n -> " " <> show n) (Map.lookup d (ObjectView.designationValues o)))) (Set.toList (ObjectView.designations o))
+    <> ( do
+           Monad.guard (not (Map.null (ObjectView.tracker o)))
+           let worded place = case place of
+                 TrackerPlace.Numbered n -> show n
+                 TrackerPlace.Worded word -> Text.unpack word
+               mark (place, n) = worded place <> (if n == 1 then "" else " \215" <> show n)
+               places = List.intercalate ", " (fmap mark (Map.toList (ObjectView.tracker o)))
+           pure ("Tracker: " <> places, "Marked on its printed tracker: " <> places)
+       )
     <> ( do
            Just n <- [ObjectView.beneathCopy o]
            pure ("Copy", "A copy: beneath the copy effect, it is " <> Text.unpack (CardName.unwrap n) <> " (CR 707.2)")

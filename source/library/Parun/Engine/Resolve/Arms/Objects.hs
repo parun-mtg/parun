@@ -570,6 +570,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
     CopyOriginal.ChosenName -> pure []
     CopyOriginal.Defined _ -> pure []
     CopyOriginal.AtRandom {} -> pure []
+    CopyOriginal.Choosing _ -> pure []
   gs <- State.get
   -- CR 707.2 / 111.3: this many tokens per named permanent, carrying its
   -- COPIABLE values rather than its projection, all read off ONE `gs`
@@ -668,8 +669,8 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
   Common.bindObjects (Resolution.resolving resolution) mSlot minted
 
 -- | CR 108.1: the cards a copy's original names outside the game, interned:
--- none for an object in the game, one for each name chosen, and as many as
--- `counted` of a random pick's, or all there are (CR 609.3). A reference admitting nothing copies nothing (CR
+-- none for an object in the game, one for each name chosen, the one a
+-- reference pick's chooser takes, and as many as `counted` of a random pick's, or all there are (CR 609.3). A reference admitting nothing copies nothing (CR
 -- 111.12).
 referenceOriginals :: (GameState.GameState -> Natural.Type.Natural) -> Resolution.Resolution -> CopyOriginal.CopyOriginal Card.Type.Card -> Game.Type.Game [PrintingId.PrintingId]
 referenceOriginals counted resolution original = case original of
@@ -685,6 +686,7 @@ referenceOriginals counted resolution original = case original of
     case part of
       CopyPart.Whole -> pure drawn
       CopyPart.OneHalf -> Maybe.catMaybes <$> traverse (chosenHalf resolution) drawn
+  CopyOriginal.Choosing from -> Common.chooseReferenceCard resolution from
 
 -- | CR 608.2d / 709.5b: the half of this card the resolving controller chooses,
 -- alone, interned.
@@ -700,13 +702,17 @@ chosenHalf resolution printingId = do
   traverse (State.state . Game.intern . Printing.ofCard) (picked >>= \name -> Card.halfAlone name =<< found)
 
 -- CR 707.8a: a reference card outside the game, on its counterfactual board,
--- with its back face up where that face is what a random pick admitted.
+-- with its back face up where that face is what a reference pick admitted.
 shownAsAdmitted :: Resolution.Resolution -> CopyOriginal.CopyOriginal Card.Type.Card -> PrintingId.PrintingId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState) -> (ObjectId.ObjectId, GameState.GameState)
-shownAsAdmitted resolution original printingId gs (subject, board) = case original of
-  CopyOriginal.AtRandom _ from
-    | Foldable.any (Projection.referenceAdmitsByBack (Game.teams gs) (Common.referenceAmount resolution from gs) (FromReference.filter from)) (Game.cardOfPrinting printingId gs) ->
-        (subject, Game.withFaceTurned subject board)
-  _ -> (subject, board)
+shownAsAdmitted resolution original printingId gs (subject, board) =
+  let admitting from
+        | Foldable.any (Projection.referenceAdmitsByBack (Game.teams gs) (Common.referenceAmount resolution from gs) (FromReference.filter from)) (Game.cardOfPrinting printingId gs) =
+            (subject, Game.withFaceTurned subject board)
+        | otherwise = (subject, board)
+   in case original of
+        CopyOriginal.AtRandom _ from -> admitting from
+        CopyOriginal.Choosing from -> admitting from
+        _ -> (subject, board)
 
 becomeCopy :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> BecomeCopy.BecomeCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef duration exceptions newTargets exchange) = do
@@ -720,6 +726,7 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
     CopyOriginal.ChosenName -> pure []
     CopyOriginal.Defined _ -> pure []
     CopyOriginal.AtRandom {} -> pure []
+    CopyOriginal.Choosing _ -> pure []
   let onStackIn g oid = Foldable.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)
       -- The copiable values, and the original's stack incarnation whose choices
       -- CR 707.2 hands on. An original outside the game is on no stack, so it
@@ -735,10 +742,11 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
         CopyOriginal.Named _ -> outside gs
         CopyOriginal.ChosenName -> outside gs
         CopyOriginal.Defined _ -> outside gs
-        -- Unprinted: an effect making a permanent a copy of a random reference
-        -- card, where a played card becomes one (Dakkon Blackblade Avatar,
+        -- Unprinted: an effect making a permanent a copy of a random or chosen
+        -- reference card, where a played card becomes one (Dakkon Blackblade Avatar,
         -- Cast.playedAsCopy); Parun.EffectLintSpec keeps it out of card data.
         CopyOriginal.AtRandom {} -> outside gs
+        CopyOriginal.Choosing _ -> outside gs
   before <- State.get
   State.modify' $ \gs ->
     -- CR 707.1: each named subject becomes a copy of the ONE named original
@@ -975,6 +983,7 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- zeroed with it.
                           Object.designationValues = Map.empty,
                           Object.storedResults = Map.empty,
+                          Object.tracker = Map.empty,
                           Object.acquisition = Acquisition.Own,
                           -- CR 707.10 copies the alternative cost, but a copy
                           -- isn't CAST, so it keeps evoke's record and not
