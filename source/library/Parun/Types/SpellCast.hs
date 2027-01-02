@@ -36,7 +36,12 @@ data SpellCast = MkSpellCast
     -- Unprinted: a bearer with two such permissions, and an ordinal or
     -- `copies` beside this field, neither of which reads it.
     -- Parun.EffectLintSpec's "CR 607.2h" lint rejects each.
-    thisWay :: Bool
+    thisWay :: Bool,
+    -- | CR 118.8: whether an additional cost must have been paid for it, which no copy's was.
+    --
+    -- Unprinted: an ordinal beside this field, which does not read it.
+    -- Parun.Codec.SpellCast rejects one.
+    additionalCost :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -53,7 +58,8 @@ self =
       phase = Nothing,
       copies = Copies.NoCopies,
       while = Nothing,
-      thisWay = False
+      thisWay = False,
+      additionalCost = False
     }
 
 -- | "Whenever ... casts a spell": a spell the Filter admits, otherwise as

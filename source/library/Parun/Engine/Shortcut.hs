@@ -343,6 +343,7 @@ unpredictable event = case event of
   GameEvent.Instructed {} -> False
   GameEvent.CommittedCrime {} -> False
   GameEvent.Expended {} -> False
+  GameEvent.CostAnswered {} -> False
   GameEvent.ChaosEnsued {} -> False
   GameEvent.DaytimeChanged {} -> False
   GameEvent.GameBegan -> False

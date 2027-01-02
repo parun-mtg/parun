@@ -112,6 +112,9 @@ import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
+import qualified Parun.Types.CostAnswer as CostAnswer
+import qualified Parun.Types.CostAnswered as CostAnswered
+import qualified Parun.Types.CostAnsweredTrigger as CostAnsweredTrigger
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -186,6 +189,7 @@ import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpecification as ManaSpecification
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestedDread as ManifestedDread
 import qualified Parun.Types.Mentored as Mentored
@@ -1426,8 +1430,8 @@ representativeEvents cond =
         -- `thatPlayer` -- so the two sides agree on the pair. A Self subject binds
         -- nothing whichever ids the event names, since the spell IS the bearer.
         -- A second cast was paid for with a sacrifice, which it names too.
-        TriggerCondition.SpellCast (SpellCast.MkSpellCast _ _ _ _ _ _ copies _ _) ->
-          let castFor sacrificed = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False sacrificed))
+        TriggerCondition.SpellCast (SpellCast.MkSpellCast _ _ _ _ _ _ copies _ _ _) ->
+          let castFor sacrificed = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False sacrificed True))
               cast = castFor Set.empty
               sacrificedFor = castFor (Set.singleton departed)
               copied = noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived))
@@ -1443,7 +1447,7 @@ representativeEvents cond =
         -- CR 601.2i / 602.2b / 603.3 / 707.10: each arrival, binding the object and
         -- its controller.
         TriggerCondition.PutOntoStack _ ->
-          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty))
+          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty True))
             :| [ noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived)),
                  noTable (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing 0 Set.empty)),
                  noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived False))
@@ -1647,6 +1651,8 @@ representativeEvents cond =
         -- CR 700.13's own event: committing a crime binds nothing.
         TriggerCondition.PlayerCommitsCrime _ -> one (GameEvent.CommittedCrime (CommittedCrime.MkCommittedCrime S.bob departed))
         -- CR 700.14's own event, crossing the amount the condition states.
+        -- CR 118.12: the answer the condition watches for.
+        TriggerCondition.CostAnswered t -> one (GameEvent.CostAnswered (CostAnswered.MkCostAnswered S.bob S.alice (maybe (CostAnswer.Paid 3) CostAnswer.Declined (CostAnsweredTrigger.declined t))))
         TriggerCondition.PlayerExpends e -> one (GameEvent.Expended Expended.MkExpended {Expended.player = S.bob, Expended.spell = departed, Expended.before = 0, Expended.after = PlayerExpends.amount e})
         -- CR 706.2's per-die event, or CR 701.52a's for a roll to visit,
         -- carrying the number the condition states, read as it reads it.
@@ -1904,22 +1910,22 @@ everyTriggerCondition =
     -- eventBindings stamps for every event -- so an arm that had cased on the
     -- scope and stamped nothing under one of them would go unseen if only one
     -- were listed.
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False),
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False False),
     -- And the zone axis, listed for the TurnScope pair's reason one field over:
     -- an arm that cased on the zone and stamped nothing when one was named would
     -- go unseen if every entry here left it Nothing.
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Just Zone.Hand) Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Just Zone.Hand) Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False False),
     -- And the ordinal axis, for the same reason again: Clarion Spirit's "your
     -- second spell each turn" narrows which cast fires the ability and stamps
     -- nothing of its own, which an entry leaving it Nothing could not show.
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing (Just 2) Comparison.Exactly Nothing Copies.NoCopies Nothing False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing (Just 2) Comparison.Exactly Nothing Copies.NoCopies Nothing False False),
     -- And the phase axis, Zuko, Firebending Master's "during combat".
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly (Just PhaseSelector.CombatPhase) Copies.NoCopies Nothing False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly (Just PhaseSelector.CombatPhase) Copies.NoCopies Nothing False False),
     -- And magecraft's "or copy", whose second event binds the same pair, and
     -- Curse of Shaken Faith's copy alone.
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.AlsoCopies Nothing False),
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.OnlyCopies Nothing False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.AlsoCopies Nothing False False),
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching Filter.Type.IsSource) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.OnlyCopies Nothing False False),
     TriggerCondition.SpellCast SpellCast.self,
     -- And Social Snub's "while", a state that stamps nothing of its own.
     TriggerCondition.SpellCast SpellCast.self {SpellCast.while = Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))},
@@ -2078,6 +2084,8 @@ everyTriggerCondition =
     TriggerCondition.PlayerFacesDilemma PlayerRelation.You,
     TriggerCondition.PlayerCommitsCrime PlayerRelation.You,
     TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends PlayerRelation.You 4),
+    TriggerCondition.CostAnswered (CostAnsweredTrigger.MkCostAnsweredTrigger PlayerRelation.Opponent PlayerRelation.You Nothing),
+    TriggerCondition.CostAnswered (CostAnsweredTrigger.MkCostAnsweredTrigger PlayerRelation.AnyPlayer PlayerRelation.AnyPlayer (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]))),
     TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll Nothing RollReading.FinalResult Nothing),
     TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.Opponent Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll Nothing RollReading.FinalResult Nothing),
     -- Critical Hit's natural 20.

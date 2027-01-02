@@ -667,6 +667,12 @@ library
     Parun.Codec.CostAddition
     Parun.Codec.CostAmount
     Parun.Codec.CostAmountSpec
+    Parun.Codec.CostAnswer
+    Parun.Codec.CostAnswered
+    Parun.Codec.CostAnsweredSpec
+    Parun.Codec.CostAnsweredTrigger
+    Parun.Codec.CostAnsweredTriggerSpec
+    Parun.Codec.CostAnswerSpec
     Parun.Codec.CostBasis
     Parun.Codec.CostBasisSpec
     Parun.Codec.CostChange
@@ -3437,6 +3443,9 @@ library
     Parun.Types.CostAddition
     Parun.Types.CostAdjustments
     Parun.Types.CostAmount
+    Parun.Types.CostAnswer
+    Parun.Types.CostAnswered
+    Parun.Types.CostAnsweredTrigger
     Parun.Types.CostBasis
     Parun.Types.CostChange
     Parun.Types.CostChoice

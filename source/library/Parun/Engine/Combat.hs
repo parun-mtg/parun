@@ -38,6 +38,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Requirement as Requirement
 import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Engine.Snapshot as Snapshot
@@ -3432,10 +3433,19 @@ payTolls perform handed before held charged =
           now <- State.get
           answer <- Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer now) payer source PayOffer.CombatToll cost Seq.empty)
           if answer == PaymentDecision.Pays then consents rest else pure False
-      go earlier owed = case owed of
-        [] -> pure True
+      -- CR 508.1h / 509.1d: one tax per player whose effects are paid for, over
+      -- the whole declaration, recorded once every payer has paid.
+      taxed gs (payer, charges) =
+        let added = Map.fromListWith (+) $ do
+              (source, charge) <- charges
+              Just who <- [Projection.controllerWithLastKnown source gs]
+              pure (who, Integer.toNaturalSaturating (manaOf charge))
+            manaOf = maybe 0 Quantity.manaCostValue . Cost.Type.mana
+         in Event.recordTaxes payer (Foldable.sum added) added
+      go paid earlier owed = case owed of
+        [] -> True <$ Foldable.for_ (reverse paid) (State.modify' . taxed before)
         (payer, charges) : rest
-          | Foldable.null charges -> go earlier rest
+          | Foldable.null charges -> go paid earlier rest
           | otherwise ->
               Cost.payToll
                 perform
@@ -3446,7 +3456,7 @@ payTolls perform handed before held charged =
                 earlier
                 payer
                 charges
-                >>= maybe (pure False) (\x -> go x rest)
+                >>= maybe (pure False) (\(x, announced) -> go ((payer, announced) : paid) x rest)
    in do
         gs <- State.get
         -- CR 118.3: only a payer who CAN pay the whole toll is asked; one who can't
@@ -3462,7 +3472,7 @@ payTolls perform handed before held charged =
                 charge <- charges
                 pure (payer, charge)
             )
-        if agreed then go [] charged else False <$ Cost.restoreKeepingLibraryActions before
+        if agreed then go [] [] charged else False <$ Cost.restoreKeepingLibraryActions before
 
 -- CR 118.3: can this player pay these charges together, as Cost.payToll
 -- pools them?

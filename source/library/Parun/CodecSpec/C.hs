@@ -132,6 +132,9 @@ import qualified Parun.Codec.CopyStackObjectSpec
 import qualified Parun.Codec.CopyTargetsSpec
 import qualified Parun.Codec.CopyabilitySpec
 import qualified Parun.Codec.CostAmountSpec
+import qualified Parun.Codec.CostAnswerSpec
+import qualified Parun.Codec.CostAnsweredSpec
+import qualified Parun.Codec.CostAnsweredTriggerSpec
 import qualified Parun.Codec.CostBasisSpec
 import qualified Parun.Codec.CostChangeSpec
 import qualified Parun.Codec.CostChoiceSpec
@@ -307,6 +310,9 @@ spec s = do
   Parun.Codec.CopyTargetsSpec.spec s
   Parun.Codec.CopyabilitySpec.spec s
   Parun.Codec.CostAmountSpec.spec s
+  Parun.Codec.CostAnswerSpec.spec s
+  Parun.Codec.CostAnsweredSpec.spec s
+  Parun.Codec.CostAnsweredTriggerSpec.spec s
   Parun.Codec.CostBasisSpec.spec s
   Parun.Codec.CostChangeSpec.spec s
   Parun.Codec.CostChoiceSpec.spec s

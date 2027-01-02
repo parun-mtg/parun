@@ -602,7 +602,8 @@ withOffering onStack pid oid gs candidate =
             Nothing
             candidate
               { CandidateCost.cost = (CandidateCost.cost candidate) {Cost.components = Cost.components (CandidateCost.cost candidate) <> [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.IsObject vid) Set.empty)]},
-                CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (Maybe.fromMaybe (ManaCost.MkManaCost []) (Filter.manaCost (Projection.viewOfObject vid gs))) 0 Nothing]
+                CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (Maybe.fromMaybe (ManaCost.MkManaCost []) (Filter.manaCost (Projection.viewOfObject vid gs))) 0 Nothing],
+                CandidateCost.additional = True
               }
         )
 
@@ -641,7 +642,8 @@ withOptionalAdditions pid oid gs candidate =
           { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) [] KeywordCostChange.none) (CandidateCost.cost sofar),
             CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
             CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition),
-            CandidateCost.additionArms = CandidateCost.additionArms sofar <> Maybe.maybeToList ((,,) <$> RowSource.object source <*> pure (Maybe.fromMaybe pid (RowSource.controller source)) <*> CostAddition.arms addition)
+            CandidateCost.additionArms = CandidateCost.additionArms sofar <> Maybe.maybeToList ((,,) <$> RowSource.object source <*> pure (Maybe.fromMaybe pid (RowSource.controller source)) <*> CostAddition.arms addition),
+            CandidateCost.additional = True
           }
       variants candidates offer = Foldable.concatMap (\sofar -> [sofar, paying sofar offer]) candidates
    in Foldable.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
@@ -731,7 +733,8 @@ withFlashPermission projected onStack pid oid face gs =
                   condition
                   candidate
                     { CandidateCost.cost = addition route priced,
-                      CandidateCost.arms = FlashPermission.outsideSorceryTiming route
+                      CandidateCost.arms = FlashPermission.outsideSorceryTiming route,
+                      CandidateCost.additional = CandidateCost.additional candidate || Maybe.isJust (FlashPermission.additionalMana route) || not (Foldable.null (FlashPermission.additionalCosts route))
                     }
               )
 
@@ -919,7 +922,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                in candidate
                     { CandidateCost.keyword = Just (Maybe.fromMaybe keyword (CandidateCost.keyword candidate)),
                       CandidateCost.cost = cost {Cost.components = Cost.components cost <> components},
-                      CandidateCost.permittedBy = Just keyword
+                      CandidateCost.permittedBy = Just keyword,
+                      CandidateCost.additional = CandidateCost.additional candidate || not (Foldable.null components)
                     }
             offered applies keyword components = if applies then fmap (permitting keyword components) candidates else []
          in if not permitted && Game.zoneOf oid gs == Just Zone.Graveyard
@@ -1056,6 +1060,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         Nothing
                         []
                         []
+                        False
                         False
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
@@ -1268,6 +1273,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 Nothing
                                 []
                                 []
+                                False
                                 False
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
@@ -1595,7 +1601,21 @@ castPermission zones pid oid gs = case Game.lookupObject oid gs of
 --
 -- `spell` is asSpellProjected's answer on `gs`.
 selfReductions :: PC.ProjectedCharacteristics -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostDirection.CostDirection, ManaCost.ManaCost, [CostComponent.CostComponent Keyword.Type.Keyword])]
-selfReductions spell announced aiming pid oid gs =
+selfReductions spell announced aiming pid oid gs = sentencesApplied (selfSentences spell pid oid gs) announced aiming pid oid gs
+
+-- | The mana the CR 601.3 permission a spell was cast under added to its cost,
+-- by who controls what gave the permission (Elite Spellbinder), last known
+-- where that has left.
+permissionTaxes :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+permissionTaxes source aiming pid oid gs =
+  let added = do
+        (CostDirection.More, amount, _) <- sentencesApplied (foldMap Object.castCostChanges (Game.lookupObject oid gs)) Set.empty aiming pid oid gs
+        pure (Integer.toNaturalSaturating (Quantity.manaCostValue amount))
+   in foldMap (\who -> Map.singleton who (Foldable.sum added)) (Projection.controllerWithLastKnown source gs)
+
+-- selfReductions for the sentences given.
+sentencesApplied :: [CostReduction.CostReduction] -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostDirection.CostDirection, ManaCost.ManaCost, [CostComponent.CostComponent Keyword.Type.Keyword])]
+sentencesApplied sentences announced aiming pid oid gs =
   let -- CR 601.2a: the counts and conditions are read with the spell on the
       -- stack; its sentences off `gs`, where the permission it is cast under is.
       onStack = Game.asSpell pid oid gs
@@ -1619,7 +1639,7 @@ selfReductions spell announced aiming pid oid gs =
             -- sums a fixed one.
             added n = Cost.components (lifeSummed Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = times n (CostReduction.components reduction)})
          in fmap (\n -> (CostReduction.direction reduction, ManaCost.MkManaCost (times n (ManaCost.unwrap (CostReduction.amount reduction))), added n)) copies
-   in Maybe.mapMaybe scaled (filter applies (selfSentences spell pid oid gs))
+   in Maybe.mapMaybe scaled (filter applies sentences)
 
 -- The sentences selfReductions reads, printed, granted, keyword and
 -- Modification.IncreaseCost alike. All but the printed ones are read off
@@ -8016,7 +8036,8 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- -- and a Just hands it back with this payer's appended, so that a later
 -- payer's refusal reverses the WHOLE declaration with each of them asked
 -- (data/scenarios/team's "a card one teammate milled to attack stays milled
--- when the other's toll fails").
+-- when the other's toll fails"). Beside it, the charges as the payer announced
+-- them, a {W/P} paid with life no mana.
 --
 -- The ORDER is the payer's across every charge's parts at once (`payTagged`).
 -- The pooled MANA is paid first by parun's choice, CR 508.1j and 509.1f taking
@@ -8027,7 +8048,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- window that takes one off the battlefield leaves that cost unpayable (CR
 -- 118.3), so the toll is refused (data/scenarios/combat-cost's "the enlisted
 -- creature sacrificed for the toll reverses the attack").
-payToll :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> Set.Set ObjectId.ObjectId -> [ManaWindow.ManaWindow] -> PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Cost Keyword.Type.Keyword)] -> Game.Type.Game (Maybe [ManaWindow.ManaWindow])
+payToll :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> Set.Set ObjectId.ObjectId -> [ManaWindow.ManaWindow] -> PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Cost Keyword.Type.Keyword)] -> Game.Type.Game (Maybe ([ManaWindow.ManaWindow], [(ObjectId.ObjectId, Cost.Cost Keyword.Type.Keyword)]))
 payToll perform began held earlier pid charges =
   let refused windows = Nothing <$ reverseIllegal windows began
    in -- CR 118.6: a toll one of whose parts is unpayable is unpayable whole.
@@ -8060,7 +8081,7 @@ payToll perform began held earlier pid charges =
             else do
               (outcome, stretches) <- payTagged perform pid (fmap (fmap Cost.components) announced)
               case outcome of
-                Payment.Paid _ -> pure (Just (earlier <> windows <> stretches))
+                Payment.Paid _ -> pure (Just (earlier <> windows <> stretches, announced))
                 Payment.Unpaid -> refused (earlier <> windows <> stretches)
 
 -- Which way each of the toll's symbols payable in more than one way will be
@@ -9610,6 +9631,8 @@ tapForManaWith perform window singled inFlight refused instructed activator oid 
                   State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen)))))
                   -- CR 106.6: the delayed abilities on the mana spent to activate it.
                   State.modify' (armSpentOnAbility controller nestedSpent Nothing)
+                  -- CR 601.2f: what others' effects added to the cost.
+                  State.modify' (Event.recordTaxes controller (Natural.length nestedSpent) (PlayerEffect.activationTaxes Set.empty (Game.abilityFacts AbilityKind.ManaAbility (ManaOption.ability chosen)) controller oid gs))
                   -- CR 107.3a / 608.2h: the other effects read the amounts the
                   -- cost paid, as the yield does (data/scenarios/mana's
                   -- "Springjack Pasture gains the X life its cost paid"). CR

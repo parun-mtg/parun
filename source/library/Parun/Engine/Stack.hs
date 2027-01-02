@@ -285,7 +285,7 @@ rereadCastX gs = Maybe.fromMaybe gs $ do
   obj <- Game.lookupObject oid gs
   Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = srcId, TriggeredAbilitySource.ability = ability} <- Just (Object.source obj)
   (slot, spell) <- case TriggeredAbility.condition ability of
-    TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Just (Binding.variableX, srcId)
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _ _) -> Just (Binding.variableX, srcId)
     _ -> fmap ((,) Binding.castSpellX) (Map.lookup Binding.castSpell (Binding.objectSlots (Object.bindings obj)))
   cast <- Foldable.asum [Game.lookupObject spell gs, Map.lookup spell (Snapshots.stackArchive (GameState.snapshots gs))]
   n <- Binding.amountOf Binding.variableX (Object.bindings cast)

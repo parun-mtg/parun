@@ -28,6 +28,7 @@ import qualified Parun.Types.CoinFlipped as CoinFlipped
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.Convoking as Convoking
+import qualified Parun.Types.CostAnswered as CostAnswered
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.Countering as Countering
@@ -251,6 +252,8 @@ data GameEvent
     CommittedCrime CommittedCrime.CommittedCrime
   | -- | CR 700.14: a player spent mana paying a cost to cast a spell.
     Expended Expended.Expended
+  | -- | CR 118.12 / 508.1h / 601.2f: a player answered a cost an effect asked of them.
+    CostAnswered CostAnswered.CostAnswered
   | -- | CR 706.2: one unignored die's result (CR 706.6), or the natural result of one of its rolls.
     DieResultSettled (DieResult.DieResult PlayerId.PlayerId)
   | -- | CR 701.52a: a player rolled to visit their Attractions, with the result (CR 702.159a).

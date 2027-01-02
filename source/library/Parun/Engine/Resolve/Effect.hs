@@ -30,6 +30,7 @@ import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
+import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Dice as Dice
 import qualified Parun.Engine.Event.Caused as Event
@@ -100,6 +101,8 @@ import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostAnswer as CostAnswer
+import qualified Parun.Types.CostAnswered as CostAnswered
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Decider as Decider
@@ -125,6 +128,7 @@ import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.LandedThrow as LandedThrow
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaCost as ManaCost
@@ -2392,6 +2396,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
       State.modify' (ActivationRestriction.recordActivation oid ability)
       State.modify' (ActivationRestriction.logActivation before pid oid (Just ability) AbilityKind.NonManaAbility Set.empty)
       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots activation)))
+      State.modify' (Event.recordTaxes pid (Natural.length (foldMap ManaPayment.units manaPayment)) (PlayerEffect.activationTaxes Set.empty (AbilityWasActivated.facts activation) pid oid before))
       State.modify' (Cost.armSpentOnAbility pid (foldMap ManaPayment.units manaPayment) Nothing)
       let modal = ActivatedAbility.modal ability
           every = Set.fromList (fmap fst (zip (fmap ModeIndex.MkModeIndex [0 ..]) (Modal.modeEffects modal)))
@@ -2524,6 +2529,8 @@ payOffers runSubgame resolution offer consequence gate offers = do
               PayBranch.IfPaid _ -> Binding.Type.mana =<< Map.lookup Binding.paidMana paid
               _ -> Nothing
         State.modify' (Common.foldPaid (Resolution.resolving resolution) paid)
+        Foldable.for_ answered $ \(payer, bound, _) ->
+          recordAnswer resolution gate payer [snd (Common.gateCostOf resolution (offerTo payer) gs)] bound
         Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
           Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action (Resolution.source resolution) Nothing (spentOn branch) (selected branch) Nothing))))
       -- The choices are what the consequence asks first, in the order given.
@@ -2538,6 +2545,24 @@ payOffers runSubgame resolution offer consequence gate offers = do
   State.modify' Trigger.fileBoards
   Monad.when (Maybe.isNothing inside) (Foldable.for_ consequence (perform made))
   pure (outcomesOf made)
+
+-- CR 118.12: what `payer` answered a gate: the mana they paid it with, or each
+-- of the offers refused, each given as its options. Only an optional offer of
+-- mana alone is recorded as refused, whether or not its payer could afford it
+-- (CR 118.3), and a player who has left the game refuses nothing:
+-- docs/decisions/what-a-tax-is-and-who-did-not-pay-the-1.md.
+recordAnswer :: Resolution.Resolution -> PayGate.PayGate -> PlayerId.PlayerId -> [NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword)] -> Maybe (Map.Map SlotName.SlotName Binding.Type.Binding) -> Game.Type.Game ()
+recordAnswer resolution gate payer offered paid = do
+  playing <- State.gets (Foldable.elem payer . Game.stillPlaying)
+  let record answer = State.modify' (Event.recordEvent (GameEvent.CostAnswered (CostAnswered.MkCostAnswered payer (Resolution.controller resolution) answer)))
+      spent = maybe 0 (Natural.length . Mana.unwrap) (Binding.Type.mana =<< Map.lookup Binding.paidMana =<< paid)
+  case paid of
+    Just _ -> Monad.when (spent > 0) (record (CostAnswer.Paid spent))
+    Nothing ->
+      let refuse options = case options of
+            Cost.Type.MkCost (Just mana) [] :| [] -> record (CostAnswer.Declined (CostAdjustments.Engine.applyAdjustments CostAdjustments.Engine.noAdjustments mana))
+            _ -> pure ()
+       in Monad.when (playing && PayGate.obligation gate == PayObligation.Optional) (Foldable.traverse_ refuse offered)
 
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it names
 -- still playing, in APNAP order, as each sharer's mandatory share of the cost;
@@ -2762,7 +2787,14 @@ loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
         ChosenAhead.answers chose
       answersOf made = fmap (\member -> (member, (askedAbout made member, chosenFor made member))) members
       joined = Monad.mfilter Consequence.joins consequence
-      settleUp made = State.modify' (Common.foldPaid (Resolution.resolving resolution) (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
+      settleUp made = do
+        State.modify' (Common.foldPaid (Resolution.resolving resolution) (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
+        -- One payment for every member agreed to, and one refusal for each
+        -- member not paid for.
+        Foldable.for_ made $ \(payer, ((_, bound), entries)) -> do
+          let refused = filter (\(_, (taken, _)) -> Maybe.isNothing taken || Maybe.isNothing bound) (Foldable.toList entries)
+          recordAnswer resolution gate payer [] bound
+          recordAnswer resolution gate payer (fmap (optionsFor . fst) refused) Nothing
   made <- payRehearsed runSubgame (Resolution.source resolution) (const (Common.gateSubject resolution gate gs)) manaAlone True rehearse (fmap (\act made -> settleUp made *> Consequence.perform act (answersOf made)) joined) payers
   Monad.when (Maybe.isNothing joined) (settleUp made)
   -- CR 118.12 / 608.2c: the payments are over before the body
