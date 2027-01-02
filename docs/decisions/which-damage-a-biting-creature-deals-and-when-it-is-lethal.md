@@ -4,7 +4,7 @@
   creature you control deals lethal damage to a creature", and says biting "is
   when a creature deals damage equal to its power to another creature". Which
   damage is a bite, and when is it lethal?
-- **Rules**: CR 120.6, 120.10, 603.2c, 701.14a, 701.14d, 702.2c; CR of
+- **Rules**: CR 120.4a, 120.6, 120.10, 603.2c, 701.14a, 701.14d; CR of
   2026-11-06.
 - **Decision**: A bite is damage an instruction has a creature deal to another
   creature in an amount it says is that creature's power (Rabid Bite). Each

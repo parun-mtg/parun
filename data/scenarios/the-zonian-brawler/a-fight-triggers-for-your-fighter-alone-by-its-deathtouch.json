@@ -66,7 +66,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.14a, 702.2c: a Typhoid Rats fighting a 6/6 deals it lethal damage and is dealt some, and The Zonian Brawler triggers for the Rats' alone",
+  "description": "CR 701.14a, 120.4a: a Typhoid Rats fighting a 6/6 deals it lethal damage and is dealt some, and The Zonian Brawler triggers for the Rats' alone",
   "timeline": [
     {
       "do": {
