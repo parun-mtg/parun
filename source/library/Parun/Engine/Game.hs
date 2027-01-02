@@ -136,6 +136,7 @@ import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OwedLoyalty as OwedLoyalty
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -638,6 +639,7 @@ blankScratch =
       Scratch.refusedEntries = Nothing,
       Scratch.enteringCounters = Map.empty,
       Scratch.copyExceptionCounters = Map.empty,
+      Scratch.owedLoyalty = Seq.empty,
       Scratch.keptFaceDown = Nothing,
       Scratch.announcedTops = Nothing,
       Scratch.actionTops = Nothing,
@@ -661,6 +663,11 @@ blankScratch =
       Scratch.bracketsAroundReplacement = 0,
       Scratch.manaFrame = Nothing
     }
+
+-- | The loyalty this permanent gained less what it lost, its permanents not yet
+-- created or sacrificed (Scratch.owedLoyalty).
+owedLoyaltyOf :: ObjectId.ObjectId -> GameState.GameState -> Integer
+owedLoyaltyOf oid gs = Foldable.sum (fmap OwedLoyalty.change (Seq.filter ((== oid) . OwedLoyalty.planeswalker) (Scratch.owedLoyalty (GameState.scratch gs))))
 
 -- | CR 702.55b: is this permanent haunted, by a card still in exile (Kaya,
 -- Ghost Haunter's 2019-11-12 rulings)?

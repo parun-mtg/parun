@@ -198,6 +198,7 @@ import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CouldProduce as CouldProduce
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.CountedLoyalty as CountedLoyalty
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterHolder as CounterHolder
@@ -396,6 +397,7 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -4598,7 +4600,13 @@ modificationChildren c modification = case modification of
   Modification.IncreaseCost _ -> pure modification
   Modification.SetManaCost _ -> pure modification
   Modification.SetManaValue _ -> pure modification
-  Modification.LoyaltyIsToughness -> pure modification
+  Modification.LoyaltyIs measure -> case measure of
+    LoyaltyMeasure.Toughness -> pure modification
+    LoyaltyMeasure.Permanents (CountedLoyalty.MkCountedLoyalty permanents token) ->
+      (\x colors subtypes -> Modification.LoyaltyIs (LoyaltyMeasure.Permanents (CountedLoyalty.MkCountedLoyalty x token {VanillaCreatureToken.colors = colors, VanillaCreatureToken.subtypes = subtypes})))
+        <$> modificationFilter c permanents
+        <*> modificationColors c (VanillaCreatureToken.colors token)
+        <*> traverse (modificationCreatureSubtype c) (VanillaCreatureToken.subtypes token)
   Modification.ExchangeCounterBonuses -> pure modification
   Modification.NotesExiled -> pure modification
   Modification.CantBeGoaded -> pure modification

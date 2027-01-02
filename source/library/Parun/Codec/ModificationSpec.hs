@@ -49,6 +49,7 @@ import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
+import qualified Parun.Types.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
@@ -581,12 +582,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       (Modification.codec Common.text)
       Modification.NotesExiled
       " {\"type\":\"NotesExiled\"} "
-  Spec.it s "LoyaltyIsToughness" $
+  Spec.it s "LoyaltyIs" $
     CommonSpec.assertCodec
       s
       codec
-      Modification.LoyaltyIsToughness
-      " {\"type\":\"LoyaltyIsToughness\"} "
+      (Modification.LoyaltyIs LoyaltyMeasure.Toughness)
+      " {\"type\":\"LoyaltyIs\",\"value\":{\"type\":\"Toughness\"}} "
   Spec.it s "ExchangeCounterBonuses" $
     CommonSpec.assertCodec
       s

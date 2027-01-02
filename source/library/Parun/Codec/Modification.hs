@@ -26,6 +26,7 @@ import qualified Parun.Codec.KeywordFamily as KeywordFamily
 import qualified Parun.Codec.KeywordHolders as KeywordHolders
 import qualified Parun.Codec.LentKeyword as LentKeyword
 import qualified Parun.Codec.LethalDamage as LethalDamage
+import qualified Parun.Codec.LoyaltyMeasure as LoyaltyMeasure
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Codec.NameInsertion as NameInsertion
@@ -169,7 +170,7 @@ codec abilityCodec =
           Arm.payload "IncreaseCost" ManaCost.codec Modification.IncreaseCost (\x -> case x of Modification.IncreaseCost y -> Just y; _ -> Nothing),
           Arm.payload "SetManaCost" ManaCost.codec Modification.SetManaCost (\x -> case x of Modification.SetManaCost y -> Just y; _ -> Nothing),
           Arm.payload "SetManaValue" Common.natural Modification.SetManaValue (\x -> case x of Modification.SetManaValue y -> Just y; _ -> Nothing),
-          Arm.nullary "LoyaltyIsToughness" Modification.LoyaltyIsToughness,
+          Arm.payload "LoyaltyIs" LoyaltyMeasure.codec Modification.LoyaltyIs (\x -> case x of Modification.LoyaltyIs y -> Just y; _ -> Nothing),
           Arm.nullary "ExchangeCounterBonuses" Modification.ExchangeCounterBonuses,
           Arm.payload "LethalDamage" LethalDamage.codec Modification.LethalDamage (\x -> case x of Modification.LethalDamage y -> Just y; _ -> Nothing),
           Arm.nullary "NotesExiled" Modification.NotesExiled,
@@ -235,7 +236,7 @@ tagOf x = case x of
   Modification.IncreaseCost {} -> "IncreaseCost"
   Modification.SetManaCost {} -> "SetManaCost"
   Modification.SetManaValue {} -> "SetManaValue"
-  Modification.LoyaltyIsToughness {} -> "LoyaltyIsToughness"
+  Modification.LoyaltyIs {} -> "LoyaltyIs"
   Modification.ExchangeCounterBonuses {} -> "ExchangeCounterBonuses"
   Modification.NotesExiled -> "NotesExiled"
   Modification.CantBeGoaded -> "CantBeGoaded"
