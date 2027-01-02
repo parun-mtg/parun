@@ -1188,7 +1188,7 @@ plantedPlayer = PlayerRef.InSlot . SlotName.MkSlotName . Text.pack
 quantityCounts :: Quantity.Type.Quantity -> [Count.Type.Count Quantity.Type.Quantity]
 quantityCounts = QuantitySlot.nestedCounts
 
--- The Quantities a Count's AGGREGATION carries: Greatest and Total. Named so
+-- The Quantities a Count's AGGREGATION carries: Greatest, LongestRun and Total. Named so
 -- quantityKindFilters below and Parun.Engine.QuantitySlot's own Count descent
 -- reach the same field rather than each spelling the aggregation out.
 countQuantities :: Count.Type.Count Quantity.Type.Quantity -> [Quantity.Type.Quantity]
@@ -1199,6 +1199,7 @@ countQuantities count = case Count.Type.aggregation count of
   Aggregation.DistinctNames -> []
   Aggregation.OneOfEach _ -> []
   Aggregation.Greatest quantity -> [quantity]
+  Aggregation.LongestRun quantity -> [quantity]
   Aggregation.Total quantity -> [quantity]
 
 -- Every Count reachable from a Condition, off Resolve.conditionQuantities.

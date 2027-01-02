@@ -523,6 +523,7 @@ printedBoxQuantity quantity = case quantity of
     Arithmetic.Quotient {} -> False
     Arithmetic.Times {} -> False
     Arithmetic.Exponentiation {} -> False
+    Arithmetic.SquareRoot {} -> False
     Arithmetic.NonNegative {} -> False
     Arithmetic.Negate inner -> printedBoxQuantity inner
   Quantity.Type.AtMost {} -> False

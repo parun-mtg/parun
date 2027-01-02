@@ -142,6 +142,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpellWasCast as SpellWasCast
+import qualified Parun.Types.SquareRoot as SquareRoot
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.StaticRead as StaticRead
 import qualified Parun.Types.StickerContent as StickerContent
@@ -271,10 +272,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
              in fmap (+ Foldable.sum defined) (Filter.measureOf measure view)
         Quantity.Measure measure ->
           mView >>= \view ->
-            Foldable.asum
-              [ Filter.measureOf measure view,
-                if Filter.zeroMissingPowerToughness context && Maybe.isNothing (Filter.playerIdentity view) && Foldable.elem measure [Measure.Power, Measure.Toughness, Measure.TotalPowerAndToughness] then Just 0 else Nothing
-              ]
+            Filter.measureOf measure (if Filter.zeroMissingPowerToughness context && Maybe.isNothing (Filter.playerIdentity view) then Filter.withMissingPowerToughness view else view)
         -- Alchemy's intensity, read off the same view in every zone.
         Quantity.Intensity -> mView >>= Filter.intensity
         -- Off the same view, so a copy reads its copiable cost (CR 707.2) and a
@@ -1240,6 +1238,24 @@ divide rounding n d
       Rounding.Down -> div n d
       Rounding.Up -> negate (div (negate n) d)
 
+-- CR 107.1a, by bisection on integers: no floating-point number is exact over
+-- them all. Implementation-defined: a negative number, which has no root,
+-- answers 0.
+squareRoot :: Rounding.Rounding -> Integer -> Integer
+squareRoot rounding n
+  | n <= 0 = 0
+  | otherwise =
+      let -- low * low <= n < high * high throughout.
+          search low high =
+            let middle = div (low + high) 2
+             in if high - low <= 1
+                  then low
+                  else if middle * middle <= n then search middle high else search low middle
+          floored = search 0 (n + 1)
+       in case rounding of
+            Rounding.Down -> floored
+            Rounding.Up -> if floored * floored == n then floored else floored + 1
+
 -- CR 107.1. A negative exponent would make a fraction CR 107.1a has the card
 -- round, no card prints one, and it reads 0 here. Negate has no floor here, CR
 -- 107.1b's "zero is used instead" being NonNegative's or the readers' to apply.
@@ -1251,6 +1267,7 @@ calculate arithmetic = case arithmetic of
   Arithmetic.Exponentiation (Exponentiation.MkExponentiation b e)
     | e < 0 -> 0
     | otherwise -> b ^ e
+  Arithmetic.SquareRoot (SquareRoot.MkSquareRoot rounding a) -> squareRoot rounding a
   Arithmetic.Negate a -> negate a
   Arithmetic.NonNegative a -> max 0 a
 

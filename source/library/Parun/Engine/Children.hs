@@ -866,7 +866,7 @@ filterChildren children predicate = case predicate of
   Filter.FromSource f -> fmap Filter.FromSource (nest children f)
   Filter.IsTapped -> pure predicate
   Filter.IsFaceDown -> pure predicate
-  Filter.RepresentedByCard f -> fmap Filter.RepresentedByCard (nest children f)
+  Filter.RepresentedByCard side f -> fmap (Filter.RepresentedByCard side) (nest children f)
   Filter.IsExiledFaceDown -> pure predicate
   Filter.HasExileMark _ -> pure predicate
   Filter.Transformed -> pure predicate
@@ -1197,6 +1197,7 @@ aggregationChildren children aggregation = case aggregation of
   Aggregation.DistinctNames -> pure aggregation
   Aggregation.OneOfEach subtypes -> fmap Aggregation.OneOfEach (traverseSet (subtypeWord children) subtypes)
   Aggregation.Greatest q -> fmap Aggregation.Greatest (member children q)
+  Aggregation.LongestRun q -> fmap Aggregation.LongestRun (member children q)
   Aggregation.Total q -> fmap Aggregation.Total (member children q)
 
 dealtDamageChildren :: (Applicative f) => Children keyword f -> DealtDamage.DealtDamage PlayerRef.PlayerRef -> f (DealtDamage.DealtDamage PlayerRef.PlayerRef)

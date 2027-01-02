@@ -14,6 +14,7 @@ import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSide as CardSide
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
@@ -411,12 +412,12 @@ data Filter keyword
     IsTapped
   | -- | CR 110.5 / 708.4: it is a face-down permanent or spell, never a card exiled face down.
     IsFaceDown
-  | -- | CR 708.12: the card representing it matches, read off that card's printed face.
+  | -- | CR 708.12 / 712.1: the card representing it matches, read off that printed side of it.
     --
     -- HasCardType would be vacuous: CR 708.2a leaves every face-down permanent
     -- a creature
     -- (data/scenarios/face-down/cr-708-12-a-manifested-land-card-is-not-a-creature-card-whatever-cr-708-2a-made.json).
-    RepresentedByCard (Filter keyword)
+    RepresentedByCard CardSide.CardSide (Filter keyword)
   | -- | CR 406.3: it is a card that was exiled face down, whoever may look at it (Parun.ExileSpec).
     IsExiledFaceDown
   | -- | CR 702.185b / 702.143c: it carries this exile mark.
