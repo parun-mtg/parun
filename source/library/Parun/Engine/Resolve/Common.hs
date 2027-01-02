@@ -334,6 +334,7 @@ import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RiderObligation as RiderObligation
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
@@ -2205,6 +2206,7 @@ damageRewriteRecipients rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> []
   DamageRewrite.TurnFaceUp -> []
   DamageRewrite.AlsoToSourceController -> []
+  DamageRewrite.AddDieRoll _ -> []
   DamageRewrite.HealSourceFirst -> []
 
 -- What one object on the stack refers to (CR 113.7).
@@ -2748,6 +2750,14 @@ causeOf resolution gs =
           Cause.keyword = Event.keywordOf (Resolution.resolving resolution) gs,
           Cause.kind = Foldable.asum [onStackKind (Resolution.resolving resolution) gs, riding]
         }
+
+-- CR 706.1: what a die an instruction of this resolution rolls is rolled for.
+-- Nothing where `resolving` is not on the stack: a mana ability's (CR 605.3b), or
+-- a static ability's replacement effect.
+rollCauseOf :: Resolution.Resolution -> GameState.GameState -> Maybe RollCause.RollCause
+rollCauseOf resolution gs =
+  let resolving = Resolution.resolving resolution
+   in RollCause.Resolving resolving <$ onStackKind resolving gs
 
 -- `gs` as the resolution's instructions see it, for a question asked ahead of
 -- one: Parun.Engine.Cost.withoutForbiddenPayments then takes out of a CR 118.12
@@ -4701,7 +4711,8 @@ recordRoll controller sides throwers results = do
   -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
   Foldable.for_ (zip throwers results) $ \(ThrownDie.MkThrownDie thrower naturals _, result) -> do
     nth <- State.gets (Game.nextDie thrower)
-    let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth}
+    cause <- State.gets (Scratch.rollCause . GameState.scratch)
+    let settled = DieResult.MkDieResult {DieResult.roller = thrower, DieResult.sides = sides, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Just nth, DieResult.cause = cause}
     State.modify' (Event.recordEvent (GameEvent.DieResultSettled settled))
     Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (naturalResult sides))
     -- CR 611.2a: before anything else happens (Drop Tower's ruling).
@@ -4723,12 +4734,15 @@ rolledDice by results =
 
 -- | CR 706.2b: the natural result of a roll by `by` that a reroll replaced.
 replacedResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
-replacedResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.ReplacedResult, DieResult.nth = Nothing}
+replacedResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.ReplacedResult, DieResult.nth = Nothing, DieResult.cause = Nothing}
 
 -- | CR 706.2: the natural result of one roll by `by` of a die with `sides`
 -- sides.
+--
+-- Unprinted: a natural result's trigger reading what the die was rolled for,
+-- which would need the cause here.
 naturalResult :: Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
-naturalResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing}
+naturalResult sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = RollReading.NaturalResult, DieResult.nth = Nothing, DieResult.cause = Nothing}
 
 -- | CR 614.12a: `act` run with every materialized-but-not-entered permanent out
 -- of the battlefield index, put back on the way out, so a cost paid inside a

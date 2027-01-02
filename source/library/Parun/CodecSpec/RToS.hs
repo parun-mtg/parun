@@ -52,6 +52,7 @@ import qualified Parun.Codec.RevealedThisWaySpec
 import qualified Parun.Codec.RiderClauseSpec
 import qualified Parun.Codec.RiderObligationSpec
 import qualified Parun.Codec.RollAdjustmentSpec
+import qualified Parun.Codec.RollCauseSpec
 import qualified Parun.Codec.RollDieSpec
 import qualified Parun.Codec.RollEndSpec
 import qualified Parun.Codec.RollExtremeSpec
@@ -159,6 +160,7 @@ spec s = do
   Parun.Codec.RulePermissionSpec.spec s
   Parun.Codec.RuleWaiverSpec.spec s
   Parun.Codec.RollKindSpec.spec s
+  Parun.Codec.RollCauseSpec.spec s
   Parun.Codec.RollReadingSpec.spec s
   Parun.Codec.RollTriggerSpec.spec s
   Parun.Codec.RolledNumberSpec.spec s

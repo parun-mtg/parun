@@ -20,6 +20,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Keyword as Keyword
@@ -31,6 +32,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.TapState as TapState
@@ -878,6 +880,19 @@ departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 causingSource :: SlotName.SlotName
 causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
 
+-- CR 706.1: the spell or ability whose instruction rolled the die a
+-- PlayerRollsResult trigger watched. Unbound for a roll to visit, or one no
+-- spell or ability on the stack called for. It has usually resolved, so its
+-- reads are last known information (CR 608.2h). Kept only for an ability that
+-- reads it (CR 609.7a, Event.Trigger.arrivalsIfRead).
+rolledFor :: SlotName.SlotName
+rolledFor = SlotName.MkSlotName (Text.pack "rolledFor")
+
+-- CR 701.52a: that the die a PlayerRollsResult trigger watched was a roll to
+-- visit Attractions, asked through Quantity.WasBound. An amount, its result.
+rolledToVisit :: SlotName.SlotName
+rolledToVisit = SlotName.MkSlotName (Text.pack "rolledToVisit")
+
 -- CR 614.6: the card a draw a DrawRewrite.RunEffects replaced would have taken,
 -- still in the library. Unbound for an empty library.
 undrawnCard :: SlotName.SlotName
@@ -1476,6 +1491,15 @@ setPaidMana spent
 
 setEventAmount :: Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setEventAmount n = Map.insert eventAmount (toAmount n)
+
+-- The result and the cause of a die a PlayerRollsResult trigger watched.
+setDieResult :: DieResult.DieResult PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setDieResult settled =
+  let caused = case DieResult.cause settled of
+        Nothing -> id
+        Just (RollCause.Resolving oid) -> Map.insert rolledFor (toObject oid)
+        Just RollCause.Visiting -> Map.insert rolledToVisit (toAmount (DieResult.result settled))
+   in caused . setEventAmount (DieResult.result settled)
 
 setRollTotal :: Maybe Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setRollTotal = maybe id (Map.insert rollTotal . toAmount)

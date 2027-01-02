@@ -614,6 +614,7 @@ blankScratch =
       Scratch.owedDraws = Nothing,
       Scratch.payingOnResolution = False,
       Scratch.causing = Nothing,
+      Scratch.rollCause = Nothing,
       Scratch.payingFor = Nothing,
       Scratch.removing = Nothing,
       Scratch.contested = Map.empty,

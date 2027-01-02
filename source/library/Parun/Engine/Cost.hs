@@ -4615,7 +4615,7 @@ lifeMoved pid oid effect =
             let you part = DamagePart.ref part == ObjectRef.InSlot Binding.you
                 n = Foldable.sum (fmap (\part -> amountOf (DamagePart.quantity part) gs) (filter you (Foldable.toList (DealDamage.parts damage))))
             Monad.when (n > 0) $ do
-              (dealt, _) <- Event.resolveDamageBatch [(Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n) {DamageEvent.psychic = DealDamage.psychic damage}]
+              (dealt, _) <- Event.resolveDamageBatch Settle.none [(Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n) {DamageEvent.psychic = DealDamage.psychic damage}]
               let suffered = Foldable.sum (fmap DamageEvent.amount (filter (\event -> DamageEvent.target event == Recipient.ToPlayer pid && Count.costsLife event) dealt))
               Event.resolveLifeLoss Settle.none LifeLossCause.ByDamage pid suffered >>= Event.loseLifeTotal LifeLossCause.ByDamage pid
         _ -> Nothing

@@ -781,6 +781,7 @@ unspent rewrite = case rewrite of
   -- Turning the permanent face up ends the status the row is minted from.
   DamageRewrite.TurnFaceUp -> True
   DamageRewrite.AlsoToSourceController -> True
+  DamageRewrite.AddDieRoll _ -> True
   DamageRewrite.HealSourceFirst -> True
 
 -- CR 122.1c: does this damage rewrite admit the event's recipient? The shield
@@ -808,6 +809,7 @@ admitsRecipient src rewrite de = case rewrite of
   -- source and one the recipient (Projection.turnUpOf).
   DamageRewrite.TurnFaceUp -> True
   DamageRewrite.AlsoToSourceController -> True
+  DamageRewrite.AddDieRoll _ -> True
   DamageRewrite.HealSourceFirst -> True
 
 -- CR 614.1: does this replacement apply to this event -- its printed pattern
@@ -2477,6 +2479,8 @@ computedAmount rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  -- The applier rolls it, and is whose modifiers reach it (CR 706.2).
+  DamageRewrite.AddDieRoll _ -> True
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 616.1: the rows this player has applied to the token creations of the CR
@@ -3912,6 +3916,7 @@ remainingOf rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> Nothing
   DamageRewrite.TurnFaceUp -> Nothing
   DamageRewrite.AlsoToSourceController -> Nothing
+  DamageRewrite.AddDieRoll _ -> Nothing
   DamageRewrite.HealSourceFirst -> Nothing
 
 -- CR 614.9 / 615.7: how much of this damage event the candidate's rewrite will
@@ -3958,6 +3963,7 @@ partialCoverage gs allowances candidate event = case (ReplacementCandidate.effec
     DamageRewrite.RedirectMatching _ -> Nothing
     DamageRewrite.TurnFaceUp -> Nothing
     DamageRewrite.AlsoToSourceController -> Nothing
+    DamageRewrite.AddDieRoll _ -> Nothing
     DamageRewrite.HealSourceFirst -> Nothing
   _ -> Nothing
 
@@ -4054,6 +4060,7 @@ prevents rewrite = case rewrite of
   -- The damage is dealt, so nothing is prevented.
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 615.12: applied to damage that can't be prevented, does this rewrite still
@@ -4091,6 +4098,7 @@ spentInertly rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 801.13b: does this prevention reach this damage from its controller's
@@ -4253,6 +4261,7 @@ inertRedirect gs candidate de rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 615.12: could a prevention effect prevent any of this damage event, or is
@@ -4306,6 +4315,7 @@ redirects rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 614.9: may a redirection effect move this damage event, or does a card
@@ -4982,6 +4992,7 @@ ceilingLeft gs (earlier, _, _, drawn) candidate event = case (ReplacementCandida
     DamageRewrite.RedirectMatching _ -> Nothing
     DamageRewrite.TurnFaceUp -> Nothing
     DamageRewrite.AlsoToSourceController -> Nothing
+    DamageRewrite.AddDieRoll _ -> Nothing
     DamageRewrite.HealSourceFirst -> Nothing
   _ -> Nothing
 
@@ -5010,6 +5021,7 @@ floorLeft (_, passed, _, _) candidate event = case (ReplacementCandidate.effect 
     DamageRewrite.RedirectMatching _ -> Nothing
     DamageRewrite.TurnFaceUp -> Nothing
     DamageRewrite.AlsoToSourceController -> Nothing
+    DamageRewrite.AddDieRoll _ -> Nothing
     DamageRewrite.HealSourceFirst -> Nothing
   _ -> Nothing
 
@@ -5165,6 +5177,7 @@ takesWhole rewrite = case rewrite of
   DamageRewrite.Scale _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- Does `passageBy` record what this row lets through, `takesWhole` aside? No
@@ -5185,6 +5198,7 @@ tallied rewrite = case rewrite of
   DamageRewrite.RedirectMatching _ -> False
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 616.1 / 101.4: group a batch by whose CR 616.1 choice each event is, in

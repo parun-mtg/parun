@@ -1949,6 +1949,8 @@ library
     Parun.Codec.RiderObligationSpec
     Parun.Codec.RollAdjustment
     Parun.Codec.RollAdjustmentSpec
+    Parun.Codec.RollCause
+    Parun.Codec.RollCauseSpec
     Parun.Codec.RollDie
     Parun.Codec.RollDieSpec
     Parun.Codec.RolledNumber
@@ -4258,6 +4260,7 @@ library
     Parun.Types.RiderClause
     Parun.Types.RiderObligation
     Parun.Types.RollAdjustment
+    Parun.Types.RollCause
     Parun.Types.RollDie
     Parun.Types.RolledNumber
     Parun.Types.RollEnd

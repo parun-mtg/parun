@@ -1936,6 +1936,7 @@ damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.RedirectMatching _ -> []
   DamageRewrite.TurnFaceUp -> []
   DamageRewrite.AlsoToSourceController -> []
+  DamageRewrite.AddDieRoll _ -> []
   DamageRewrite.HealSourceFirst -> []
 
 tokenPlusReads :: TokenPlus.TokenPlus card -> [Filter.Type.Filter Keyword.Type.Keyword]
@@ -1968,6 +1969,7 @@ damageRewriteReads rewrite = case rewrite of
   DamageRewrite.RunEffects _ _ -> ([], [])
   DamageRewrite.TurnFaceUp -> ([], [])
   DamageRewrite.AlsoToSourceController -> ([], [])
+  DamageRewrite.AddDieRoll _ -> ([], [])
   DamageRewrite.HealSourceFirst -> ([], [])
 
 filterSlotsOf :: Filter.Type.Filter Keyword.Type.Keyword -> Map.Map SlotName.SlotName SlotArity.SlotArity
