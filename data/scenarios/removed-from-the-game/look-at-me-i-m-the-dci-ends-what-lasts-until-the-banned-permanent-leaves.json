@@ -225,10 +225,7 @@
           "mana": [
             "$s1"
           ],
-          "object": "$axe",
-          "targets": [
-            "Banisher Priest"
-          ]
+          "object": "$axe"
         }
       },
       "player": "bob",
