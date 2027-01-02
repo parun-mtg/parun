@@ -29,21 +29,22 @@ function cards(directory) {
   for (const k of [0, 1, 2]) write(directory, `cards-${k + 1}`, rest.slice(k * slice, (k + 1) * slice));
 }
 
-// Each set's printings and who drew them by its code, the credits, each card's
+// Each set, its printings and who drew them by its code, the credits, each card's
 // first printing by its key, as Parun.Registry.firstPrintings finds it, and each
 // card's legalities by its key.
 function rules(directory) {
-  const { printings } = JSON.parse(fs.readFileSync("data/printings.json", "utf8"));
-  const { credits, sets } = JSON.parse(fs.readFileSync("data/printing-art.json", "utf8"));
+  const { printings, sets } = JSON.parse(fs.readFileSync("data/printings.json", "utf8"));
+  const art = JSON.parse(fs.readFileSync("data/printing-art.json", "utf8"));
   const firsts = new Map();
   for (const [set, byNumber] of sorted(printings)) {
     for (const [number, { card }] of sorted(byNumber)) if (!firsts.has(card)) firsts.set(card, { set, number });
   }
   const bundle = (name, object) => write(directory, name, sorted(object).map(([key, value]) => [key, JSON.stringify(value)]));
   bundle("printings", printings);
+  bundle("sets", sets);
   bundle("first-printings", Object.fromEntries(firsts));
-  bundle("credits", { credits });
-  bundle("printing-art", sets);
+  bundle("credits", { credits: art.credits });
+  bundle("printing-art", art.sets);
   bundle("legalities", JSON.parse(fs.readFileSync("data/legalities.json", "utf8")).cards);
 }
 

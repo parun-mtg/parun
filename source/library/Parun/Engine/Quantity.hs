@@ -650,6 +650,13 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.LettersInName written -> do
           letters <- written Applicative.<|> fmap Text.singleton (NameWords.letterAt =<< Filter.sourceChosenNumber context)
           fmap (toInteger . Foldable.sum . fmap (NameWords.letterCount letters . CardName.unwrap) . Set.toList . Filter.names) mView
+        -- Read by printed name, so a Clone among them that copied one is not
+        -- counted
+        -- (docs/decisions/what-creatures-stuck-together-are.md).
+        Quantity.ComponentsNamed name ->
+          let components = foldMap Game.componentsOf (mOid >>= \oid -> Game.sourceOfWithLastKnown oid gs)
+              named component = Foldable.any (Foldable.any ((== name) . Face.name) . Card.faces) (Game.cardOfPrinting (Game.printingOfComponent component) gs)
+           in Just (if Seq.null components then 1 else toInteger (Seq.length (Seq.filter named components)))
         Quantity.NameStickers test ->
           fmap
             ( \v ->
@@ -1673,6 +1680,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.CountersMovedThisTurn {} -> False
   Quantity.LettersOnNameStickers _ -> False
   Quantity.LettersInName _ -> False
+  Quantity.ComponentsNamed _ -> False
   Quantity.NameStickers _ -> False
   Quantity.PowerOfStickers -> False
   Quantity.ToughnessOfStickers -> False

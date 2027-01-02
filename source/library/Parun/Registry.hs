@@ -16,9 +16,11 @@
 -- below.
 module Parun.Registry where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -35,6 +37,7 @@ import qualified Parun.Codec.PrintingArt as PrintingArt.Codec
 import qualified Parun.Codec.PrintingIdentity as PrintingIdentity.Codec
 import qualified Parun.Codec.PrintingTable as PrintingTable.Codec
 import qualified Parun.Codec.SetArt as SetArt.Codec
+import qualified Parun.Codec.SetEntry as SetEntry.Codec
 import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
@@ -60,6 +63,7 @@ import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SetArt as SetArt
+import qualified Parun.Types.SetEntry as SetEntry
 import qualified Parun.Types.StickerSheet as StickerSheet
 
 -- Nothing says only that no card has that name, and the caller supplied the
@@ -132,13 +136,15 @@ bundledRegistry dataRoot loaded = do
   firsts <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/first-printings.bundle")
   credits <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/credits.bundle")
   drawn <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/printing-art.bundle")
+  released <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/sets.bundle")
   let known =
         PrintingTable.empty
           { PrintingTable.printings = Bundle.orEmpty (Bundle.table PrintingTable.Codec.setCodec sets),
+            PrintingTable.sets = Map.mapMaybe (either (const Nothing) Just) (Bundle.table SetEntry.Codec.codec released),
             PrintingTable.art =
               PrintingArt.MkPrintingArt
                 { PrintingArt.credits = Foldable.fold (Bundle.orEmpty (Bundle.table PrintingArt.Codec.creditsCodec credits)),
-                  PrintingArt.sets = Map.mapMaybe (either (const Nothing) Just) (Bundle.table SetArt.Codec.codec drawn)
+                  PrintingArt.sets = Map.Lazy.map (Either.fromRight SetArt.empty) (Bundle.table SetArt.Codec.codec drawn)
                 }
           }
       found = Bundle.table PrintingIdentity.Codec.codec firsts
@@ -203,6 +209,7 @@ printedAs table card identity entry =
               PrintingFacts.border = PrintingEntry.border entry,
               PrintingFacts.watermark = PrintingEntry.watermark entry,
               PrintingFacts.marks = PrintingEntry.marks entry,
+              PrintingFacts.year = Applicative.asum [PrintingEntry.year entry, Map.lookup (PrintingIdentity.set identity) (PrintingTable.sets table) >>= SetEntry.year],
               PrintingFacts.artists = artistsOf identity (PrintingTable.art table),
               PrintingFacts.illustrations = illustrationsOf identity (PrintingTable.art table)
             }

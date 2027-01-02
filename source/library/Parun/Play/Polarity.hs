@@ -295,7 +295,7 @@ readsChosen :: Filter.Filter keyword -> Bool
 readsChosen condition = case condition of
   Filter.HasChosenColor _ -> True
   Filter.HasChosenSubtype _ -> True
-  Filter.HasChosenWatermark -> True
+  Filter.HasChosenPrinted _ -> True
   Filter.And conditions -> Foldable.any readsChosen conditions
   _ -> False
 

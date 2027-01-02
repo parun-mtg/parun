@@ -1206,7 +1206,7 @@ isChosen f = case f of
   Filter.HasChosenColor Nothing -> True
   Filter.HasChosenSubtype _ -> True
   Filter.HasChosenCardType _ -> True
-  Filter.HasChosenWatermark -> True
+  Filter.HasChosenPrinted _ -> True
   Filter.HasChosenName _ -> True
   _ -> False
 

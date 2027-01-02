@@ -15,3 +15,6 @@ data SetArt = MkSetArt
     illustrations :: Map.Map Text.Text [Natural.Natural]
   }
   deriving (Eq, Show)
+
+empty :: SetArt
+empty = MkSetArt {artists = Map.empty, illustrations = Map.empty}

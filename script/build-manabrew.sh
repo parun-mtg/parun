@@ -21,7 +21,7 @@ trap 'rm -rf "$staging"' EXIT
 node script/bundle-data.js cards "$staging"
 node script/bundle-data.js rules "$staging"
 minified formats sticker-sheets
-pack data -C "$staging" cards-0.bundle cards-1.bundle cards-2.bundle cards-3.bundle printings.bundle first-printings.bundle credits.bundle printing-art.bundle -C "$staging/data" formats sticker-sheets
+pack data -C "$staging" cards-0.bundle cards-1.bundle cards-2.bundle cards-3.bundle printings.bundle first-printings.bundle sets.bundle credits.bundle printing-art.bundle -C "$staging/data" formats sticker-sheets
 # Not named .gz: a server that sends such a file as gzip-encoded, as Vite's
 # does, has the browser unpack it before manabrew.js can.
 mv "$out/data.tar.gz" "$out/data.bin"

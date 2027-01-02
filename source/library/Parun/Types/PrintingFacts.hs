@@ -18,6 +18,8 @@ data PrintingFacts = MkPrintingFacts
     -- | PrintingEntry.watermark.
     watermark :: Maybe Text.Text,
     marks :: Set.Set PrintingMark.PrintingMark,
+    -- | The year it was released, its set's unless it has its own; Nothing where the table has neither.
+    year :: Maybe Natural.Natural,
     -- | Each face's artists in printed order, one set where all have the same.
     artists :: [Set.Set Text.Text],
     -- | Each face's illustration likewise, known for a land's alone: one number, one illustration.
