@@ -1982,6 +1982,7 @@ effectObjectRefs effect =
           GuessSubject.Permanent {} -> []
           GuessSubject.Names _ -> []
           GuessSubject.Artist card -> [([CardInHand], card)]
+          GuessSubject.Characteristic _ -> []
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []

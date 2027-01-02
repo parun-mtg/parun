@@ -43,6 +43,8 @@ spec s registry = Spec.describe s "Parun.Engine.RulesText" $ do
     says "Landfall \8212 Whenever a land you control enters, scry 1. (Look and sacrifice.)" ["landfall", "scry"]
     says "Will of the council \8212 Each player votes." ["vote", "willofthecouncil"]
     says "Max speed \8212 This creature has menace." ["maxspeed"]
+    says "\8734 \8212 Whenever this creature attacks, draw a card." ["infinity"]
+    says "Legacy \8212 Before the game starts, choose a keyword or ability word and write it below." ["legacy"]
     -- CR 207.2d.
     says "Scry Ahead \8212 Draw a card." []
     says "Choose one \8212\n\8226 Destroy target creature.\n\8226 Delirium \8212 Mill a card." ["delirium", "destroy", "mill"]

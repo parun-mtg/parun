@@ -488,6 +488,7 @@ lastKnownRiderSpec s registry =
                     -- case is about a keyword grant rather than a counter.
                     LastKnown.counters = Map.empty,
                     LastKnown.stickers = Seq.empty,
+                    LastKnown.printedChanges = Map.empty,
                     -- Nothing here copies anything; the field is filled to
                     -- build the record.
                     LastKnown.copiable = Projection.copiableCharacteristics srcId equipped,

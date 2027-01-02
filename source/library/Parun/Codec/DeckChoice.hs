@@ -4,6 +4,7 @@ module Parun.Codec.DeckChoice where
 
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.DeckOption as DeckOption
+import qualified Parun.Codec.OptionList as OptionList
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -15,5 +16,5 @@ codec cardCodec =
     DeckChoice.MkDeckChoice
       <$> Fields.defaulted "fewest" 0 Common.natural DeckChoice.fewest
       <*> Fields.defaulted "atMost" Nothing (Common.maybe Common.natural) DeckChoice.atMost
-      <*> Fields.defaulted "creatureTypes" False Common.boolean DeckChoice.creatureTypes
+      <*> Fields.defaulted "every" Nothing (Common.maybe OptionList.codec) DeckChoice.every
       <*> Fields.defaulted "options" [] (Common.list (DeckOption.codec cardCodec)) DeckChoice.options

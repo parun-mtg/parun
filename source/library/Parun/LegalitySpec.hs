@@ -664,6 +664,16 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     Spec.assertEqWith s "Glint-Eye, all but white" (led ["glint-eye"] awoken) (outside ["Plains"])
     Spec.assertEqWith s "white and red" (led ["white", "red", "surveil"] (DeckOption.rename (nameOf "Zed the Lost") character)) (outside ["Forest", "Island", "Swamp"])
 
+  Spec.it s "CR 903.4 The Faction Dragon has a faction as a commander, whose colours are its identity, and none in a deck" $ do
+    dragon <- S.printingOf s registry "The Faction Dragon"
+    deck <- deckOf s registry [("Plains", 33), ("Swamp", 33), ("Forest", 32), ("Island", 1)] []
+    let abzan = DeckOption.choose (Set.singleton (Text.pack "abzan")) dragon
+        check = Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Commander Nothing Set.empty) Nothing
+        refusals = filter (\violation -> case violation of Violation.MischosenCard {} -> True; _ -> False)
+    Spec.assertEqWith s "Abzan, all but the Island" (check deck {Deck.commander = Map.singleton abzan 1}) [Violation.OutsideColorIdentity (nameOf "Island")]
+    Spec.assertEqWith s "no faction" (refusals (check deck {Deck.commander = Map.singleton dragon 1})) [Violation.MischosenCard (nameOf "The Faction Dragon") Set.empty]
+    Spec.assertEqWith s "in the deck, with and without" (fmap (\held -> refusals (check deck {Deck.cards = Map.insert held 1 (Deck.cards deck)})) [abzan, dragon]) [[Violation.MischosenCard (nameOf "The Faction Dragon") (Set.singleton (Text.pack "abzan"))], []]
+
   -- docs/decisions/whether-the-generational-historian-must-be-released-in-its-year.md
   Spec.it s "The Generational Historian's deck holds only cards released in the year chosen for it" $ do
     let list year = "99 Forest (3ED) 304\n\nCommander\n1 The Generational Historian" <> year <> "\n"

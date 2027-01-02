@@ -41,7 +41,7 @@
           },
           {
             "atMost": 3,
-            "creatureTypes": true
+            "every": "CreatureTypes"
           },
           {
             "atMost": 1,

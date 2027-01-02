@@ -191,7 +191,7 @@ offersOf within choice card =
           | within == Commander && Foldable.any (Foldable.any CharacteristicColors.chosen . Face.characteristicColors) faces -> colors 1
           | otherwise -> []
         DeckOptions -> do
-          deckChoice <- Foldable.concatMap DeckOptions.choices offered
+          deckChoice <- DeckOption.Engine.choicesFor (within == Commander) card
           let options = fmap (\option -> (Option (DeckOption.name option), DeckOption.points option)) (DeckOption.Engine.optionsOf deckChoice)
           pure (MkOffer options (Natural.toIntSaturating (DeckChoice.fewest deckChoice)) (maybe (Foldable.length options) Natural.toIntSaturating (DeckChoice.atMost deckChoice)))
         NewName -> MkOffer [] 1 1 <$ filter DeckOptions.newName offered

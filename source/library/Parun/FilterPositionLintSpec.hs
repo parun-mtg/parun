@@ -820,6 +820,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
+  Filter.Type.HasNamedAbility {} -> False
   Filter.Type.HasEnchant {} -> False
   Filter.Type.HasProtectionFrom {} -> False
   Filter.Type.ControllerIs {} -> False
@@ -1943,11 +1944,12 @@ hasChosenPrintedCounts card =
       granted = grantedChosen barePrinted card
    in (framed + granted, elsewhere - granted)
 
--- grantedChosen's printed-quality atom: a bare protection quality.
+-- grantedChosen's printed-quality atom: a bare protection quality, of the chosen
+-- artist or watermark (Parun.Engine.Keyword.printedFact).
 barePrinted :: Keyword.Keyword -> Bool
 barePrinted k = case k of
   Keyword.Protection protection -> case Protection.quality protection of
-    Filter.Type.HasChosenPrinted _ -> True
+    Filter.Type.HasChosenPrinted quality -> quality /= PrintedQuality.Set
     _ -> False
   _ -> False
 
@@ -7502,6 +7504,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
         buriedGrant = (S.combinedFace emissary) {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap bury (StaticAbility.modifications a)}) (Face.staticAbilities (S.combinedFace emissary))}
     Spec.assertEqWith s "a buried granted card-type quality is rejected" (hasChosenCardTypeCounts (CardSpec.survey buriedGrant)) (1, 1)
+    -- Nor is a granted quality of a chosen set.
+    director <- S.printingOf s registry "Fascist Art Director"
+    let ofSet effect = case effect of
+          Effect.ModifyTarget modify | Modification.GainKeyword (Keyword.Protection protection) <- ModifyTarget.modification modify -> Effect.ModifyTarget modify {ModifyTarget.modification = Modification.GainKeyword (Keyword.Protection protection {Protection.quality = Filter.Type.HasChosenPrinted PrintedQuality.Set})}
+          other -> other
+        setGrant = (S.combinedFace director) {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = Mint.oneModeTargeting Map.empty (Seq.fromList (fmap ofSet (Foldable.toList (Modal.allEffects (ActivatedAbility.modal ability)))))}) (Face.activatedAbilities (S.combinedFace director))}
+    Spec.assertEqWith s "a granted quality of the chosen set is rejected" (hasChosenPrintedCounts (CardSpec.survey setGrant)) (0, 1)
     -- Nor is a granted quality reading the candidate's owner's choice.
     riders <- S.printingOf s registry "Riders of Gavony"
     let owners filter_ = case filter_ of

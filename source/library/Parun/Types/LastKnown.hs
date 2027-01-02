@@ -5,6 +5,7 @@ module Parun.Types.LastKnown where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AloneAmong as AloneAmong
@@ -29,6 +30,7 @@ import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
@@ -60,6 +62,10 @@ data LastKnown = MkLastKnown
     --
     -- (data/scenarios/sticker/cr-608-2h-balls-of-fire-destroyed-in-response-still-deals-bob-1-for-otter.json)
     stickers :: !(Seq.Seq StickerPlacement.StickerPlacement),
+    -- | The artist and the expansion symbol an effect had given it, no characteristics (CR 109.3).
+    --
+    -- (data/scenarios/brushstroke-paintermage-s-artist-is-still-a-creature-s-as-it-dies.json)
+    printedChanges :: !(Map.Map PrintedQuality.PrintedQuality Text.Text),
     -- | CR 707.2: the COPIABLE values as the object left.
     --
     -- Not derivable from the projection, whose counters and pumps are not

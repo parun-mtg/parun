@@ -4517,6 +4517,10 @@ withChoices chosen colorless subtype cardType number printed chosenPlayer keywor
         _ -> keyword
 
 -- What a printing with this value of the quality answers.
+--
+-- Unprinted: protection from a chosen set, which would miss an expansion symbol
+-- an effect gave a source. Parun.FilterPositionLintSpec's "CR 607.2d no card
+-- asks" lint keeps it out of card data.
 printedFact :: PrintedQuality.PrintedQuality -> Text.Text -> PrintedFact.PrintedFact
 printedFact quality value = case quality of
   PrintedQuality.Watermark -> PrintedFact.Watermarked (Just value)

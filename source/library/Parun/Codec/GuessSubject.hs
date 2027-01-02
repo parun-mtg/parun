@@ -3,6 +3,7 @@
 module Parun.Codec.GuessSubject where
 
 import qualified Parun.Codec.CardGuess as CardGuess
+import qualified Parun.Codec.CharacteristicGuess as CharacteristicGuess
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.NumberGuess as NumberGuess
@@ -27,7 +28,8 @@ codec =
           Arm.payload "SecretNumber" NumberGuess.codec GuessSubject.SecretNumber (\x -> case x of GuessSubject.SecretNumber y -> Just y; _ -> Nothing),
           Arm.payload "Permanent" permanent (\(among, secret, slot) -> GuessSubject.Permanent among secret slot) (\x -> case x of GuessSubject.Permanent among secret slot -> Just (among, secret, slot); _ -> Nothing),
           Arm.payload "Names" ObjectRef.codec GuessSubject.Names (\x -> case x of GuessSubject.Names y -> Just y; _ -> Nothing),
-          Arm.payload "Artist" ObjectRef.codec GuessSubject.Artist (\x -> case x of GuessSubject.Artist y -> Just y; _ -> Nothing)
+          Arm.payload "Artist" ObjectRef.codec GuessSubject.Artist (\x -> case x of GuessSubject.Artist y -> Just y; _ -> Nothing),
+          Arm.payload "Characteristic" CharacteristicGuess.codec GuessSubject.Characteristic (\x -> case x of GuessSubject.Characteristic y -> Just y; _ -> Nothing)
         ]
 
 tagOf :: GuessSubject.GuessSubject -> String
@@ -37,3 +39,4 @@ tagOf x = case x of
   GuessSubject.Permanent {} -> "Permanent"
   GuessSubject.Names {} -> "Names"
   GuessSubject.Artist {} -> "Artist"
+  GuessSubject.Characteristic {} -> "Characteristic"

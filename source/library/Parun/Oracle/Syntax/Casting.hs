@@ -56,6 +56,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopiedFrom as CopiedFrom
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
@@ -809,8 +810,8 @@ hastened late = Grammar.embed (\f -> [PlayerEffect.CastAsThoughItHadFlash f Noth
 disguised :: Grammar [PlayerEffect.PlayerEffect]
 disguised =
   Grammar.embed
-    (\(f, name) -> [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f (Filter.HasName name) PlayedAs.SpellOfChoice PermissionLimit.Unlimited)])
-    (\es -> case es of [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f (Filter.HasName name) PlayedAs.SpellOfChoice PermissionLimit.Unlimited)] -> Just (f, name); _ -> Nothing)
+    (\(f, name) -> [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And [f, Filter.IsInZone Zone.Hand]) (Filter.HasName name) CopiedFrom.OracleReference PlayedAs.SpellOfChoice PermissionLimit.Unlimited)])
+    (\es -> case es of [PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And [f, Filter.IsInZone Zone.Hand]) (Filter.HasName name) CopiedFrom.OracleReference PlayedAs.SpellOfChoice PermissionLimit.Unlimited)] -> Just (f, name); _ -> Nothing)
     (Grammar.before "cast " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your hand as though they were the card ") Reference.cardName))
 
 -- | What spells may be cast for rather than their mana cost (CR 118.9): "you may

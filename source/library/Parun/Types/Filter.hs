@@ -118,6 +118,8 @@ data Filter keyword
     HasKeyword keyword
   | -- | CR 702.1: it has some keyword ability of this family, whatever its payload.
     HasKeywordFamily KeywordFamily.KeywordFamily
+  | -- | CR 207.2c / 702: it has this keyword ability or ability word, by its letters in lower case (RulesText.everyNamed).
+    HasNamedAbility Text.Text
   | -- | CR 702.5a: it has an enchant ability written "Enchant [card type]" and
     -- nothing more
     -- (docs/decisions/an-aura-with-enchant-creature-names-no-qualifier.md).
@@ -210,7 +212,7 @@ data Filter keyword
     HasChosenSubtype ChoiceReading.ChoiceReading
   | -- | CR 205.2a: it has the card type the source chose at this ordinal; False where none is.
     HasChosenCardType ChoiceOrdinal.ChoiceOrdinal
-  | -- | CR 607.2d: its printing has the watermark, set or artist the source chose (ObjectChoices.printed); False where none is.
+  | -- | CR 607.2d: it has the watermark, set or artist the source chose (ObjectChoices.printed); False where none is.
     HasChosenPrinted PrintedQuality.PrintedQuality
   | -- | CR 607.2a / 607.2b: it is a card in exile in one of the source's linked piles.
     IsExiledWithSource ExiledPile.ExiledPile

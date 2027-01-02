@@ -1774,6 +1774,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
           Filter.combined = Game.sourceIsCombined (LastKnown.source lastKnown),
           Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.face lastKnown) (LastKnown.source lastKnown) gs,
+          Filter.printedChanges = LastKnown.printedChanges lastKnown,
           Filter.tapped = LastKnown.tapped lastKnown,
           Filter.faceDown = LastKnown.faceDown lastKnown,
           -- CR 608.2h: the designations it had as it left, and their values
@@ -2393,6 +2394,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.printing = Nothing,
       -- Unprinted: whether a departed object's card creates a token.
       Filter.createdTokens = [],
+      Filter.printedChanges = Map.empty,
       Filter.textBoxPrint = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this

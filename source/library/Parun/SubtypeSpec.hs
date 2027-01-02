@@ -3,7 +3,7 @@
 
 -- Covers Parun.Engine.Subtype's families, Parun.Types.CardType,
 -- Parun.Types.ListedSupertype, Parun.Types.AbilityWord and
--- Parun.Types.KeywordAction against the closed lists
+-- Parun.Types.KeywordAction, and Parun.Engine.RulesText.everyNamed, against the closed lists
 -- data/comprehensive-rules.txt names, so a rules update that adds a type, an
 -- ability word or a keyword action turns the suite red until the enum has it; and the printed
 -- words Parun.Types.ListedSubtype.word and Parun.Oracle.Filter give each
@@ -19,6 +19,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Engine.RulesText as RulesText
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
@@ -58,6 +59,17 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
         enum = named (enumerate :: [KeywordAction.KeywordAction])
     Spec.assertEqWith s "listed by the CR, but no constructor" (Set.toList (Set.difference listed enum)) []
     Spec.assertEqWith s "a constructor, but not listed by the CR" (Set.toList (Set.difference enum listed)) []
+  Spec.it s "CR 702 a player choosing a keyword ability may choose every one" $ do
+    rules <- rulesText dataRoot
+    -- "702.9. Flying", past 702.1's prose, CR 702.145 naming two.
+    let listed = Set.fromList $ do
+          line <- Text.lines rules
+          rest <- Foldable.toList (Text.stripPrefix (Text.pack "702.") line)
+          let (number, title) = Text.span Char.isDigit rest
+          name <- Foldable.toList (Text.stripPrefix (Text.pack ". ") title)
+          if Text.null number || number == Text.pack "1" then [] else fmap normalise (Text.Extra.splitOn (' ' :| "and ") name)
+    Spec.assertGtWith s "some are listed" (Set.size listed) 100
+    Spec.assertEqWith s "listed by the CR, but not offered" (Set.toList (Set.difference listed (Set.fromList (fmap snd RulesText.everyNamed)))) []
   Spec.it s "CR 205.2a each card type's word is the one the CR prints" $
     printed dataRoot s "205.2a" ["The card types are "] (fmap (Text.toLower . Oracle.Filter.cardTypeWord) enumerate)
   Spec.it s "CR 205.4a each supertype's word is the one the CR prints" $

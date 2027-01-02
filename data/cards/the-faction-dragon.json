@@ -1,0 +1,1171 @@
+{
+  "faces": [
+    {
+      "deckOptions": {
+        "choices": [
+          {
+            "atMost": 1,
+            "fewest": 1,
+            "options": [
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "azorius"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  }
+                ],
+                "name": "azorius"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "dimir"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  }
+                ],
+                "name": "dimir"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "rakdos"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "name": "rakdos"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "gruul"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  }
+                ],
+                "name": "gruul"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "selesnya"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                ],
+                "name": "selesnya"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "orzhov"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  }
+                ],
+                "name": "orzhov"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "izzet"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "name": "izzet"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "golgari"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  }
+                ],
+                "name": "golgari"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "boros"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                ],
+                "name": "boros"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "simic"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  }
+                ],
+                "name": "simic"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "abzan"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  }
+                ],
+                "name": "abzan"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "jeskai"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                ],
+                "name": "jeskai"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "sultai"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  }
+                ],
+                "name": "sultai"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "mardu"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  }
+                ],
+                "name": "mardu"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "temur"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "name": "temur"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "dromoka"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                ],
+                "name": "dromoka"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "ojutai"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  }
+                ],
+                "name": "ojutai"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "silumgar"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  }
+                ],
+                "name": "silumgar"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "kolaghan"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "name": "kolaghan"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "atarka"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  }
+                ],
+                "name": "atarka"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "orderofthewidget"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  }
+                ],
+                "name": "orderofthewidget"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "agentsofsneak"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  }
+                ],
+                "name": "agentsofsneak"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "leagueofdastardlydoom"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "name": "leagueofdastardlydoom"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "goblinexplosioneers"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  }
+                ],
+                "name": "goblinexplosioneers"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "crossbreedlabs"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                ],
+                "name": "crossbreedlabs"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "silverquill"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  }
+                ],
+                "name": "silverquill"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "prismari"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "name": "prismari"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "witherbloom"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  }
+                ],
+                "name": "witherbloom"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "lorehold"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                ],
+                "name": "lorehold"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "quandrix"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  }
+                ],
+                "name": "quandrix"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "brokers"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  }
+                ],
+                "name": "brokers"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "obscura"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  }
+                ],
+                "name": "obscura"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "maestros"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Blue"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  }
+                ],
+                "name": "maestros"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "riveteers"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Black"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  }
+                ],
+                "name": "riveteers"
+              },
+              {
+                "fills": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Watermarked",
+                      "value": "cabaretti"
+                    }
+                  }
+                ],
+                "mana": [
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Red"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "Green"
+                    }
+                  },
+                  {
+                    "type": "OfType",
+                    "value": {
+                      "type": "Colored",
+                      "value": "White"
+                    }
+                  }
+                ],
+                "name": "cabaretti"
+              }
+            ]
+          }
+        ],
+        "commanderOnly": true
+      },
+      "keywords": [
+        {
+          "type": "Flying"
+        }
+      ],
+      "name": "The Faction Dragon",
+      "oracleText": "Flying\nIf The Faction Dragon is your commander, choose a faction during deck building. This card's mana cost is that faction's mana symbols. (For example, if you choose Abzan, it costs {W}{B}{G}.)\nSpells you cast with the chosen faction's watermark cost {1} less to cast.\nOther creatures you control with the chosen faction's watermark get +1/+1.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "ModifyCost",
+            "value": {
+              "change": {
+                "type": "Reduce",
+                "value": {
+                  "amount": [
+                    {
+                      "type": "Generic",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              "matching": {
+                "type": "Or",
+                "value": []
+              },
+              "subject": {
+                "type": "Spells"
+              }
+            }
+          },
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "power": {
+        "type": "Literal",
+        "value": 4
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "Not",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "You"
+                  }
+                },
+                {
+                  "type": "Or",
+                  "value": []
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "ModifyPowerToughness",
+              "value": {
+                "power": {
+                  "type": "Literal",
+                  "value": 1
+                },
+                "toughness": {
+                  "type": "Literal",
+                  "value": 1
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "typeLine": {
+        "subtypes": [
+          "Dragon"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

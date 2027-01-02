@@ -680,6 +680,9 @@ data View = MkView
     -- characteristic (CR 109.3) and not copiable (CR 707.2). Nothing for a
     -- candidate with no card of its own, or face down.
     printing :: Maybe Printing.Printing,
+    -- The artist and the expansion symbol an effect gave the candidate
+    -- (Parun.Engine.Game.printedChanges), which stand in for `printing`'s own.
+    printedChanges :: Map.Map PrintedQuality.PrintedQuality Text.Text,
     -- CR 111.1: the tokens the candidate's card could create
     -- (Parun.Engine.TokenMaking.cardTokens), each as the token it defines, or
     -- Nothing for a copy. Off the printed card, as `representedCard` is.
@@ -1062,6 +1065,7 @@ nobodyView =
       combined = False,
       printing = Nothing,
       createdTokens = [],
+      printedChanges = Map.empty,
       textBoxPrint = Nothing,
       -- CR 122.1: a player's counters are Player.counters, read by
       -- Quantity.PlayerCounters. This field is the OBJECT half.
@@ -2660,6 +2664,9 @@ matches context view predicate = case predicate of
     Foldable.any ((== Just f) . Keyword.familyOf) (Map.keys (keywords view))
   -- CR 702.5a: some enchant instance is a bare "Enchant [card type]"
   -- (enchantsBare).
+  -- CR 702.5: namedAbilities leaves enchant out, but a player may name it
+  -- (Inspirational Antelope's ruling of 2019-11-12, "any keyword ability").
+  Filter.HasNamedAbility word -> Set.member word (namedAbilities view) || (word == RulesText.enchant && not (Foldable.null (enchant view)))
   Filter.HasEnchant t -> Foldable.any (enchantsBare t) (enchant view)
   -- CR 702.16a: some protection ability's quality is the colour
   -- (protectsFromColor).
@@ -3641,6 +3648,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
+  Filter.HasNamedAbility _ -> []
   Filter.HasEnchant _ -> []
   Filter.HasProtectionFrom _ -> []
   Filter.ControllerIs _ -> []
@@ -3836,6 +3844,7 @@ statesAQuality predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn _ -> True
   Filter.HasKeyword _ -> True
   Filter.HasKeywordFamily _ -> True
+  Filter.HasNamedAbility _ -> True
   Filter.HasEnchant _ -> True
   Filter.HasProtectionFrom _ -> True
   Filter.ControllerIs _ -> True
@@ -4053,6 +4062,7 @@ readsSourceValues predicate = case predicate of
   -- reads the context.
   Filter.HasKeyword _ -> False
   Filter.HasKeywordFamily _ -> False
+  Filter.HasNamedAbility _ -> False
   Filter.HasEnchant _ -> False
   Filter.HasProtectionFrom _ -> False
   Filter.ControllerIs _ -> False
@@ -4224,6 +4234,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False
+  Filter.HasNamedAbility {} -> False
   Filter.HasEnchant {} -> False
   Filter.HasProtectionFrom {} -> False
   Filter.ControllerIs {} -> False
@@ -4445,16 +4456,23 @@ namedAbilities view = Set.union (RulesText.keywordNames (keywords view)) (textNa
 watermarks :: View -> Set.Set Text.Text
 watermarks view = maybe (foldMap Set.singleton (printing view >>= Printing.facts >>= PrintingFacts.watermark)) TextBoxPrint.watermarks (textBoxPrint view)
 
--- CR 206.1: the set whose expansion symbol the candidate's printing bears, none
--- for a candidate with no printing
+-- CR 206.1: the set whose expansion symbol the candidate bears, its printing's
+-- own unless an effect changed it
+-- (docs/decisions/what-changing-an-artist-or-an-expansion-symbol-changes.md),
+-- none for a candidate with neither
 -- (docs/decisions/what-an-expansion-symbol-is-and-which-set-may-be-chosen.md).
 expansionSymbols :: View -> Set.Set Text.Text
-expansionSymbols = foldMap (Set.singleton . PrintingIdentity.set) . identityOf
+expansionSymbols = changedOr PrintedQuality.Set (foldMap (Set.singleton . PrintingIdentity.set) . identityOf)
 
--- The artists of the faces the candidate shows, none for a candidate with no
--- printing (docs/decisions/which-artists-credits-name-the-same-person.md).
+-- The artists of the faces the candidate shows
+-- (docs/decisions/which-artists-credits-name-the-same-person.md), likewise.
 artists :: View -> Set.Set Text.Text
-artists view = foldMap (Set.unions . PrintingFacts.artists) (printing view >>= Printing.facts)
+artists = changedOr PrintedQuality.Artist (\view -> foldMap (Set.unions . PrintingFacts.artists) (printing view >>= Printing.facts))
+
+-- What an effect made the quality, alone, else what `own` reads off the
+-- printing.
+changedOr :: PrintedQuality.PrintedQuality -> (View -> Set.Set Text.Text) -> View -> Set.Set Text.Text
+changedOr quality own view = maybe (own view) Set.singleton (Map.lookup quality (printedChanges view))
 
 -- Which printing the candidate is, if it is one.
 identityOf :: View -> Maybe PrintingIdentity.PrintingIdentity

@@ -39,5 +39,8 @@ spec s = Spec.describe s "Parun.Codec.DeckRule" $ do
   Spec.it s "AlsoCommander" $
     CommonSpec.assertCodec s DeckRule.codec (DeckRule.AlsoCommander (AlsoCommander.MkAlsoCommander (Filter.HasSubtype (Subtype.Listed ListedSubtype.Ral)) Nothing False)) " {\"type\":\"AlsoCommander\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Ral\"}}} "
 
+  Spec.it s "CopiesPartner" $
+    CommonSpec.assertCodec s DeckRule.codec DeckRule.CopiesPartner " {\"type\":\"CopiesPartner\"} "
+
   Spec.it s "ReleasedInChosenYear" $
     CommonSpec.assertCodec s DeckRule.codec DeckRule.ReleasedInChosenYear " {\"type\":\"ReleasedInChosenYear\"} "

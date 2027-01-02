@@ -228,6 +228,7 @@ import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -2943,6 +2944,23 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (printedKeywordsOffends (doctored printed)) "a resolving grant of printed keywords is rejected"
     Spec.assertBool s (printedKeywordsOffends face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = NonEmpty.singleton printed}) (Face.staticAbilities (S.combinedFace heroes))}) "and so is a static one"
 
+  -- See settingPrintedOffends.
+  Spec.it s "CR 109.3 no card sets an artist or an expansion symbol but on named objects as it resolves" $ do
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted settingPrintedOffends . snd) pool)
+    Spec.assertEqWith s "no such change" (fmap (S.nameOf . Printing.card) offenders) []
+    paintermage <- S.printingOf s registry "Brushstroke Paintermage"
+    heroes <- S.printingOf s registry "Heroes of Bloomburrow"
+    let face = S.combinedFace paintermage
+        doctor change effect = case effect of
+          Effect.ModifyTarget modify -> Effect.ModifyTarget (change modify)
+          _ -> effect
+        doctored change = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = Identity.runIdentity (Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . doctor change} (ActivatedAbility.modal ability))}) (Face.activatedAbilities face)}
+        static = S.combinedFace heroes
+        chosen = Modification.SetPrinted PrintedQuality.Artist Nothing
+    Spec.assertBool s (settingPrintedOffends (doctored (\modify -> modify {ModifyTarget.ref = ObjectRef.EachMatching (Filter.Type.And [])}))) "a described group is rejected"
+    Spec.assertBool s (settingPrintedOffends (doctored (\modify -> modify {ModifyTarget.modification = Modification.SetPrinted PrintedQuality.Artist (Just (Text.pack "Quinton Hoover"))}))) "a named artist is rejected"
+    Spec.assertBool s (settingPrintedOffends static {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = NonEmpty.singleton chosen}) (Face.staticAbilities static)}) "a static ability is rejected"
+
   Spec.it s "CR 613.1f no card writes a resolving lend of triggered abilities" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted resolvingTriggeredLendOffends . snd) pool)
     Spec.assertBool s (Foldable.any (CardSpec.anySurveyedOrMinted (not . Foldable.null . resolvingLends) . snd) pool) "the pool has a resolving lend"
@@ -3074,6 +3092,21 @@ resolvingTriggeredLendOffends = Foldable.any CardAbilities.triggered . resolving
 -- abilities alone (Projection.View.staticAbilitiesOf).
 resolvingChosenKeywordOffends :: (CardSpec.Surveyable a) => a -> Bool
 resolvingChosenKeywordOffends = Foldable.any (\m -> Foldable.elem m [Modification.GainChosenKeyword, Modification.GainAbilitiesOfChosenCard]) . resolvingModifications
+
+-- Unprinted: a Modification.SetPrinted of a static ability or over a described
+-- group, which Parun.Engine.Game.printedChanges doesn't read, and one naming
+-- its artist or set rather than having it chosen.
+settingPrintedOffends :: (CardSpec.Surveyable a) => a -> Bool
+settingPrintedOffends face =
+  let sets modification = case modification of
+        Modification.SetPrinted {} -> True
+        _ -> False
+      offends effect = case effect of
+        Effect.ModifyTarget modify -> case (ModifyTarget.modification modify, ModifyTarget.ref modify) of
+          (Modification.SetPrinted _ Nothing, ObjectRef.InSlot _) -> False
+          (modification, _) -> sets modification
+        _ -> False
+   in Foldable.any sets (staticModifications face) || Foldable.any offends (CardSpec.cardAuthoredEffects face)
 
 -- Unprinted: a grant of others' printed keywords but by thoughtweft, which
 -- expandGrant would take from their projected ones, and a static ability would

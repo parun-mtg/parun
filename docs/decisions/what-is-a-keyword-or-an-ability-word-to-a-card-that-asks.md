@@ -13,6 +13,9 @@
   alone, whatever its number, cost or quality: cycling and plainscycling are
   one, as are every landwalk, and "partner with" and partner. A class level is
   none.
+  Legacy is a keyword ability too, and a player choosing one may choose enchant:
+  Inspirational Antelope's rulings (2019-11-12) name the first and allow "any
+  keyword ability". They bar it a keyword action.
   An object has the keyword abilities it has now, gained ones too and lost ones
   not. It has the ability words heading a line of its rules text, and the
   actions its text names, until it loses its abilities. Reminder text, flavor
@@ -26,7 +29,8 @@
   a game term, and the two cards, of one set, mean one thing. A keyword its text
   gives to something else ("target creature gains flying"): the object doesn't
   have it.
-- **Site**: `Parun.Engine.RulesText.keywordNames`, `namesIn` and `phrases`.
+- **Site**: `Parun.Engine.RulesText.keywordNames`, `namesIn`, `phrases` and
+  `everyNamed`.
   Proved by `Parun.RulesTextSpec` and the scenarios named
   `second-stage-of-magic-design-*` and `the-horizon-seeker-*`.
-- **Issue**: #16916.
+- **Issue**: #16916, #16925.

@@ -3,6 +3,7 @@
 module Parun.Types.GuessSubject where
 
 import qualified Parun.Types.CardGuess as CardGuess
+import qualified Parun.Types.CharacteristicGuess as CharacteristicGuess
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.NumberGuess as NumberGuess
@@ -21,4 +22,6 @@ data GuessSubject
     Names ObjectRef.ObjectRef
   | -- | CR 608.2d: the artist of a card, revealed with its credit covered; any one of several is right.
     Artist ObjectRef.ObjectRef
+  | -- | CR 608.2d: a number of a card named to the guesser, as any whole number.
+    Characteristic CharacteristicGuess.CharacteristicGuess
   deriving (Eq, Ord, Show)

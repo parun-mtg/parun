@@ -199,6 +199,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasKeyword Keyword.Flying)
       " {\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}} "
+  Spec.it s "HasNamedAbility" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.HasNamedAbility (Text.pack "landfall"))
+      " {\"type\":\"HasNamedAbility\",\"value\":\"landfall\"} "
   Spec.it s "HasKeywordFamily" $ do
     CommonSpec.assertCodec
       s

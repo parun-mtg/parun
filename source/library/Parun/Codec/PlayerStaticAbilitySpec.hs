@@ -69,5 +69,5 @@ spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
   Spec.it s "rejects a zone" $
     Spec.assertBool
       s
-      (Either.isLeft (Codec.decode PlayerStaticAbility.codec =<< Common.parse (Text.pack "{\"scope\":{\"type\":\"AnyPlayer\"},\"functionsFrom\":[\"Graveyard\"],\"effect\":{\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}}}")))
+      (Either.isLeft (Codec.decode PlayerStaticAbility.codec =<< Common.parse (Text.pack "{\"scope\":{\"type\":\"AnyPlayer\"},\"functionsFrom\":[\"Ante\"],\"effect\":{\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}}}")))
       "expected a decode failure"

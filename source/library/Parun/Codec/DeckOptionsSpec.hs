@@ -20,6 +20,9 @@ import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.OptionList as OptionList
 import qualified Parun.Types.Subtype as Subtype
 
 codec :: Codec.Codec (DeckOptions.DeckOptions Text.Text)
@@ -30,7 +33,7 @@ plain name =
   DeckOption.MkDeckOption
     { DeckOption.name = Text.pack name,
       DeckOption.points = 0,
-      DeckOption.genericMana = 0,
+      DeckOption.mana = ManaCost.MkManaCost [],
       DeckOption.power = 0,
       DeckOption.toughness = 0,
       DeckOption.colorIndicator = Set.empty,
@@ -50,7 +53,7 @@ spec s = Spec.describe s "Parun.Codec.DeckOptions" $ do
     CommonSpec.assertCodec
       s
       codec
-      (DeckOptions.MkDeckOptions False [DeckChoice.MkDeckChoice 0 Nothing False [plain "draw"]])
+      (DeckOptions.MkDeckOptions False False [DeckChoice.MkDeckChoice 0 Nothing Nothing [plain "draw"]])
       " {\"choices\":[{\"options\":[{\"name\":\"draw\"}]}]} "
   Spec.it s "one of several, each with what it adds" $
     CommonSpec.assertCodec
@@ -58,32 +61,34 @@ spec s = Spec.describe s "Parun.Codec.DeckOptions" $ do
       codec
       ( DeckOptions.MkDeckOptions
           False
+          False
           [ DeckChoice.MkDeckChoice
               1
               (Just 1)
-              False
-              [ (plain "4") {DeckOption.genericMana = 4, DeckOption.power = 5, DeckOption.toughness = 6},
+              Nothing
+              [ (plain "4") {DeckOption.mana = ManaCost.MkManaCost [ManaSymbol.Generic 4], DeckOption.power = 5, DeckOption.toughness = 6},
                 (plain "reach") {DeckOption.points = 1, DeckOption.keywords = Map.singleton Keyword.Reach 1}
               ]
           ]
       )
-      " {\"choices\":[{\"fewest\":1,\"atMost\":1,\"options\":[{\"name\":\"4\",\"genericMana\":4,\"power\":5,\"toughness\":6},{\"name\":\"reach\",\"points\":1,\"keywords\":[{\"type\":\"Reach\"}]}]}]} "
+      " {\"choices\":[{\"fewest\":1,\"atMost\":1,\"options\":[{\"name\":\"4\",\"mana\":[{\"type\":\"Generic\",\"value\":4}],\"power\":5,\"toughness\":6},{\"name\":\"reach\",\"points\":1,\"keywords\":[{\"type\":\"Reach\"}]}]}]} "
   Spec.it s "a name, creature types, and what an option writes on a card or makes of it" $
     CommonSpec.assertCodec
       s
       codec
       ( DeckOptions.MkDeckOptions
           True
-          [ DeckChoice.MkDeckChoice 0 (Just 3) True [],
+          True
+          [ DeckChoice.MkDeckChoice 0 (Just 3) (Just OptionList.CreatureTypes) [],
             DeckChoice.MkDeckChoice
               0
               Nothing
-              False
+              Nothing
               [ (plain "white") {DeckOption.colorIndicator = Set.singleton Color.White},
                 (plain "elf") {DeckOption.identityColors = Set.singleton Color.Green, DeckOption.subtypes = Set.singleton (Subtype.Listed ListedSubtype.Elf), DeckOption.fills = [Filter.HasColor Color.Green]},
                 (plain "bear") {DeckOption.becomes = Just (Text.pack "Grizzly Bears")}
               ]
           ]
       )
-      " {\"newName\":true,\"choices\":[{\"atMost\":3,\"creatureTypes\":true},{\"options\":[{\"name\":\"white\",\"colorIndicator\":[\"White\"]},{\"name\":\"elf\",\"identityColors\":[\"Green\"],\"subtypes\":[\"Elf\"],\"fills\":[{\"type\":\"HasColor\",\"value\":\"Green\"}]},{\"name\":\"bear\",\"becomes\":\"Grizzly Bears\"}]}]} "
+      " {\"newName\":true,\"commanderOnly\":true,\"choices\":[{\"atMost\":3,\"every\":\"CreatureTypes\"},{\"options\":[{\"name\":\"white\",\"colorIndicator\":[\"White\"]},{\"name\":\"elf\",\"identityColors\":[\"Green\"],\"subtypes\":[\"Elf\"],\"fills\":[{\"type\":\"HasColor\",\"value\":\"Green\"}]},{\"name\":\"bear\",\"becomes\":\"Grizzly Bears\"}]}]} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
