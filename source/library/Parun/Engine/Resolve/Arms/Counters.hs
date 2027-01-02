@@ -450,7 +450,9 @@ putCounterOfEachKind resolution chosen (PutCounterOfEachKind.MkPutCounterOfEachK
 
 -- CR 201.4: the players the PlayerRef names each name a card, in APNAP order
 -- (CR 101.4). The names are stamped on the SOURCE (CR 113.7), each under its
--- chooser, for a later clause of the same resolution to read.
+-- chooser, for a later clause of the same resolution to read, or bound at the
+-- instruction's own slot, which leaves another ability's choice standing
+-- (CR 607.2d; the xantcha-contains-multitudes-* scenarios).
 --
 -- Without an `among` slot the answer is not filtered HERE: the engine holds no
 -- card reference to judge it against (CR 201.4).
@@ -460,7 +462,7 @@ putCounterOfEachKind resolution chosen (PutCounterOfEachKind.MkPutCounterOfEachK
 -- instruction's (ChooseCardName.earlier): "the chosen name" is the last alone,
 -- "a name chosen" any.
 chooseCardName :: Resolution.Resolution -> ChooseCardName.ChooseCardName -> Game.Type.Game ()
-chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among selection earlier likeness) = do
+chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among selection earlier likeness bound) = do
   gs <- State.get
   -- CR 202.1 / 202.3 / 608.2h: the likeness as a number or a cost, read off the
   -- one object it names. An object with no mana cost is like no card
@@ -530,11 +532,13 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among sel
         EarlierChoices.Kept -> joined standing
         EarlierChoices.Distinct -> joined standing
       joined standing = Map.unionWith Set.union picked (Maybe.fromMaybe Map.empty standing)
-  -- Nor is a name an earlier resolution chose read as this one's.
-  Monad.unless someLike $
-    State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (const Nothing) (Resolution.source resolution))
-  Monad.unless (Map.null picked) $
-    State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (Just . record) (Resolution.source resolution))
+      stamp write = State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) write (Resolution.source resolution))
+  case bound of
+    Just slot -> State.modify' (Common.bindOrDetach (Resolution.resolving resolution) slot (Binding.toNames (Foldable.fold picked)))
+    Nothing -> do
+      -- Nor is a name an earlier resolution chose read as this one's.
+      Monad.unless someLike $ stamp (const Nothing)
+      Monad.unless (Map.null picked) $ stamp (Just . record)
   Foldable.for_ (Map.toList picked) $ \(chooser, names) -> Event.announce chooser (Resolution.source resolution) (fmap AnnouncedChoice.MkName (Set.toList names))
 
 -- CR 608.2d: written to the SOURCE under the acquisition its reader asks for

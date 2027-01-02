@@ -1273,7 +1273,8 @@ data Context = MkContext
     cantPayKeywordCost :: Map.Map KeywordCostPart.KeywordCostPart (Set.Set ObjectId.ObjectId),
     -- CR 201.1 / 709.4a: the NAMES of the objects the slots hold, for Shares
     -- Name Bound. Filled by Parun.Engine.Projection.framedBySlots for a target
-    -- slot's Filter and every one of a resolution's positions.
+    -- slot's Filter and every one of a resolution's positions, where a name an
+    -- Effect.ChooseCardName bound joins them (CR 201.4).
     --
     -- LAZY, and load-bearingly so: filling it costs one projection per bound
     -- object.
@@ -1461,9 +1462,9 @@ data Context = MkContext
     -- CR 201.4: the names the SOURCE has chosen, keyed by the player who chose
     -- each, for HasChosenName. Filled by Parun.Engine.SourceContext.
     --
-    -- The SOURCE's and not a slot's: CR 201.4's name is not an object. Both a
-    -- resolution's choice (CR 608.2d) and an as-enters one (CR 614.1c) land in
-    -- Parun.Types.ObjectChoices.names.
+    -- The SOURCE's; a name bound at a slot instead (ChooseCardName.bound) is in
+    -- slotNames. Both a resolution's choice (CR 608.2d) and an as-enters one
+    -- (CR 614.1c) land in Parun.Types.ObjectChoices.names.
     --
     -- Read LIVE rather than captured when the resolution began: CR 608.2c lets
     -- a later clause see the name an earlier one chose.

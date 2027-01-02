@@ -279,8 +279,11 @@
                           "modification": {
                             "type": "SetName",
                             "value": {
-                              "type": "Printed",
-                              "value": "Fenric"
+                              "mode": "Replace",
+                              "name": {
+                                "type": "Printed",
+                                "value": "Fenric"
+                              }
                             }
                           },
                           "ref": {

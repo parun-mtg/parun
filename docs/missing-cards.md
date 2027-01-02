@@ -271,7 +271,6 @@ section 6 says what is out of scope and why.
 | Inspirational Antelope | CMB1, CMB2 | Not yet | Legacy, a keyword or ability word chosen before the game and written on the card | #16663 |
 | Intangible Vibes | MB2 | Impossible | Nontoken creatures that are tokens, and cease to exist as one does |  |
 | Interplanar Brushwagg | CMB1, CMB2 | Impossible | A permanent nobody controls |  |
-| Interrogation Robot | UNK | Not yet | A name chosen on resolution among Who, What, When, Where and Why, none twice, and a copy of the card with it | #16714 |
 | Intervention of Keranos | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Irrefutable Evidence | UNK | Not yet | A mana value of 10 in a graveyard, which no `Modification` sets, and a trigger on the card itself being exiled to collect evidence | #16714 |
 | It That Gets Left Hanging | UST | Impossible | People outside the game |  |
@@ -660,7 +659,6 @@ section 6 says what is out of scope and why.
 | World-Bottling Kit | UNH | Not yet | A choice of a set, and the permanents with its symbol | #16682 |
 | X | ULST, UST | Not yet | A card cast from an opponent's hand | #16689 |
 | X, Mystery Racer | UNK | Not yet | What a card does from an opponent's hand, abilities of their permanents activated among it | #16731 |
-| Xantcha, Contains Multitudes | PUNK | Not yet | "She is the chosen type and has the chosen name", and an ability that chooses another name | #16652 |
 | Xeketh, Revenist Faithful | NAC | Not yet | Its release: the set is not out yet |  |
 | Xenagos's Scorn | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Xenagos's Strike | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

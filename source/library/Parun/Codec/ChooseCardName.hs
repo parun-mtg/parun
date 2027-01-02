@@ -17,7 +17,7 @@ import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.EarlierChoices as EarlierChoices.Type
 
 -- | @player@ and @restriction@ are REQUIRED; @among@ is elided rather than
--- written null, @selection@ where it is a choice, which every printing but
+-- written null, as @bound@ is, @selection@ where it is a choice, which every printing but
 -- a random name means, and @earlier@ where the new name replaces the last, as
 -- "the chosen name" means. The chooser has no default worth writing: CR 109.5's "you" is a
 -- reading of the printed words rather than an absence, so a card that means it
@@ -32,3 +32,4 @@ codec =
       <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec ChooseCardName.selection
       <*> Fields.defaulted "earlier" EarlierChoices.Type.Forgotten EarlierChoices.codec ChooseCardName.earlier
       <*> Fields.defaulted "likeness" Nothing (Common.maybe NameLikeness.codec) ChooseCardName.likeness
+      <*> Fields.defaulted "bound" Nothing (Common.maybe SlotName.codec) ChooseCardName.bound

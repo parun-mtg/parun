@@ -1586,7 +1586,7 @@ part quotation number =
             -- CR 701.15.
             Grammar.only (Grammar.before is (change (Grammar.exactly "goaded" (Modification.Goaded Nothing)))),
             -- CR 612.8.
-            Grammar.only (Grammar.before is (change (Grammar.embed (Modification.SetName . NameSource.Printed) (\m -> case m of Modification.SetName (NameSource.Printed name) -> Just name; _ -> Nothing) (Grammar.before "named " Reference.cardName)))),
+            Grammar.only (Grammar.before is (change (Grammar.embed (Modification.SetName ChangeMode.Replace . NameSource.Printed) (\m -> case m of Modification.SetName ChangeMode.Replace (NameSource.Printed name) -> Just name; _ -> Nothing) (Grammar.before "named " Reference.cardName)))),
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
             -- CR 113.11.

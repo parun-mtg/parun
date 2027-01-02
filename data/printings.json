@@ -87585,6 +87585,7 @@
       "2027-13": {"card":"Saheeli, Poet's Muse","rarity":"rare","marks":"fp"},
       "2027-14": {"card":"Segante, Doing Crimes","rarity":"rare","marks":"fp"},
       "2027-01": {"card":"Tomik, Devoted to Chaos","rarity":"rare","marks":"fp"},
+      "2027-10": {"card":"Xantcha, Contains Multitudes","rarity":"rare","marks":"fp"},
       "2027-02": {"card":"Yahenni, Slayer","rarity":"rare","marks":"frp"},
       "2027-07": {"card":"Yuma, Plant Parent","rarity":"rare","marks":"fp"},
       "2027-19": {"card":"Zinnia, Born for the Stage","rarity":"rare","marks":"fp"}
@@ -106808,6 +106809,7 @@
       "20230204": {"card":"Incisor Steed","marks":"p"},
       "20230516": {"card":"Incubob","rarity":"uncommon","marks":"p"},
       "20230517": {"card":"Innistrad Charm","rarity":"uncommon","marks":"p"},
+      "20240247": {"card":"Interrogation Robot","rarity":"uncommon","marks":"rp","year":2024},
       "20230518": {"card":"Invasion Specialist","rarity":"rare","marks":"rp"},
       "20230505": {"card":"Isamaru and Yoshimaru","rarity":"rare","marks":"p"},
       "20230524": {"card":"Jeska and Kamahl","rarity":"uncommon","marks":"p"},
