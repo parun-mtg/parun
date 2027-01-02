@@ -574,7 +574,7 @@ deckChoices table deck =
   Set.toList $
     Set.fromList
       ( do
-          printing <- Map.keys (bothSections deck) <> Map.keys (Deck.commander deck)
+          (asCommander, printing) <- fmap ((,) False) (Map.keys (bothSections deck)) <> fmap ((,) True) (Map.keys (Deck.commander deck))
           let face = Card.combined (Printing.card printing)
               name = Card.deckName printing
               circled = Int.toNaturalSaturating (Set.size (Printing.circled printing))
@@ -583,7 +583,7 @@ deckChoices table deck =
               given = DeckOption.newName printing
               unnamed = Foldable.any DeckOptions.newName (Face.deckOptions face) && Maybe.isNothing given
           (Monad.guard (circled /= instructed) *> [Violation.MiscircledCard name circled instructed])
-            <> (Monad.guard (not (DeckOption.admits (Printing.card printing) chosen)) *> [Violation.MischosenCard name chosen])
+            <> (Monad.guard (not (DeckOption.admits asCommander (Printing.card printing) chosen)) *> [Violation.MischosenCard name chosen])
             <> (Monad.guard (unnamed || Foldable.any (isCardName table) given) *> [Violation.MisnamedCard name given])
       )
 

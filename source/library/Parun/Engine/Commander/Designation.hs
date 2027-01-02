@@ -7,6 +7,7 @@ module Parun.Engine.Commander.Designation where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -72,7 +73,7 @@ designations settings deck =
         [] -> named
         [one] | aloneCommander settings one -> named
         [_] -> Map.empty
-        [a, b] | deckBuildingPartner settings a && deckBuildingPartner settings b -> named
+        [a, b] | deckBuildingPartner settings a && deckBuildingPartner settings b -> paired (besidePartner b a) (besidePartner a b)
         [a, b] | sharesPartnerText a b -> named
         [a, b] | namesEachOther a b -> named
         [a, b] | choosesBackground a && isBackground b -> named
@@ -209,6 +210,23 @@ admitsBeside settings a b = Maybe.listToMaybe $ do
       Monad.guard (aloneCommander settings promoted)
       pure promoted
     else pure b
+
+-- | CR 707.2 / 707.9c: a commander as it is with this partner: a copy of it but
+-- for the name where its deck rule says so, as a deck option makes a card one
+-- (Parun.Engine.DeckOption.copying). Two such cards copy nothing
+-- (docs/decisions/what-enolc-copies.md).
+--
+-- Unprinted: a partner with two faces, of which only the front would take the
+-- name; Parun.CardSpec's "no card with partner has a second face" keeps one out.
+besidePartner :: Printing.Printing -> Printing.Printing -> Printing.Printing
+besidePartner partner printing =
+  let copies x = Set.member DeckRule.CopiesPartner (Face.deckRules (Card.frontFace (Printing.card x)))
+      card = Printing.card printing
+      front :| others = Card.Type.faces (Printing.card partner)
+      named = front {Face.name = Face.name (Card.frontFace card)}
+   in if copies printing && not (copies partner)
+        then printing {Printing.card = card {Card.Type.layout = Card.Type.layout (Printing.card partner), Card.Type.faces = named :| others}, Printing.circled = Printing.circled partner}
+        else printing
 
 -- | This card, legendary on every face.
 madeLegendary :: Printing.Printing -> Printing.Printing

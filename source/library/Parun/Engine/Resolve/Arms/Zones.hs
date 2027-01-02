@@ -93,6 +93,7 @@ import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeCommander as ChangeCommander
+import qualified Parun.Types.CharacteristicGuess as CharacteristicGuess
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.Clash as Clash
@@ -1844,6 +1845,28 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
         Event.announce pid (Resolution.source resolution) (fmap AnnouncedChoice.MkName answers)
         gs <- State.get
         outcome (Claim.fillable (\name -> Natural.length (filter (== name) answers)) (fmap (\oid -> (Game.namesOf oid gs, 1)) named))
+    -- CR 608.2d: the controller says the card's names and which of its numbers is
+    -- asked for, and the guesser answers any whole number, whatever the card's is
+    -- (CR 107.1). No card, or one with none of the numbers, is no guess (CR
+    -- 609.3).
+    GuessSubject.Characteristic (CharacteristicGuess.MkCharacteristicGuess card categories) -> do
+      gs <- State.get
+      let controller = Resolution.controller resolution
+          source = Resolution.source resolution
+          named = Slots.objectRefObjects resolution gs card
+          numbers = case named of
+            [oid] -> foldMap (\view -> Map.mapMaybe (\measure -> Filter.measureOf measure view) categories) (Slots.effectViewOf resolution gs oid)
+            _ -> Map.empty
+      asked <- if Map.null numbers then pure Nothing else Common.askedChooser resolution guesser
+      Foldable.for_ asked $ \pid -> do
+        Event.announce controller source (fmap AnnouncedChoice.MkName (Set.toList (foldMap (\oid -> Game.namesOf oid gs) named)))
+        category <- Game.chooseAmong (\decider who offered -> Prompt.ChooseWord decider who source offered) controller (Map.keys numbers)
+        Event.announce controller source (fmap AnnouncedChoice.MkWord (Maybe.maybeToList category))
+        number <- Event.askNumber 0 Nothing Set.empty pid source
+        Foldable.for_ number $ \n -> do
+          State.modify' (guessed (Just pid))
+          Event.announce pid source [AnnouncedChoice.MkNumberGuess n]
+          outcome ((category >>= \word -> Map.lookup word numbers) == Just (toInteger n))
 
 arrange :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
 arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do

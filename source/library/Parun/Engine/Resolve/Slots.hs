@@ -1294,6 +1294,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     GuessSubject.SecretNumber _ -> Map.empty
     GuessSubject.Permanent among secret _ -> insertOne secret (filterSlotsOf among)
     GuessSubject.Names _ -> Map.empty
+    GuessSubject.Characteristic _ -> Map.empty
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> quantitySlots quantity
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
@@ -2736,6 +2737,7 @@ boundSlots effect = case effect of
     GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
     GuessSubject.Permanent _ _ slot -> Set.singleton slot
     GuessSubject.Names _ -> Set.empty
+    GuessSubject.Characteristic _ -> Set.empty
   Effect.Scry {} -> Set.empty
   -- CR 400.7: the incarnations the graveyard moves minted.
   Effect.Surveil (Surveil.MkSurveil _ _ mSlot) -> foldMap Set.singleton mSlot

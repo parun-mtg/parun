@@ -134,7 +134,6 @@ section 6 says what is out of scope and why.
 | Eggnogger's 'Stache | HHO | Impossible | What a player says, does, knows or is |  |
 | Elvish House Party | UNH | Impossible | The players' surroundings or belongings (the hour of the day) |  |
 | Emcee | UND, UNH | Impossible | What a player says, does, knows or is |  |
-| Enolc, Perfect Clone | UNK | Not yet | A commander that is a copy of its partner commander, or is cast as though a copy of any of your commanders | #16714 |
 | Enter the Eternities | YFRA | Impossible | Three pools of abilities to draft from, which no published list names |  |
 | Entirely Normal Armchair | UND, UST | Impossible | A physical act or object |  |
 | Ersta, Friend to All | PH21 | Impossible | One of the five cards it copies by name is Booster Tutor, which opens a booster pack |  |
@@ -225,7 +224,6 @@ section 6 says what is out of scope and why.
 | Infernal Spawn of Infernal Spawn of Evil | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Infernius Spawnington III, Esq. | ULST, UND | Impossible | What a player says, does, knows or is |  |
 | Infinity Elemental | ULST, UND, UST | Impossible | Infinite power; every amount is a finite whole number |  |
-| Inspirational Antelope | CMB1, CMB2 | Not yet | Legacy, a keyword or ability word chosen before the game and written on the card | #16663 |
 | Intangible Vibes | MB2 | Impossible | Nontoken creatures that are tokens, and cease to exist as one does |  |
 | Interplanar Brushwagg | CMB1, CMB2 | Impossible | A permanent nobody controls |  |
 | Intervention of Keranos | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -442,7 +440,6 @@ section 6 says what is out of scope and why.
 | The Egotistical Velociraptor | UNK | Impossible | People outside the game |  |
 | The Explorer | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Fact Checker | UNK | Impossible | A guess replaced by choosing its outcome |  |
-| The Faction Dragon | UNK | Not yet | A faction chosen in deck building, which gives the card its mana cost | #16705 |
 | The Fifth Alias | UNK | Impossible | What a player says, does, knows or is (a name exclaimed) |  |
 | The Flavormancer | UNK | Impossible | Which characters are Heroes or Villains, which no card data holds |  |
 | The Game-Changing Host | UNK | Not yet | Effects that apply to a permanent entering after they were done, and the list of game changers | #16731 |
@@ -476,7 +473,6 @@ section 6 says what is out of scope and why.
 | The Slayer | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Snapstone Wielder | UNK | Not yet | A deck rule without lands, counters spent as mana, and a random card cast with random targets | #16731 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
-| The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Ultimate Nightmare of Wizards of the Coast® Customer Service | UGL | Not yet | {X}{Y}{Z}. CR 107.3p has Y follow X's rules | #16669 |
 | The Vanquisher | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

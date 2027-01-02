@@ -22,6 +22,7 @@ codec =
       Arm.payload "AnyNumberOf" (Filter.codec Keyword.codec) DeckRule.AnyNumberOf (\x -> case x of DeckRule.AnyNumberOf y -> Just y; _ -> Nothing),
       Arm.payload "NoneMatching" (Filter.codec Keyword.codec) DeckRule.NoneMatching (\x -> case x of DeckRule.NoneMatching y -> Just y; _ -> Nothing),
       Arm.payload "AlsoCommander" AlsoCommander.codec DeckRule.AlsoCommander (\x -> case x of DeckRule.AlsoCommander y -> Just y; _ -> Nothing),
+      Arm.nullary "CopiesPartner" DeckRule.CopiesPartner,
       Arm.nullary "ReleasedInChosenYear" DeckRule.ReleasedInChosenYear
     ]
 
@@ -35,4 +36,5 @@ tagOf x = case x of
   DeckRule.AnyNumberOf {} -> "AnyNumberOf"
   DeckRule.NoneMatching {} -> "NoneMatching"
   DeckRule.AlsoCommander {} -> "AlsoCommander"
+  DeckRule.CopiesPartner -> "CopiesPartner"
   DeckRule.ReleasedInChosenYear -> "ReleasedInChosenYear"

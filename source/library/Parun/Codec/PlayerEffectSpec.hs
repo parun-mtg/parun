@@ -28,6 +28,7 @@ import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopiedFrom as CopiedFrom
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostModifier as CostModifier
@@ -782,7 +783,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And []) (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)) PlayedAs.SpellOfChoice PermissionLimit.Unlimited))
+      (PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy (Filter.And []) (Filter.HasSupertype (Supertype.Listed ListedSupertype.Basic)) CopiedFrom.OracleReference PlayedAs.SpellOfChoice PermissionLimit.Unlimited))
       " {\"type\":\"PlayAsCopy\",\"value\":{\"cards\":{\"type\":\"And\",\"value\":[]},\"original\":{\"type\":\"HasSupertype\",\"value\":\"Basic\"},\"playedAs\":\"SpellOfChoice\"}} "
   -- CR 601.3 / Yawgmoth's Will, whose sentence names no quality of the spell and
   -- whose zone is the caster's own.

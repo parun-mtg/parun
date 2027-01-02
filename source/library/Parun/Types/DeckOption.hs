@@ -11,6 +11,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -22,8 +23,8 @@ data DeckOption card = MkDeckOption
     name :: Text.Text,
     -- | How many points it costs, every two of which add {1} to the mana cost (Built Bear's rulings).
     points :: Natural.Natural,
-    -- | The generic mana it adds to the mana cost, which a card printing none then has.
-    genericMana :: Natural.Natural,
+    -- | The mana it adds to the mana cost, which a card printing none then has.
+    mana :: ManaCost.ManaCost,
     power :: Natural.Natural,
     toughness :: Natural.Natural,
     -- | CR 204: the colours it adds to the colour indicator.
@@ -35,7 +36,8 @@ data DeckOption card = MkDeckOption
     activatedAbilities :: [ActivatedAbility.ActivatedAbility card (GrantedAbility.GrantedAbility card)],
     playerAbilities :: [PlayerStaticAbility.PlayerStaticAbility],
     triggeredAbilities :: [TriggeredAbility.TriggeredAbility card (GrantedAbility.GrantedAbility card)],
-    -- | What it writes into each blank of the card's triggers' conditions, printed or added, a Filter.Or of nothing.
+    -- | What it writes into each blank the card's abilities leave, a Filter.Or of nothing: of a
+    -- trigger's condition, of what a static ability affects, or of a player ability's effect.
     fills :: [Filter.Filter Keyword.Keyword],
     -- | The card whose copy the whole card becomes, keeping its printed supertypes.
     --

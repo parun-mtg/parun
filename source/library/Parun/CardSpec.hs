@@ -172,6 +172,7 @@ import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
+import qualified Parun.Types.CharacteristicGuess as CharacteristicGuess
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
@@ -5176,7 +5177,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.CantPlayLands f -> [f]
   -- CR 305.1 / 601.3's play-as-copy permission: the played card's qualities, and the
   -- reference card's, read against the printed card (CR 400.11).
-  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f original _ _) -> [f, original]
+  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy f original _ _ _) -> [f, original]
   -- CR 601.3's zone permission, narrowed by the card's own qualities exactly as
   -- the timing permission beside it is (Yawgmoth's Will's is `And []`, Garruk's
   -- Horde's "creature spells"). WHOSE zone rides beside the Filter and is no
@@ -6265,6 +6266,7 @@ effectFilters effect = case effect of
     GuessSubject.SecretNumber _ -> []
     GuessSubject.Permanent among _ _ -> [(SlotPoolFramed, among)]
     GuessSubject.Names cards -> frame SourceHostFramed (objectRefFilters cards)
+    GuessSubject.Characteristic asked -> frame SourceHostFramed (objectRefFilters (CharacteristicGuess.card asked))
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
@@ -9088,7 +9090,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.DeckList writes each by its name, a word among others in braces.
   Spec.it s "a card offers options to its deck's builder exactly when it prints them, each named by a word of its own" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from", "During deck construction, name a", "During deckbuilding, choose any two colors", "Before the game beings, choose a", "As you create your deck, choose an"]
+    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from", "During deck construction, name a", "During deckbuilding, choose any two colors", "Before the game beings, choose a", "As you create your deck, choose an", "choose a faction during deck building", "Before the game starts, choose a keyword"]
         word name = not (Text.null name) && name == Text.toLower name && not (Text.any (\c -> Char.isSpace c || Foldable.elem c "{}") name)
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
@@ -9104,6 +9106,18 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                       then Nothing
                       else Just (path <> ": options a deck list can't tell apart: " <> show names)
     Spec.assertEqWith s "every card printing options offers them, and only those" (Maybe.mapMaybe offends corpus) []
+  -- Parun.Engine.Commander.Designation.besidePartner renames one face alone.
+  Spec.it s "no card with partner has a second face" $ do
+    let offends (path, result) = case result of
+          Right card | Foldable.length (Card.Type.faces card) > 1 && Foldable.any (Map.member Keyword.Partner . Face.keywords) (Card.Type.faces card) -> Just path
+          _ -> Nothing
+    Spec.assertEqWith s "one face each" (Maybe.mapMaybe offends corpus) []
+  -- Parun.Engine.Commander.Designation reads the rule and never the text.
+  Spec.it s "a card copies its partner commander exactly when it prints that" $ do
+    let says (path, result) = case result of
+          Right card | Foldable.any (maybe False (Text.isInfixOf (Text.pack "it's a copy of your other commander")) . Face.oracleText) (Card.Type.faces card) /= Foldable.any (Set.member DeckRule.CopiesPartner . Face.deckRules) (Card.Type.faces card) -> Just path
+          _ -> Nothing
+    Spec.assertEqWith s "every card printing it" (Maybe.mapMaybe says corpus) []
   -- Parun.DeckList and Parun.Legality read the rule and never the text.
   Spec.it s "a card has a year chosen for it exactly when it prints that" $ do
     let offends (path, result) = case result of

@@ -34,8 +34,17 @@
             "type": "PlayAsCopy",
             "value": {
               "cards": {
-                "type": "HasCardType",
-                "value": "Creature"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  {
+                    "type": "IsInZone",
+                    "value": "Hand"
+                  }
+                ]
               },
               "original": {
                 "type": "HasName",

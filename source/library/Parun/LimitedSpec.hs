@@ -151,6 +151,10 @@ spec s dataRoot registry = Spec.describe s "Limited" $ do
         counts held = Map.toList (Map.mapKeysWith (+) (Set.size . Printing.options) (fillers held))
     Spec.assertEqWith s "one each" (counts (Deck.cards deck), counts (Deck.sideboard deck)) ([(1, 23)], [(1, 7)])
 
+  Spec.it s "chooses one word for an Inspirational Antelope, of as many as there are" $ do
+    deck <- built [("Inspirational Antelope", 30)]
+    Spec.assertEqWith s "one" (Set.map (Set.size . Printing.options) (Set.filter (\printing -> S.printingName printing == CardName.MkCardName (Text.pack "Inspirational Antelope")) (Map.keysSet (Deck.cards deck)))) (Set.singleton 1)
+
   Spec.it s "chooses all a Favorite Missing Character needs, a name among them" $ do
     deck <- built [("Your Favorite Missing Character", 30)]
     check <- Legality.named dataRoot (Text.pack "limited") >>= either (Spec.assertFailure s . Text.unpack) pure

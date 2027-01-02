@@ -136,6 +136,7 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.CharacteristicGuess as CharacteristicGuess
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChooseQuality as ChooseQuality
@@ -4267,6 +4268,7 @@ effectIsImpossible asked resolution gs effect =
           GuessSubject.SecretNumber _ -> False
           GuessSubject.Permanent among _ _ -> choosesFromNothing (ObjectRef.ChosenPermanents (guessedAmong among (Guess.guesser guess)))
           GuessSubject.Names cards -> choosesFromNothing cards
+          GuessSubject.Characteristic characteristic -> choosesFromNothing (CharacteristicGuess.card characteristic)
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False
         Effect.MarkTracker {} -> False

@@ -8,6 +8,8 @@ import qualified Parun.Types.DeckChoice as DeckChoice
 data DeckOptions card = MkDeckOptions
   { -- | Whether they give it a name of its own, one no card has.
     newName :: Bool,
+    -- | Whether they choose only for a card that is their deck's commander (CR 903.3).
+    commanderOnly :: Bool,
     -- | In printed order.
     choices :: [DeckChoice.DeckChoice card]
   }

@@ -125,6 +125,7 @@ import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
+import qualified Parun.Types.CharacteristicGuess as CharacteristicGuess
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.ChooseCardName as ChooseCardName
@@ -767,6 +768,7 @@ filterChildren children predicate = case predicate of
   Filter.NameBeginsWithAny _ -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
   Filter.HasKeywordFamily _ -> pure predicate
+  Filter.HasNamedAbility _ -> pure predicate
   Filter.HasEnchant _ -> pure predicate
   Filter.HasProtectionFrom _ -> pure predicate
   Filter.Measures measures -> fmap Filter.Measures (measuresChildren children measures)
@@ -1717,6 +1719,7 @@ effectChildren c effect = case effect of
                     fmap GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most <$> onSlot c named)
                   GuessSubject.Permanent among secret named -> GuessSubject.Permanent <$> onFilter c among <*> onSlot c secret <*> onSlot c named
                   GuessSubject.Names cards -> GuessSubject.Names <$> onObjectRef c cards
+                  GuessSubject.Characteristic (CharacteristicGuess.MkCharacteristicGuess card categories) -> fmap GuessSubject.Characteristic (CharacteristicGuess.MkCharacteristicGuess <$> onObjectRef c card <*> pure categories)
               )
           <*> onPlayer c guesser
           <*> onSlot c right
@@ -2982,7 +2985,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.CastOnlyAtSorcerySpeed -> pure effect
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_
-  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs limit) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs <*> pure limit)
+  PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original copiedFrom playedAs limit) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure copiedFrom <*> pure playedAs <*> pure limit)
   PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly intoCommanderGames) ->
     fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours <*> pure spendOnly <*> pure intoCommanderGames)
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
@@ -3973,9 +3976,9 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
 -- a face is a child, nor the card it may become, which the pool has as a card
 -- of its own.
 deckOptionsChildren :: (Applicative f) => FaceChildren card f -> DeckOptions.DeckOptions card -> f (DeckOptions.DeckOptions card)
-deckOptionsChildren c (DeckOptions.MkDeckOptions newName choices) =
-  let option (DeckOption.MkDeckOption name points genericMana power toughness colorIndicator identityColors subtypes keywords activatedAbilities playerAbilities triggeredAbilities fills becomes) =
-        DeckOption.MkDeckOption name points genericMana power toughness
+deckOptionsChildren c (DeckOptions.MkDeckOptions newName commanderOnly choices) =
+  let option (DeckOption.MkDeckOption name points mana power toughness colorIndicator identityColors subtypes keywords activatedAbilities playerAbilities triggeredAbilities fills becomes) =
+        DeckOption.MkDeckOption name points mana power toughness
           <$> fmap Set.fromList (traverse (faceColor c) (Set.toList colorIndicator))
           <*> pure identityColors
           <*> pure subtypes
@@ -3985,9 +3988,9 @@ deckOptionsChildren c (DeckOptions.MkDeckOptions newName choices) =
           <*> traverse (faceTriggered c) triggeredAbilities
           <*> pure fills
           <*> pure becomes
-      choice (DeckChoice.MkDeckChoice fewest atMost creatureTypes options) =
-        DeckChoice.MkDeckChoice fewest atMost creatureTypes <$> traverse option options
-   in DeckOptions.MkDeckOptions newName <$> traverse choice choices
+      choice (DeckChoice.MkDeckChoice fewest atMost every options) =
+        DeckChoice.MkDeckChoice fewest atMost every <$> traverse option options
+   in DeckOptions.MkDeckOptions newName commanderOnly <$> traverse choice choices
 
 -- | What each of a face's children answers, in order: 'faceChildren' gathering
 -- a list. Monomorphic so the unoptimized test layer calls the specialized walk.

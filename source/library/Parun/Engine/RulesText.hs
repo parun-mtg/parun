@@ -125,7 +125,7 @@ namesIn names text =
       -- an action in one is not named by the text.
       headed line =
         let (heading, rest) = Text.Extra.breakOn dash line
-         in if Text.null rest || Text.any (\c -> Foldable.elem c (".,:;(\"{" :: String)) heading then (Nothing, line) else (Just (Text.Extra.headingKey heading), Text.drop (Text.length dash) rest)
+         in if Text.null rest || Text.any (\c -> Foldable.elem c (".,:;(\"{" :: String)) heading then (Nothing, line) else (Just (Text.Extra.headingKey (if heading == Text.pack "\8734" then Text.pack "infinity" else heading)), Text.drop (Text.length dash) rest)
       lines_ = fmap (headed . unbulleted) (Text.lines (unnamed (Text.Extra.withoutReminders text)))
    in Set.union
         (Set.intersection headings (Set.fromList (Maybe.mapMaybe fst lines_)))
@@ -134,7 +134,31 @@ namesIn names text =
 -- | CR 207.2c's ability words, and the keywords written as a heading and so on
 -- no object's list of them (CR 702).
 headings :: Set.Set Text.Text
-headings = Set.fromList (fmap (Text.Extra.headingKey . Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord] <> fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "visit"])
+headings = Set.fromList (fmap Text.Extra.headingKey (abilityWords <> headingKeywords))
+
+-- | CR 207.2c's ability words, each its constructor.
+abilityWords :: [Text.Text]
+abilityWords = fmap (Text.pack . show) [minBound .. maxBound :: AbilityWord.AbilityWord]
+
+-- | The keywords written as a heading (CR 702), and legacy, a keyword ability by
+-- Inspirational Antelope's ruling of 2019-11-12.
+headingKeywords :: [Text.Text]
+headingKeywords = fmap Text.pack ["Boast", "Exhaust", "Forecast", "Infinity", "Legacy", "MaxSpeed", "PowerUp", "Solved", "Visit"]
+
+-- | CR 702.5: what Filter.HasNamedAbility calls an enchant ability.
+enchant :: Text.Text
+enchant = Text.pack "enchant"
+
+-- | CR 207.2c / 702: each keyword ability and ability word once, as a word of a
+-- deck list ("first-strike") beside what 'namesIn' writes for it. No keyword
+-- action, as exert is, whatever Keyword.Type.Exert keeps (CR 701.43).
+everyNamed :: [(Text.Text, Text.Text)]
+everyNamed =
+  let unnamed = [KeywordFamily.ClassLevel, KeywordFamily.Exert, KeywordFamily.PartnerText, KeywordFamily.PartnerWith]
+      constructors = enchant : abilityWords <> headingKeywords <> fmap constructorOf Keyword.Type.nullary <> fmap (Text.pack . show) (filter (\family -> Foldable.notElem family unnamed) [minBound ..])
+      hyphenated = Text.drop 1 . Text.concatMap (\c -> if Char.isLower c then Text.singleton c else Text.pack ['-', Char.toLower c])
+      capitalised t = Text.toUpper (Text.take 1 t) <> Text.drop 1 t
+   in fmap (\(key, word) -> (word, key)) (Map.toList (Map.fromList (fmap (\name -> (Text.Extra.headingKey name, hyphenated (capitalised name))) constructors)))
 
 -- | The keyword actions a line names, by the longest of 'phrases' and 'others'
 -- at each word.

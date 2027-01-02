@@ -1,0 +1,216 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Abzan Battle Priest",
+            "label": "priest",
+            "printing": {
+              "number": "1",
+              "set": "KTK"
+            }
+          },
+          {
+            "card": "Alabaster Kirin",
+            "label": "kirin",
+            "printing": {
+              "number": "4",
+              "set": "KTK"
+            }
+          }
+        ],
+        "command": [
+          {
+            "card": "The Faction Dragon",
+            "commander": true,
+            "label": "dragon",
+            "options": [
+              "abzan"
+            ]
+          }
+        ],
+        "hand": [
+          {
+            "card": "Salt Road Patrol",
+            "label": "patrol",
+            "printing": {
+              "number": "21",
+              "set": "KTK"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "manaPool": "WBGWWW",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Abzan Battle Priest",
+            "label": "theirs",
+            "printing": {
+              "number": "1",
+              "set": "KTK"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "As a commander of the Abzan The Faction Dragon costs {W}{B}{G}, makes your spells with the Abzan watermark cost {1} less and gives your other creatures with it +1/+1",
+  "note": "Alabaster Kirin is of the same set and has no watermark. Salt Road Patrol costs {3}{W}, and three white mana pay for it.",
+  "timeline": [
+    {
+      "check": {
+        "ManaValue": {
+          "object": "$dragon",
+          "value": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "ManaValue": {
+          "object": "$patrol",
+          "value": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$dragon"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "The Faction Dragon",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$priest",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$kirin",
+          "power": 2,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$theirs",
+          "power": 3,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$patrol"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Salt Road Patrol"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

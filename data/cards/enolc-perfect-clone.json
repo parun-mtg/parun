@@ -1,0 +1,84 @@
+{
+  "faces": [
+    {
+      "deckRules": [
+        {
+          "type": "CopiesPartner"
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Partner"
+        }
+      ],
+      "name": "Enolc, Perfect Clone",
+      "oracleText": "If Enolc is one of two partner commanders, it's a copy of your other commander except it retains its name. (Including mana cost.)\nIf Enolc isn't a commander, you may cast it as though it was a copy of any of your commanders.\nPartner (You can have two commanders if both have partner.)",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "PlayAsCopy",
+            "value": {
+              "cards": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsSource"
+                  },
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "IsCommander"
+                    }
+                  }
+                ]
+              },
+              "copiedFrom": "TheGame",
+              "original": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsCommander"
+                  },
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Owner",
+                      "relation": "You"
+                    }
+                  }
+                ]
+              },
+              "playedAs": "SpellOfChoice"
+            }
+          },
+          "functionsFrom": [
+            "Library",
+            "Hand",
+            "Graveyard",
+            "Exile"
+          ],
+          "scope": {
+            "type": "You"
+          }
+        }
+      ],
+      "power": {
+        "type": "Star"
+      },
+      "toughness": {
+        "type": "Star"
+      },
+      "typeLine": {
+        "subtypes": [
+          "Shapeshifter"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

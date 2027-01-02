@@ -1980,6 +1980,7 @@ effectObjectRefs effect =
           GuessSubject.SecretNumber _ -> []
           GuessSubject.Permanent {} -> []
           GuessSubject.Names _ -> []
+          GuessSubject.Characteristic _ -> []
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []

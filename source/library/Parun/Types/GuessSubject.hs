@@ -3,6 +3,7 @@
 module Parun.Types.GuessSubject where
 
 import qualified Parun.Types.CardGuess as CardGuess
+import qualified Parun.Types.CharacteristicGuess as CharacteristicGuess
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.NumberGuess as NumberGuess
@@ -19,4 +20,6 @@ data GuessSubject
     Permanent (Filter.Filter Keyword.Keyword) SlotName.SlotName SlotName.SlotName
   | -- | CR 201.4: the name of each card, one guess for them all, right in any order.
     Names ObjectRef.ObjectRef
+  | -- | CR 608.2d: a number of a card named to the guesser, as any whole number.
+    Characteristic CharacteristicGuess.CharacteristicGuess
   deriving (Eq, Ord, Show)

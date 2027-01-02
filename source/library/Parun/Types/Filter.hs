@@ -118,6 +118,8 @@ data Filter keyword
     HasKeyword keyword
   | -- | CR 702.1: it has some keyword ability of this family, whatever its payload.
     HasKeywordFamily KeywordFamily.KeywordFamily
+  | -- | CR 207.2c / 702: it has this keyword ability or ability word, by its letters in lower case (RulesText.everyNamed).
+    HasNamedAbility Text.Text
   | -- | CR 702.5a: it has an enchant ability written "Enchant [card type]" and
     -- nothing more
     -- (docs/decisions/an-aura-with-enchant-creature-names-no-qualifier.md).
