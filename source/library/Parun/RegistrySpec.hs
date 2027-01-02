@@ -17,6 +17,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
@@ -557,17 +558,20 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
   -- The second set's printings do not decode, which costs the first's nothing.
   Spec.it s "a registry over bundles decodes each set's printings apart" $ do
     let record key json = ByteString.Char8.pack key <> ByteString.singleton 0 <> ByteString.Char8.pack json <> ByteString.singleton 0
-        printings = record "LEA" "{\"161\":{\"card\":\"Lightning Bolt\"}}" <> record "M10" "{oh no"
+        printings = record "LEA" "{\"161\":{\"card\":\"Lightning Bolt\",\"artists\":[1]}}" <> record "M10" "{oh no"
         firsts = record "Lightning Bolt" "{\"set\":\"LEA\",\"number\":\"161\"}"
         at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)
-        bolt = PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon
+        bolt = (PrintingEntry.plain (Text.pack "Lightning Bolt") Rarity.MkCommon) {PrintingEntry.artists = [1]}
+        credits = record "credits" "[[\"Dan Frazier\"],[\"Christopher Rush\"]]"
     S.withCorpusDir "bundled" [] $ \root -> do
       Directory.createDirectoryIfMissing True (root <> "/sticker-sheets")
       ByteString.writeFile (root <> "/printings.bundle") printings
       ByteString.writeFile (root <> "/first-printings.bundle") firsts
+      ByteString.writeFile (root <> "/credits.bundle") credits
       registry <- Registry.bundledRegistry (DataRoot.MkDataRoot root) [] :: IO (Registry.Registry IO)
       Spec.assertEqWith s "a printing" (Registry.printingAt registry (at "LEA" "161")) (Just bolt)
       Spec.assertEqWith s "a card's first" (Registry.firstPrinted registry (Text.pack "Lightning Bolt")) (Just (at "LEA" "161", bolt))
+      Spec.assertEqWith s "the artists its credits name" (Seq.lookup 1 (PrintingTable.credits (Registry.printings registry))) (Just (Set.singleton (Text.pack "Christopher Rush")))
       Spec.assertEqWith s "no such set" (Registry.printingAt registry (at "M11" "149")) Nothing
       Spec.assertEqWith s "a set that does not decode" (Registry.printingAt registry (at "M10" "146")) Nothing
 

@@ -1114,7 +1114,7 @@ printedThere :: Registry.Registry m -> Card.Card -> PrintingIdentity.PrintingIde
 printedThere registry card identity = do
   entry <- Registry.printingAt registry identity
   Monad.guard (PrintingEntry.card entry == Engine.Card.cardKey card)
-  pure (Registry.printedAs card identity entry)
+  pure (Registry.printedAs (Registry.printings registry) card identity entry)
 
 -- | CR 708.2: a placed face-down permanent's status, listing what the rules
 -- that allowed it list -- CR 702.168b's and CR 701.58a's ward {2}, else CR

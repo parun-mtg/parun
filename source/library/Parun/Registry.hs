@@ -25,6 +25,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -36,6 +37,7 @@ import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.MissingRoot as MissingRoot
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
+import qualified Parun.Extra.Natural as Natural.Extra
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -121,7 +123,12 @@ bundledRegistry :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> [
 bundledRegistry dataRoot loaded = do
   sets <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/printings.bundle")
   firsts <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/first-printings.bundle")
-  let known = PrintingTable.empty {PrintingTable.printings = Bundle.orEmpty (Bundle.table PrintingTable.Codec.setCodec sets)}
+  credits <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/credits.bundle")
+  let known =
+        PrintingTable.empty
+          { PrintingTable.printings = Bundle.orEmpty (Bundle.table PrintingTable.Codec.setCodec sets),
+            PrintingTable.credits = Foldable.fold (Bundle.orEmpty (Bundle.table PrintingTable.Codec.creditsCodec credits))
+          }
       found = Bundle.table PrintingIdentity.Codec.codec firsts
       first key = do
         Right identity <- Map.lookup key found
@@ -172,12 +179,20 @@ entryAt :: PrintingTable.PrintingTable -> PrintingIdentity.PrintingIdentity -> M
 entryAt table (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (PrintingTable.printings table) >>= Map.lookup number
 
 -- | A card as the table says this printing of it is.
-printedAs :: Card.Card -> PrintingIdentity.PrintingIdentity -> PrintingEntry.PrintingEntry -> Printing.Printing
-printedAs card identity entry =
+printedAs :: PrintingTable.PrintingTable -> Card.Card -> PrintingIdentity.PrintingIdentity -> PrintingEntry.PrintingEntry -> Printing.Printing
+printedAs table card identity entry =
   (Printing.ofCard card)
     { Printing.lights = PrintingEntry.lights entry,
       Printing.identity = Just identity,
-      Printing.facts = Just PrintingFacts.MkPrintingFacts {PrintingFacts.rarity = PrintingEntry.rarity entry, PrintingFacts.border = PrintingEntry.border entry, PrintingFacts.marks = PrintingEntry.marks entry}
+      Printing.facts =
+        Just
+          PrintingFacts.MkPrintingFacts
+            { PrintingFacts.rarity = PrintingEntry.rarity entry,
+              PrintingFacts.border = PrintingEntry.border entry,
+              PrintingFacts.marks = PrintingEntry.marks entry,
+              PrintingFacts.artists = fmap (\place -> Maybe.fromMaybe Set.empty (Natural.Extra.toInt place >>= flip Seq.lookup (PrintingTable.credits table))) (PrintingEntry.artists entry),
+              PrintingFacts.illustrations = PrintingEntry.illustrations entry
+            }
     }
 
 -- | How rare this printing is, if the table says.

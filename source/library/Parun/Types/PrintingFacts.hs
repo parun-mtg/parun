@@ -3,6 +3,8 @@
 module Parun.Types.PrintingFacts where
 
 import qualified Data.Set as Set
+import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.Rarity as Rarity
@@ -13,6 +15,10 @@ import qualified Parun.Types.Rarity as Rarity
 data PrintingFacts = MkPrintingFacts
   { rarity :: Rarity.Rarity,
     border :: PrintingBorder.PrintingBorder,
-    marks :: Set.Set PrintingMark.PrintingMark
+    marks :: Set.Set PrintingMark.PrintingMark,
+    -- | Each face's artists in printed order, one set where all have the same.
+    artists :: [Set.Set Text.Text],
+    -- | Each face's illustration likewise, known for a land's alone: one number, one illustration.
+    illustrations :: [Natural.Natural]
   }
   deriving (Eq, Ord, Show)

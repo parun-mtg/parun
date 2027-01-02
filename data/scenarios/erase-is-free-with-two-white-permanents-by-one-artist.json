@@ -1,0 +1,118 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Honor of the Pure",
+            "printing": {
+              "number": "16",
+              "set": "M10"
+            }
+          },
+          {
+            "card": "Serra Angel",
+            "printing": {
+              "number": "39",
+              "set": "10E"
+            }
+          }
+        ],
+        "hand": [
+          {
+            "card": "Erase (Not the Urza's Legacy One)",
+            "label": "erase"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Leyline of Singularity",
+            "label": "leyline"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.9: Erase (Not the Urza's Legacy One) is cast without paying with two white permanents that share an artist",
+  "note": "Greg Staples drew both; alice has no mana.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$erase",
+          "targets": [
+            "$leyline"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Leyline of Singularity",
+          "count": 1,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

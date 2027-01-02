@@ -2086,6 +2086,8 @@ sharesAnchored trait anchor =
           Trait.ManaValue -> Nothing
           -- CR 508.1b (the Kitesail Skirmisher scenarios).
           Trait.Attacked -> Just (\context view -> meets (attackTargets view) (sourceAttacked context))
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
         -- The slot narrowed to the members the candidate's controller controls,
         -- so a group's other members lend the candidate nothing (the Winnowing
         -- scenarios). Bound's posture below for an unbound slot; a candidate
@@ -2104,6 +2106,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
         Anchor.Bound (Just Holder.CastFromPile) _ -> Nothing
@@ -2136,6 +2140,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
         Anchor.Evaluated -> case trait of
           -- The object the surrounding quantity is aimed at (CR 613.4c), and
           -- vacuously FALSE where nothing aims one: no CR 601.2c offer stands
@@ -2156,6 +2162,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
         -- Some object of the pool the nest admits, matched in the OUTER
         -- context, so its "you", its "another" and an IsExiledWithSource's pile
         -- are the outer match's. Vacuously False where nothing fills the pool's
@@ -2248,6 +2256,10 @@ sharesAnchored trait anchor =
                 Trait.NameWord -> Nothing
                 Trait.NameInitial -> Nothing
                 Trait.CardTypeSet -> Nothing
+                -- No characteristics (CR 109.3): the Bursting Beebles, Artful
+                -- Looter and Park Map scenarios.
+                Trait.Artist -> peerShares (traitValues trait)
+                Trait.Illustration -> peerShares (traitValues trait)
                 Trait.Attacked -> Nothing
                 Trait.Owner -> Nothing
                 Trait.Sector -> Nothing
@@ -2267,6 +2279,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
         -- CR 700.9: the candidate's own host, off attachedToView, so an
         -- attacher reached through Filter.HasAttached compares against the
         -- permanent it sits on.
@@ -2284,6 +2298,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
         -- A slot naming nothing, or a spell nothing was spliced onto, leaves
         -- the spliced side empty (the Minamo's Meddling scenario).
         Anchor.Spliced slot -> case trait of
@@ -2300,6 +2316,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
         -- CR 106.1a / 106.1b: colourless mana adds no colour, so a payment of
         -- it alone shares a colour with nothing (the Protective Sphere
         -- scenarios). Parun.FilterPositionLintSpec keeps the anchor to a chosen
@@ -2318,6 +2336,8 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Artist -> Nothing
+          Trait.Illustration -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player relate
 -- to the anchor? Neither Source nor Evaluated is a player, so a candidate
@@ -3866,6 +3886,8 @@ readsSourceValues predicate = case predicate of
       Trait.NameInitial -> False
       Trait.ManaValue -> False
       Trait.Attacked -> False
+      Trait.Artist -> False
+      Trait.Illustration -> False
     Anchor.Bound _ _ -> False
     Anchor.Evaluated -> False
     Anchor.AnyObject _ _ _ group -> readsSourceValues group
@@ -4249,6 +4271,11 @@ traitValues trait view = case trait of
   Trait.CardTypeSet -> if Set.null (cardTypes view) then Set.empty else Set.singleton (DifferingValue.MkCardTypeSet (cardTypes view))
   Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
   Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
+  Trait.Artist -> foldMap (foldMap (Set.map DifferingValue.MkWord) . PrintingFacts.artists) (printing view >>= Printing.facts)
+  -- CR 123.9: an art sticker changes the art (Park Map's ruling of 2022-10-07).
+  Trait.Illustration
+    | Foldable.any ((== StickerKind.Art) . stickerKindOf) (stickers view) -> Set.empty
+    | otherwise -> foldMap (Set.fromList . fmap (DifferingValue.MkNumber . toInteger) . PrintingFacts.illustrations) (printing view >>= Printing.facts)
 
 -- CR 508.1b: the player or planeswalker the candidate is attacking, at most one,
 -- and never a battle.

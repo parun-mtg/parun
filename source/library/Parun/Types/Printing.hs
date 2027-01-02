@@ -37,7 +37,7 @@ data Printing = MkPrinting
     -- printings are two options to a player
     -- (docs/decisions/whether-two-printings-of-a-card-are-one-option.md).
     identity :: Maybe PrintingIdentity.PrintingIdentity,
-    -- | What Filter.Printed reads of it beside `identity`, Nothing where that is.
+    -- | What Filter.Printed and Trait.Artist read of it beside `identity`, Nothing where that is.
     facts :: Maybe PrintingFacts.PrintingFacts
   }
   deriving (Eq, Ord, Show)

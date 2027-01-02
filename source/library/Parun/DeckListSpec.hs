@@ -89,6 +89,7 @@ printings =
             ]
         )
         Map.empty
+        Seq.empty
 
 -- The lights of each printing in a deck's Attraction deck, by count.
 attractionLights :: Deck.Deck -> [(Set.Set Natural.Natural, Natural.Natural)]

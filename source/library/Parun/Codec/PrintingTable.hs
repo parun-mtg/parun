@@ -3,6 +3,8 @@
 module Parun.Codec.PrintingTable where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Codec.PrintingEntry as PrintingEntry
 import qualified Parun.Codec.SetEntry as SetEntry
@@ -20,6 +22,11 @@ codec =
       <$> Fields.required "date" Common.text PrintingTable.date
       <*> Fields.required "printings" (Common.textMap id Right setCodec) PrintingTable.printings
       <*> Fields.defaulted "sets" Map.empty (Common.textMap id Right SetEntry.codec) PrintingTable.sets
+      <*> Fields.defaulted "credits" Seq.empty creditsCodec PrintingTable.credits
+
+-- | The artists of each credit.
+creditsCodec :: Codec.Codec (Seq.Seq (Set.Set Text.Text))
+creditsCodec = Common.seq (Common.set Common.text)
 
 -- | One set's printings, by collector number.
 setCodec :: Codec.Codec (Map.Map Text.Text PrintingEntry.Type.PrintingEntry)

@@ -5032,6 +5032,9 @@ traitReads trait = case trait of
   Trait.ManaValue -> Set.empty
   -- IsAttackingPlaneswalker's, and likewise a regression fence.
   Trait.Attacked -> Set.fromList [Controller, Types]
+  -- CR 109.3, as Filter.Printed is below.
+  Trait.Artist -> Set.empty
+  Trait.Illustration -> Set.empty
 
 -- Which aspects a Filter reads. Exhaustive on purpose, not over
 -- Parun.Engine.Children: a new arm reading a projected characteristic must be

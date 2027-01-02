@@ -15,8 +15,8 @@ import qualified Parun.Types.Rarity as Rarity
 
 -- | An object of the card and whatever else isn't the usual: its rarity unless
 -- common, its border unless black, an Attraction's lights, a watermark, marks,
--- and a year other than its set's. What is left out keeps the table quicker to
--- read and the web client's download small.
+-- a year other than its set's, and artists and illustrations. What is left out
+-- keeps the table quicker to read and the web client's download small.
 codec :: Codec.Codec PrintingEntry.PrintingEntry
 codec =
   Fields.object $
@@ -28,3 +28,5 @@ codec =
       <*> Fields.defaulted "watermark" Nothing (Common.maybe Common.text) PrintingEntry.watermark
       <*> Fields.defaulted "marks" Set.empty PrintingMark.letters PrintingEntry.marks
       <*> Fields.defaulted "year" Nothing (Common.maybe Common.natural) PrintingEntry.year
+      <*> Fields.defaulted "artists" [] (Common.list Common.natural) PrintingEntry.artists
+      <*> Fields.defaulted "illustrations" [] (Common.list Common.natural) PrintingEntry.illustrations

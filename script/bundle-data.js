@@ -29,10 +29,11 @@ function cards(directory) {
   for (const k of [0, 1, 2]) write(directory, `cards-${k + 1}`, rest.slice(k * slice, (k + 1) * slice));
 }
 
-// Each set's printings by its code, each card's first printing by its key, as
-// Parun.Registry.firstPrintings finds it, and each card's legalities by its key.
+// Each set's printings by its code, the credits they point into, each card's
+// first printing by its key, as Parun.Registry.firstPrintings finds it, and each
+// card's legalities by its key.
 function rules(directory) {
-  const { printings } = JSON.parse(fs.readFileSync("data/printings.json", "utf8"));
+  const { credits, printings } = JSON.parse(fs.readFileSync("data/printings.json", "utf8"));
   const firsts = new Map();
   for (const [set, byNumber] of sorted(printings)) {
     for (const [number, { card }] of sorted(byNumber)) if (!firsts.has(card)) firsts.set(card, { set, number });
@@ -40,6 +41,7 @@ function rules(directory) {
   const bundle = (name, object) => write(directory, name, sorted(object).map(([key, value]) => [key, JSON.stringify(value)]));
   bundle("printings", printings);
   bundle("first-printings", Object.fromEntries(firsts));
+  bundle("credits", { credits });
   bundle("legalities", JSON.parse(fs.readFileSync("data/legalities.json", "utf8")).cards);
 }
 

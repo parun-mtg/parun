@@ -25,6 +25,8 @@ codec =
       Arm.nullary "CardTypeSet" Trait.CardTypeSet,
       Arm.nullary "ManaValue" Trait.ManaValue,
       Arm.nullary "Attacked" Trait.Attacked,
+      Arm.nullary "Artist" Trait.Artist,
+      Arm.nullary "Illustration" Trait.Illustration,
       Arm.optionalPayload "CardType" (Common.set CardType.codec) Trait.CardType (\x -> case x of Trait.CardType among -> Just among; _ -> Nothing)
     ]
 
@@ -42,4 +44,6 @@ tagOf x = case x of
   Trait.CardTypeSet -> "CardTypeSet"
   Trait.ManaValue -> "ManaValue"
   Trait.Attacked -> "Attacked"
+  Trait.Artist -> "Artist"
+  Trait.Illustration -> "Illustration"
   Trait.CardType {} -> "CardType"

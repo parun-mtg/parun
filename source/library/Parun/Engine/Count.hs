@@ -1149,7 +1149,7 @@ snapshotView viewOf context gs shape event = case event of
         -- vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json,
         -- rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json,
         -- kadena-discounts-only-the-first-face-down-creature-spell-each-turn.json).
-        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.printing = Game.sourceOfWithLastKnown spell gs >>= \source -> Game.shownPrinting faceDown source gs, Filter.identity = Just spell}
+        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.startingDeckOf = Ante.startingDeckWithLastKnown spell gs, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.printing = Game.sourceOfWithLastKnown spell gs >>= \source -> Game.shownPrinting faceDown (Game.shownFaceWithLastKnown spell gs) source gs, Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: the caster the event recorded is the view's controller.
           -- The view is of the stack object the cast made, so
@@ -1724,7 +1724,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.unCard = Game.sourceIsUnCard gs (LastKnown.source lastKnown),
           Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfSource gs (Just (LastKnown.source lastKnown))),
           Filter.combined = Game.sourceIsCombined (LastKnown.source lastKnown),
-          Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.source lastKnown) gs,
+          Filter.printing = Game.shownPrinting (LastKnown.faceDown lastKnown) (LastKnown.face lastKnown) (LastKnown.source lastKnown) gs,
           Filter.tapped = LastKnown.tapped lastKnown,
           Filter.faceDown = LastKnown.faceDown lastKnown,
           -- CR 608.2h: the designations it had as it left, and their values

@@ -29,6 +29,8 @@ spec s = Spec.describe s "Parun.Codec.Trait" $ do
   Spec.it s "CardTypeSet" $ CommonSpec.assertCodec s Trait.codec Trait.CardTypeSet " {\"type\":\"CardTypeSet\"} "
   Spec.it s "ManaValue" $ CommonSpec.assertCodec s Trait.codec Trait.ManaValue " {\"type\":\"ManaValue\"} "
   Spec.it s "Attacked" $ CommonSpec.assertCodec s Trait.codec Trait.Attacked " {\"type\":\"Attacked\"} "
+  Spec.it s "Artist" $ CommonSpec.assertCodec s Trait.codec Trait.Artist " {\"type\":\"Artist\"} "
+  Spec.it s "Illustration" $ CommonSpec.assertCodec s Trait.codec Trait.Illustration " {\"type\":\"Illustration\"} "
   Spec.it s "CardType, any" $ CommonSpec.assertCodec s Trait.codec (Trait.CardType Nothing) " {\"type\":\"CardType\"} "
   Spec.it s "CardType, among some" $
     CommonSpec.assertCodec

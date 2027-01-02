@@ -20,3 +20,5 @@ codec =
       <$> Fields.required "rarity" Rarity.codec PrintingFacts.rarity
       <*> Fields.defaulted "border" PrintingBorder.MkBlack PrintingBorder.Codec.codec PrintingFacts.border
       <*> Fields.defaulted "marks" Set.empty (Common.set PrintingMark.codec) PrintingFacts.marks
+      <*> Fields.defaulted "artists" [] (Common.list (Common.set Common.text)) PrintingFacts.artists
+      <*> Fields.defaulted "illustrations" [] (Common.list Common.natural) PrintingFacts.illustrations

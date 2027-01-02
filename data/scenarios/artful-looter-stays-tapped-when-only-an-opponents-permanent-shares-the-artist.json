@@ -1,0 +1,107 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Artful Looter",
+            "label": "looter",
+            "printing": {
+              "number": "25",
+              "set": "UNH"
+            },
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mishra's Factory",
+            "label": "factory",
+            "printing": {
+              "number": "361",
+              "set": "4ED"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Killer Bees",
+            "printing": {
+              "number": "307",
+              "set": "5ED"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.6a: Artful Looter's entering permanent neither shares an artist with itself nor counts an opponent's permanent",
+  "note": "Bob controls the Killer Bees.",
+  "timeline": [
+    {
+      "do": {
+        "PlayLand": "$factory"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$looter",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}
