@@ -112,10 +112,19 @@ alliterative name =
       capitals = Maybe.mapMaybe capital (wordsOf name)
    in Foldable.length capitals > Set.size (Set.fromList capitals)
 
+-- | Whether the name's first word is this one, either case, the punctuation
+-- around it aside.
+firstWordIs :: Text.Text -> CardName.CardName -> Bool
+firstWordIs word name = fmap bareWord (Maybe.listToMaybe (wordsOf name)) == Just (bareWord word)
+
 -- | The complete words of a name, upper case, without the punctuation around
 -- them: docs/decisions/when-two-names-share-a-complete-word.md.
 completeWords :: CardName.CardName -> Set.Set Text.Text
-completeWords = Set.fromList . filter (not . Text.null) . fmap (Text.toUpper . Text.dropAround (not . Char.isAlphaNum)) . wordsOf
+completeWords = Set.fromList . filter (not . Text.null) . fmap bareWord . wordsOf
+
+-- | A word, upper case, without the punctuation around it.
+bareWord :: Text.Text -> Text.Text
+bareWord = Text.toUpper . Text.dropAround (not . Char.isAlphaNum)
 
 -- | The different letters of the English alphabet a name holds, upper case:
 -- docs/decisions/which-letters-now-i-know-my-abcs-finds.md.

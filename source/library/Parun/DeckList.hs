@@ -38,6 +38,7 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DeckChoice as DeckChoice
 import qualified Parun.Types.DeckOption as DeckOption
 import qualified Parun.Types.DeckOptions as DeckOptions
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.ManaType as ManaType
@@ -103,6 +104,8 @@ data Choice
     DeckOptions
   | -- | The name a card's player gives it (Parun.Types.DeckOptions.newName).
     NewName
+  | -- | Printing.chosenYear.
+    CommanderYear
   deriving (Bounded, Enum, Eq, Ord, Show)
 
 -- | The word an annotation names a choice by.
@@ -112,6 +115,7 @@ keyword choice = Text.pack $ case choice of
   CommanderColor -> "color"
   DeckOptions -> "options"
   NewName -> "name"
+  CommanderYear -> "year"
 
 -- | One thing chosen.
 data Value
@@ -120,15 +124,18 @@ data Value
     Option Text.Text
   | -- | A name of the player's own.
     Written Text.Text
+  | -- | A year of the player's own.
+    Year Natural.Natural
   deriving (Eq, Ord, Show)
 
 -- | The word an annotation records a value by: a colour's mana symbol letter
--- (CR 107.4a), or a name.
+-- (CR 107.4a), a name or a year.
 valueWord :: Value -> Text.Text
 valueWord value = case value of
   Color color -> colorLetter color
   Option name -> name
   Written name -> name
+  Year year -> Text.pack (show year)
 
 -- | The colours among values.
 colorsIn :: Set.Set Value -> Set.Set Color.Color
@@ -155,6 +162,7 @@ chosenFor choice printing = case choice of
   CommanderColor -> foldMap (Set.singleton . Color) (Printing.chosenColor printing)
   DeckOptions -> Set.map Option (Printing.options printing)
   NewName -> foldMap (Set.singleton . Written . CardName.unwrap) (DeckOption.Engine.newName printing)
+  CommanderYear -> foldMap (Set.singleton . Year) (Printing.chosenYear printing)
 
 -- | A printing recording these values for a choice it records none for yet.
 choose :: Choice -> Set.Set Value -> Printing.Printing -> Printing.Printing
@@ -163,12 +171,13 @@ choose choice chosen printing = case choice of
   CommanderColor -> printing {Printing.chosenColor = Set.lookupMin (colorsIn chosen)}
   DeckOptions -> DeckOption.Engine.choose (Set.map valueWord chosen) printing
   NewName -> Foldable.foldr (DeckOption.Engine.rename . CardName.MkCardName . valueWord) printing chosen
+  CommanderYear -> printing {Printing.chosenYear = Maybe.listToMaybe (do Year year <- Set.toList chosen; pure year)}
 
 -- | What a card, read in a section, lets its player choose as its deck is
 -- built: CR 207.5's colours for a card that has them circled, CR 903.4b's for
 -- a commander whose colour-defining ability is the chosen colour, its options,
--- or a name. None where it makes no such choice; several where it chooses
--- several times over, no value in two of them.
+-- a name, or a commander's year. None where it makes no such choice; several
+-- where it chooses several times over, no value in two of them.
 offersOf :: Section -> Choice -> Card.Card -> [Offer]
 offersOf within choice card =
   let faces = Card.faces card
@@ -186,6 +195,7 @@ offersOf within choice card =
           let options = fmap (\option -> (Option (DeckOption.name option), DeckOption.points option)) (DeckOption.Engine.optionsOf deckChoice)
           pure (MkOffer options (Natural.toIntSaturating (DeckChoice.fewest deckChoice)) (maybe (Foldable.length options) Natural.toIntSaturating (DeckChoice.atMost deckChoice)))
         NewName -> MkOffer [] 1 1 <$ filter DeckOptions.newName offered
+        CommanderYear -> MkOffer [] 1 1 <$ Monad.guard (within == Commander && Set.member DeckRule.ReleasedInChosenYear (Face.deckRules (EngineCard.frontFace card)))
 
 -- | A problem as a line a person can read, a name no card has followed by
 -- the name `near` offers for it ('nearest'), if any.
@@ -616,6 +626,7 @@ choiceOf number note =
         CommanderColor -> colorOf
         DeckOptions -> Just . Option . Text.toLower
         NewName -> Just . Written
+        CommanderYear -> yearIn
       -- A name is its words together.
       listed choice = if choice == NewName then filter (not . Text.null) [said] else Text.words said
       read' = do
@@ -626,11 +637,18 @@ choiceOf number note =
         pure (choice, distinct)
    in maybe (Left (BadAnnotation number note)) Right read'
 
+-- | A year as a player writes it, in digits alone.
+yearIn :: Text.Text -> Maybe Value
+yearIn text = do
+  Monad.guard (not (Text.null text) && Text.all Char.isDigit text)
+  Year <$> Read.readMaybe (Text.unpack text)
+
 -- | Which of these values an offer takes: one the player writes takes any they
 -- wrote.
 chosenAmong :: Offer -> Set.Set Value -> Set.Set Value
 chosenAmong offer = Set.filter $ \value -> case value of
   Written _ -> Foldable.null (offering offer)
+  Year _ -> Foldable.null (offering offer)
   _ -> Foldable.elem value (fmap fst (offering offer))
 
 -- A line's printing with the choices its annotations record. A card that makes

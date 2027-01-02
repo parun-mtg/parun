@@ -6617,7 +6617,7 @@ giftEffect something instance_ =
           Effect.Conjure
             Conjure.MkConjure
               { Conjure.quantity = Conjure.defaultQuantity,
-                Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName name, FromReference.amount = Nothing, FromReference.set = Nothing},
+                Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName name, FromReference.amount = Nothing, FromReference.set = Nothing, FromReference.pool = Nothing},
                 Conjure.selection = Conjure.defaultSelection,
                 Conjure.drafted = False,
                 Conjure.destination = ConjureDestination.Battlefield ConjureEntry.defaultValue,

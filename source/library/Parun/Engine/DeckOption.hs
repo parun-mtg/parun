@@ -154,7 +154,7 @@ writeOn options face =
           Face.keywords = Map.unionsWith (+) (Face.keywords face : fmap DeckOption.keywords options),
           Face.activatedAbilities = Face.activatedAbilities face <> Foldable.concatMap DeckOption.activatedAbilities options,
           Face.playerAbilities = Face.playerAbilities face <> Foldable.concatMap DeckOption.playerAbilities options,
-          Face.triggeredAbilities = fmap (fillIn (Foldable.concatMap DeckOption.fills options)) (Face.triggeredAbilities face) <> Foldable.concatMap DeckOption.triggeredAbilities options
+          Face.triggeredAbilities = fmap (fillIn (Foldable.concatMap DeckOption.fills options)) (Face.triggeredAbilities face <> Foldable.concatMap DeckOption.triggeredAbilities options)
         }
 
 -- | A triggered ability with these written into each blank its condition

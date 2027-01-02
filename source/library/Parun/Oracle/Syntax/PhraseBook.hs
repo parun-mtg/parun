@@ -709,7 +709,7 @@ entries =
         ],
     -- One action (CR 608.2f).
     entry "conjure the Power Nine into your library" $
-      let further name = ConjurePart.MkConjurePart {ConjurePart.quantity = Conjure.defaultQuantity, ConjurePart.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = anyNamed [name], FromReference.amount = Nothing, FromReference.set = Nothing}}
+      let further name = ConjurePart.MkConjurePart {ConjurePart.quantity = Conjure.defaultQuantity, ConjurePart.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = anyNamed [name], FromReference.amount = Nothing, FromReference.set = Nothing, FromReference.pool = Nothing}}
           others = fmap further ["Black Lotus", "Mox Emerald", "Mox Jet", "Mox Pearl", "Mox Ruby", "Mox Sapphire", "Timetwister", "Time Walk"]
        in Instructed $ case conjuring (anyNamed ["Ancestral Recall"]) Nothing (ConjureDestination.Library Nothing) Nothing of
             Effect.Conjure c -> [Effect.Conjure c {Conjure.also = others}]
@@ -976,7 +976,7 @@ entries =
       let poison = Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate (Just PlayerCounterKind.Poison))
           corrupted = least 3 (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Greatest poison})
           sought = ObjectRef.RandomCard RandomCard.MkRandomCard {RandomCard.zone = HiddenZone.Library, RandomCard.player = you, RandomCard.filter = Filter.Not (Filter.HasCardType CardType.Land), RandomCard.count = Quantity.Literal 1}
-          plains = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName (CardName.MkCardName (Text.pack "Plains")), FromReference.amount = Nothing, FromReference.set = Nothing}
+          plains = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = Filter.HasName (CardName.MkCardName (Text.pack "Plains")), FromReference.amount = Nothing, FromReference.set = Nothing, FromReference.pool = Nothing}
        in Told
             [ (clause [moving Zone.Hand sought Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just corrupted, Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
               (clause [Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = plains, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = ConjureDestination.Hand, Conjure.slot = Nothing, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}]) {Clause.ifTaken = Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex 0 :| []))}
@@ -2806,7 +2806,7 @@ copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Li
 
 -- | A card of the reference conjured by you somewhere, into a slot.
 conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureDestination.ConjureDestination -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-conjuring f amount whither to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = whither, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
+conjuring f amount whither to = Effect.Conjure Conjure.MkConjure {Conjure.quantity = Conjure.defaultQuantity, Conjure.cards = ConjureCards.Reference FromReference.MkFromReference {FromReference.filter = f, FromReference.amount = amount, FromReference.set = Nothing, FromReference.pool = Nothing}, Conjure.selection = Conjure.defaultSelection, Conjure.drafted = False, Conjure.destination = whither, Conjure.slot = to, Conjure.conjurer = you, Conjure.owner = Nothing, Conjure.also = []}
 
 -- | Onto the battlefield, attached to what the slot holds, if any.
 fielded :: Maybe SlotName.SlotName -> ConjureDestination.ConjureDestination

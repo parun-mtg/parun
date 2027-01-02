@@ -45,6 +45,7 @@ import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.ExilePermanents as ExilePermanents
 import qualified Parun.Types.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
@@ -59,6 +60,7 @@ import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -402,6 +404,14 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.GiveFromOutsideTheGame (Filter.Not (Filter.HasCardType CardType.Land)))
       " {\"type\":\"GiveFromOutsideTheGame\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
+  -- Greatest Show in the Multiverse's "exile five instant and/or sorcery cards you
+  -- own ... from outside the game", its count and qualities left out.
+  Spec.it s "FromOutsideTheGame" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Exile (Filter.And []) False Set.empty Nothing Nothing False CardSelection.ByChoice Nothing False Nothing))
+      " {\"type\":\"FromOutsideTheGame\",\"value\":{\"count\":1,\"destination\":\"Exile\",\"filter\":{\"type\":\"And\",\"value\":[]},\"reveal\":false,\"upTo\":false}} "
   -- Herald of Leshrac's "Gain control of a land you don't control".
   Spec.it s "GainControl" $
     CommonSpec.assertCodec

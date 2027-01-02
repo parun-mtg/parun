@@ -21,7 +21,9 @@
               },
               "matching": {
                 "type": "NameContains",
-                "value": "T"
+                "value": {
+                  "text": "T"
+                }
               },
               "subject": {
                 "type": "Spells"
@@ -46,7 +48,9 @@
                 },
                 {
                   "type": "NameContains",
-                  "value": "T"
+                  "value": {
+                    "text": "T"
+                  }
                 }
               ]
             }

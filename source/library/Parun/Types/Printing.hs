@@ -39,6 +39,10 @@ data Printing = MkPrinting
     -- Not copiable (CR 607.5a), so Parun.Engine.Commander.chosenColorOf reads
     -- it off the commander alone.
     chosenColor :: Maybe Color.Color,
+    -- | The year chosen for this copy as its deck's commander, likewise (The Generational Historian).
+    --
+    -- Not copiable either: Parun.Engine.Commander.chosenYearOf.
+    chosenYear :: Maybe Natural.Natural,
     -- | Which printing it is, Nothing for a token, an emblem or a card made by name alone.
     --
     -- Not a characteristic (CR 109.3) nor copiable (CR 707.2), and two
@@ -52,4 +56,4 @@ data Printing = MkPrinting
 
 -- | A card made by name alone.
 ofCard :: Card.Card -> Printing
-ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, options = Set.empty, filedAs = Nothing, chosenColor = Nothing, identity = Nothing, facts = Nothing}
+ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, options = Set.empty, filedAs = Nothing, chosenColor = Nothing, chosenYear = Nothing, identity = Nothing, facts = Nothing}

@@ -19,7 +19,9 @@
                     },
                     {
                       "type": "NameContains",
-                      "value": "Maro"
+                      "value": {
+                        "text": "Maro"
+                      }
                     }
                   ]
                 },
@@ -61,7 +63,9 @@
                     },
                     {
                       "type": "NameContains",
-                      "value": "Maro"
+                      "value": {
+                        "text": "Maro"
+                      }
                     }
                   ]
                 },

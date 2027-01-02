@@ -19,6 +19,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Filter as Filter
@@ -91,6 +92,7 @@ framedWith viewOf choices source gs context =
       -- CR 108.3: a live read; a source the state no longer holds answers
       -- Nothing.
       Filter.sourceOwner = fmap Object.owner (Game.lookupObject source gs),
+      Filter.sourceChosenYear = Commander.chosenYearOf source gs,
       -- CR 607.5: only those the abilities doing the reading put there, and
       -- for a delayed ability only those the resolution that created it put
       -- there (CR 603.7, 608.2c: "this way").

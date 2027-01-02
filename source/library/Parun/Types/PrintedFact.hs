@@ -24,4 +24,6 @@ data PrintedFact
     Watermarked (Maybe Text.Text)
   | -- | This artist is one of those credited (PrintingFacts.artists).
     ByArtist Text.Text
+  | -- | Its card is printed sideways (docs/decisions/which-spells-have-landscape-orientation.md).
+    Landscape
   deriving (Eq, Ord, Show)

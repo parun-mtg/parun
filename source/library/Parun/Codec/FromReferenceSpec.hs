@@ -22,17 +22,23 @@ spec s = Spec.describe s "Parun.Codec.FromReference" $ do
     CommonSpec.assertCodec
       s
       FromReference.codec
-      (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing)
+      (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing Nothing)
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "MkFromReference, an amount" $
     CommonSpec.assertCodec
       s
       FromReference.codec
-      (FromReference.MkFromReference (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)) (Just (Quantity.Literal 3)) Nothing)
+      (FromReference.MkFromReference (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.EnclosingAmount)) (Just (Quantity.Literal 3)) Nothing Nothing)
       " {\"amount\":{\"type\":\"Literal\",\"value\":3},\"filter\":{\"type\":\"Measures\",\"value\":{\"measure\":\"ManaValue\",\"comparison\":\"Exactly\",\"operand\":{\"type\":\"EnclosingAmount\"}}}} "
   Spec.it s "MkFromReference, a set" $
     CommonSpec.assertCodec
       s
       FromReference.codec
-      (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing (Just (Text.pack "ECL")))
+      (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing (Just (Text.pack "ECL")) Nothing)
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"set\":\"ECL\"} "
+  Spec.it s "MkFromReference, a pool" $
+    CommonSpec.assertCodec
+      s
+      FromReference.codec
+      (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing (Just (Text.pack "vintage")))
+      " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"pool\":\"vintage\"} "

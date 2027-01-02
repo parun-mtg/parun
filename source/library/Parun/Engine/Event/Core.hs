@@ -2297,7 +2297,7 @@ apply settle batch applied batchPrevented candidate event =
       -- wish may reach.
       DrawRewrite.FromOutsideTheGame payload -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Outside.bringInto payload (ReplacementCandidate.source candidate) pid
+        _ <- Outside.bringInto payload (ReplacementCandidate.source candidate) pid
         pure Nothing
       -- CR 702.52a, chosen before it applies (chooseAndApply). CR 702.52b's
       -- short library is `Replacement.stocked`'s refusal, which keeps the row

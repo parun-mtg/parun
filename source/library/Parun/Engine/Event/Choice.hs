@@ -352,7 +352,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
   -- drawn again
   -- (docs/decisions/whether-a-new-plane-for-polis-the-planeshifter-can-be-the-one-it-has.md).
   ChosenQuality.RandomCard cards -> do
-    names <- Game.ask (Prompt.ReferenceCards cards Nothing Nothing)
+    names <- Game.ask (Prompt.ReferenceCards cards Nothing Nothing Nothing)
     drawn <- Game.drawAmong Prompt.RandomCard (ListUtils.nubOrd names)
     found <- maybe (pure Nothing) (admittedReferenceCard cards Nothing) drawn
     Foldable.for_ found $ \printingId -> State.modify' (Game.recordChoice Chosen.Card acquisition (const (Just printingId)) oid)

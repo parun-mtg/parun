@@ -1210,8 +1210,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- by.
   Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _ likeness _) -> joinTwo (foldMap (\y -> Map.singleton y SlotArity.Many) among) (maybe Map.empty (objectRefSlots . NameLikeness.objectOf) likeness)
   Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton (QualitiesHeld.slot y) SlotArity.Many) (ChooseQuality.among choice)
-  -- No slot: the card comes from outside the game, where CR 400.11c lets
-  -- nothing target.
+  -- The card comes from outside the game, where CR 400.11c lets nothing target;
+  -- the slot is a DEFINITION.
   Effect.FromOutsideTheGame _ -> Map.empty
   Effect.ExileThisSpell -> Map.empty
   -- The slot is a DEFINITION.
@@ -2779,7 +2779,7 @@ boundSlots effect = case effect of
   Effect.RerollStoredResults _ -> Set.empty
   Effect.ChooseCardName choice -> foldMap Set.singleton (ChooseCardName.bound choice)
   Effect.ChooseQuality _ -> Set.empty
-  Effect.FromOutsideTheGame _ -> Set.empty
+  Effect.FromOutsideTheGame payload -> foldMap Set.singleton (FromOutsideTheGame.slot payload)
   Effect.ExileThisSpell -> Set.empty
   -- CR 701.39a's creature.
   Effect.Bolster (Bolster.MkBolster _ mSlot) -> foldMap Set.singleton mSlot

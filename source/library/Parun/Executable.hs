@@ -258,7 +258,7 @@ ingest dataRoot path = do
           Exit.exitFailure
         Right both -> pure both
       stamped <- fmap Foldable.length (Monad.filterM (\(file, card, new) -> if new == card then pure False else True <$ writeCard file new) cards)
-      let tableFile = Legality.tablePath dataRoot
+      let tableFile = Registry.legalitiesPath dataRoot
           table = everyCard {LegalityTable.cards = Ingest.pooled (fmap snd pool) (LegalityTable.cards everyCard)}
       ByteString.writeFile tableFile (Encoding.encodeUtf8 (Legality.renderTable table))
       sheetsStamped <- fmap Foldable.length (Monad.filterM (\(file, sheet, new) -> if new == sheet then pure False else True <$ ByteString.writeFile file (fileBytes StickerSheet.codec new)) stickers)

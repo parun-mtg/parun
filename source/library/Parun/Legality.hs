@@ -25,7 +25,6 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Format as Format.Codec
 import qualified Parun.Codec.Legality as Legality.Codec
-import qualified Parun.Codec.LegalityTable as LegalityTable.Codec
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
@@ -46,7 +45,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
-import qualified Parun.Registry.Bundle as Bundle
+import qualified Parun.Registry as Registry
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
@@ -68,6 +67,7 @@ import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.RuleFamily as RuleFamily
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
@@ -109,7 +109,7 @@ rules table settings format cardPool =
         let brawl = family == RuleFamily.Brawl
             draft = family == RuleFamily.CommanderDraft
             size = RuleFamily.Engine.minimumDeckSize family
-         in [\deck -> atLeastReduced (ledMinimum size deck) withCommander deck, prohibitedBeside, conspiraciesInDeck]
+         in [\deck -> atLeastReduced (ledMinimum size deck) withCommander deck, prohibitedBeside, releasedInChosenYear, conspiraciesInDeck]
               <> ( do
                      Monad.guard (not draft)
                      [commanderAtMost size]
@@ -181,6 +181,19 @@ prohibitedBeside deck = Set.toList . Set.fromList $ do
   printing <- Map.keys (withCommander deck)
   Monad.guard (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfPrinting printing) matching)
   pure (Violation.ProhibitedCard (Card.deckName printing) (Face.name beside))
+
+-- CR 101.1 / 903.5e: no card but one released in the year chosen for a
+-- commander that asks for one, that commander aside, so none where no year was
+-- chosen
+-- (docs/decisions/whether-the-generational-historian-must-be-released-in-its-year.md).
+releasedInChosenYear :: Deck.Deck -> [Violation.Violation]
+releasedInChosenYear deck = Set.toList . Set.fromList $ do
+  commander <- Map.keys (Deck.commander deck)
+  let face = Card.frontFace (Printing.card commander)
+  Monad.guard (Set.member DeckRule.ReleasedInChosenYear (Face.deckRules face))
+  printing <- filter (/= commander) (Map.keys (withCommander deck))
+  Monad.guard (Maybe.isNothing (Printing.chosenYear commander) || (Printing.facts printing >>= PrintingFacts.year) /= Printing.chosenYear commander)
+  pure (Violation.ProhibitedCard (Card.deckName printing) (Face.name face))
 
 -- CR 903.5a / 903.12d: a maximum deck size, counting as `atLeast` does.
 atMost :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
@@ -731,7 +744,7 @@ named dataRoot name = do
   case found of
     Left problem -> pure (Left problem)
     Right format -> do
-      table <- loadTable (tablePath dataRoot)
+      table <- Registry.loadLegalities (Registry.legalitiesPath dataRoot)
       -- A format with no pool asks the table only whether a name given in deck
       -- building is a card's (isCardName), so it is left unparsed till then.
       pure (if Maybe.isNothing (Format.pool format) then Right (checkerOf (Either.fromRight LegalityTable.empty table) format) else fmap (\x -> checkerOf x format) table)
@@ -757,23 +770,6 @@ shipped dataRoot name = do
     Nothing -> Left (Text.pack "not a format: " <> name)
     Just (Left problem) -> Left (name <> Text.pack ": " <> problem)
     Just (Right format) -> Right format
-
--- | Where a data directory's legality table is.
-tablePath :: DataRoot.DataRoot -> FilePath
-tablePath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.json"
-
--- | The legality table a file holds.
-loadTable :: FilePath -> IO (Either Text.Text LegalityTable.LegalityTable)
-loadTable path = fmap (decodeWith LegalityTable.Codec.codec) (ByteString.readFile path)
-
--- | Where the web client's bundle of the table is.
-bundlePath :: DataRoot.DataRoot -> FilePath
-bundlePath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.bundle"
-
--- | 'loadTable' from a bundle of each card's legalities, each decoded when a
--- check first asks for it. It holds no date.
-loadBundle :: FilePath -> IO LegalityTable.LegalityTable
-loadBundle path = fmap (\bytes -> LegalityTable.empty {LegalityTable.cards = Bundle.orEmpty (Bundle.table LegalityTable.Codec.poolsCodec bytes)}) (ByteString.readFile path)
 
 -- | The directory a data directory's formats are in, one file each.
 formatsRoot :: DataRoot.DataRoot -> FilePath
