@@ -3,33 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Plains",
@@ -46,7 +19,6 @@
           },
           {
             "card": "Chandra Nalaar",
-            "label": "chandra",
             "counters": [
               {
                 "key": {
@@ -54,7 +26,8 @@
                 },
                 "value": 6
               }
-            ]
+            ],
+            "label": "chandra"
           }
         ],
         "hand": [
@@ -62,10 +35,7 @@
             "card": "The Pleasant Taxer",
             "label": "taxer"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Island"
@@ -91,7 +61,37 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -99,81 +99,81 @@
   "description": "CR 602.2b / 606.1 The Pleasant Taxer taxing activations adds {1} to Chandra Nalaar's loyalty ability and nothing to Llanowar Elves's mana ability, which pays it",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$taxer",
           "mana": [
             "$p1",
             "$p2",
             null
-          ]
+          ],
+          "object": "$taxer"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseWord",
           "with": "activating abilities other than mana abilities"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Activate": {
-          "object": "$chandra",
           "ability": 0,
-          "targets": [
-            "$bob"
-          ],
           "mana": [
             "$elf"
+          ],
+          "object": "$chandra",
+          "targets": [
+            "$bob"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 19
+          "life": 19,
+          "player": "bob"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Tapped": {
           "object": "$elf",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

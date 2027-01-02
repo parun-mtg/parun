@@ -2345,7 +2345,7 @@ apply settle batch applied batchPrevented candidate event =
       -- docs/decisions/what-an-action-with-no-cost-costing-more-asks.md.
       DrawRewrite.UnlessPays price -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        paid <- Settle.payMana settle (ReplacementCandidate.source candidate) PayOffer.InsteadOfDraw pid price
+        paid <- Settle.payMana settle PayOffer.InsteadOfDraw pid [(ReplacementCandidate.source candidate, price)]
         pure (if paid then Just event else Nothing)
       -- CR 614.6 / 104.3e: Forbidden Crypt, and Out of the Tombs to the
       -- battlefield. CR 608.2d: a card that can't enter the battlefield is not

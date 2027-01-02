@@ -1211,26 +1211,41 @@ settleWith runSubgame =
       Settle.payMana = offerMana runSubgame
     }
 
--- CR 608.2g: offer `payer` this mana cost `source`'s effect puts on what they
--- are doing, and whether they paid it. Not asked of a player who can't pay (CR
--- 118.3) or has left the game (CR 800.4f); a payment that fails returns them to
--- the choice (CR 734.1).
-offerMana :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PayOffer.PayOffer -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Type.Game Bool
-offerMana runSubgame source offer payer price =
-  let cost = Cost.Type.MkCost (Just price) []
-      subject = PaymentSubject.ForNeither Nothing ManaNarrowing.none
-      attempt failed = do
-        gs <- State.get
-        decision <-
-          if Foldable.elem payer (Game.stillPlaying gs) && Cost.canPay subject payer source cost gs
-            then Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer source offer cost Seq.empty)
-            else pure PaymentDecision.Declines
-        if decision == PaymentDecision.Declines
-          then pure False
-          else do
-            (paid, answers) <- payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty subject payer source cost
-            Common.payAgain failed answers paid Maybe.isJust attempt
-   in attempt Set.empty
+-- CR 608.2g: offer `payer` as one cost the prices these objects' effects put on
+-- what they are doing, and whether they paid; no price asks nothing. Not asked
+-- of a player who can't pay (CR 118.3) or has left the game (CR 800.4f); a
+-- payment that fails returns them to the choice (CR 734.1).
+--
+-- Each price paid is a tax of its object's controller's, and the whole unpaid is
+-- a cost not paid, asked or not:
+-- docs/decisions/what-a-tax-is-and-who-did-not-pay-the-1.md.
+offerMana :: Runner.Runner -> PayOffer.PayOffer -> PlayerId.PlayerId -> [(ObjectId.ObjectId, ManaCost.ManaCost)] -> Game.Type.Game Bool
+offerMana runSubgame offer payer prices = case prices of
+  [] -> pure True
+  (source, _) : _ -> do
+    began <- State.get
+    let price = ManaCost.MkManaCost (foldMap (ManaCost.unwrap . snd) prices)
+        cost = Cost.Type.MkCost (Just price) []
+        subject = PaymentSubject.ForNeither Nothing ManaNarrowing.none
+        playing = Foldable.elem payer (Game.stillPlaying began)
+        added = Cost.pricedBy began prices
+        attempt failed = do
+          gs <- State.get
+          decision <-
+            if playing && Cost.canPay subject payer source cost gs
+              then Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer source offer cost Seq.empty)
+              else pure PaymentDecision.Declines
+          if decision == PaymentDecision.Declines
+            then pure False
+            else do
+              (paid, answers) <- payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty subject payer source cost
+              Common.payAgain failed answers paid Maybe.isJust attempt
+        declined who = GameEvent.CostAnswered (CostAnswered.MkCostAnswered payer who (CostAnswer.Declined (CostAdjustments.Engine.applyAdjustments CostAdjustments.Engine.noAdjustments price)))
+    paid <- attempt Set.empty
+    if paid
+      then State.modify' (Event.recordTaxes payer (Foldable.sum added) added)
+      else Monad.when playing (Foldable.for_ (Projection.controllerWithLastKnown source began) (State.modify' . Event.recordEvent . declined))
+    pure paid
 
 -- The alternative costs `costOf` reads off the keywords of these library cards
 -- (CR 613.1f), each with the keyword offering it and the cards having it.

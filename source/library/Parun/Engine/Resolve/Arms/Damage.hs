@@ -920,11 +920,9 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
           -- 701.23h):
           -- docs/decisions/what-an-action-with-no-cost-costing-more-asks.md.
           prices <- State.gets (PlayerEffect.searchPrices searcher owner (Resolution.controller resolution))
-          unpaid <- case prices of
-            (asking, _) : _
-              | Set.member Zone.Library chosenZones && not prohibited && Maybe.isNothing continuing ->
-                  not <$> Settle.payMana settle (Maybe.fromMaybe (Resolution.source resolution) asking) PayOffer.ToSearch searcher (ManaCost.MkManaCost (foldMap (ManaCost.unwrap . snd) prices))
-            _ -> pure False
+          let begins = Set.member Zone.Library chosenZones && not prohibited && Maybe.isNothing continuing
+              asked = if begins then fmap (Bifunctor.first (Maybe.fromMaybe (Resolution.source resolution))) prices else []
+          unpaid <- not <$> Settle.payMana settle PayOffer.ToSearch searcher asked
           let searchedZones = if prohibited || unpaid then Set.delete Zone.Library chosenZones else chosenZones
               -- CR 701.23h: a card the search already found answers for no
               -- later instruction of it, though it stays where it was

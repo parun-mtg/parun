@@ -2,6 +2,7 @@
 
 module Parun.Types.Settle where
 
+import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CoinFace as CoinFace
@@ -36,8 +37,8 @@ data Settle = MkSettle
     scrycast :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Game (),
     -- | CR 701.34a: this object's proliferation, this many times in turn, by this player.
     proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Natural -> Game.Game (),
-    -- | CR 608.2g: offer a player this mana cost for this object's effect; whether they paid it.
-    payMana :: ObjectId.ObjectId -> PayOffer.PayOffer -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Game Bool
+    -- | CR 608.2g: offer a player these objects' prices as one cost; whether none is left unpaid.
+    payMana :: PayOffer.PayOffer -> PlayerId.PlayerId -> [(ObjectId.ObjectId, ManaCost.ManaCost)] -> Game.Game Bool
   }
 
 -- | Reaches no resolver; an event is observed at the next settle instead.
@@ -53,5 +54,5 @@ none =
       entering = \_ -> pure (),
       scrycast = \_ _ -> pure (),
       proliferate = \_ _ _ -> pure (),
-      payMana = \_ _ _ _ -> pure False
+      payMana = \_ _ prices -> pure (Foldable.null prices)
     }

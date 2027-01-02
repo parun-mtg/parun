@@ -5303,9 +5303,20 @@ canPayToll pid oid cost gs =
 -- Unprinted: an activation or casting cost with CostComponent.DrawCard, whose
 -- total this is not added to.
 withDrawPrices :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-withDrawPrices pid oid gs cost =
-  let draws = Natural.length (filter (== CostComponent.DrawCard) (Cost.components cost))
-   in plus cost (pricesCost (Replacement.drawPrices oid pid draws gs))
+withDrawPrices pid oid gs cost = plus cost (pricesCost (ownDrawPrices pid oid gs cost))
+
+ownDrawPrices :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)]
+ownDrawPrices pid oid gs cost = Replacement.drawPrices oid pid (Natural.length (filter (== CostComponent.DrawCard) (Cost.components cost))) gs
+
+askedBy :: [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)] -> [(ObjectId.ObjectId, ManaCost.ManaCost)]
+askedBy = fmap (Bifunctor.first ReplacementCandidate.source)
+
+-- What these objects' prices come to, by who controls each (CR 109.5).
+pricedBy :: GameState.GameState -> [(ObjectId.ObjectId, ManaCost.ManaCost)] -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+pricedBy gs prices = Map.fromListWith (+) $ do
+  (source, price) <- prices
+  Just who <- [Projection.controllerWithLastKnown source gs]
+  pure (who, Integer.toNaturalSaturating (Quantity.manaCostValue price))
 
 pricesCost :: [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)] -> Cost.Cost Keyword.Type.Keyword
 pricesCost prices = Cost.MkCost (Just (ManaCost.MkManaCost (foldMap (ManaCost.unwrap . snd) prices))) []
@@ -7887,8 +7898,16 @@ actionPayableAt subject x pid oid cost = canPay (announcingFor cost subject) pid
 -- other players did in between.
 payReadingThen :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game ([ManaWindow.ManaWindow] -> Game.Type.Game Payment.Payment)
 payReadingThen slots perform began moment subject spending pid oid untaxed = do
-  cost <- State.gets (\gs -> withDrawPrices pid oid gs untaxed)
-  fmap (fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana (foldMap ManaPayment.units spent)) bound); Payment.Unpaid -> Payment.Unpaid))) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) Set.empty [] cost)
+  before <- State.get
+  let prices = pricedBy before (askedBy (ownDrawPrices pid oid before untaxed))
+      cost = withDrawPrices pid oid before untaxed
+      settling (payment, _, spent) = case payment of
+        Payment.Paid bound -> do
+          let units = foldMap ManaPayment.units spent
+          State.modify' (Event.recordTaxes pid (Natural.length units) prices)
+          pure (Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana units) bound))
+        Payment.Unpaid -> pure Payment.Unpaid
+  fmap (fmap (Monad.>>= settling)) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) Set.empty [] cost)
 
 -- `pay` with CR 702.51a's, CR 702.66a's and CR 702.126a's substitution offered
 -- INSIDE the mana window, and the components it adds kept APART from the cost's
@@ -10743,10 +10762,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
               PlayerCostAction.DrawCards n -> Replacement.drawPrices oid player n gs
               PlayerCostAction.GainLife _ -> []
               PlayerCostAction.CreateToken _ -> []
-            charge player = case pricesOf player of
-              [] -> pure True
-              prices@((asking, _) : _) ->
-                Settle.payMana (ManaAbilityPerformer.settle perform) (ReplacementCandidate.source asking) PayOffer.InsteadOfDraw player (ManaCost.MkManaCost (foldMap (ManaCost.unwrap . snd) prices))
+            charge player = Settle.payMana (ManaAbilityPerformer.settle perform) PayOffer.InsteadOfDraw player (askedBy (pricesOf player))
         charged <- Foldable.foldlM (\sofar player -> if sofar then charge player else pure False) True players
         if not charged
           then pure Payment.Unpaid

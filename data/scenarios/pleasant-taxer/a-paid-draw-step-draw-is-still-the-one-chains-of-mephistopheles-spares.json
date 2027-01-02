@@ -3,33 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          }
-        ],
         "battlefield": [
           {
             "card": "Plains",
@@ -59,10 +32,36 @@
             "card": "Grizzly Bears",
             "label": "bears"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -88,49 +87,48 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
   "description": "CR 504.1 alice drew in her upkeep, so The Pleasant Taxer asks {1} for her draw step's draw; paid, it is still that draw, which Chains of Mephistopheles spares",
+  "note": "Honden of Seeing Winds draws in the upkeep, which Chains turns into discarding the Bears and drawing.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$taxer",
           "mana": [
             "$p1",
             "$p2",
             null
-          ]
+          ],
+          "object": "$taxer"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseWord",
           "with": "drawing a card beyond the first each turn"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "DrawStep",
-      "turn": 3,
       "do": {
         "ChooseToPay": {
           "decision": "Pays",
@@ -139,12 +137,12 @@
             null
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "DrawStep",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Count": {
           "card": "Grizzly Bears",
@@ -152,12 +150,12 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "DrawStep",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Count": {
           "card": "Swamp",
@@ -165,8 +163,10 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DrawStep",
+      "turn": 3
     }
-  ],
-  "note": "Honden of Seeing Winds draws in the upkeep, which Chains turns into discarding the Bears and drawing."
+  ]
 }

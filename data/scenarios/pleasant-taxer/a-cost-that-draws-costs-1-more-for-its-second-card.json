@@ -3,33 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          }
-        ],
         "battlefield": [
           {
             "card": "Plains",
@@ -49,7 +22,6 @@
           },
           {
             "card": "Psychic Vortex",
-            "label": "vortex",
             "counters": [
               {
                 "key": {
@@ -57,7 +29,8 @@
                 },
                 "value": 1
               }
-            ]
+            ],
+            "label": "vortex"
           }
         ],
         "hand": [
@@ -65,10 +38,36 @@
             "card": "The Pleasant Taxer",
             "label": "taxer"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -94,7 +93,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -102,41 +102,38 @@
   "description": "CR 118.3 alice pays Psychic Vortex's two draws together with The Pleasant Taxer's {1} for the second, and is asked nothing more as she draws",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$taxer",
           "mana": [
             "$p1",
             "$p2",
             null
-          ]
+          ],
+          "object": "$taxer"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseWord",
           "with": "drawing a card beyond the first each turn"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "EndStep",
-      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "ChooseSacrifices",
@@ -144,12 +141,12 @@
             "$p1"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 3,
       "do": {
         "ChooseToPay": {
           "decision": "Pays",
@@ -158,12 +155,12 @@
             null
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "Upkeep",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Count": {
           "card": "Swamp",
@@ -171,12 +168,12 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "Upkeep",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Count": {
           "card": "Psychic Vortex",
@@ -184,18 +181,21 @@
           "player": "alice",
           "zone": "Battlefield"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "Upkeep",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Tapped": {
           "object": "$i1",
           "tapped": true
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
     }
   ]
 }

@@ -3,33 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          }
-        ],
         "battlefield": [
           {
             "card": "The Pleasant Taxer"
@@ -56,10 +29,36 @@
             "card": "Divination",
             "label": "d"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -85,39 +84,38 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
   "description": "CR 607.2f a Pleasant Taxer with no choice made for it asks nothing of Divination's draws",
+  "note": "Setup puts it onto the battlefield without entering.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$d",
           "mana": [
             "$i1",
             "$i2",
             "$i3",
             null
-          ]
+          ],
+          "object": "$d"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Swamp",
@@ -125,8 +123,10 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
-  ],
-  "note": "Setup puts it onto the battlefield without entering."
+  ]
 }

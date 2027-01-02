@@ -3,7 +3,29 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Evolving Wilds"
+          },
+          {
+            "card": "Psychic Vortex",
+            "counters": [
+              {
+                "key": {
+                  "type": "Age"
+                },
+                "value": 1
+              }
+            ],
+            "label": "vortex"
+          }
+        ],
+        "hand": [
+          {
+            "card": "The Pleasant Taxer",
+            "label": "taxer"
+          }
+        ],
         "library": [
           {
             "card": "Swamp"
@@ -31,32 +53,9 @@
           }
         ],
         "manaPool": "WW",
-        "battlefield": [
-          {
-            "card": "Evolving Wilds"
-          },
-          {
-            "card": "Psychic Vortex",
-            "label": "vortex",
-            "counters": [
-              {
-                "key": {
-                  "type": "Age"
-                },
-                "value": 1
-              }
-            ]
-          }
-        ],
-        "hand": [
-          {
-            "card": "The Pleasant Taxer",
-            "label": "taxer"
-          }
-        ]
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -82,7 +81,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -90,53 +90,50 @@
   "description": "CR 118.3 with no mana for The Pleasant Taxer's {1}, alice can't pay for Psychic Vortex's second draw, so she is asked nothing, draws nothing and sacrifices it",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
           "object": "$taxer"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseWord",
           "with": "drawing a card beyond the first each turn"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "Upkeep",
-      "turn": 3,
-      "do": "Pass"
+      "turn": 3
     },
     {
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 3,
       "check": {
         "View": {
-          "of": "Asked",
-          "is": []
+          "is": [],
+          "of": "Asked"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "Upkeep",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Count": {
           "card": "Swamp",
@@ -144,12 +141,12 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "Upkeep",
-      "turn": 3,
+      "turn": 3
+    },
+    {
       "check": {
         "Count": {
           "card": "Psychic Vortex",
@@ -157,7 +154,10 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 3
     }
   ]
 }

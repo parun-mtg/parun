@@ -3,33 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          },
-          {
-            "card": "Swamp"
-          }
-        ],
         "battlefield": [
           {
             "card": "Plains",
@@ -49,10 +22,7 @@
             "card": "The Pleasant Taxer",
             "label": "taxer"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Swamp"
@@ -79,6 +49,9 @@
             "card": "Swamp"
           }
         ],
+        "name": "alice"
+      },
+      {
         "battlefield": [
           {
             "card": "Island",
@@ -118,7 +91,34 @@
             "card": "Think Twice",
             "label": "tt"
           }
-        ]
+        ],
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -126,41 +126,38 @@
   "description": "CR 121.1 in bob's turn his draw step spends his free draw, so his Inspiration on alice asks her for her second card alone, and his own Think Twice asks him",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "object": "$taxer",
           "mana": [
             "$p1",
             "$p2",
             null
-          ]
+          ],
+          "object": "$taxer"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseWord",
           "with": "drawing a card beyond the first each turn"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 2,
       "check": {
         "Count": {
           "card": "Swamp",
@@ -168,15 +165,14 @@
           "player": "bob",
           "zone": "Hand"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 2,
+      "turn": 2
+    },
+    {
       "do": {
         "Cast": {
-          "object": "$insp",
           "mana": [
             "$b1",
             "$b2",
@@ -184,22 +180,23 @@
             "$b4",
             null
           ],
+          "object": "$insp",
           "targets": [
             "$alice"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 2,
-      "do": "Pass"
+      "turn": 2
     },
     {
-      "player": "alice",
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
-      "turn": 2,
+      "turn": 2
+    },
+    {
       "do": {
         "ChooseToPay": {
           "decision": "Pays",
@@ -207,12 +204,12 @@
             "$i1"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 2,
       "check": {
         "Count": {
           "card": "Swamp",
@@ -220,43 +217,43 @@
           "player": "alice",
           "zone": "Hand"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 2,
+      "turn": 2
+    },
+    {
       "do": {
         "Cast": {
-          "object": "$tt",
           "mana": [
             "$b5",
             "$b6",
             null
-          ]
+          ],
+          "object": "$tt"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 2,
-      "do": "Pass"
+      "turn": 2
     },
     {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 2,
+      "turn": 2
+    },
+    {
       "do": {
         "ChooseToPay": {
           "decision": "Declines"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 2,
+      "turn": 2
+    },
+    {
       "check": {
         "Count": {
           "card": "Swamp",
@@ -264,7 +261,10 @@
           "player": "bob",
           "zone": "Hand"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
     }
   ]
 }
