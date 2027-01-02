@@ -3,7 +3,6 @@
 -- Mary O'Kill's switch: a card in a hand takes a permanent's place.
 module Parun.Engine.Event.Switch where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
@@ -22,7 +21,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -31,7 +29,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- Nothing enters or leaves the battlefield, so no event is recorded. The card
 -- that was there goes to its owner's hand, every card of a merged or melded
 -- permanent alike, or as a commander to the command zone (CR 903.9b); a token
--- ceases to exist (CR 111.7).
+-- ceases to exist there (CR 111.7).
 --
 -- Perpetual changes follow each card (Carry.perpetuate).
 switch :: ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
@@ -40,12 +38,9 @@ switch oid card = do
   Foldable.for_ ((,) <$> Game.lookupObject oid before <*> Game.lookupObject card before) $ \(permanent, arriving) -> do
     (settled, split) <- CommandZone.offerCommandZone (ZoneChange.MkZoneChange {ZoneChange.departed = oid, ZoneChange.object = oid, ZoneChange.from = Zone.Battlefield, ZoneChange.to = Zone.Hand})
     let bare = Object.newIncarnation permanent
-        leaving = case Object.source permanent of
-          Source.OfCard _ -> [(bare, ZoneChange.to settled)]
-          source -> do
-            component <- Foldable.toList (Game.componentsOf source)
-            Monad.guard (not (Game.componentIsToken component))
-            pure (Game.representComponent component bare, if Foldable.elem (Game.printingOfComponent component) split then Zone.Command else ZoneChange.to settled)
+        leaving = case Foldable.toList (Game.componentsOf (Object.source permanent)) of
+          [] -> [(bare, ZoneChange.to settled)]
+          components -> fmap (\component -> (Game.representComponent component bare, if Foldable.elem (Game.printingOfComponent component) split then Zone.Command else ZoneChange.to settled)) components
         shown = Game.cardOf card before >>= \printed -> Card.enteringFace printed (Object.face arriving)
         became obj =
           obj

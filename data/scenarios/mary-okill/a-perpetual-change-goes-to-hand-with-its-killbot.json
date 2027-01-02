@@ -1,6 +1,6 @@
 {
   "description": "Davriel's Withering's perpetual -1/-2 follows the switched card and not the permanent",
-  "note": "docs/decisions/what-a-switched-creature-keeps.md. Curious Killbot is 2/1, and 5/4 with three +1/+1 counters, which stay.",
+  "note": "docs/decisions/what-a-switched-creature-keeps.md. Curious Killbot is 2/1, and 5/4 with three +1/+1 counters, which stay. Bob then uses Mary's own ability to put the Killbot back, and it has the change again.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -60,6 +60,16 @@
                 "value": 3
               }
             ]
+          },
+          {
+            "card": "Swamp",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s2",
+            "ready": true
           }
         ],
         "library": [
@@ -164,6 +174,46 @@
           "object": "Curious Killbot",
           "power": 1,
           "toughness": -1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "BeginningOfCombat",
+      "player": "bob",
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$bot",
+          "mana": [
+            "$s1",
+            "$s2"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndStep",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$bot",
+          "power": 4,
+          "toughness": 2
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndStep",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Hand",
+          "card": "Mary O'Kill",
+          "count": 1
         }
       }
     }
