@@ -1331,7 +1331,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- binds. The card-authored filters are reads too: the recipient description
   -- and CR 609.7b's source properties ride the installed row, and CR 609.7a's
   -- chosen-source predicate is asked once as this effect resolves.
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects) -> joinSlots [durationSlots duration, riderSlotsOf effects]
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects _) -> joinSlots [durationSlots duration, riderSlotsOf effects]
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ _ whatRecipient _ chosenSource whatSource quantity rider) ->
     joinSlots
       [ durationSlots duration,
@@ -1388,7 +1388,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Unattach _ -> Map.empty
   Effect.Host _ -> Map.empty
   Effect.Detain _ -> Map.empty
-  Effect.Goad _ -> Map.empty
+  Effect.Goad {} -> Map.empty
   Effect.TriggerAbilityOf _ -> Map.empty
   Effect.ChooseSides _ -> Map.empty
   Effect.Pair _ -> Map.empty
@@ -2201,7 +2201,7 @@ ownSlotsAreExhaustive effect = case effect of
       && Foldable.all Quantity.slotsAreExhaustive (snd (replacementRowReads re))
       && Foldable.all slotsAreExhaustive (replacementRowEffects re)
   Effect.SkipPhase (SkipPhase.MkSkipPhase _ _ _ duration count) -> durationSlotsAreExhaustive duration && Quantity.slotsAreExhaustive count
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects) -> durationSlotsAreExhaustive duration && Foldable.all slotsAreExhaustive effects
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects _) -> durationSlotsAreExhaustive duration && Foldable.all slotsAreExhaustive effects
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage duration _ _ _ _ _ _ quantity rider) ->
     durationSlotsAreExhaustive duration && Quantity.slotsAreExhaustive quantity && Foldable.all slotsAreExhaustive rider
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration _ _ _ _ _ _ _ rider _) ->
@@ -2233,7 +2233,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Unattach _ -> True
   Effect.Host _ -> True
   Effect.Detain _ -> True
-  Effect.Goad _ -> True
+  Effect.Goad {} -> True
   Effect.TriggerAbilityOf _ -> True
   Effect.ChooseSides _ -> True
   Effect.Pair _ -> True
@@ -2515,7 +2515,7 @@ hasRead wanted =
         Effect.Replace (Replace.MkReplace _ _ _ _ re) -> hasRead wanted (replacementRowEffects re) || Foldable.any (Quantity.hasRead wanted) (snd (replacementRowReads re))
         Effect.SkipPhase skipPhase -> Quantity.hasRead wanted (SkipPhase.count skipPhase)
         Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ quantity rider) -> Quantity.hasRead wanted quantity || hasRead wanted (Foldable.toList rider)
-        Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects) -> hasRead wanted (Foldable.toList effects)
+        Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects _) -> hasRead wanted (Foldable.toList effects)
         Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> hasRead wanted (Foldable.toList rider)
         Effect.RedirectDamage (RedirectDamage.MkRedirectDamage _ _ amount _ _ _ _ _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) amount
@@ -2541,7 +2541,7 @@ hasRead wanted =
         Effect.Unattach _ -> False
         Effect.Host _ -> False
         Effect.Detain _ -> False
-        Effect.Goad _ -> False
+        Effect.Goad {} -> False
         Effect.TriggerAbilityOf _ -> False
         Effect.ChooseSides _ -> False
         Effect.Pair _ -> False
@@ -2675,6 +2675,8 @@ boundSlots effect = case effect of
   -- CR 705.2: the flips won (or heads), and those lost; where the coins belong
   -- to objects or players, those on either side.
   Effect.FlipCoin flipCoin -> Set.singleton (FlipCoin.slot flipCoin) <> foldMap Set.singleton (FlipCoin.misses flipCoin)
+  -- CR 701.15a: the creatures goaded this way.
+  Effect.Goad _ named -> foldMap Set.singleton named
   -- CR 701.8: how many permanents it ACTUALLY destroyed, the cards it put into
   -- a graveyard (CR 400.7's incarnations), and the PERMANENTS it destroyed.
   Effect.Destroy (Destroy.MkDestroy _ _ mSlot mBuried mPermanents) -> foldMap Set.singleton mSlot <> foldMap Set.singleton mBuried <> foldMap (Set.singleton . destroyedPermanentsSlot) mPermanents
@@ -2826,7 +2828,7 @@ boundSlots effect = case effect of
   Effect.SkipPhase {} -> Set.empty
   -- CR 615.5's rider is an effect list, so a name IT authors is this card's.
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ _ _ _ _ _ _ rider) -> foldMap boundSlots rider
-  Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects) -> foldMap boundSlots effects
+  Effect.LaterPayment (LaterPayment.MkLaterPayment _ _ _ effects _) -> foldMap boundSlots effects
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.NextDamageInstance (NextDamageInstance.MkNextDamageInstance _ _ _ _ _ _ _ _ rider _) -> foldMap boundSlots rider
   Effect.RedirectDamage {} -> Set.empty
@@ -2858,7 +2860,6 @@ boundSlots effect = case effect of
   Effect.Unattach _ -> Set.empty
   Effect.Host _ -> Set.empty
   Effect.Detain _ -> Set.empty
-  Effect.Goad _ -> Set.empty
   Effect.TriggerAbilityOf _ -> Set.empty
   Effect.ChooseSides _ -> Set.empty
   Effect.Pair _ -> Set.empty

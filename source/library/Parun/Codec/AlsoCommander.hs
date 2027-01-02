@@ -2,10 +2,8 @@
 
 module Parun.Codec.AlsoCommander where
 
-import qualified Data.Set as Set
-import qualified Parun.Codec.CardName as CardName
-import qualified Parun.Codec.Subtype as Subtype
-import qualified Parun.Codec.Supertype as Supertype
+import qualified Parun.Codec.Filter as Filter
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -15,6 +13,6 @@ codec :: Codec.Codec AlsoCommander.AlsoCommander
 codec =
   Fields.object $
     AlsoCommander.MkAlsoCommander
-      <$> Fields.defaulted "subtypes" Set.empty (Common.set Subtype.codec) AlsoCommander.subtypes
-      <*> Fields.defaulted "names" Set.empty (Common.set CardName.codec) AlsoCommander.names
-      <*> Fields.defaulted "supertypes" Set.empty (Common.set Supertype.codec) AlsoCommander.supertypes
+      <$> Fields.required "matching" (Filter.codec Keyword.codec) AlsoCommander.matching
+      <*> Fields.defaulted "maximumIdentity" Nothing (Common.maybe Common.natural) AlsoCommander.maximumIdentity
+      <*> Fields.defaulted "becomesLegendary" False Common.boolean AlsoCommander.becomesLegendary

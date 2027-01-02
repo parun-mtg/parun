@@ -127,10 +127,12 @@
                   {
                     "type": "Goad",
                     "value": {
-                      "type": "EachMatching",
-                      "value": {
-                        "type": "IsBound",
-                        "value": "chosen"
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsBound",
+                          "value": "chosen"
+                        }
                       }
                     }
                   }

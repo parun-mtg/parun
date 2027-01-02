@@ -1753,13 +1753,18 @@ detain resolution ref =
     -- (Parun.Engine.Expiry.dropAtTurnOf) has no resolution left to read it off.
     Foldable.foldr (Detain.detain (Resolution.controller resolution)) gs (Slots.objectRefObjects resolution gs ref)
 
-goad :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
-goad resolution ref =
-  State.modify' $ \gs ->
-    -- CR 701.15a: until the next turn of this resolution's `controller`
-    -- (CR 109.5), sampled here for detain's reason. The same player goading
-    -- again keeps one entry (CR 701.15d).
-    Foldable.foldr (Goad.goad (Resolution.controller resolution)) gs (Slots.objectRefObjects resolution gs ref)
+goad :: Resolution.Resolution -> ObjectRef.ObjectRef -> Maybe SlotName.SlotName -> Game.Type.Game ()
+goad resolution ref named = do
+  -- CR 101.2: a creature that can't be goaded is neither goaded nor "goaded this
+  -- way"; one goaded already is
+  -- (docs/decisions/a-creature-you-had-already-goaded-is-still-goaded-this-way.md).
+  goaded <- State.gets (\gs -> filter (Goad.goadable gs) (Slots.objectRefObjects resolution gs ref))
+  -- CR 701.15a: until the next turn of this resolution's `controller` (CR
+  -- 109.5), sampled here for detain's reason. The same player goading again
+  -- keeps one entry (CR 701.15d).
+  State.modify' (\gs -> Foldable.foldr (Goad.goad (Resolution.controller resolution)) gs goaded)
+  -- Bound even where nothing was goaded, over the slot's last naming.
+  Foldable.for_ named (\slot -> State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.fromList goaded)))
 
 -- Each object's own controller chooses, in the order the ref names them: the
 -- card's loop over the players is what sets whose turn it is to choose.

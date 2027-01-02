@@ -1004,11 +1004,11 @@ chosen =
             asked = Grammar.choice [commanding, Condition.resolving]
             asked_ = Grammar.choice [asked, Grammar.admitting (\s _ -> not (Scope.permanent s)) (Scope.rarely (Grammar.closed asked (" as you cast " <> Reference.self)))]
          in Grammar.before "choose one. if " (Grammar.both (Grammar.after asked_ ", ") (Grammar.after (Grammar.spelled mores) " instead. "))
-      instead_ c more = ModeSelection.ChooseInstead ChooseInstead.MkChooseInstead {ChooseInstead.condition = c, ChooseInstead.ordinary = ModeSelection.ChooseExactly 1, ChooseInstead.instead = more}
+      instead_ c more = ModeSelection.ChooseInstead ChooseInstead.MkChooseInstead {ChooseInstead.condition = Just c, ChooseInstead.ordinary = ModeSelection.ChooseExactly 1, ChooseInstead.instead = more}
       -- What the header says of so many modes.
       changed (c, more) = fmap (instead_ c) . widened more
       changings m n = case Modal.selection m of
-        ModeSelection.ChooseInstead x -> fmap ((,) (ChooseInstead.condition x)) (filter (\more -> widened more n == Just (ChooseInstead.instead x)) (fmap snd mores))
+        ModeSelection.ChooseInstead x | Just c <- ChooseInstead.condition x -> fmap ((,) c) (filter (\more -> widened more n == Just (ChooseInstead.instead x)) (fmap snd mores))
         _ -> []
       items = itemised "\8226 " mode
       -- What is done whichever is chosen (CR 608.2c), of no target.

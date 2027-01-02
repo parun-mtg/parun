@@ -1169,7 +1169,7 @@ placeBorne srcId pending = do
         Modal.settle
           (Condition.holds (Projection.fullView gs) (Target.slotContext (TriggeredAbility.name ability) (Just controller) False seed (Game.acquisitionFor (TriggeredAbility.name ability) srcId gs) srcId Nothing gs) gs srcId)
           (Just . Target.countingBy (TriggeredAbility.name ability) (Just controller) seed srcId gs)
-          (Modal.Type.selection modal)
+          (Modal.Type.selection (PlayerEffect.withModeEffects controller gs modal))
       obj =
         Object.newSettled
           controller
@@ -1232,7 +1232,7 @@ placeBorne srcId pending = do
         -- Magus Sisters's ruling). Still the controller choosing modes (its
         -- ruling, "you choose a mode at random"), so the dilemma below is faced
         -- (CR 700.17).
-        | Modal.drawsModes selection -> Game.drawSelection (Maybe.fromMaybe (Modal.selections legal selection) announceable)
+        | Modal.drawsModes selection -> Game.drawModes decider controller abilId (Maybe.fromMaybe (Modal.selections legal selection) announceable)
         | otherwise -> askModes Set.empty
   case answeredModes of
     -- CR 603.3c: no selection satisfies the instruction, or none was made.
@@ -2189,7 +2189,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         Action.Type.EndEffect _ resolution -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ EndEffect.endEffect performManaAbility p resolution
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2c: a payment that leaves the offer in place.
+                        -- CR 116.2c: a payment that ends no effect.
                         Action.Type.MakeLaterPayment _ createdAt -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
@@ -2203,6 +2203,11 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- Lazier Goblin's ruling: a special action.
                         Action.Type.Motivate oid -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ Motivate.motivate performManaAbility p oid
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
+                        -- Rocket-Powered Turbo Slug's reminder text: no stack
+                        -- and no cast.
+                        Action.Type.SuperHaste oid -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSuperHaste playSubgame p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c / 116.3: Channel's life for mana.
                         Action.Type.PayLifeForMana life mana -> do

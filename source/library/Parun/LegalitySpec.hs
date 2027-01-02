@@ -818,6 +818,14 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     goblin <- ledViolations s registry RuleFamily.Commander ["Krenko, Mob Boss", "The Knight of Land Drops"] [("Mountain", 98)] []
     Spec.assertEqWith s "a legendary Goblin" goblin [Violation.IllegalCommander (nameOf "Krenko, Mob Boss"), Violation.IllegalCommander (nameOf "The Knight of Land Drops")]
 
+  Spec.it s "CR 903.3 / 205.4: a card its fellow commander makes legendary leads, where CR 903.3 allows it once legendary" $ do
+    promoted <- ledViolations s registry RuleFamily.Commander ["Sol, Advocate Eternal", "Memnite"] [("Forest", 98)] []
+    Spec.assertEqWith s "Memnite beside Sol" promoted []
+    instant <- ledViolations s registry RuleFamily.Commander ["Opt", "Sol, Advocate Eternal"] [("Forest", 98)] []
+    Spec.assertEqWith s "an instant beside Sol" instant [Violation.IllegalCommander (nameOf "Opt"), Violation.IllegalCommander (nameOf "Sol, Advocate Eternal")]
+    identity <- ledViolations s registry RuleFamily.Commander ["Memnite", "Wizard from Beyond"] [("Mountain", 98)] []
+    Spec.assertEqWith s "both commanders' colours are the deck's (CR 903.4)" identity []
+
   Spec.it s "CR 903.5f / 702.139a: a Commander deck has no sideboard but its companion" $ do
     companion <- ledViolations s registry RuleFamily.Commander ["Krenko, Mob Boss"] [("Lightning Bolt", 1), ("Mountain", 98)] [("Zirda, the Dawnwaker", 1)]
     Spec.assertEqWith s "Zirda" companion []

@@ -89,6 +89,7 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AloneUnless as AloneUnless
+import qualified Parun.Types.AlsoCommander as AlsoCommander
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Amass as Amass
@@ -466,6 +467,7 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -748,6 +750,7 @@ vanillaFace name typeLine =
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
       Face.countsAsNamedFor = Set.empty,
+      Face.countsAsCreatures = Nothing,
       Face.keywords = Map.empty,
       Face.colorIndicator = Set.empty,
       Face.staticAbilities = [],
@@ -1005,7 +1008,7 @@ objectRefPositions =
         ("copy-spell-for-each", Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (plantedRef "cs-ref") (CopyTargets.ForEach (plantedRef "cs-each")) CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing), [plantedRef "cs-ref", plantedRef "cs-each"]),
         -- The carrier is a third read (Ertai's Meddling's "puts it onto the stack").
         ("copy-spell-carried", Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (plantedRef "cs-spell") CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing (Just (plantedRef "cs-card"))), [plantedRef "cs-spell", plantedRef "cs-card"]),
-        ("later-payment", Effect.LaterPayment (LaterPayment.MkLaterPayment Duration.UntilEndOfTurn (Cost.Type.MkCost Nothing []) (PlayerRef.Relative PlayerRelation.You) (Seq.singleton (Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "lp")) Nothing Nothing Nothing (Filter.Type.And []) (Quantity.Type.Literal 1) Seq.empty)))), [plantedRef "lp"]),
+        ("later-payment", Effect.LaterPayment (LaterPayment.MkLaterPayment Duration.UntilEndOfTurn (Cost.Type.MkCost Nothing []) (PlayerRef.Relative PlayerRelation.You) (Seq.singleton (Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "lp")) Nothing Nothing Nothing (Filter.Type.And []) (Quantity.Type.Literal 1) Seq.empty))) Uses.Unlimited), [plantedRef "lp"]),
         ("prevent-next-damage", Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "pn")) Nothing Nothing Nothing (Filter.Type.And []) (Quantity.Type.Literal 1) Seq.empty), [plantedRef "pn"]),
         ("prevent-all-damage", Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage Duration.UntilEndOfTurn Nothing (Just (plantedRef "pa")) Nothing Nothing DamageDirection.DealtTo Nothing (Filter.Type.And []) Seq.empty RiderObligation.Mandatory), [plantedRef "pa"]),
         ("redirect-damage", Effect.RedirectDamage (RedirectDamage.MkRedirectDamage Duration.UntilEndOfTurn Nothing Nothing (Just (plantedRef "rd-from")) Nothing Nothing (RedirectDestination.Fixed (plantedRef "rd-to")) Nothing Uses.Unlimited (Filter.Type.And []) DamageDirection.DealtTo False), [plantedRef "rd-from", plantedRef "rd-to"]),
@@ -1027,7 +1030,7 @@ objectRefPositions =
         ("airbend", Effect.Airbend (plantedRef "ab"), [plantedRef "ab"]),
         ("assimilate", Effect.Assimilate (plantedRef "as"), [plantedRef "as"]),
         ("set-in-motion", Effect.SetInMotion (plantedRef "sm"), [plantedRef "sm"]),
-        ("goad", Effect.Goad (plantedRef "go"), [plantedRef "go"]),
+        ("goad", Effect.Goad (plantedRef "go") Nothing, [plantedRef "go"]),
         ("choose-sides", Effect.ChooseSides (plantedRef "cs"), [plantedRef "cs"]),
         ("does-not-untap-next", Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (plantedRef "du") 1), [plantedRef "du"]),
         ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
@@ -2734,7 +2737,7 @@ modalActivated modes =
   ActivatedAbility.MkActivatedAbility
     { ActivatedAbility.costChoices = [],
       ActivatedAbility.cost = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []},
-      ActivatedAbility.modal = Modal.MkModal (Seq.fromList modes) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty,
+      ActivatedAbility.modal = Modal.MkModal (Seq.fromList modes) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty,
       ActivatedAbility.maximumX = [],
       ActivatedAbility.definedX = Nothing,
       ActivatedAbility.restrictions = [],
@@ -2762,6 +2765,7 @@ reservedSlots =
         Binding.chosenForOthers,
         Binding.chosenModes,
         Binding.modeChooser,
+        Binding.additionalModes,
         Binding.copySource,
         Binding.ownCopySource,
         Binding.turnedCopySource,
@@ -3608,7 +3612,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.SpaceSculptor -> []
   -- CR 702.124h, CR 702.124i, CR 702.124k and CR 702.124m name no quality
   -- either: all four are read before the game begins, by
-  -- Parun.Engine.Commander.designations, and mint no Filter at all.
+  -- Parun.Engine.Commander.Designation.designations, and mint no Filter at all.
   Keyword.Partner -> []
   Keyword.PartnerText _ -> []
   Keyword.ChooseABackground -> []
@@ -3850,6 +3854,7 @@ keywordPayloadFilters keyword = case keyword of
   -- it modifies is the CARD's own, so any Filter in it is swept there.
   Keyword.Exhaust -> []
   Keyword.Spark -> []
+  Keyword.SuperHaste -> []
   -- CR 702.142a is payload-free for rule 702.177a's reason: the two riders it
   -- adds are the rules', and the ability it modifies is the CARD's own.
   Keyword.Boast -> []
@@ -4114,6 +4119,7 @@ affectedFilters affected = case affected of
   Affected.Attached -> []
   Affected.AttachedPlayerControls f -> [f]
   Affected.PlayedThisWay _ -> []
+  Affected.SharedByHost attachment host others -> [attachment, host, others]
 
 -- CR 508.1h's per-attacker share: the Counted arm reaches a Filter through its
 -- Quantity (Sphere of Safety), and the Fixed arm through its cost's components
@@ -4408,6 +4414,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.ControlGained _ _ -> []
   Quantity.Type.PlayedBy _ -> []
   Quantity.Type.MotivatedBy _ -> []
+  Quantity.Type.LaterPaymentsOffered -> []
   Quantity.Type.DamageDealtThisTurn damage -> fmap ((,) Unframed) (Foldable.toList (ObjectDamage.by damage))
   -- CR 122.1's PER-PLAYER tally, whose kind is a Parun.Types.PlayerCounterKind --
   -- a disjoint domain from the object kinds, carrying no Keyword and so no
@@ -4651,6 +4658,9 @@ modificationFilters amounts modification = case modification of
   Modification.LoyaltyIsToughness -> []
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
+  Modification.CantBeGoaded -> []
+  -- Matched against an attachment of the source, by Projection's SharedByHost arm.
+  Modification.SharesBonuses f -> unframed [f]
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
   -- The permanent each keyword's cost sits on, card text like any other.
@@ -4992,6 +5002,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> []
   PlayerEffect.OneCommanderInCommandZone -> []
   PlayerEffect.BargainsAnyPermanent -> []
+  PlayerEffect.MayChooseOneOrMoreModes -> []
   PlayerEffect.SacrificesInterchangeably {} -> []
   PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
@@ -6275,7 +6286,7 @@ effectFilters effect = case effect of
   -- CR 609.7a's chosen source is ChosenSourceFramed (see the overview); the
   -- recipient description is UNFRAMED: Parun.Engine.Replacement evaluates it
   -- against the damage's own recipient, not against this card's frame.
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects) -> frame Unframed (durationFilters duration) <> Foldable.concatMap effectFilters effects
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ _ effects _) -> frame Unframed (durationFilters duration) <> Foldable.concatMap effectFilters effects
   -- CR 609.7b's property-named source is ReplacementRowFramed: it becomes the
   -- row's DamagePattern.whatSource, matched in the row's
   -- Parun.Engine.Replacement.candidateContext, which fills the source's CR
@@ -6366,7 +6377,7 @@ effectFilters effect = case effect of
   Effect.Unattach ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Goad ref _ -> frame SourceHostFramed (objectRefFilters ref)
   Effect.TriggerAbilityOf payload -> frame SourceHostFramed (objectRefFilters (TriggerAbilityOf.ref payload))
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
@@ -6872,6 +6883,10 @@ faceFilters surveyed =
             <> ( do
                    DeckRule.NoneMatching matching <- Set.toList (Face.deckRules card)
                    pure (Unframed, matching)
+               )
+            <> ( do
+                   DeckRule.AlsoCommander also <- Set.toList (Face.deckRules card)
+                   pure (Unframed, AlsoCommander.matching also)
                )
             <> Foldable.concatMap conditionFilters (StartingHandSize.condition =<< Face.startingHandSize card)
             <> fmap (\exile -> (Unframed, PregameExile.filter exile)) (Maybe.maybeToList (Face.pregameExile card))
@@ -7812,6 +7827,22 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (offends monkey {Face.triggeredAbilities = []}) "an augment card with no half ability is rejected"
     Spec.assertBool s (offends kitten {Face.triggeredAbilities = []}) "a host with no enters ability is rejected"
     Spec.assertBool s (offends kitten {Face.triggeredAbilities = Face.triggeredAbilities kitten <> Face.triggeredAbilities monkey}) "a half ability on a card without augment is rejected"
+  -- Unprinted: the supertype printed, or given by anything but a static
+  -- ability's Matching set: Parun.Engine.Projection.continuousLoss reads that
+  -- one alone.
+  Spec.it s "only a static ability makes a permanent continuous" $ do
+    let continuous = Supertype.Unlisted UnlistedSupertype.Continuous
+        given face = Foldable.sum $ do
+          ability <- Face.staticAbilities face
+          Affected.Matching _ <- [StaticAbility.affected ability]
+          pure (Foldable.length (filter (== Modification.AddSupertype continuous) (Foldable.toList (StaticAbility.modifications ability))))
+        offends face = surveyedAtoms (Text.pack "Continuous") (survey face) /= given face
+    Spec.assertEqWith s "no card makes a permanent continuous another way" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offends . Card.Type.faces . Printing.card . fst) pool)) []
+    orb <- fmap S.combinedFace (S.printingOf s registry "Orb of Origin")
+    Spec.assertEqWith s "Orb of Origin does, once" (given orb) 1
+    let line = Face.typeLine orb
+    Spec.assertBool s (offends orb {Face.typeLine = line {TypeLine.supertypes = Set.insert continuous (TypeLine.supertypes line)}}) "a printed continuous is rejected"
+    Spec.assertBool s (offends orb {Face.staticAbilities = fmap (\ability -> ability {StaticAbility.affected = Affected.Attached}) (Face.staticAbilities orb)}) "one given to what it is attached to is rejected"
   -- Leyline of the Void's CR 103.6a action reads `self`, so a sweep that did not
   -- subtract the performer's binding would demand a targetSlots entry the
   -- reserved-name sweep below forbids.

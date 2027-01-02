@@ -72,6 +72,7 @@ offer namer gs action =
         Action.MakeLaterPayment oid _ -> ("MakeLaterPayment", on oid)
         Action.PerformAsASorcery oid -> ("PerformAsASorcery", on oid)
         Action.Motivate oid -> ("Motivate", on oid)
+        Action.SuperHaste oid -> ("SuperHaste", on oid)
         Action.PayLifeForMana life mana -> ("PayLifeForMana", [("life", natural life), ("mana", Reply.encode (Reply.viaCodec Codec.ManaType.codec) namer mana)])
         Action.RollPlanarDie -> ("RollPlanarDie", [])
         Action.RepeatPass -> ("RepeatPass", [])
