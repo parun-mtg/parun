@@ -160,6 +160,7 @@ import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.Surveil as Surveil
 import qualified Parun.Codec.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Codec.Tap as Tap
+import qualified Parun.Codec.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Codec.TurnFaceDown as TurnFaceDown
 import qualified Parun.Codec.Undesignate as Undesignate
 import qualified Parun.Codec.Untap as Untap
@@ -321,7 +322,7 @@ codec cardCodec abilityCodec =
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
           Arm.payload "Goad" ObjectRef.codec Effect.Goad (\x -> case x of Effect.Goad y -> Just y; _ -> Nothing),
-          Arm.payload "TriggerAbilityOf" ObjectRef.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
+          Arm.payload "TriggerAbilityOf" TriggerAbilityOf.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
           Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),

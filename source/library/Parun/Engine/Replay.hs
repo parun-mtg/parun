@@ -545,6 +545,7 @@ decode p response = case p of
     (AnyNumberOf.ToCrank, Response.ChoseCranks ids) -> Just ids
     (AnyNumberOf.IntoPile, Response.ChosePileSplit ids) -> Just ids
     (AnyNumberOf.ToUntap, Response.ChoseUntaps ids) -> Just ids
+    (AnyNumberOf.ToTap, Response.ChoseTaps ids) -> Just ids
     _ -> Nothing
   Prompt.ChooseDungeon {} -> case response of
     Response.ChoseDungeon printingId -> Just printingId
@@ -1459,3 +1460,4 @@ anyNumberResponse purpose = case purpose of
   AnyNumberOf.ToCrank -> Response.ChoseCranks
   AnyNumberOf.IntoPile -> Response.ChosePileSplit
   AnyNumberOf.ToUntap -> Response.ChoseUntaps
+  AnyNumberOf.ToTap -> Response.ChoseTaps

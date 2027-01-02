@@ -148,6 +148,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Untap as Untap
@@ -349,8 +350,8 @@ data Effect card ability
     Detain ObjectRef.ObjectRef
   | -- | CR 701.15a: goad the permanents named, until this resolution's controller's next turn.
     Goad ObjectRef.ObjectRef
-  | -- | CR 603.2: a triggered ability chosen of the permanent named triggers, under your control.
-    TriggerAbilityOf ObjectRef.ObjectRef
+  | -- | CR 603.2: a triggered ability of the permanent named, or several, triggers under your control.
+    TriggerAbilityOf TriggerAbilityOf.TriggerAbilityOf
   | -- | Each object's controller puts it to the left or right of the source (Problematic Volcano).
     ChooseSides ObjectRef.ObjectRef
   | -- | CR 702.95a: pair the source with the permanent named, if CR 702.95c and CR 702.95d allow.

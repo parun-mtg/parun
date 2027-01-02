@@ -94,6 +94,7 @@ data PromptKind
   | ChooseAnyNumberToCrank
   | ChooseAnyNumberIntoPile
   | ChooseAnyNumberToUntap
+  | ChooseAnyNumberToTap
   | ChooseDungeon
   | ChooseSticker
   | ChooseStickerOrNone

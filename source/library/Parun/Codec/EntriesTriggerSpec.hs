@@ -23,7 +23,8 @@ spec s = Spec.describe s "Parun.Codec.EntriesTrigger" $ do
           { EntriesTrigger.entrants = Filter.HasCardType CardType.Creature,
             EntriesTrigger.bearers = Filter.And [],
             EntriesTrigger.move = TriggeringMove.Entering,
-            EntriesTrigger.triggering = EntryTriggering.NoTrigger
+            EntriesTrigger.triggering = EntryTriggering.NoTrigger,
+            EntriesTrigger.tapping = Nothing
           }
       )
       " {\"entrants\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"triggering\":\"NoTrigger\"} "
@@ -36,7 +37,8 @@ spec s = Spec.describe s "Parun.Codec.EntriesTrigger" $ do
           { EntriesTrigger.entrants = Filter.HasCardType CardType.Creature,
             EntriesTrigger.bearers = Filter.And [],
             EntriesTrigger.move = TriggeringMove.Dying,
-            EntriesTrigger.triggering = EntryTriggering.NoTrigger
+            EntriesTrigger.triggering = EntryTriggering.NoTrigger,
+            EntriesTrigger.tapping = Nothing
           }
       )
       " {\"entrants\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"move\":\"Dying\",\"triggering\":\"NoTrigger\"} "
@@ -49,7 +51,8 @@ spec s = Spec.describe s "Parun.Codec.EntriesTrigger" $ do
           { EntriesTrigger.entrants = Filter.HasCardType CardType.Creature,
             EntriesTrigger.bearers = Filter.Or [Filter.IsSource, Filter.IsEmblem],
             EntriesTrigger.move = TriggeringMove.Dying,
-            EntriesTrigger.triggering = EntryTriggering.AnAdditionalTime
+            EntriesTrigger.triggering = EntryTriggering.AnAdditionalTime,
+            EntriesTrigger.tapping = Nothing
           }
       )
       " {\"bearers\":{\"type\":\"Or\",\"value\":[{\"type\":\"IsSource\"},{\"type\":\"IsEmblem\"}]},\"entrants\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"move\":\"Dying\",\"triggering\":\"AnAdditionalTime\"} "
@@ -62,7 +65,22 @@ spec s = Spec.describe s "Parun.Codec.EntriesTrigger" $ do
           { EntriesTrigger.entrants = Filter.And [],
             EntriesTrigger.bearers = Filter.IsSource,
             EntriesTrigger.move = TriggeringMove.GainingLife,
-            EntriesTrigger.triggering = EntryTriggering.AnAdditionalTime
+            EntriesTrigger.triggering = EntryTriggering.AnAdditionalTime,
+            EntriesTrigger.tapping = Nothing
           }
       )
       " {\"bearers\":{\"type\":\"IsSource\"},\"move\":\"GainingLife\",\"triggering\":\"AnAdditionalTime\"} "
+  -- The Fish Brewer's "an additional time for each Fish tapped this way".
+  Spec.it s "MkEntriesTrigger tapping" $
+    CommonSpec.assertCodec
+      s
+      EntriesTrigger.codec
+      ( EntriesTrigger.MkEntriesTrigger
+          { EntriesTrigger.entrants = Filter.And [],
+            EntriesTrigger.bearers = Filter.And [],
+            EntriesTrigger.move = TriggeringMove.Entering,
+            EntriesTrigger.triggering = EntryTriggering.AnAdditionalTime,
+            EntriesTrigger.tapping = Just Filter.IsSource
+          }
+      )
+      " {\"tapping\":{\"type\":\"IsSource\"},\"triggering\":\"AnAdditionalTime\"} "

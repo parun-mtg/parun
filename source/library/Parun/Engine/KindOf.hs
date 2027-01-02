@@ -109,6 +109,7 @@ promptKindOf prompt = case prompt of
     AnyNumberOf.ToCrank -> PromptKind.ChooseAnyNumberToCrank
     AnyNumberOf.IntoPile -> PromptKind.ChooseAnyNumberIntoPile
     AnyNumberOf.ToUntap -> PromptKind.ChooseAnyNumberToUntap
+    AnyNumberOf.ToTap -> PromptKind.ChooseAnyNumberToTap
   Prompt.ChooseDungeon {} -> PromptKind.ChooseDungeon
   Prompt.ChooseSticker {} -> PromptKind.ChooseSticker
   Prompt.ChooseStickerOrNone {} -> PromptKind.ChooseStickerOrNone
