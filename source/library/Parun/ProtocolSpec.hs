@@ -22,11 +22,13 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Cards as Cards
+import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.EntryOption as Codec.EntryOption
 import qualified Parun.Codec.Filter as Codec.Filter
 import qualified Parun.Codec.GameEvent as Codec.GameEvent
+import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.OptionalDecision as Codec.OptionalDecision
 import qualified Parun.Codec.Reply as Codec.Reply
@@ -70,6 +72,7 @@ import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Board as Board
 import qualified Parun.Types.CandidateCost as CandidateCost
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
@@ -142,6 +145,7 @@ import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
@@ -161,6 +165,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SeatSide as SeatSide
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellExile as SpellExile
@@ -497,6 +502,22 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertBool s (Foldable.all (Offered.withinOffer exiling) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
     Spec.assertBool s (Foldable.all (Offered.withinOffer dredge) [Just (o7, 3), Just (o9, 5), Nothing] && not (Offered.withinOffer dredge (Just (o7, 5)))) "each dredge offered, or none, and no card by another's number"
 
+  Spec.it s "CR 614.1c an entry option is worded by what it states" $ do
+    catch <- S.printingOf s registry "Catch of the Day"
+    let worded = do
+          row <- Foldable.concatMap Face.replacementEffects (Card.faces (Printing.card catch))
+          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.InOrder _ choices)) <- [PrintedReplacement.effect row]
+          EntryRewrite.ChoiceOf options <- NonEmpty.toList choices
+          pure (fmap (Text.unpack . PromptOffer.shapeName) options)
+    Spec.assertEqWith
+      s
+      "keywords, abilities, sizes"
+      worded
+      [ ["vigilance", "ward {3}", "islandwalk"],
+        ["Whenever this creature attacks, scry 2.", "Whenever this creature attacks, goad target creature an opponent controls.", "Whenever this creature attacks, tap target creature an opponent controls."],
+        ["6/2", "4/4", "2/6"]
+      ]
+
   Spec.it s "a prompt answered by a set offers each candidate as an element of the answer, within its bounds" $ do
     let o7 = ObjectId.MkObjectId 7
         o9 = ObjectId.MkObjectId 9
@@ -545,10 +566,10 @@ spec s registry = Spec.describe s "Protocol" $ do
         hillGiant = CardName.MkCardName (Text.pack "Hill Giant")
         clause = ClauseIndex.MkClauseIndex
         hand = HandActionIndex.MkHandActionIndex
-        shape = EntryOption.MkEntryOption 1 6 Set.empty Set.empty Set.empty
+        shape = EntryOption.MkEntryOption (Just (SetPowerToughness.MkSetPowerToughness 1 6)) Set.empty [] Set.empty Set.empty
     Spec.assertEqWith s "CR 616.1 a replacement by its source and Oracle text" (offered (Prompt.ChooseReplacement alice S.alice [tapped, tapped])) (Right ([0, 1], entries (replicate 2 (R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack "Hill Giant enters tapped."))]))))
     Spec.assertEqWith s "CR 702.88a / 716.3d rebound's exile and an Adventure's by name" (offered (Prompt.ChooseReplacement alice S.alice [exiled SpellExile.Adventure, exiled SpellExile.Rebound])) (Right ([0, 1], entries (fmap (\name -> R.Object [(Text.pack "source", PromptOffer.object Protocol.namer looked), (Text.pack "text", R.Text (Text.pack name))]) ["Adventure", "Rebound"])))
-    Spec.assertEqWith s "CR 614.1c an entry option as its shape" (fmap (fmap (fmap (fmap (Codec.decode Codec.EntryOption.codec . Codec.Reply.toValue)) . (>>= arrayOf))) (offered (Prompt.ChooseEntryOption alice S.alice o7 [shape]))) (Right ([0], Just [Right shape]))
+    Spec.assertEqWith s "CR 614.1c an entry option as its shape" (fmap (fmap (fmap (fmap (Codec.decode (Codec.EntryOption.codec (Codec.GrantedAbility.codec Codec.Card.codec)) . Codec.Reply.toValue)) . (>>= arrayOf))) (offered (Prompt.ChooseEntryOption alice S.alice o7 [shape]))) (Right ([0], Just [Right shape]))
     Spec.assertEqWith s "CR 603.7b an event the seat saw, and null for one it did not" (offered (Prompt.ChooseDelayedTriggerEvent alice S.alice o7 (GameEvent.DamageDealt hit :| [hidden]))) (Right ([0, 1], entries [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (GameEvent.DamageDealt hit), R.Null]))
     Spec.assertEqWith s "CR 706.2b a modifier by its object and its die's result and place, null for none" (offered (Prompt.ChooseRollModifier alice S.alice ((Just o7, Just (1, ThrowResult.DieCameUp 3)) :| [(Nothing, Nothing)]))) (Right ([0, 1], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "result", R.Number 3), (Text.pack "place", R.Number 1)], R.Object [(Text.pack "source", R.Null), (Text.pack "result", R.Null), (Text.pack "place", R.Null)]]))
     Spec.assertEqWith s "CR 123.5c a keeper by its card's name" (offered (Prompt.ChooseStickerKeeper alice S.alice (printing :| [printing]))) (Right ([0, 1], entries (replicate 2 (R.Text (Text.pack "Hill Giant")))))

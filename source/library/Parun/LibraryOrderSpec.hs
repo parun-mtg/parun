@@ -104,6 +104,7 @@ import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Zone as Zone
 
 countersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -168,7 +169,7 @@ untapSpec s registry = Spec.describe s "Untap" $ do
             S.alice
             (Map.singleton slot (Set.singleton (Recipient.ToCreature oid)))
             (Map.singleton slot (Set.singleton (Recipient.ToCreature oid)))
-            (Effect.Untap (ObjectRef.InSlot slot))
+            (Effect.Untap (Untap.plain (ObjectRef.InSlot slot)))
         after = snd (Engine.runGamePure S.identityAnswer base run)
     Spec.assertEqWith s "target is untapped" (fmap Object.tapped (Game.lookupObject oid after)) (Just TapState.Untapped)
 

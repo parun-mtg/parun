@@ -111,6 +111,7 @@ import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
@@ -338,6 +339,10 @@ untapAll settle begun actives = do
       -- One step each, whether held as the step began, now (phased in since), or
       -- both.
       spent = Set.fromList (begun <> Foldable.concatMap (\(_, x, _) -> x) determined)
+      -- CR 502.3: the active player who determined it, the first of them where
+      -- a rule reached into the step from outside:
+      -- docs/decisions/who-untaps-a-permanent.md.
+      untapperOf oid = Foldable.asum (fmap (\(pid, (x, _, _)) -> if Foldable.elem oid x then Just pid else Nothing) (zip actives determined) <> fmap Just (take 1 actives))
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       returning = do
         oid <- Foldable.concatMap (\pid -> Projection.controls pid gs) (GameState.seating gs)
@@ -360,7 +365,7 @@ untapAll settle begun actives = do
                   then Map.map unexert untapped
                   else untapped
             }
-    Foldable.for_ survivors (State.modify' . Event.recordEvent . GameEvent.BecameUntapped)
+    Foldable.for_ survivors $ \oid -> Foldable.for_ (untapperOf oid) (State.modify' . Event.recordEvent . GameEvent.BecameUntapped . BecameUntapped.MkBecameUntapped oid)
     -- Spent before the move, so a move a replacement leaves on the battlefield
     -- does not return it again a step later, and on every object, so a permanent
     -- phased out through the step has missed it (CR 702.26b).
@@ -1197,7 +1202,7 @@ placeBorne srcId pending = do
       -- CR 603.3d: targets for the chosen mode(s) only. Offered, announced and
       -- judged against `seed`, so a slot's bound reads the X CR 107.3m inherits
       -- (data/scenarios/dune-drifter-returns-a-card-up-to-the-x-its-spell-announced.json).
-      let slots = Target.announcedSlots controller srcId gs (Modal.modesTargetSlots chosenModes modal)
+      let slots = Target.slotsToAnnounce controller srcId gs (Modal.modesTargetSlots chosenModes modal)
           sets = Target.legalSets StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) False seed srcId slots gs
           -- CR 603.3d: an answer whose slots read each other is judged WHOLE,
           -- as a cast's is (Target.selectionLegal); membership in `sets` alone
@@ -1226,7 +1231,7 @@ placeBorne srcId pending = do
           -- face-down pile here is shown to nobody. The rule orders a reveal
           -- only for casting and activating.
           attempt rejected = do
-            (chosen, _, seats) <- Target.chooseTargets (TriggeredAbility.name ability) controller abilId srcId seed inheritedX slots sets
+            (chosen, _, seats) <- Target.chooseTargets (Target.selectionAdmitted StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) seed srcId inheritedX slots sets gs) Map.empty (TriggeredAbility.name ability) controller abilId srcId seed inheritedX slots sets
             if Target.selectionLegal StackObjectKind.TriggeredAbility (TriggeredAbility.name ability) (Target.requirementsOf Map.empty (TriggeredAbility.modal ability)) (Just controller) seed srcId inheritedX slots sets chosen gs
               then pure (Just (chosen, seats))
               else
@@ -1242,7 +1247,7 @@ placeBorne srcId pending = do
           -- CR 603.3d / 601.2d: the division among the targets just fixed, of a
           -- total that may be the X CR 107.3m inherits
           -- (data/scenarios/broodlord-distributes-the-x-its-spell-announced-among-other-creatures.json).
-          announcedDivisions <- Target.announceDivision (TriggeredAbility.name ability) controller abilId srcId seed slots seats chosen
+          announcedDivisions <- Target.announceDivision Map.empty (TriggeredAbility.name ability) controller abilId srcId seed slots seats chosen
           case announcedDivisions of
             Nothing -> State.modify' (Game.cease abilId)
             Just divisions -> do

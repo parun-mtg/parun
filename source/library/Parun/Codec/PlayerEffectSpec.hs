@@ -635,6 +635,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       PlayerEffect.BlocksFromPiles
       " {\"type\":\"BlocksFromPiles\"} "
+  -- CR 601.2c / High Troller.
+  Spec.it s "TargetsAtRandom" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      PlayerEffect.TargetsAtRandom
+      " {\"type\":\"TargetsAtRandom\"} "
   -- CR 701.23 / Opposition Agent.
   Spec.it s "ExilesFoundWhileSearching" $
     CommonSpec.assertCodec

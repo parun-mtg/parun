@@ -3813,7 +3813,7 @@ sweepGiven capacity board@(Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.pr
                       turned = Snapshot.withState tapped board
                       -- CR 614.6: not where something else would happen, as with
                       -- a stun counter on it (CR 122.1d).
-                      untapped = fmap (\((), after) -> fmap Object.tapped (Game.lookupObject oid after)) (foreseen (Event.untap oid) tapped) == Just (Just TapState.Untapped)
+                      untapped = fmap (\((), after) -> fmap Object.tapped (Game.lookupObject oid after)) (foreseen (Event.untap pid oid) tapped) == Just (Just TapState.Untapped)
                       untapping = filter (\(activations, _, _, _) -> Activations.untaps activations && Activations.times activations > 0) (suppliesOn readings {Production.readAsked = Production.askedOn tapped} turned 0 oid)
                       restricted = Foldable.any (not . Set.null . ManaUnit.restrictions) (Production.unitsOf (Game.poolOf pid gs) <> Foldable.concatMap (Foldable.concatMap (\(_, yield, _, _) -> Production.unitsOf (yieldMana yield))) unturned)
                       affords = admitsUnder (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) (ManaCost.MkManaCost []) pid gs

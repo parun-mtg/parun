@@ -297,6 +297,7 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.SpecializeCondition as SpecializeCondition
 import qualified Parun.Types.SpecializeInto as SpecializeInto
@@ -330,6 +331,7 @@ import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Ward as Ward
@@ -2108,7 +2110,8 @@ graveyardTokenCopy exceptions cost =
               CreateCopy.exceptions = exceptions,
               CreateCopy.creator = PlayerRef.Relative PlayerRelation.You,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2200,7 +2203,8 @@ encore cost =
               CreateCopy.exceptions = [],
               CreateCopy.creator = PlayerRef.Relative PlayerRelation.You,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
       required =
         Effect.RequireAttack
@@ -5344,7 +5348,8 @@ myriad =
               CreateCopy.exceptions = [],
               CreateCopy.creator = PlayerRef.Relative PlayerRelation.You,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
       loop =
         Effect.ForEach
@@ -6197,7 +6202,7 @@ provoke =
               (Just (RestrictedCreatures.Named (ObjectRef.InSlot Binding.triggerSource)))
               RequirementArity.EachSubject
           )
-      untap = Effect.Untap (ObjectRef.InSlot provokeTarget)
+      untap = Effect.Untap (Untap.plain (ObjectRef.InSlot provokeTarget))
    in Mint.triggerOf
         (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue))
         Nothing
@@ -6440,7 +6445,8 @@ paidTokenCopies keyword quantity exceptions ordinal =
               CreateCopy.exceptions = exceptions,
               CreateCopy.creator = PlayerRef.Relative PlayerRelation.You,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
    in Mint.triggerIf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
@@ -6584,7 +6590,7 @@ backup (Backup.MkBackup n kind above) =
         Effect.ModifyTarget
           ModifyTarget.MkModifyTarget
             { ModifyTarget.duration = Duration.UntilEndOfTurn,
-              ModifyTarget.modification = Modification.GainAbilitiesOfSource above,
+              ModifyTarget.modification = Modification.GainAbilitiesOfSource (SourceAbilities.Below above),
               ModifyTarget.ref = ObjectRef.InSlot backupTarget,
               ModifyTarget.each = Nothing
             }
@@ -7593,9 +7599,9 @@ suspendLastCounter keyword =
         { TriggeredAbility.functionsFrom = Set.singleton Zone.Exile
         }
 
--- CR 702.62a's "if it's exiled": a count of the exile zone kept by
--- Filter.IsSource. PlayerRef.Relative AnyPlayer because exile is shared and has
--- no per-player copy to name (Parun.Types.InZone).
+-- CR 702.62a's "if it's exiled", asked of the object itself: a count of the
+-- exile zone is of cards alone (CR 108.2b), and a copy can have suspend too
+-- (split-into-three-parts-suspends-a-permanent-and-two-copies).
 --
 -- Dropping it would change no outcome in this pool: CR 400.7 mints a fresh id
 -- as the card leaves exile, so Parun.Engine.Resolve.Effect.offerCast finds no
@@ -7608,7 +7614,7 @@ stillExiled :: Condition.Condition
 stillExiled =
   Condition.Compares
     ( Compares.MkCompares
-        (Quantity.Count (Count.MkCount (Scope.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) Filter.IsSource Aggregation.Members))
+        (Quantity.Count (Count.MkCount (Scope.OverBound BoundReading.AsBound Binding.triggerSource) (Filter.And [Filter.IsSource, Filter.IsInZone Zone.Exile]) Aggregation.Members))
         Comparison.AtLeast
         (Quantity.Literal 1)
     )

@@ -60,6 +60,7 @@ data UnlistedSubtype
   | Killbot -- Curious Killbot
   | Koala -- Drop Bear
   | LocusCreature -- Swarm of Locus
+  | Mammoth -- Domesticated Mammoth
   | Naga -- Hish of the Snake Cult's text
   | Nautilid -- Khod, Etlan Shiis Envoy
   | Pigeon -- New Coopenna
@@ -140,6 +141,7 @@ word subtype = case subtype of
   Killbot -> Text.pack "Killbot"
   Koala -> Text.pack "Koala"
   LocusCreature -> Text.pack "Locus"
+  Mammoth -> Text.pack "Mammoth"
   Naga -> Text.pack "Naga"
   Nautilid -> Text.pack "Nautilid"
   Pigeon -> Text.pack "Pigeon"
@@ -219,6 +221,7 @@ cardTypes subtype = case subtype of
   Killbot -> Set.fromList [CardType.Creature, CardType.Kindred]
   Koala -> Set.fromList [CardType.Creature, CardType.Kindred]
   LocusCreature -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Mammoth -> Set.fromList [CardType.Creature, CardType.Kindred]
   Naga -> Set.fromList [CardType.Creature, CardType.Kindred]
   Nautilid -> Set.fromList [CardType.Creature, CardType.Kindred]
   Pigeon -> Set.fromList [CardType.Creature, CardType.Kindred]

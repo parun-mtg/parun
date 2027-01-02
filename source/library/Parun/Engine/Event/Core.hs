@@ -225,6 +225,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.Snapshots as Snapshots
@@ -1146,7 +1147,7 @@ apply settle batch applied batchPrevented candidate event =
             -- data/scenarios/dracoplasm-keeps-its-size-when-merfolk-trickster-takes-its-abilities.json,
             -- planechase/dracoplasm-under-jund-totals-only-what-its-own-ability-sacrificed.json)
             Foldable.for_ size $ \pt ->
-              State.modify' (Replacement.applyEntryOption (ReplacementCandidate.source candidate) oid (EntryOption.MkEntryOption {EntryOption.power = number (CharacteristicPT.power pt), EntryOption.toughness = number (CharacteristicPT.toughness pt), EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}))
+              State.modify' (Replacement.applyEntryOption (ReplacementCandidate.source candidate) oid (EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness (number (CharacteristicPT.power pt)) (number (CharacteristicPT.toughness pt))), EntryOption.keywords = Set.empty, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}))
             pure (Just event)
       -- CR 614.1a / 614.12: "if this land would enter, sacrifice a Forest
       -- instead. If you do, put this land onto the battlefield" (Heart of
@@ -1767,8 +1768,10 @@ apply settle batch applied batchPrevented candidate event =
       -- 616.1f's next search reads what they left
       -- (deadpool-trading-card-enters-with-the-counters-of-spike-feeder-s-text-box)
       --
-      -- EntryRun.ThenByPutter's follow the entry, so they wait on
-      -- StoredEffects.pendingEntryEffects.
+      -- The others' follow the entry, so they wait on
+      -- StoredEffects.pendingEntryEffects: EntryRun.Alongside's for the entry
+      -- event to be recorded (Entry.runAlongside), EntryRun.ThenByPutter's for
+      -- it to be over.
       --
       -- CR 109.5's "you" is read live off the board, not off the candidate,
       -- which makes `readsApplier` answer False for this arm.
@@ -1782,6 +1785,7 @@ apply settle batch applied batchPrevented candidate event =
         gs <- State.get
         let performer = case run of
               EntryRun.AsEnters -> Projection.controllerOf oid gs
+              EntryRun.Alongside -> Projection.controllerOf oid gs
               EntryRun.ThenByPutter -> Map.lookup oid (Scratch.enteringPutters (GameState.scratch gs))
         case performer of
           -- Nobody to perform them.
@@ -1790,6 +1794,7 @@ apply settle batch applied batchPrevented candidate event =
             let pending = PendingEntryEffect.MkPendingEntryEffect {PendingEntryEffect.object = oid, PendingEntryEffect.controller = controller, PendingEntryEffect.effects = effects, PendingEntryEffect.run = run, PendingEntryEffect.attacking = False}
             case run of
               EntryRun.AsEnters -> Entry.runEntryEffectNow settle pending
+              EntryRun.Alongside -> State.modify' (Entry.queueEntryEffect pending)
               EntryRun.ThenByPutter -> State.modify' (Entry.queueEntryEffect pending)
             pure (Just event)
       -- CR 614.1c / 614.12: one ability's rewrites, each applied to what the
@@ -2643,6 +2648,8 @@ apply settle batch applied batchPrevented candidate event =
     (ReplacementEffect.PerformerR {}, _) -> pure (Just event)
     -- Unreachable: `applies` admits ManaR against no event (Replacement.manaRewrites).
     (ReplacementEffect.ManaR {}, _) -> pure (Just event)
+    -- Unreachable likewise (Replacement.replacingBonuses).
+    (ReplacementEffect.BonusR _, _) -> pure (Just event)
     -- CR 104.3 / 614.1a: Lich's Mirror. The effects are queued, for
     -- DamageRewrite.RunEffects' reason, and drained before the next state-based
     -- action check (Parun.Types.PendingReplacementEffect).
@@ -3578,6 +3585,7 @@ changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (co
         _ -> (rest, move)
       fold = snd (Traversable.mapAccumL reorder ordered moves)
   arrived <- fmap (reverse . snd) (Record.amongPending (const Nothing) entering (Foldable.foldlM step (Set.empty, []) fold))
+  Entry.runAlongside settle
   -- CR 613.7m: noted here, ordered as `together` ends.
   Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (Foldable.concatMap (Foldable.toList . snd) arrived)
   -- One answer per member of `batch`, a kept one's empty, so a caller can
@@ -3812,10 +3820,11 @@ changeZoneWithCause settle seat relocation = do
               -- double-faced spell's (CR 707.10g;
               -- data/scenarios/double-major-copies-a-delver-of-secrets-spell-as-a-token-that-transforms).
               --
-              -- A cast copy of a card resolves the same way (CR 608.3f), so its
-              -- arm is gated on leaving the stack (data/scenarios/copy's "CR
-              -- 707.13 Garth One-Eye's cast copy of Black Lotus ... resolves as
-              -- a token").
+              -- A cast copy of a card resolves the same way (CR 608.3f;
+              -- data/scenarios/copy's "CR 707.13 Garth One-Eye's cast copy of
+              -- Black Lotus ... resolves as a token"), and a land's copy played
+              -- from exile is one too, being no card (CR 111.1;
+              -- split-into-three-parts-plays-a-copy-of-a-land).
               becomesToken printingId =
                 -- CR 111.6: a token is no card.
                 (Game.setSource (Source.OfToken printingId) (Object.newIncarnation obj))
@@ -3832,7 +3841,7 @@ changeZoneWithCause settle seat relocation = do
               (carriedFrom, carriedPile, carriedBy) = if resolvedOnto then (Object.castFrom obj, Object.castFromPileOf obj, under <* Object.castFrom obj) else (Nothing, Nothing, Nothing)
               arriving = case (Object.source obj, dest) of
                 (Source.OfSpellCopy printingId, Zone.Battlefield) -> becomesToken printingId
-                (Source.OfCardCopy printingId, Zone.Battlefield) | fromZone == Zone.Stack -> becomesToken printingId
+                (Source.OfCardCopy printingId, Zone.Battlefield) -> becomesToken printingId
                 -- CR 400.7a: a copy effect that changed the permanent spell
                 -- keeps applying to the permanent, both faces of it (CR
                 -- 707.10g; data/scenarios/ertais-meddling's face-down and
@@ -4450,6 +4459,9 @@ changeZoneWithCause settle seat relocation = do
                       . Record.recordEvent
                       . GameEvent.CardArrived
                       $ ZoneChange.MkZoneChange oid arrival fromZone zone
+                  -- CR 614.1c: what enters with it is in the same event
+                  -- (cr-614-1c-a-cast-mammoth-and-its-pacifism-enter-as-one-event).
+                  Entry.runAlongside settle
                   State.modify' Record.closeEventGroup
                   -- CR 701.24a: the redirect's shuffle came before the Moved
                   -- event named the arrivals, so the ones it showed are

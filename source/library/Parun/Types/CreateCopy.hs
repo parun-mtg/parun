@@ -8,6 +8,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Zone as Zone
 
 -- | The payload of Parun.Types.Effect's CreateCopy arm. Several copies enter
 -- simultaneously (CR 614.12, CR 616.1g).
@@ -37,7 +38,11 @@ data CreateCopy card ability = MkCreateCopy
     -- | CR 607.1d / 607.2a: the slot of the exiled cards the token's granted ability refers to.
     --
     -- (data/scenarios/hofri-ghostforge-*.json)
-    linkExiled :: Maybe SlotName.SlotName
+    linkExiled :: Maybe SlotName.SlotName,
+    -- | CR 101.1: where the copies are created: the battlefield, or exile, where each stays while it has suspend.
+    --
+    -- (docs/decisions/what-tokens-created-in-exile-are.md)
+    zone :: Zone.Zone
   }
   deriving (Eq, Ord, Show)
 

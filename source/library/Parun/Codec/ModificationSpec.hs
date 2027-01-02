@@ -67,6 +67,7 @@ import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SoleDesignation as SoleDesignation
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
@@ -393,14 +394,13 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.ChosenColor ChangeMode.Replace)
       " {\"type\":\"ChosenColor\",\"value\":\"Replace\"} "
-  -- layer 6, CR 702.165a: the abilities come off the effect's SOURCE, so the arm
-  -- carries only the keywords printed above the backup line.
+  -- layer 6, CR 702.165a.
   Spec.it s "GainAbilitiesOfSource" $
     CommonSpec.assertCodec
       s
       codec
-      (Modification.GainAbilitiesOfSource (Set.singleton Keyword.Flash))
-      " {\"type\":\"GainAbilitiesOfSource\",\"value\":[{\"type\":\"Flash\"}]} "
+      (Modification.GainAbilitiesOfSource (SourceAbilities.Below (Set.singleton Keyword.Flash)))
+      " {\"type\":\"GainAbilitiesOfSource\",\"value\":{\"type\":\"Below\",\"value\":[{\"type\":\"Flash\"}]}} "
   Spec.it s "GainThisAbility" $
     CommonSpec.assertCodec
       s
@@ -555,6 +555,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       Modification.LoyaltyIsToughness
       " {\"type\":\"LoyaltyIsToughness\"} "
+  Spec.it s "ExchangeCounterBonuses" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Modification.ExchangeCounterBonuses
+      " {\"type\":\"ExchangeCounterBonuses\"} "
   -- CR 120.6: Zilortha, Strength Incarnate's lethal damage by power.
   Spec.it s "LethalDamage" $
     CommonSpec.assertCodec

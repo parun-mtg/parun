@@ -99,6 +99,7 @@ import qualified Parun.Codec.BecameAttackedSpec
 import qualified Parun.Codec.BecameBlockingSpec
 import qualified Parun.Codec.BecameDesignatedSpec
 import qualified Parun.Codec.BecameTappedSpec
+import qualified Parun.Codec.BecameUntappedSpec
 import qualified Parun.Codec.BecomeCopySpec
 import qualified Parun.Codec.BecomesBlockedSpec
 import qualified Parun.Codec.BecomesTapStateSpec
@@ -212,6 +213,7 @@ spec s = do
   Parun.Codec.BecameBlockingSpec.spec s
   Parun.Codec.BecameDesignatedSpec.spec s
   Parun.Codec.BecameTappedSpec.spec s
+  Parun.Codec.BecameUntappedSpec.spec s
   Parun.Codec.BecomeCopySpec.spec s
   Parun.Codec.BecomesBlockedSpec.spec s
   Parun.Codec.BecomesTapStateSpec.spec s

@@ -1752,7 +1752,7 @@ spellSentences pid oid gs = selfSentences (asSpellProjected pid oid gs) pid oid 
 --
 -- The ObjectIds are CR 601.2c's ANNOUNCED TARGETS, empty for a caller standing
 -- before that step, where a reducer naming a target does not apply.
-activationAdjustments :: Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationAdjustments :: Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationAdjustments = PlayerEffect.activationCostAdjustments
 
 -- Every way CR 118.7e's choice could resolve the reductions that apply, sharing
@@ -4853,7 +4853,7 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                       (if Foldable.any ((== Just (Binding.sacrificedPermanent, ClaimAxis.Removal Zone.Battlefield)) . Mana.pricedChoice) components then Binding.paidObjects Binding.sacrificedPermanent (Set.fromList (fmap Recipient.ToObject taken)) else Map.empty)
                   paying = do
                     Monad.when (Foldable.elem CostComponent.TapThis components) (Event.tap TapCause.OtherTap pid source)
-                    Monad.when (Foldable.elem CostComponent.UntapThis components) (Event.untap source)
+                    Monad.when (Foldable.elem CostComponent.UntapThis components) (Event.untap pid source)
                     Foldable.for_ taken leave
                   made paid option = do
                     (offered, priced) <- Production.manaRepricingsGiven Production.Activating (Just pid) slots (Just paid) Map.empty source board
@@ -7625,7 +7625,7 @@ keepingLibraryActions since snapshot =
                 },
             GameState.bookkeeping = (GameState.bookkeeping snapshot) {Bookkeeping.nextEventGroup = Bookkeeping.nextEventGroup (GameState.bookkeeping since)}
           }
-   in Foldable.foldl' (\g logged -> maybe g (\x -> Event.expose x g) (shownCard logged)) (Game.keepingDrawnModes since restored) kept
+   in Foldable.foldl' (\g logged -> maybe g (\x -> Event.expose x g) (shownCard logged)) (Game.keepingDraws since restored) kept
 
 -- The restore every caller that reverts a failed payment to its own snapshot
 -- performs, never a bare State.put: `before` with what CR 734.1's last sentence
@@ -9551,12 +9551,15 @@ tapForManaWith perform window singled inFlight refused instructed activator oid 
                                   (picked : _, _) -> pure (settle picked)
                                   ([], []) -> pure (offeredShare, pricedShares)
                                   ([], route : routes) -> settle <$> settleManaYield ownAt controller oid (route :| routes) gsNow
-                      step (answers, bound, filled, made) (cIdx, (i, (clause, offeredShare))) = do
+                      step (answers, before, filled, made) (cIdx, (i, (clause, offeredShare))) = do
                         holds <- happens clause
                         (admitted, answers2) <- if holds then gated cIdx answers clause else pure (False, answers)
-                        if not admitted
-                          then pure (answers2, bound, filled, made)
-                          else do
+                        -- CR 608.2d: the "may" after the gate, as
+                        -- Resolve.mayAndGate has them.
+                        taken <- if admitted then ManaAbilityPerformer.optional perform oid controller before cIdx clause else pure Nothing
+                        case taken of
+                          Nothing -> pure (answers2, before, filled, made)
+                          Just bound -> do
                             let (leading, trailing) = List.break (Maybe.isJust . ManaAbility.manaProduced) (Foldable.toList (Clause.effects clause))
                                 followed = Foldable.concatMap (Foldable.toList . Clause.effects . fst) (take i (ManaOption.steps pricedChosen)) <> leading
                             bound1 <- ManaAbilityPerformer.effects perform oid reader controller bound leading
@@ -10032,7 +10035,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- and sheds a counter (CR 122.1d). The payment is still MADE then: CR 614.6
   -- replaces the EVENT the paying produces, and that is no unpayable part.
   CostComponent.UntapThis -> do
-    Event.untap oid
+    Event.untap pid oid
     pure bindsNothing
   -- Through Event.exert, the CR 701.43a write CR 508.1g's exert also makes, but
   -- through no CR 701.43d paragraph (CR 607.2h).
@@ -10209,7 +10212,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     let candidates = turnCandidatesGiven (Snapshot.each gs) slots pid oid tap
         turn = case becoming of
           TapState.Tapped -> tapObject pid
-          TapState.Untapped -> Event.untap
+          TapState.Untapped -> Event.untap pid
         decider = Decide.deciderFor pid gs
     chosen <-
       if n == 0 || Natural.length candidates <= n

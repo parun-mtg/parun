@@ -107,6 +107,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Zone as Zone
 
 -- | A modal payload's text: its one mode, or the modes as a bulleted list after
@@ -334,7 +335,15 @@ mode context printed =
         body <- Foldable.foldlM (followedBy context) first rest
         separator <- Target.breaks context
         [Prose.sentence (Text.pack "choose " <> Target.wording announced) <> separator <> body]
-   in named' <> chosen
+      -- CR 701.15a: a goad that is all the mode does. One beside another
+      -- instruction is not spelled out here.
+      goading = do
+        [(_, c)] <- [clauses']
+        Monad.guard (c == unridden c)
+        [Effect.Goad (ObjectRef.InSlot s)] <- [Foldable.toList (Clause.effects c)]
+        Monad.guard (Map.keys (Mode.targetSlots m) == [s])
+        Prose.sentence . (Text.pack "goad " <>) . Target.wording <$> Target.target inner s
+   in named' <> chosen <> goading
 
 -- | A count bound ahead of the clauses gated on it, so that no clause can
 -- change it for the next (CR 608.2h), read in their gates themselves: "instead"
@@ -983,7 +992,7 @@ objectsOf e = case e of
   Effect.MoveToZone m -> [MoveToZone.ref m]
   Effect.PutCounters p -> fmap PutCountersPart.ref (Foldable.toList (PutCounters.parts p))
   Effect.Tap t -> [Tap.ref t]
-  Effect.Untap r -> [r]
+  Effect.Untap t -> [Untap.ref t]
   Effect.GainControl g -> [GainControl.ref g]
   Effect.Sacrifice s -> [SacrificeEffect.ref s]
   Effect.DealDamage d -> maybe (fmap ObjectRef.InSlot (Maybe.maybeToList (DealDamage.dealer d))) pure (DealDamage.dealers d) <> fmap DamagePart.ref (Foldable.toList (DealDamage.parts d))
@@ -1536,7 +1545,7 @@ effect context e = case e of
   Effect.PutCountersFrom {} -> []
   Effect.PutCounterOfEachKind {} -> []
   Effect.Tap t -> Object.tapped context t
-  Effect.Untap r -> Object.untapped context r
+  Effect.Untap t -> Monad.guard (Maybe.isNothing (Untap.untapper t)) *> Object.untapped context (Untap.ref t)
   Effect.Detain {} -> []
   Effect.Goad {} -> []
   Effect.TriggerAbilityOf {} -> []
