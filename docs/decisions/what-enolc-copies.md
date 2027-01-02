@@ -4,7 +4,7 @@
   retains its name" as one of two partners, and may otherwise be cast "as though
   it was a copy of any of your commanders". When is the copy made, of which
   values, and what of two Enolcs?
-- **Rules**: CR 101.1, 601.3, 607.5a, 707.2, 707.9b, 712.8b, 903.3; CR of
+- **Rules**: CR 101.1, 601.3, 607.5a, 707.2, 707.9c, 712.8b, 903.3; CR of
   2026-11-06. No ruling.
 - **Decision**:
   - A partner's copy is of the card as the deck is set up, for the whole game:

@@ -422,8 +422,8 @@ printedRows gs =
       -- top one (the chittering-illuminator-* scenarios). Its controller is its
       -- owner (CR 108.4a).
       onLibrary = stated Zone.Library (Maybe.mapMaybe (\pid -> Game.topOf Zone.Library pid gs) (Game.stillPlaying gs))
-      -- CR 113.6b: a card whose ability states another zone, for its owner too
-      -- (the enolc-perfect-clone-* scenarios).
+      -- CR 113.6b: likewise a card whose ability states another zone (the
+      -- enolc-perfect-clone-* scenarios).
       elsewhere = Foldable.concatMap (\zone -> stated zone (Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) (Game.stillPlaying gs))) [Zone.Hand, Zone.Graveyard, Zone.Exile]
       stated zone among =
         let stating = Projection.statingPrintings KnownPrintings.playersStating gs zone

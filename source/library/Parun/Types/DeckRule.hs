@@ -29,6 +29,6 @@ data DeckRule
   | -- | "If this is your commander, a [quality] card can also be your commander" (CR 101.1, 903.3).
     AlsoCommander AlsoCommander.AlsoCommander
   | -- | "If this is one of two partner commanders, it's a copy of your other commander except it
-    -- retains its name." (CR 101.1, 707.2, 707.9b; Parun.Engine.Commander.Designation.designations)
+    -- retains its name." (CR 101.1, 707.2, 707.9c; Parun.Engine.Commander.Designation.designations)
     CopiesPartner
   deriving (Eq, Ord, Show)

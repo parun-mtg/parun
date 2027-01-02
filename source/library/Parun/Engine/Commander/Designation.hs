@@ -211,9 +211,9 @@ admitsBeside settings a b = Maybe.listToMaybe $ do
       pure promoted
     else pure b
 
--- | CR 707.2 / 707.9b: `card` as it is with this partner: a copy of it but for
--- the name where its deck rule says so, as the whole card is where a deck option
--- makes it one (Parun.Engine.DeckOption.copying). Two such cards copy nothing
+-- | CR 707.2 / 707.9c: a commander as it is with this partner: a copy of it but
+-- for the name where its deck rule says so, as a deck option makes a card one
+-- (Parun.Engine.DeckOption.copying). Two such cards copy nothing
 -- (docs/decisions/what-enolc-copies.md).
 --
 -- Unprinted: a partner with two faces, of which only the front would take the
