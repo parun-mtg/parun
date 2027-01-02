@@ -1410,8 +1410,10 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- withheld by Parun.Engine.Cast.candidatesWithWays
                 -- (a-boltfire-in-exile-is-not-cast-for-one-red-mana).
                 Just Zone.Exile -> ordinary <> flashforwarded
-                -- Nothing but spellmorph casts a card from the battlefield.
-                Just Zone.Battlefield -> spellmorphed
+                -- Cast from the battlefield where an effect offers it
+                -- (animate-spell-leaving-lets-the-owner-cast-the-animated-card),
+                -- and otherwise for its spellmorph cost alone.
+                Just Zone.Battlefield -> if permitted then ordinary else spellmorphed
                 -- CR 702.185a: warp names "your hand" (the scenario
                 -- sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand).
                 Just Zone.Hand | Game.pileHolderOf oid gs == Just pid -> ordinary <> warped

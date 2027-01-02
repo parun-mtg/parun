@@ -2951,9 +2951,8 @@ castSpellOnce perform door pid oid name facing = Event.announcing $ do
       -- docs/synthetic-readings/whether-a-cast-redirected-off-the-stack-is-still-a-cast.md.
       moved <- Event.changeZoneCasting (ManaAbilityPerformer.settle perform) pid oid Zone.Stack (Just name) facing
       -- ONE object on the stack: the funnel answers with more than one arrival
-      -- only for a melded permanent leaving the battlefield (CR 713.8), and the
-      -- one permanent cast is a card with spellmorph, never melded
-      -- (Cost.candidateCostsOn).
+      -- only for a melded permanent leaving the battlefield (CR 713.8), and a
+      -- melded one is never cast (Cost.candidateCostsOn).
       case Seq.viewl moved of
         Seq.EmptyL -> State.put before
         sid :< _ -> do
