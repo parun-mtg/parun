@@ -43,6 +43,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
+import qualified Parun.Engine.NoteList as NoteList.Engine
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
@@ -56,6 +57,7 @@ import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TextWord as TextWord
 import qualified Parun.Engine.Throwing as Throwing
@@ -72,6 +74,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BecomesBlocked as BecomesBlocked
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
@@ -100,6 +103,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DiceReading as DiceReading
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.ExcessDestination as ExcessDestination
@@ -120,6 +124,7 @@ import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.Layer as Layer
@@ -137,6 +142,8 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.NoteKind as NoteKind
+import qualified Parun.Types.NoteList as NoteList
+import qualified Parun.Types.NotePeriod as NotePeriod
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
@@ -150,6 +157,7 @@ import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlaySubgame as PlaySubgame
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
@@ -180,6 +188,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredResult as StoredResult
+import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
@@ -1216,6 +1225,8 @@ exileHandThenDraw settle controller = do
 -- is CR 607.1's linked action instead, ADDED to each named player's running
 -- total, so a repeated resolution counts too (CR 607.3). Each of those leaves
 -- the other alone (Spark Fiend), and an undetermined number changes neither.
+--
+-- InGame is no link: it goes on a list of the controller's (noteInGame).
 noteFor :: Resolution.Resolution -> NoteKind.NoteKind -> Game.Type.Game ()
 noteFor resolution kind = do
   acquisition <- State.gets (\gs -> Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution))
@@ -1237,7 +1248,37 @@ noteFor resolution kind = do
           numberFor pid = (,) pid <$> Common.evaluateForRecipient (viewOf gs) (contextOf gs) gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity
           numbers = Map.fromList (Maybe.mapMaybe numberFor (Slots.playerRefPlayers resolution gs ref))
       pure (if Map.null numbers then Nothing else Just (Noted.NotedNumbers latest (Map.unionWith (+) earlier numbers)))
+    NoteKind.InGame card note -> Nothing <$ noteInGame resolution card note
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union (Resolution.source resolution) (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
+
+-- One more note on the controller's list (Player.gameNotes), which whatever
+-- writes it does not take along as it leaves (Champion of the Hareish's
+-- 2024-11-08 ruling). An undetermined number, and a creature with no type
+-- left to list, write nothing (CR 101.3).
+noteInGame :: Resolution.Resolution -> CardName.CardName -> KeptNote.KeptNote -> Game.Type.Game ()
+noteInGame resolution card note = do
+  gs <- State.get
+  let pid = Resolution.controller resolution
+      source = Resolution.source resolution
+      -- CR 614.12 / 608.2h: an entering creature as it would exist on the
+      -- battlefield, and one that has left as it last was.
+      viewOf = Slots.effectViewOf resolution gs
+      listed = NoteList.Engine.notesOn (GameState.players gs) pid (NoteList.MkNoteList card NotePeriod.Game)
+  noted <- case note of
+    KeptNote.Number quantity -> pure $ do
+      n <- Quantity.evaluateFor viewOf (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) gs (Resolution.resolving resolution) source quantity
+      pure (DraftNote.Number (Integer.toNaturalSaturating n))
+    KeptNote.ChosenName ->
+      let chosen = Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) source gs source) source gs
+       in pure (fmap DraftNote.Name (Set.lookupMin =<< Map.lookup pid =<< chosen))
+    KeptNote.CreatureTypeOf slot -> do
+      let types = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) (Maybe.mapMaybe viewOf (Slots.objectRefObjects resolution gs (ObjectRef.InSlot slot)))
+          unlisted = filter (\x -> Foldable.notElem (DraftNote.CreatureType x) listed) (Set.toAscList types)
+      picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who source SubtypeFamily.CreatureType (Just offered)) pid unlisted
+      Foldable.for_ picked $ \subtype -> Event.announce pid source [AnnouncedChoice.MkSubtype subtype]
+      pure (fmap DraftNote.CreatureType picked)
+  Foldable.for_ noted $ \x ->
+    State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.gameNotes = Map.insertWith (flip (<>)) card (Seq.singleton x) (Player.gameNotes p)}) pid (GameState.players g)})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new
 -- starting player. CR 728.4: this resolves several frames deep, and

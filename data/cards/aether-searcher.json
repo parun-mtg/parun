@@ -41,7 +41,9 @@
                           "destination": "Stay",
                           "filter": {
                             "type": "Noted",
-                            "value": "Aether Searcher"
+                            "value": {
+                              "card": "Aether Searcher"
+                            }
                           },
                           "librarySlot": "searchedLibrary",
                           "owner": {

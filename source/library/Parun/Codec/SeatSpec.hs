@@ -107,6 +107,7 @@ card name =
       Placement.Type.faceDown = Nothing,
       Placement.Type.protector = Nothing,
       Placement.Type.lights = Set.empty,
+      Placement.Type.printing = Nothing,
       Placement.Type.circled = Set.empty,
       Placement.Type.exiledWith = Nothing,
       Placement.Type.designations = Set.empty,

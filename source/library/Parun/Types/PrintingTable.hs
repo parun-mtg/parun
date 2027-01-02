@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.SetEntry as SetEntry
 
 -- | MTGJSON's printings of the pool's cards, as data/printings.json holds
 -- them.
@@ -13,13 +14,16 @@ data PrintingTable = MkPrintingTable
   { -- | The day MTGJSON's data was built.
     date :: Text.Text,
     -- | By set code, as MTGJSON writes it (upper case), then by collector number.
-    printings :: Map.Map Text.Text (Map.Map Text.Text PrintingEntry.PrintingEntry)
+    printings :: Map.Map Text.Text (Map.Map Text.Text PrintingEntry.PrintingEntry),
+    -- | The sets `printings` names, by the same code; empty in the web client,
+    -- whose bundles leave them out (script/bundle-data.js).
+    sets :: Map.Map Text.Text SetEntry.SetEntry
   }
   deriving (Eq, Show)
 
 -- | A table with no printing, which names none.
 empty :: PrintingTable
-empty = MkPrintingTable {date = Text.empty, printings = Map.empty}
+empty = MkPrintingTable {date = Text.empty, printings = Map.empty, sets = Map.empty}
 
 -- | The cards with a printing in the set of this code, each by its
 -- PrintingEntry.card; none for a code the table lacks.
