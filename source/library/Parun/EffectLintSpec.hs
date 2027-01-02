@@ -256,6 +256,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordTally as KeywordTally
+import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -603,6 +604,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.ControlGained {} -> False
   Quantity.Type.PlayedBy {} -> False
   Quantity.Type.MotivatedBy {} -> False
+  Quantity.Type.LaterPaymentsOffered -> False
   Quantity.Type.DamageDealtThisTurn _ -> False
   Quantity.Type.OpponentsAttacked {} -> False
   Quantity.Type.AttackersDeclaredThisTurn {} -> False
@@ -6208,10 +6210,10 @@ thatCombatPhaseOffends card =
    in Foldable.any (\anchor -> not (Foldable.any (addsCombatAfter anchor) effects)) (during <> foldMap armedAfter effects)
 
 -- CR 611.2a: a "during X's next turn" duration arms a window that
--- Parun.Engine.Expiry.begun alone holds back until that turn. Six carriers ask
+-- Parun.Engine.Expiry.begun alone holds back until that turn. Seven carriers ask
 -- it -- player effects, attack prohibitions, attack requirements, exile play
--- permissions, a skip's floating replacement and object prohibitions -- so a window on any other
--- would apply from the moment it is stored, and offends. Counted against the ENCODED face for untilUsedOffends'
+-- permissions, a skip's floating replacement, object prohibitions and later
+-- payments -- so a window on any other would apply from the moment it is stored, and offends. Counted against the ENCODED face for untilUsedOffends'
 -- reason.
 windowOffends :: CardSpec.Surveyed -> Bool
 windowOffends card = Foldable.sum (fmap (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows card
@@ -6551,6 +6553,7 @@ askingDurations card =
         Effect.GrantCopyCast e -> Just (GrantCopyCast.duration e)
         Effect.SkipPhase e -> Just (SkipPhase.duration e)
         Effect.Prohibit e -> Just (Prohibit.duration e)
+        Effect.LaterPayment e -> Just (LaterPayment.duration e)
         _ -> Nothing
    in Maybe.mapMaybe asking (CardSpec.cardAuthoredEffects card)
 

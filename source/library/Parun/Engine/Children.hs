@@ -1145,6 +1145,7 @@ quantityChildren children quantity =
           NoteReading.GreatestThisTurn -> pure quantity
         Quantity.ManaSpent spent -> fmap Quantity.ManaSpent (manaSpentChildren (colorWord children) spent)
         Quantity.WasToken -> pure quantity
+        Quantity.LaterPaymentsOffered -> pure quantity
         Quantity.WasAttacking _ -> pure quantity
         Quantity.WasBlocking _ -> pure quantity
         Quantity.WasBlockedThisTurn -> pure quantity
@@ -1495,7 +1496,7 @@ effectChildren c effect = case effect of
           <*> onQuantity c quantity
           <*> traverse (onEffect c) riders
       )
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost payer effects) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> onPlayer c payer <*> traverse (onEffect c) effects)
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost payer effects uses) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> onPlayer c payer <*> traverse (onEffect c) effects <*> pure uses)
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders riderObligation) ->
     fmap
       Effect.PreventAllDamage
@@ -2411,6 +2412,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Cycling (Cycling.MkCycling cost searchFor) -> fmap Keyword.Cycling (Cycling.MkCycling <$> keywordCost c cost <*> traverse (keywordFilter c) searchFor)
   Keyword.Echo (Echo.MkEcho cost definedX) -> fmap Keyword.Echo (Echo.MkEcho <$> keywordCost c cost <*> traverse (keywordCountChildren c) definedX)
   Keyword.Horsemanship -> pure keyword_
+  Keyword.SuperHaste -> pure keyword_
   Keyword.Fading _natural -> pure keyword_
   Keyword.Kicker cost -> fmap Keyword.Kicker (keywordCost c cost)
   Keyword.Multikicker cost -> fmap Keyword.Multikicker (keywordCost c cost)
@@ -3997,12 +3999,13 @@ delayedTriggerChildren c (DelayedTrigger.MkDelayedTrigger ability source control
 
 -- | A later payment's children (CR 116.2c): its price, its payoff and its expiry.
 activeLaterPaymentChildren :: (Applicative f) => StoredChildren f -> ActiveLaterPayment.ActiveLaterPayment -> f ActiveLaterPayment.ActiveLaterPayment
-activeLaterPaymentChildren c (ActiveLaterPayment.MkActiveLaterPayment cost payoff createdAt expiry) =
+activeLaterPaymentChildren c (ActiveLaterPayment.MkActiveLaterPayment cost payoff createdAt expiry uses) =
   ActiveLaterPayment.MkActiveLaterPayment
     <$> storedCost c cost
     <*> preventionRiderChildren c payoff
     <*> pure createdAt
     <*> expiryChildren c expiry
+    <*> pure uses
 
 -- | A prevention row's children (CR 615.1a): its shield, the damage it stopped
 -- and the damage it met per source and recipient, and its rider. Sources or

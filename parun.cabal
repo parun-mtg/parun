@@ -2668,6 +2668,7 @@ library
     Parun.Engine.Stored
     Parun.Engine.Subtype
     Parun.Engine.Summoning
+    Parun.Engine.SuperHaste
     Parun.Engine.Suspend
     Parun.Engine.TapRole
     Parun.Engine.Target

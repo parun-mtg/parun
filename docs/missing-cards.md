@@ -366,7 +366,6 @@ section 6 says what is out of scope and why.
 | Navigator (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Neck Tangle | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Necro-Impotence | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
-| Need for Speed (Not the Odyssey One) | UNK | Not yet | Super haste, a creature put onto the battlefield attacking whose mana cost is owed by the end of your next turn | #16727 |
 | Nerf War | H17 | Impossible | A physical act or object |  |
 | New Magic Game Plus | UNK | Not yet | Lands and Equipment left on the battlefield as the game restarts | #16727 |
 | New Player's Journey | OUNK | Impossible | What a player says, does, knows or is |  |
@@ -447,7 +446,6 @@ section 6 says what is out of scope and why.
 | Rise from the Nether | MDD | Not yet | Its release: the set is not out yet |  |
 | Robo- | UST | Not yet | Augment: a card combined with a host | #16624 |
 | Rock Star | UNF | Impossible | People outside the game |  |
-| Rocket-Powered Turbo Slug | UNH | Not yet | Put onto the battlefield attacking, from the hand, in the declare attackers step, as no ability; then its mana cost owed by the end of the next turn | #16682 |
 | Rod of Spanking | UNH | Impossible | What a player says, does, knows or is |  |
 | Royal Booster | OUNK | Impossible | A booster pack opened as a deck the monarch draws from |  |
 | Ruff, Underdog Champ | CMB1, CMB2 | Not yet | Whether you have lost a game this match, and errata making Hound mean Dog once it is revealed | #16678 |

@@ -432,6 +432,8 @@ data Keyword
     Motivate (Cost.Cost Keyword)
   | -- | Ransom--[cost], in no CR rule: what ends the effect UntilPaid offers to end for it.
     Ransom (Cost.Cost Keyword)
+  | -- | Super haste, in no CR rule: from hand, this enters attacking, its mana cost owed next turn.
+    SuperHaste
   | -- | Spark, in no CR rule: also written on the abilities it lets be activated, one each turn.
     Spark
   | -- | 702.168a: disguise; the Cost is what CR 702.168d charges to turn it face up.
