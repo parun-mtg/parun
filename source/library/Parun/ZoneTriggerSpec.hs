@@ -77,6 +77,7 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
+import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BecomesTargetedTrigger as BecomesTargetedTrigger
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -1528,7 +1529,7 @@ representativeEvents cond =
         TriggerCondition.BecomesTapState watched -> case (BecomesTapState.status watched, BecomesTapState.paying watched) of
           (TapState.Tapped, Just family) -> one (GameEvent.TappedToPay (TappedToPay.MkTappedToPay {TappedToPay.permanent = departed, TappedToPay.source = arrived, TappedToPay.keyword = Just family, TappedToPay.snapshot = Nothing}))
           (TapState.Tapped, Nothing) -> one (GameEvent.BecameTapped (BecameTapped.MkBecameTapped departed S.alice (Maybe.fromMaybe TapCause.OtherTap (BecomesTapState.cause watched)) Set.empty))
-          (TapState.Untapped, _) -> one (GameEvent.BecameUntapped departed)
+          (TapState.Untapped, _) -> one (GameEvent.BecameUntapped (BecameUntapped.MkBecameUntapped departed S.alice))
         -- CR 106.12a's own event, on `departed` under either subject: the arm
         -- stamps the tapped permanent under every relation it admits, so the floor
         -- is the same whether the pair matches.

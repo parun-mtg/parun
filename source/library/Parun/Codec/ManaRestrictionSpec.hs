@@ -118,6 +118,21 @@ spec s = Spec.describe s "Parun.Codec.ManaRestriction" $ do
       ManaRestriction.codec
       (ManaRestriction.onlyCasts (Filter.And [])) {ManaRestriction.nthCast = Just 2}
       " {\"casts\":{\"type\":\"And\",\"value\":[]},\"nthCast\":2} "
+  -- Mishra's Toy Workshop's "only on spells and abilities that put tokens onto
+  -- the battlefield".
+  Spec.it s "what makes tokens" $
+    CommonSpec.assertCodec
+      s
+      ManaRestriction.codec
+      ManaRestriction.none {ManaRestriction.casts = Just (Filter.And []), ManaRestriction.activations = Just (Filter.And []), ManaRestriction.makesTokens = True}
+      " {\"casts\":{\"type\":\"And\",\"value\":[]},\"activations\":{\"type\":\"And\",\"value\":[]},\"makesTokens\":true} "
+  -- Underdome's "only to pay Un-costs", the half paid as one resolves.
+  Spec.it s "what is paid on resolution" $
+    CommonSpec.assertCodec
+      s
+      ManaRestriction.codec
+      ManaRestriction.none {ManaRestriction.resolutions = Just Filter.IsUnCard}
+      " {\"resolutions\":{\"type\":\"IsUnCard\"}} "
   -- Jegantha, the Wellspring's "can't be spent to pay generic mana costs": a
   -- prohibition naming no payment, barring only the generic symbols.
   Spec.it s "no generic mana" $

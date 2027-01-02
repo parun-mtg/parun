@@ -184,6 +184,7 @@ codec =
           Arm.payload "BearersTrigger" BearersTrigger.codec PlayerEffect.BearersTrigger (\x -> case x of PlayerEffect.BearersTrigger y -> Just y; _ -> Nothing),
           Arm.nullary "ControlledWhileSearching" PlayerEffect.ControlledWhileSearching,
           Arm.nullary "BlocksFromPiles" PlayerEffect.BlocksFromPiles,
+          Arm.nullary "TargetsAtRandom" PlayerEffect.TargetsAtRandom,
           Arm.payload "YouChoose" handedChoice (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.payload "CantAttackWithCreatures" attackBan PlayerEffect.CantAttackWithCreatures (\x -> case x of PlayerEffect.CantAttackWithCreatures y -> Just y; _ -> Nothing),
@@ -265,6 +266,7 @@ tagOf x = case x of
   PlayerEffect.BearersTrigger {} -> "BearersTrigger"
   PlayerEffect.ControlledWhileSearching {} -> "ControlledWhileSearching"
   PlayerEffect.BlocksFromPiles {} -> "BlocksFromPiles"
+  PlayerEffect.TargetsAtRandom {} -> "TargetsAtRandom"
   PlayerEffect.YouChoose {} -> "YouChoose"
   PlayerEffect.ExilesFoundWhileSearching {} -> "ExilesFoundWhileSearching"
   PlayerEffect.CantAttackWithCreatures {} -> "CantAttackWithCreatures"

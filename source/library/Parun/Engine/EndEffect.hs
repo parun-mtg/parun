@@ -5,24 +5,48 @@
 --
 -- Which stored effects a payment reaches is Parun.Engine.Expiry's question. The
 -- permission is created by a resolution and not printed, so the price rides the
--- stored effect (Expiry.WhenPaid) and there is no Parun.Types.SpecialAction arm
--- for it.
+-- stored effect (Expiry.WhenPaid), or is its source's ransom (`priceOf`), and
+-- there is no Parun.Types.SpecialAction arm for it.
 module Parun.Engine.EndEffect where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Expiry as Expiry
+import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerId as PlayerId
+
+-- What a payment costs right now: the price stated as the offer was made, or
+-- the ransom its source has on the battlefield as it is paid. Nothing is no
+-- price, which nobody can pay (Squidnapper's 2019-11-12 ruling; CR 702.26b for
+-- a phased-out source).
+--
+-- Unprinted: a source with two ransoms charges the first. Choosing between them
+-- would need the action to carry the cost, as Action.Plot does.
+-- Parun.EffectLintSpec's "no card has two motivate or two ransom costs" keeps it
+-- out of card data.
+priceOf :: ObjectId.ObjectId -> PaidExpiry.PaidExpiry -> GameState.GameState -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
+priceOf source offer gs =
+  let ransom = do
+        Monad.guard (Set.member source (GameState.battlefield gs))
+        Maybe.listToMaybe (Keyword.ransomCosts (Map.keysSet (Projection.keywordsOf source gs)))
+   in Foldable.asum [PaidExpiry.cost offer, ransom]
 
 -- The offer this resolution stored, if a payment can still end it, beside the
 -- effect's source: CR 116.2c's price, and the seat as baked when the effect was
@@ -46,7 +70,7 @@ offerToEnd resolution gs = Foldable.find ((== resolution) . PaidExpiry.resolutio
 canEnd :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canEnd pid resolution gs = case offerToEnd resolution gs of
   Nothing -> False
-  Just (source, offer) -> PaidExpiry.player offer == pid && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid source (PaidExpiry.cost offer) gs
+  Just (source, offer) -> PaidExpiry.player offer == pid && Foldable.any (\price -> Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid source price gs) (priceOf source offer gs)
 
 -- Every offer this player may pay to end right now, each as its source and its
 -- resolution, in store order. Read off the stored effects and NOT off the
@@ -73,6 +97,6 @@ endEffect perform pid resolution = do
   before <- State.get
   case offerToEnd resolution before of
     Nothing -> pure ()
-    Just (source, offer) -> do
-      paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid source (PaidExpiry.cost offer)
+    Just (source, offer) -> Foldable.for_ (priceOf source offer before) $ \price -> do
+      paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid source price
       Foldable.for_ paid $ \_ -> State.modify' (Expiry.sweep (Expiry.PaidFor resolution))

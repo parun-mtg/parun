@@ -234,6 +234,7 @@ import qualified Parun.Types.TurnTrait as TurnTrait
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -551,7 +552,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "At the beginning of the upkeep of enchanted creature's controller, that player draws a card.")) (Oracle.render (at upkeep hostController [draw (PlayerRef.InSlot thatPlayer) 1]))
     Spec.assertEq s (Just (Text.pack "At the beginning of the end step of enchanted creature's controller, Spark deals 1 damage to that player.")) (Oracle.render (at end hostController [damage [(thatPlayer, 1)]]))
     -- Erosion's "that land", the host as the step began.
-    let onHost = withFace (\f -> (typed [CardType.Enchantment] [Subtype.Listed ListedSubtype.Aura] f) {Face.enchant = [TargetSlot.required Pool.Permanents (Just (Filter.HasCardType CardType.Land))], Face.triggeredAbilities = [triggered (TriggerCondition.StepBegins (StepBegins.MkStepBegins upkeep Nothing hostController)) [clause [Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost")))]] []]})
+    let onHost = withFace (\f -> (typed [CardType.Enchantment] [Subtype.Listed ListedSubtype.Aura] f) {Face.enchant = [TargetSlot.required Pool.Permanents (Just (Filter.HasCardType CardType.Land))], Face.triggeredAbilities = [triggered (TriggerCondition.StepBegins (StepBegins.MkStepBegins upkeep Nothing hostController)) [clause [Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost"))))]] []]})
     Spec.assertEq s (Just (Text.pack "Enchant land\nAt the beginning of the upkeep of enchanted land's controller, untap that land.")) (Oracle.render onHost)
 
   -- CR 508.3a / 509.3a / 510.2: the source's combat events, which can recur
@@ -919,12 +920,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- A permanent picked at random is not a chosen one, so it renders nothing.
   Spec.it s "render taps and untaps" $ do
     Spec.assertEq s (Just (Text.pack "Tap another target creature.")) (Oracle.render (spell [clause [Effect.Tap (Tap.plain (ObjectRef.InSlot target))]] [(target, TargetSlot.required Pool.Creatures (Just (Filter.Not Filter.IsSource)))]))
-    let untapYours = spell [clause [Effect.Untap (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))]] []
+    let untapYours = spell [clause [Effect.Untap (Untap.plain (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])))]] []
     Spec.assertEq s [[Text.pack "Untap all creatures you control.", Text.pack "Untap each creature you control."]] (Oracle.abilities untapYours)
     let lands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 4))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-    Spec.assertEq s (Just (Text.pack "Untap up to four lands.")) (Oracle.render (spell [clause [Effect.Untap lands]] []))
+    Spec.assertEq s (Just (Text.pack "Untap up to four lands.")) (Oracle.render (spell [clause [Effect.Untap (Untap.plain lands)]] []))
     let randomLands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 4))) Nothing Zone.Battlefield Set.empty CardSelection.AtRandom Set.empty)
-    Spec.assertEq s Nothing (Oracle.render (spell [clause [Effect.Untap randomLands]] []))
+    Spec.assertEq s Nothing (Oracle.render (spell [clause [Effect.Untap (Untap.plain randomLands)]] []))
 
   -- CR 701.9: a player discards cards of their choice or at random; "you"
   -- discards in the imperative.
@@ -1185,7 +1186,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         horde = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [mayDiscard, notDone] []
     Spec.assertEq s [[Text.pack "When Spark enters, sacrifice it unless you discard a card.", Text.pack "When Spark enters, sacrifice Spark unless you discard a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [horde]})))
     let either' i c = (clause [c]) {Clause.optionality = Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst, Clause.orElse = Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex i)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 False Nothing)}
-        twiddle = spell [either' 1 (Effect.Tap (Tap.plain (ObjectRef.InSlot target))), either' 0 (Effect.Untap (ObjectRef.InSlot target))] [(target, TargetSlot.required Pool.Permanents Nothing)]
+        twiddle = spell [either' 1 (Effect.Tap (Tap.plain (ObjectRef.InSlot target))), either' 0 (Effect.Untap (Untap.plain (ObjectRef.InSlot target)))] [(target, TargetSlot.required Pool.Permanents Nothing)]
     Spec.assertEq s (Just (Text.pack "You may tap or untap target permanent.")) (Oracle.render twiddle)
 
   -- CR 700.2: modes as a bulleted list after the instruction to choose, each
@@ -1228,9 +1229,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- Shield).
   Spec.it s "render strings three instructions and names an object again" $ do
     let lands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 3))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-        search = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, discard (PlayerRef.Relative PlayerRelation.You) 2, Effect.Untap lands]] []
+        search = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, discard (PlayerRef.Relative PlayerRelation.You) 2, Effect.Untap (Untap.plain lands)]] []
     Spec.assertBool s (Oracle.says search spark (Text.pack "Draw two cards, then discard two cards. Untap up to three lands.")) "Frantic Search's wording unsaid"
-    let pore = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, Effect.Untap lands, discard (PlayerRef.Relative PlayerRelation.You) 1]] []
+    let pore = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, Effect.Untap (Untap.plain lands), discard (PlayerRef.Relative PlayerRelation.You) 1]] []
     Spec.assertBool s (Oracle.says pore spark (Text.pack "Draw three cards, untap up to three lands, then discard a card.")) "Pore Over the Pages's wording unsaid"
     let creature = [(target, TargetSlot.required Pool.Creatures Nothing)]
         stasis = spell [clause [Effect.Tap (Tap.plain (ObjectRef.InSlot target)), counters CounterKind.Stun 1 (ObjectRef.InSlot target)]] creature
@@ -1389,7 +1390,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let beyond = CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2, green]) [] (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount target) (Quantity.Literal (-1))))) Nothing Nothing False
         anyNumber = (TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 Nothing)}
         flare = spell [clause [Effect.Prohibit (Prohibit.MkProhibit Prohibition.Block Duration.UntilEndOfTurn (RestrictedCreatures.Named (ObjectRef.InSlot target)))]] [(target, anyNumber)]
-        harness = spell [clause [Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (ObjectRef.InSlot target) Nothing (PlayerRef.Relative PlayerRelation.You)), Effect.Untap (ObjectRef.InSlot target)]] [(target, anyNumber)]
+        harness = spell [clause [Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (ObjectRef.InSlot target) Nothing (PlayerRef.Relative PlayerRelation.You)), Effect.Untap (Untap.plain (ObjectRef.InSlot target))]] [(target, anyNumber)]
     Spec.assertEq s [[Text.pack "Any number of target creatures can't block this turn."]] (Oracle.abilities flare)
     Spec.assertEq s (Just (Text.pack "Gain control of any number of target creatures until end of turn and untap those creatures.")) (Oracle.render harness)
     Spec.assertEq s [[Text.pack "This spell costs {2}{G} more to cast for each target beyond the first."]] (Oracle.abilities (withFace (\f -> f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = [beyond CostDirection.More]}})))
@@ -1501,7 +1502,7 @@ graveyard whose = TargetSlot.required (Pool.CardsInGraveyard (ZoneScope.Scoped (
 token :: String -> [Color.Color] -> [Subtype.Subtype] -> Integer -> [Keyword.Keyword] -> Card.Card
 token name colours subtypes size keywords =
   let face = Oracle.Face.bare (CardName.MkCardName (Text.pack name)) Nothing Nothing (Set.fromList colours) (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) subtypes) (Just (Power.MkPower (Quantity.Literal size))) (Just (Toughness.MkToughness (Quantity.Literal size))) (Map.fromList (fmap (\k -> (k, 1)) keywords))
-   in Card.MkCard Layout.Normal (NonEmpty.singleton face) False
+   in Card.MkCard Layout.Normal (NonEmpty.singleton face) False False
 
 -- An instruction creating this many of the token.
 create :: Integer -> Card.Card -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -1620,7 +1621,7 @@ activated cost e = ActivatedAbility.MkActivatedAbility cost [] [] Nothing (paylo
 
 -- A normal card of one face named Spark, changed as given.
 withFace :: (Face.Face Card.Card -> Face.Face Card.Card) -> Card.Card
-withFace change = Card.MkCard Layout.Normal (NonEmpty.singleton (change (blank []))) False
+withFace change = Card.MkCard Layout.Normal (NonEmpty.singleton (change (blank []))) False False
 
 -- A card of the given layout whose faces carry the given keywords and nothing
 -- else.
@@ -1629,6 +1630,7 @@ card layout keywords =
   Card.MkCard
     { Card.layout = layout,
       Card.synthetic = False,
+      Card.unCard = False,
       Card.faces = NonEmpty.fromList (fmap blank keywords)
     }
 

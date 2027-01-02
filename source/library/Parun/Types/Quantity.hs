@@ -159,7 +159,7 @@ data Quantity
     CountersMovedThisTurn CounterMotion.CounterMotion (Maybe (CounterKind.CounterKind Keyword.Keyword))
   | -- | CR 702.112a: 1 if the object has that designation, else 0.
     HasDesignation Designation.Designation
-  | -- | CR 701.37c: the value the object became designated with; a mark set with no number reads 0.
+  | -- | CR 701.37c: the value the object became designated with; none reads 0, or 1 for a stage.
     DesignationValue Designation.Designation
   | -- | CR 706.8a: the most stored results on the object sharing one value, whatever their dice.
     StoredResultsOfSameValue
@@ -205,6 +205,8 @@ data Quantity
     ControlGained ControlWindow.ControlWindow PlayerRef.PlayerRef
   | -- | CR 305.1 / 601.2a: 1 if that player played the object, else 0.
     PlayedBy PlayerRef.PlayerRef
+  | -- | Keyword.Motivate: 1 if that player has paid the object's motivate cost, else 0.
+    MotivatedBy PlayerRef.PlayerRef
   | -- | CR 508.3b: how many opponents that player alone (CR 805.10a) attacked in that window.
     OpponentsAttacked AttackWindow.AttackWindow PlayerRef.PlayerRef
   | -- | CR 508.1a / 608.2i: how many distinct creatures that player declared attacking this turn.

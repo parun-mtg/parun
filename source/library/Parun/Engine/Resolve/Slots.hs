@@ -368,6 +368,7 @@ import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -394,6 +395,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
 import qualified Parun.Types.UntilPaid as UntilPaid
@@ -404,6 +406,7 @@ import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.VotePlayers as VotePlayers
 import qualified Parun.Types.WaiveRule as WaiveRule
 import qualified Parun.Types.WhichTurn as WhichTurn
+import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
@@ -510,7 +513,7 @@ riderPlayerRefs riders =
   let instructed = entryControllerRefs (EntryRiders.under riders)
       chooser = case EntryRiders.attachedTo riders of
         Just (EntryHost.Chosen _ who _) -> Maybe.maybeToList who
-        Just (EntryHost.Specified _) -> []
+        Just (EntryHost.Specified {}) -> []
         Nothing -> []
    in instructed <> chooser
 
@@ -539,7 +542,7 @@ riderSlots riders =
         Just EntryBlock.Chosen -> Map.empty
         Nothing -> Map.empty
       hosted = case EntryRiders.attachedTo riders of
-        Just (EntryHost.Specified slot) -> oneSlot slot
+        Just (EntryHost.Specified _ slot) -> oneSlot slot
         Just (EntryHost.Chosen _ _ filter_) -> filterSlotsOf filter_
         Nothing -> Map.empty
       divided = case EntryRiders.under riders of
@@ -891,7 +894,7 @@ effectPlayerRefs effect = case effect of
   Effect.BindObjects {} -> []
   Effect.BindLeaders {} -> []
   Effect.Tap tap -> Maybe.maybeToList (Tap.tapper tap)
-  Effect.Untap {} -> []
+  Effect.Untap untap -> Maybe.maybeToList (Untap.untapper untap)
   Effect.Unattach {} -> []
   Effect.Host {} -> []
   Effect.Detain {} -> []
@@ -1156,6 +1159,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     let grants = case modification of
           Modification.GainCardAbilities lend | Projection.freezesLend (CardAbilities.from lend) -> filterSlotsOf (CardAbilities.cards lend)
           Modification.GainKeyword k -> foldMap filterSlotsOf (Keyword.slotBakedQuality k)
+          Modification.GainAbilitiesOfSource (SourceAbilities.SharedBy slot) -> oneSlot slot
           _ -> Map.empty
      in joinTwo (joinTwo (maybe id Map.delete each (joinSlots (fmap quantitySlots (Projection.quantitiesOf modification)))) (durationSlots duration)) grants
   Effect.ChangeText (ChangeText.MkChangeText _ _ slot duration) -> joinTwo (oneSlot slot) (durationSlots duration)
@@ -1299,8 +1303,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The conjure's other candidates are literal card data.
   Effect.Conjure conjure -> joinSlots (foldMap (pure . oneSlot) (conjureHost conjure) <> fmap quantitySlots (conjureQuantities conjure))
   -- CR 607.1d: the exiled cards whose links move to the token.
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
-  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original <> copyExceptionQuantities exceptions))
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ linkExiled _) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
+  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _ _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original <> copyExceptionQuantities exceptions))
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> joinSlots (fmap quantitySlots (quantity : copyExceptionQuantities exceptions))
   Effect.SetX (SetX.MkSetX value _) -> joinSlots (fmap quantitySlots (NewX.quantities value))
   -- The ROW's own Filters and Quantities are READS too: Filter.IsBound in one
@@ -1540,8 +1544,8 @@ durationSlots duration = case duration of
   Duration.DuringThatCombatPhase _ -> Map.empty
   Duration.ForAsLongAs condition _ -> conditionSlots condition
   -- A Cost reads no slot: CR 116.2c's price is paid outside any resolution, so
-  -- there is no binding environment for it to name.
-  Duration.UntilPaid _ -> Map.empty
+  -- there is no binding environment for it to name. The event beside it may.
+  Duration.UntilPaid untilPaid -> foldMap (\event -> durationSlots (Duration.UntilEvent event WhileLimit.Unlimited)) (UntilPaid.orEvent untilPaid)
   Duration.UntilEndOfCombat -> Map.empty
   Duration.UntilEndOfCombatOnYourNextTurn -> Map.empty
   -- Expiry.WhenUsed reads the effect's own Filter, walked wherever that
@@ -1608,6 +1612,7 @@ replacementRowReads re = case re of
   ReplacementEffect.DieRollR {} -> ([], [])
   ReplacementEffect.PerformerR row -> ([PerformerR.performer row], [])
   ReplacementEffect.ManaR r -> ([ManaR.matching r], [])
+  ReplacementEffect.BonusR f -> ([f], [])
   ReplacementEffect.GameLossR {} -> ([], [])
   ReplacementEffect.CounteringR {} -> ([], [])
   ReplacementEffect.PlaneswalkR {} -> ([], [])
@@ -1800,6 +1805,7 @@ overRelations f re =
         ReplacementEffect.DieRollR r -> (\w -> ReplacementEffect.DieRollR r {DieRollR.whose = w}) <$> f (DieRollR.whose r)
         ReplacementEffect.PerformerR _ -> pure re
         ReplacementEffect.ManaR _ -> pure re
+        ReplacementEffect.BonusR _ -> pure re
         ReplacementEffect.GameLossR r -> (\w -> ReplacementEffect.GameLossR r {GameLossR.whose = w}) <$> f (GameLossR.whose r)
         ReplacementEffect.CounteringR r -> (\w -> ReplacementEffect.CounteringR r {CounteringR.whose = w}) <$> f (CounteringR.whose r)
         ReplacementEffect.PlaneswalkR r -> (\w -> ReplacementEffect.PlaneswalkR r {PlaneswalkR.whose = w}) <$> f (PlaneswalkR.whose r)
@@ -1862,6 +1868,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.DieRollR _ -> []
   ReplacementEffect.PerformerR _ -> []
   ReplacementEffect.ManaR _ -> []
+  ReplacementEffect.BonusR _ -> []
   ReplacementEffect.GameLossR (GameLossR.MkGameLossR _ effects) -> Foldable.toList effects
   ReplacementEffect.CounteringR (CounteringR.MkCounteringR _ effects) -> Foldable.toList effects
   ReplacementEffect.PlaneswalkR r -> (case PlaneswalkR.rewrite r of PlaneswalkRewrite.ArrangeTopTwo -> []; PlaneswalkRewrite.RunEffects effects -> Foldable.toList effects)
@@ -2161,8 +2168,8 @@ ownSlotsAreExhaustive effect = case effect of
   -- nothing bakes a conjured card's printed box. A DUPLICATE reads its card off
   -- the board.
   Effect.Conjure conjure -> Foldable.all Quantity.slotsAreExhaustive (conjureQuantities conjure)
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
-  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _) -> Foldable.all durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (originalQuantities original <> copyExceptionQuantities exceptions)
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
+  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _ _) -> Foldable.all durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (originalQuantities original <> copyExceptionQuantities exceptions)
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : copyExceptionQuantities exceptions)
   Effect.SetX (SetX.MkSetX value _) -> Foldable.all Quantity.slotsAreExhaustive (NewX.quantities value)
   -- slotsOf reports the row's Filters through replacementRowSlots.
@@ -2474,7 +2481,7 @@ hasRead wanted =
         Effect.Conjure conjure -> Foldable.any (Quantity.hasRead wanted) (conjureQuantities conjure)
         Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : copyExceptionQuantities exceptions)
         Effect.SetX (SetX.MkSetX value _) -> Foldable.any (Quantity.hasRead wanted) (NewX.quantities value)
-        Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
+        Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
         Effect.BecomeCopy x -> Foldable.any (Quantity.hasRead wanted) (originalQuantities (BecomeCopy.original x) <> copyExceptionQuantities (BecomeCopy.exceptions x))
         -- CR 601.2b's X reaches the effects a rewrite or a CR 615.5 rider
         -- nests, and the row's own counts.
@@ -2620,7 +2627,7 @@ boundSlots effect = case effect of
   -- The conjured cards.
   Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _ _ _) -> foldMap Set.singleton mSlot
   -- The copy tokens minted.
-  Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _) -> foldMap Set.singleton mSlot
+  Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _ _) -> foldMap Set.singleton mSlot
   -- CR 400.7h: the spell the offered cast put on the stack.
   Effect.OfferCast offer -> foldMap Set.singleton (OfferCast.slot offer)
   Effect.BecomeCopy {} -> Set.empty

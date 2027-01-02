@@ -20,6 +20,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Foretelling as Foretelling
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -147,8 +148,8 @@ data Object = MkObject
     foretellCostReduction :: Maybe ManaCost.ManaCost,
     -- | CR 702.185b: the turn this warped card was exiled on (CR 702.185a).
     warped :: Maybe Natural.Natural,
-    -- | CR 723.3c: the prepared permanent this exiled copy was minted for.
-    preparedCopyOf :: Maybe ObjectId.ObjectId,
+    -- | CR 704.5e: what keeps this exiled copy of a card in existence; Nothing for any other object.
+    exiledCopy :: Maybe ExiledCopy.ExiledCopy,
     -- | CR 607.1d: the object whose ability created this emblem.
     --
     -- (data/scenarios/tibalt-cosmic-impostor-s-emblem-plays-what-tibalt-exiled.json)
@@ -267,6 +268,8 @@ data Object = MkObject
     detainedUntil :: Set.Set PlayerId.PlayerId,
     -- | CR 701.15b: the players who have goaded it, each until their next turn (CR 701.15a).
     goadedBy :: Set.Set PlayerId.PlayerId,
+    -- | Keyword.Motivate: the players who have paid its motivate cost, for as long as it stays.
+    motivatedBy :: Set.Set PlayerId.PlayerId,
     -- | CR 502.3 / CR 611.2: how many of its controller's next untap steps it doesn't untap in.
     --
     -- Steps and not effects: two prohibitions over one step expire together, so
@@ -332,7 +335,7 @@ new o s z t =
       foretold = Nothing,
       foretellCostReduction = Nothing,
       warped = Nothing,
-      preparedCopyOf = Nothing,
+      exiledCopy = Nothing,
       creator = Nothing,
       ringBearerFor = Nothing,
       planarMarker = Nothing,
@@ -371,6 +374,7 @@ new o s z t =
       castCostChanges = [],
       detainedUntil = Set.empty,
       goadedBy = Set.empty,
+      motivatedBy = Set.empty,
       doesNotUntapFor = 0,
       exertedBy = Set.empty,
       returnsDuringUntap = Set.empty,

@@ -20,6 +20,7 @@ import qualified Parun.Engine.Event.Carry as Carry
 import qualified Parun.Engine.Event.Caused as Caused
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Event.Core as Core
+import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Library as Library
 import qualified Parun.Engine.Event.Merge as Merge
@@ -172,6 +173,8 @@ enterAsOne settle controller owner origin melding source stamp tapState = do
   -- Before runEntry: CR 614.12 reads an entry replacement against the
   -- continuous effects that already apply to the permanent.
   Foldable.traverse_ (\component -> Carry.perpetuate (fst component) (Seq.singleton newId)) melding
+  -- Commander enchantment on a card melding, likewise.
+  Foldable.traverse_ (\component -> Carry.keepEnchanted (fst component) (Seq.singleton newId)) melding
   -- CR 713.6 / CR 616.1: ONE entry loop, with no simultaneously-entering
   -- sibling to exclude. The object is materialized first, because CR 614.12
   -- asks for the characteristics it would have on the battlefield.
@@ -212,5 +215,5 @@ enterAsOne settle controller owner origin melding source stamp tapState = do
           -- Moved.sightLeaving is read by no look-back here: none reaches a
           -- battlefield destination, so the origin's zone answers.
           entry = (Moved.moved (ZoneChange.MkZoneChange (fst (NonEmpty.head melding)) newId origin Zone.Battlefield) snapshot) {Moved.otherDepartures = Seq.fromList (fmap fst (NonEmpty.tail melding)), Moved.sightLeaving = if Game.isHiddenZone origin then Sight.Unseen else Sight.Seen, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshot newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = fmap Cause.controller (Scratch.causing (GameState.scratch placed))}
-      State.modify' (Record.recordEvent (GameEvent.Moved entry))
+      Entry.recordingAlongside settle (State.modify' (Record.recordEvent (GameEvent.Moved entry)))
       pure (Just newId)

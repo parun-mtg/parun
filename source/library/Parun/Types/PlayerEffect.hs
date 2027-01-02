@@ -212,6 +212,10 @@ data PlayerEffect
     -- One pile per creature attacking this player, assigned to those attackers
     -- at random.
     BlocksFromPiles
+  | -- | CR 601.2c / 603.3d: each target this player announces is drawn at random (High Troller).
+    --
+    -- They still announce how many.
+    TargetsAtRandom
   | -- | CR 701.23 / 601.3 / 609.4b: exiles each card found while searching their own library.
     --
     -- The row's "you" may play those cards, spending mana as though it were

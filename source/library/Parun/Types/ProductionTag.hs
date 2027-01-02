@@ -31,4 +31,10 @@ data ProductionTag
     -- Stamped only in a game a card of which asks
     -- (Parun.Types.KnownPrintings.qualitiesAsked).
     Rainbow
+  | -- | CR 106.3 / 119.3: activating or resolving the ability cost the player who got this life.
+    --
+    -- Stamped once the whole ability has happened (Parun.Engine.Mana.producing),
+    -- and only in a game a card of which asks
+    -- (Parun.Types.KnownPrintings.asksLifeCost).
+    CostLife
   deriving (Eq, Ord, Show)

@@ -11,7 +11,9 @@
   failure, until the same answers fail twice (the draw counts as an answer), as
   a cast an effect forces is. Then it stands reversed, and the mode stays drawn
   for that card while it is the same object (CR 400.7) and the mode can be
-  chosen.
+  chosen. Targets drawn at random stand the same way, with the number and the
+  division drawn beside them (High Troller's ruling of 2019-11-12), and so does
+  an activation's draw, until that ability is activated.
 - **Rejected**: Reversing the cast and drawing anew the next time, which lets
   a player redraw until they like the mode. Asking without end, which never
   leaves a cast that can't be completed. Paying for the player, who chooses
@@ -20,5 +22,10 @@
   whos-that-praetor-declined-at-its-payment-is-asked-again-for-the-mode-drawn,
   whos-that-praetor-overpriced-by-its-replicate-is-asked-again-for-the-mode-drawn
   and whos-that-praetor-taken-back-and-cast-again-keeps-the-mode-drawn prove
-  it.
-- **Issue**: #14011.
+  it, and for targets `Parun.Engine.Target.drawTargets` and
+  `Parun.Engine.Activate.activateAbilityWith`, which
+  high-troller-s-drawn-target-stands-when-the-cast-is-taken-back,
+  high-troller-s-drawn-target-stands-when-an-activation-is-taken-back and
+  orcish-catapult-s-drawn-number-and-division-stand-when-the-cast-is-taken-back
+  prove.
+- **Issue**: #14011, #16883.

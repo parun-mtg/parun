@@ -1,0 +1,265 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i5",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Squidnapper",
+            "label": "squid"
+          }
+        ],
+        "library": [
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "j1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "j2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "j3",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "j4",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "j5",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "j6",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "j7",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "j8",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Frogify",
+            "label": "frogify"
+          }
+        ],
+        "library": [
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Squidnapper without its ransom ability can't be paid off",
+  "note": "The 2019-11-12 ruling: under Frogify it has no ransom cost. Bob keeps six Islands and 20 life, which would pay it, and the Giant stays taken, the Squidnapper being on the battlefield still.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$i1",
+            "$i2",
+            "$i3",
+            "$i4",
+            "$i5"
+          ],
+          "object": "$squid"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "object": "$giant",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $frogify",
+            "EndEffect Squidnapper",
+            "ActivateManaAbility $j1",
+            "ActivateManaAbility $j2",
+            "ActivateManaAbility $j3",
+            "ActivateManaAbility $j4",
+            "ActivateManaAbility $j5",
+            "ActivateManaAbility $j6",
+            "ActivateManaAbility $j7",
+            "ActivateManaAbility $j8"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$j1",
+            "$j2",
+            null
+          ],
+          "object": "$frogify",
+          "targets": [
+            "Squidnapper"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $j3",
+            "ActivateManaAbility $j4",
+            "ActivateManaAbility $j5",
+            "ActivateManaAbility $j6",
+            "ActivateManaAbility $j7",
+            "ActivateManaAbility $j8"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "object": "$giant",
+          "of": "Controller"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

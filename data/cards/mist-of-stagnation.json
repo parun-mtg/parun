@@ -48,43 +48,49 @@
                   {
                     "effects": [
                       {
-                        "type": "Untap",
+                        "type": "UntapBy",
                         "value": {
-                          "type": "ChosenPermanents",
-                          "value": {
-                            "chooser": {
-                              "type": "InSlot",
-                              "value": "thatPlayer"
-                            },
-                            "count": {
-                              "type": "Exactly",
-                              "value": {
-                                "type": "Count",
+                          "ref": {
+                            "type": "ChosenPermanents",
+                            "value": {
+                              "chooser": {
+                                "type": "InSlot",
+                                "value": "thatPlayer"
+                              },
+                              "count": {
+                                "type": "Exactly",
                                 "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": []
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "InSlot",
-                                        "value": "thatPlayer"
-                                      },
-                                      "zone": "Graveyard"
+                                  "type": "Count",
+                                  "value": {
+                                    "aggregation": {
+                                      "type": "Members"
+                                    },
+                                    "filter": {
+                                      "type": "And",
+                                      "value": []
+                                    },
+                                    "scope": {
+                                      "type": "InZone",
+                                      "value": {
+                                        "player": {
+                                          "type": "InSlot",
+                                          "value": "thatPlayer"
+                                        },
+                                        "zone": "Graveyard"
+                                      }
                                     }
                                   }
                                 }
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
                               }
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": []
                             }
+                          },
+                          "untapper": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
                           }
                         }
                       }
