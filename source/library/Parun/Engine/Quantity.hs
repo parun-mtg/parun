@@ -54,6 +54,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CommanderColors as CommanderColors
+import qualified Parun.Types.Companion as Companion
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControlClock as ControlClock
@@ -1539,6 +1540,7 @@ recordOf record pid gs p = toInteger $ case record of
   PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
   PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Player.commanderCasts p)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
+  PlayerRecord.CompanionsAdded -> Natural.length (filter Companion.made (Foldable.toList (Player.companions p)))
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
 -- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX.

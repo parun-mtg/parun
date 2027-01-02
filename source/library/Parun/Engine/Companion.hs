@@ -13,6 +13,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
@@ -26,6 +27,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.Companion as Companion
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Face as Face
@@ -172,7 +174,7 @@ reveal pid = do
       State.modify' $ \gs ->
         gs
           { GameState.players =
-              Map.adjust (\p -> p {Player.companion = chosen}) pid (GameState.players gs)
+              Map.adjust (\p -> p {Player.companions = foldMap (Seq.singleton . ofCard False) chosen}) pid (GameState.players gs)
           }
 
 -- CR 116.2g. The rule leaves implicit that the card is still outside the game: a
@@ -183,17 +185,31 @@ reveal pid = do
 -- Cost.canPay and NOT Cost.total's CR 601.2f adjustments, a special action
 -- being neither a cast nor an activation. The PRIORITY clause has no
 -- conjunct: legalActions is asked only of the priority holder.
-canTake :: PlayerId.PlayerId -> GameState.GameState -> Bool
-canTake pid gs = case Map.lookup pid (GameState.players gs) of
-  Nothing -> False
-  Just player -> case Player.companion player of
-    Nothing -> False
-    Just card ->
-      not (Player.companionTaken player)
-        && stillOutside pid card gs
-        && Event.commanderAdmits pid card gs
-        && Turn.sorcerySpeedWindow pid gs
-        && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs
+--
+-- Each companion once. One an effect made is always out there.
+takeable :: PlayerId.PlayerId -> GameState.GameState -> [Companion.Companion]
+takeable pid gs =
+  let open companion =
+        not (Companion.taken companion)
+          && (Companion.made companion || stillOutside pid (Companion.card companion) gs)
+          && Event.commanderAdmits pid (Companion.card companion) gs
+   in case filter open (Foldable.toList (foldMap Player.companions (Map.lookup pid (GameState.players gs)))) of
+        offered@(_ : _)
+          | Turn.sorcerySpeedWindow pid gs
+              && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs ->
+              offered
+        _ -> []
+
+-- CR 702.139a: a companion not yet taken.
+ofCard :: Bool -> OutsideCard.OutsideCard -> Companion.Companion
+ofCard made card = Companion.MkCompanion {Companion.card = card, Companion.made = made, Companion.taken = False}
+
+-- CR 702.139a: these printings join the player's companions, each a card made
+-- for it and in no pool of theirs (The Keeper of Kaldra).
+add :: PlayerId.PlayerId -> [PrintingId.PrintingId] -> GameState.GameState -> GameState.GameState
+add pid printings gs =
+  let joined p = p {Player.companions = Player.companions p <> Seq.fromList (fmap (ofCard True . OutsideCard.InPool) printings)}
+   in gs {GameState.players = Map.adjust joined pid (GameState.players gs)}
 
 -- CR 116.2g / 702.139a.
 --
@@ -202,28 +218,28 @@ canTake pid gs = case Map.lookup pid (GameState.players gs) of
 --
 -- There is no source object to name (CR 400.11), so the cost is priced against
 -- an id given to no object, whose every lookup answers Nothing. TAKEN off the
--- supply rather than peeked at, unlike canTake's: a mana ability activated to
+-- supply rather than peeked at, unlike takeable's: a mana ability activated to
 -- pay this cost may mint an object, which would be given the peeked id.
 --
 -- Event.bringChosen spends the pool entry, or for a main-game object records CR
--- 730.4a's crossing, so a second action could not find it again (CR 702.139c).
-take :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Game.Type.Game ()
-take perform pid = do
+-- 730.4a's crossing, so a second action could not find it again (CR 702.139c). A
+-- made companion is in no pool, so Event.bringMade spends nothing.
+take :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> OutsideCard.OutsideCard -> Game.Type.Game ()
+take perform pid card = do
   before <- State.get
-  if not (canTake pid before)
-    then pure ()
-    else case Map.lookup pid (GameState.players before) >>= Player.companion of
-      Nothing -> pure ()
-      Just card -> do
-        -- `before` is taken ahead of `freshObjectId`, so CR 734.1's reversal
-        -- inside Cost.payAction puts the counter back with the rest.
-        noSource <- State.state Game.freshObjectId
-        paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource actionCost
-        Foldable.for_ paid $ \_ -> do
-          -- CR 702.139a names the hand.
-          _ <- Event.bringChosen (Event.arrivalOf OutsideDestination.Hand) False pid [card]
-          State.modify' $ \gs ->
-            gs
-              { GameState.players =
-                  Map.adjust (\p -> p {Player.companionTaken = True}) pid (GameState.players gs)
-              }
+  Foldable.for_ (Foldable.find ((== card) . Companion.card) (takeable pid before)) $ \companion -> do
+    -- `before` is taken ahead of `freshObjectId`, so CR 734.1's reversal
+    -- inside Cost.payAction puts the counter back with the rest.
+    noSource <- State.state Game.freshObjectId
+    paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource actionCost
+    Foldable.for_ paid $ \_ -> do
+      -- CR 702.139a names the hand.
+      let arrival = Event.arrivalOf OutsideDestination.Hand
+      case card of
+        OutsideCard.InPool printingId | Companion.made companion -> Event.bringMade arrival pid printingId
+        _ -> Monad.void (Event.bringChosen arrival False pid [card])
+      State.modify' $ \gs ->
+        gs
+          { GameState.players =
+              Map.adjust (\p -> p {Player.companions = fmap (\x -> if x == companion then x {Companion.taken = True} else x) (Player.companions p)}) pid (GameState.players gs)
+          }

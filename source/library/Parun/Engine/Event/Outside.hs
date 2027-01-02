@@ -24,6 +24,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Carry
+import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Library as Library
 import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Record as Record
@@ -35,18 +36,24 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
+import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.Game as Game.Type
+import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MergeComponent as MergeComponent
@@ -58,6 +65,7 @@ import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.OutsidePick as OutsidePick
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
@@ -125,19 +133,33 @@ matchesPrinted predicate source pid gs =
 -- `eligible`, whoever is to see the cards.
 admissible :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
 admissible predicate source pid gs =
+  -- CR 903.11: no effect in the pool specifically brings a card into a
+  -- Commander game, so a wish brings in nothing there. One that does
+  -- (Playtest Wish) needs a classification on its payload, and still meets
+  -- `commanderAdmits`.
+  if Commander.isCommanderGame gs then [] else ownedOutside (not . barredCard gs) predicate source pid gs
+
+-- A card no effect brings into the game: a conspiracy (CR 315.3), a
+-- nontraditional card (CR 108.5), or an ante card (CR 407.3).
+barredCard :: GameState.GameState -> Card.Type.Card -> Bool
+barredCard gs card =
+  let face = Game.resolveFaceFor Nothing card
+   in Conspiracy.isConspiracyFace face || Game.isNontraditional card || Ante.barred (MatchScope.settings (GameState.match gs)) face
+
+-- CR 400.11: the cards `pid` owns outside the game whose card passes `allowed`
+-- and which the filter admits.
+ownedOutside :: (Card.Type.Card -> Bool) -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
+ownedOutside allowed predicate source pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
       matches = matchesPrinted predicate source pid gs
       admits printingId = case Game.printingOf printingId gs of
         Nothing -> False
-        Just printing -> let card = Printing.card printing in not (Conspiracy.isConspiracyFace (Game.resolveFaceFor Nothing card)) && not (barred card) && matches (Projection.viewOfPrinting printing)
-      barred card = Game.isNontraditional card || Ante.barred (MatchScope.settings (GameState.match gs)) (Game.resolveFaceFor Nothing card)
-      -- CR 108.5 and 407.3 whatever the facing.
-      barredPrinting printingId = maybe False barred (Game.cardOfPrinting printingId gs)
+        Just printing -> allowed (Printing.card printing) && matches (Projection.viewOfPrinting printing)
       -- The face-down substitution Parun.Engine.Game.faceOfObject performs for
       -- an object in this game. Hidden (CR 712.14), it answers as one-faced, and
       -- as having no printing.
       admitsOutside entry = case OutsideObject.facing entry of
-        Facing.FaceDown state -> not (barredPrinting (OutsideObject.printing entry)) && matches (Projection.viewOfCard (Card.faceDownFace (FaceDownState.listed state)))
+        Facing.FaceDown state -> Foldable.all allowed (Game.cardOfPrinting (OutsideObject.printing entry) gs) && matches (Projection.viewOfCard (Card.faceDownFace (FaceDownState.listed state)))
         Facing.FaceUp -> admits (OutsideObject.printing entry)
       fromPool = fmap (\(printingId, _) -> OutsideCard.InPool printingId) (filter (\(printingId, n) -> n > 0 && admits printingId) (Map.toAscList pool))
       -- CR 108.3b: the acting player's OWN cards, which the owner guard
@@ -149,11 +171,7 @@ admissible predicate source pid gs =
               (\(_, entry) -> OutsideObject.owner entry == pid && admitsOutside entry)
               (Map.toAscList (GameState.outsideObjects gs))
           )
-   in -- CR 903.11: no effect in the pool specifically brings a card into a
-      -- Commander game, so a wish brings in nothing there. One that does
-      -- (Playtest Wish) needs a classification on its payload, and still meets
-      -- `commanderAdmits`.
-      if Commander.isCommanderGame gs then [] else fromPool <> fromOuter
+   in fromPool <> fromOuter
 
 -- CR 903.11a: may this player bring this card into a Commander game from
 -- outside it? Its colour identity is held to CR 903.4 and 702.124c, and the
@@ -384,12 +402,84 @@ mostDifferingOf cap found =
 -- holds. `bringInto` and a search reaching outside the game (CR 701.23j) both
 -- offer this, so the two cannot disagree.
 outsideOffer :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural
-outsideOffer predicate source pid gs =
+outsideOffer predicate source pid gs = copiesOutside pid gs (eligible predicate source pid gs)
+
+-- These cards `pid` owns outside the game, with how many copies of each.
+copiesOutside :: PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard] -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural
+copiesOutside pid gs cards =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
       copiesOf card = case card of
         OutsideCard.InPool printingId -> Map.findWithDefault 0 printingId pool
         OutsideCard.InAnotherGame _ -> 1
-   in Map.fromList (fmap (\card -> (card, copiesOf card)) (eligible predicate source pid gs))
+   in Map.fromList (fmap (\card -> (card, copiesOf card)) cards)
+
+-- CR 108.3b: the cards `pid` could give another player from outside the game.
+-- One that can't be brought in (`barredCard`) can still be given. None in a
+-- Commander game, which uses no sideboard (CR 903.5f), nor while `seesOutside`
+-- bars `pid` from seeing them.
+givable :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural
+givable predicate source pid gs
+  | seesOutside pid gs && not (Commander.isCommanderGame gs) = copiesOutside pid gs (ownedOutside (const True) predicate source pid gs)
+  | otherwise = Map.empty
+
+-- CR 108.3b: `pid` chooses an opponent, then a card of theirs outside the game,
+-- which is that opponent's from then on and stays outside the game. Answers the
+-- opponent and where the card is now; Nothing, having moved nothing, where there
+-- is no card or no opponent to choose. Offers of one printing alone are not
+-- asked about, their copies being indistinguishable.
+-- docs/decisions/where-a-card-given-from-outside-the-game-goes.md
+giveFromOutside :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Maybe (PlayerId.PlayerId, [PrintingId.PrintingId]))
+giveFromOutside predicate source pid = do
+  gs <- State.get
+  case NonEmpty.nonEmpty (Map.toList (givable predicate source pid gs)) of
+    Nothing -> pure Nothing
+    Just offered -> do
+      chosen <- Players.chooseOne pid source Nothing (Players.offer pid gs PlayerRelation.Opponent)
+      Traversable.for chosen $ \recipient -> do
+        answer <- case offered of
+          _ :| [] -> pure []
+          _ -> Game.choose (Prompt.ChooseFromOutsideTheGame (Decide.deciderFor pid gs) pid offered 1 1)
+        given <- traverse (State.state . giveOutside pid recipient) (settleOutside id (Map.fromList (NonEmpty.toList offered)) 1 1 answer)
+        pure (recipient, Foldable.concat given)
+
+-- CR 108.3b: this card of `giver`'s outside the game is `recipient`'s, in their
+-- pool. A main-game object in a subgame leaves the game on hold (`spendOutside`),
+-- every card of a melded or merged one given. Answers the printings given.
+giveOutside :: PlayerId.PlayerId -> PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> ([PrintingId.PrintingId], GameState.GameState)
+giveOutside giver recipient card gs =
+  let (fromPool, printings) = case card of
+        OutsideCard.InPool printingId -> (True, [printingId])
+        OutsideCard.InAnotherGame outerId -> (False, foldMap (fmap ComponentCard.printing . NonEmpty.toList . OutsideObject.cards) (Map.lookup outerId (GameState.outsideObjects gs)))
+      given amount pid g =
+        let tally p = p {Player.givenOutside = Map.filter (/= 0) (Map.unionWith (+) (Player.givenOutside p) (Map.fromListWith (+) (fmap (\x -> (x, amount)) printings)))}
+         in g {GameState.players = Map.adjust tally pid (GameState.players g)}
+      taken = (if fromPool then given (-1) giver else id) (spendOutside giver card gs)
+   in (printings, given 1 recipient (Foldable.foldl' (flip (addToPool recipient)) taken printings))
+
+-- CR 400.11 / 712.6a: the name of a card outside the game, its front face's.
+nameOutside :: OutsideCard.OutsideCard -> GameState.GameState -> Maybe CardName.CardName
+nameOutside card gs =
+  let printed = case card of
+        OutsideCard.InPool printingId -> Just printingId
+        OutsideCard.InAnotherGame outerId -> OutsideObject.printing <$> Map.lookup outerId (GameState.outsideObjects gs)
+   in Face.name . NonEmpty.head . Card.Type.faces <$> (printed >>= \printingId -> Game.cardOfPrinting printingId gs)
+
+-- CR 400.11a: one more copy of this printing among the player's cards outside
+-- the game.
+addToPool :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> GameState.GameState
+addToPool pid printingId gs =
+  gs {GameState.players = Map.adjust (\p -> p {Player.outsideTheGame = Map.insertWith (+) printingId 1 (Player.outsideTheGame p)}) pid (GameState.players gs)}
+
+-- CR 400.11: an effect puts an object of this game outside it, the card joining
+-- its owner's others there. No zone receives it, so no zone change happens, but
+-- it leaves the one it was in (GameExit.PutOutside). An object no card
+-- represents ceases to exist.
+putOutside :: ObjectId.ObjectId -> Game.Type.Game ()
+putOutside oid = do
+  gs <- State.get
+  Foldable.for_ (Game.lookupObject oid gs) $ \obj -> do
+    State.modify' $ \g -> Foldable.foldl' (\left (owner, (printingId, _)) -> addToPool owner printingId left) (Leave.leaveTheGame gs g oid) (Ante.ownedCardsOf obj)
+    State.modify' (Record.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid (Object.zone obj) GameExit.PutOutside (Reveal.leavingSeen gs oid))))
 
 -- CR 400.11b: bring the chosen cards in at the zone and end `arrival` names,
 -- showing each (CR 701.20a) where `reveal` says so, and answer the incarnations
@@ -400,6 +490,13 @@ bringChosen arrival revealIt pid chosen = do
   brought <- bringUnlogged arrival revealIt pid chosen
   Record.recordPlaced False (fst arrival) brought
   pure brought
+
+-- `bringChosen` for a card an effect made outside the game, which is in no pool
+-- to be spent from.
+bringMade :: (Zone.Zone, LibraryPosition.LibraryPosition) -> PlayerId.PlayerId -> PrintingId.PrintingId -> Game.Type.Game ()
+bringMade (zone, position) pid printingId = do
+  oid <- State.state (Mint.mintCard pid Nothing printingId zone position TapState.Untapped)
+  Record.recordPlaced False zone [oid]
 
 -- `bringChosen` with no exile logged: Setup.exileBeforeShuffling's cards were put
 -- there before the first turn (CR 103.8).

@@ -95,7 +95,7 @@ playing wanted action = case action of
   Action.Type.Plot {} -> False
   Action.Type.Foretell _ -> False
   Action.Type.Suspend _ -> False
-  Action.Type.PutCompanionIntoHand -> False
+  Action.Type.PutCompanionIntoHand _ -> False
   Action.Type.RollPlanarDie -> False
   Action.Type.RepeatPass -> False
   Action.Type.PassAhead -> False
@@ -121,7 +121,7 @@ casting wanted action = case action of
   Action.Type.Plot {} -> False
   Action.Type.Foretell _ -> False
   Action.Type.Suspend _ -> False
-  Action.Type.PutCompanionIntoHand -> False
+  Action.Type.PutCompanionIntoHand _ -> False
   Action.Type.RollPlanarDie -> False
   Action.Type.RepeatPass -> False
   Action.Type.PassAhead -> False

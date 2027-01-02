@@ -63,6 +63,7 @@ import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
@@ -2678,6 +2679,7 @@ componentDemandGrowsWith slot component =
         CostComponent.RevealSecretChoice -> False
         CostComponent.UnstoreResult _ -> False
         CostComponent.GiveUpLandPlay -> False
+        CostComponent.GiveFromOutsideTheGame _ -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X,
 -- or Nothing. Less a layer-6 wipe reaching the spell (CR 113.6e,
@@ -3065,6 +3067,7 @@ causedActOf component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
@@ -3171,6 +3174,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
 -- Binding.discardedCard off what ARRIVED in a public zone (CR 400.7j):
@@ -4184,6 +4188,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.RevealSecretChoice -> Nothing
         CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
+        CostComponent.GiveFromOutsideTheGame _ -> Nothing
         -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
         -- CR 107.6's {Q} spends TAPPED-ness, a third axis. Two such claims take
@@ -5648,6 +5653,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RevealSecretChoice -> Nothing
         CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
+        CostComponent.GiveFromOutsideTheGame _ -> Just 1
         -- Counted by `lifeCeiling`, CR 119.4.
         CostComponent.PayLife _ -> Nothing
         CostComponent.PayComputedLife _ -> Nothing
@@ -5960,6 +5966,7 @@ drawsOnCards component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -6144,6 +6151,7 @@ costReads component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
@@ -6357,6 +6365,7 @@ targetComputed component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -6426,6 +6435,7 @@ announcedRecord component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
@@ -6516,6 +6526,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.RevealSecretChoice -> 0
   CostComponent.UnstoreResult _ -> 0
   CostComponent.GiveUpLandPlay -> 0
+  CostComponent.GiveFromOutsideTheGame _ -> 0
 
 -- CR 107.14's payments a cost owes outside its mana part, added up. Total for
 -- lifeOwedBy's reason.
@@ -6584,6 +6595,7 @@ energyOwedByComponent component = case component of
   CostComponent.RevealSecretChoice -> 0
   CostComponent.UnstoreResult _ -> 0
   CostComponent.GiveUpLandPlay -> 0
+  CostComponent.GiveFromOutsideTheGame _ -> 0
 
 -- The counters a cost removes (CR 118.3, 122.1): what the mana paying the cost
 -- cannot also spend. Total, so a new component removing counters must answer
@@ -6677,6 +6689,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.RevealSecretChoice -> Nothing
         CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
+        CostComponent.GiveFromOutsideTheGame _ -> Nothing
 
 -- CR 118.3 for ONE component. `slots` is what CR 601.2c has bound, or would bind
 -- under the announcement the caller is measuring; every criterion below is read
@@ -7020,6 +7033,8 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- Unprinted: two of this component in one cost, which this offers on one play
   -- left and the payment then reverses (CR 734.1).
   CostComponent.GiveUpLandPlay -> PlayerEffect.landDropOpen (PlayerEffect.applying pid gs) pid gs
+  -- CR 118.3: a card to give and an opponent to give it to.
+  CostComponent.GiveFromOutsideTheGame criterion -> not (Map.null (Event.givable criterion oid pid gs)) && not (Foldable.null (Players.offer pid gs PlayerRelation.Opponent))
 
 -- CR 601.2b: a component BEFORE X is announced names no amount to measure, so
 -- it is unpayable (CR 601.2). Unreachable from every cast and activation path,
@@ -7293,6 +7308,7 @@ criteriaOf component = case component of
   CostComponent.RevealSecretChoice -> []
   CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
+  CostComponent.GiveFromOutsideTheGame criterion -> [criterion]
 
 -- CR 734.1: put back what an action the player could not legally complete did.
 --
@@ -8361,6 +8377,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.RevealThis -> False
   -- Only at random. Proved by the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
@@ -8685,6 +8702,7 @@ sourceOnly component = case component of
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
   CostComponent.UnstoreResult _ -> Just False
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
   CostComponent.PayPlayerCounters _ _ -> Nothing
@@ -8800,6 +8818,7 @@ orderSensitive component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
   CostComponent.PayPlayerCounters _ _ -> False
@@ -10658,6 +10677,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
           added = ManaAdded.MkManaAdded {ManaAdded.player = pid, ManaAdded.source = oid, ManaAdded.mana = Set.singleton (ManaUnit.manaType unit), ManaAdded.cause = ManaAddedCause.Resolution}
        in Event.recordEvent (GameEvent.ManaAdded added) (Mana.addMana pid [unit] g)
     pure bindsNothing
+  -- CR 118.3: unpaid only where the cost stopped being payable since the gate.
+  CostComponent.GiveFromOutsideTheGame criterion -> maybe Payment.Unpaid (const bindsNothing) <$> Event.giveFromOutside criterion oid pid
   -- CR 613.1b: the payer chooses among `criterionPool` and gains control of it
   -- indefinitely, a layer-2 effect from the object the cost is on (CR 611.2c).
   -- One permanent per component, so a cost `repeated` for each age counter asks

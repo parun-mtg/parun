@@ -8,4 +8,6 @@ data GameExit
     OwnerLeft
   | -- | CR 730.4a: an effect brought it into a subgame.
     IntoSubgame
+  | -- | CR 400.11: an effect put it outside the game.
+    PutOutside
   deriving (Bounded, Enum, Eq, Ord, Show)

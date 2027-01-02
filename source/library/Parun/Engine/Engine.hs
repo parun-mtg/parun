@@ -2100,11 +2100,10 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         Action.Type.Suspend oid -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ Suspend.suspend performManaAbility p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2g / 702.139a. Takes no object: Player.companion
-                        -- names the card, a card outside the game having no
-                        -- object to name it with (CR 400.11).
-                        Action.Type.PutCompanionIntoHand -> do
-                          Restart.forPlayer p () . Event.takingSpecialAction $ Companion.take performManaAbility p
+                        -- CR 116.2g / 702.139a. Takes no object, a card outside
+                        -- the game having none (CR 400.11).
+                        Action.Type.PutCompanionIntoHand card -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Companion.take performManaAbility p card
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2i / 901.9.
                         Action.Type.RollPlanarDie -> do

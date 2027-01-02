@@ -130,7 +130,6 @@ section 6 says what is out of scope and why.
 | Cloak of the Philosopher | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Clocknapper | ULST, UST | Not yet | One phase of another player's turn taken as your own | #16689 |
 | Collectigull // Only the Best | PH19 | Not yet | Protection from common, so rarity, and Booster Fun cards, a frame treatment the printing table doesn't hold | #16682 |
-| Collector Protector | UNH | Not yet | A cost that gives an opponent a card from outside the game | #16682 |
 | Command From the Shadows | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Common Courtesy | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Consuming Rage | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -617,7 +616,6 @@ section 6 says what is out of scope and why.
 | The Champion | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Chaos Keeper | UNK | Impossible | Enters with a sealed pack its owner brought under it, and puts a card of it into their hand |  |
 | The Charitable Drafter | UNK | Impossible | Every player drafts one pack face up |  |
-| The Charitable Kids | UNK | Not yet | A card given to an opponent from outside the game, and a trigger on giving a gift | #16731 |
 | The Clever Magician | UNK | Impossible | What a player says, does, knows or is (a rule the players agree to) |  |
 | The Collector | UNK | Impossible | A physical act or object (signatures) |  |
 | The Commander Recommender | UNK | Impossible | The players' surroundings or belongings (another deck brought) |  |
@@ -648,7 +646,6 @@ section 6 says what is out of scope and why.
 | The Hunter | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Inspector Inspector | UNK | Not yet | Entering as a copy of a card of the reference | #16731 |
 | The Kami Knight | UNK | Not yet | Whatever an Equipment gives its wearer, given to others too, and creatures that can't be goaded | #16731 |
-| The Keeper of Kaldra | UNK | Not yet | Three companions gained during the game | #16731 |
 | The Kinnan Hirer | UNK | Not yet | An ability of another permanent activated by an effect | #16731 |
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |
 | The Local Guides | UNK | Impossible | The players' surroundings or belongings (the city) |  |
@@ -760,7 +757,6 @@ section 6 says what is out of scope and why.
 | Windy City Elemental | UNK | Impossible | What a player says, does, knows or is (a convention attended) |  |
 | Winter's Demonmech | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
 | Wizard from Beyond | PH22 | Not yet | A Background any nonlegendary creature can choose, which becomes legendary and can be a commander | #16697 |
-| Wizened Arbiter | CMB1, CMB2 | Not yet | Exchanging a card from outside the game for one in hand | #16678 |
 | Working Stiff | UNH | Impossible | What a player says, does, knows or is |  |
 | World-Bottling Kit | UNH | Not yet | A choice of a set, and the permanents with its symbol | #16682 |
 | X | ULST, UST | Not yet | A card cast from an opponent's hand | #16689 |

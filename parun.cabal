@@ -1141,6 +1141,8 @@ library
     Parun.Codec.GateXSpec
     Parun.Codec.Gift
     Parun.Codec.GiftSpec
+    Parun.Codec.GiveFromOutsideTheGame
+    Parun.Codec.GiveFromOutsideTheGameSpec
     Parun.Codec.Goal
     Parun.Codec.GoalSpec
     Parun.Codec.GrantCopyCast
@@ -3362,6 +3364,7 @@ library
     Parun.Types.CommandZoneDecision
     Parun.Types.Commitment
     Parun.Types.CommittedCrime
+    Parun.Types.Companion
     Parun.Types.CompanionCondition
     Parun.Types.CompanyCount
     Parun.Types.ComparedTo
@@ -3701,6 +3704,7 @@ library
     Parun.Types.GateX
     Parun.Types.Generator
     Parun.Types.Gift
+    Parun.Types.GiveFromOutsideTheGame
     Parun.Types.Goal
     Parun.Types.GrantCopyCast
     Parun.Types.GrantedAbility

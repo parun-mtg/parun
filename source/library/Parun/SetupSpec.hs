@@ -1105,6 +1105,19 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "alice, who is still playing, keeps her spend" (poolOf S.alice after) (Just (Map.singleton printingId 1))
     Spec.assertEqWith s "carol, who wished for nothing, is unchanged" (poolOf S.carol after) (Just (Map.singleton printingId 2))
 
+  -- CR 108.3b: a card given away out there is the recipient's for good, whoever
+  -- departs the subgame: one copy each time, neither doubled nor lost.
+  Spec.it s "CR 108.3b/800.4a a card given outside the subgame stays given when either player departs it" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let (printingId, g1) = Game.intern mountain (Setup.emptyGame S.threePlayers)
+        stocked p = p {Player.outsideTheGame = Map.singleton printingId 2}
+        parent = g1 {GameState.players = Map.map stocked (GameState.players g1)}
+        given = snd (Event.giveOutside S.alice S.bob (OutsideCard.InPool printingId) (Setup.subgameStateFrom S.alice parent))
+        pools gs = fmap (\pid -> maybe 0 (Map.findWithDefault 0 printingId . Player.outsideTheGame) (Map.lookup pid (GameState.players gs))) [S.alice, S.bob, S.carol]
+        afterLeaving pid = pools (Setup.funnelBack (S.departs Departure.Type.Lost pid given) parent)
+    Spec.assertEqWith s "alice, who gave it, departs" (afterLeaving S.alice) [1, 3, 2]
+    Spec.assertEqWith s "bob, who was given it, departs" (afterLeaving S.bob) [1, 3, 2]
+
   -- The road the pool arm above does NOT restore, pinned so that nobody reads its
   -- silence as an oversight: bob wished a MAIN-GAME card of his own into the
   -- subgame and then departed there. CR 730.4a took the card out of the main game

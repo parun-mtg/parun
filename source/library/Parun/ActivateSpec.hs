@@ -1368,7 +1368,7 @@ activationsIn =
         A.Plot {} -> False
         A.Foretell _ -> False
         A.Suspend _ -> False
-        A.PutCompanionIntoHand -> False
+        A.PutCompanionIntoHand _ -> False
         A.RollPlanarDie -> False
         A.RepeatPass -> False
         A.PassAhead -> False

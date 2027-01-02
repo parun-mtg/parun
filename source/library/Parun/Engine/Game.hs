@@ -4173,11 +4173,13 @@ remintedFrom gs =
 -- that left another zone with its owner did not (Erebos's Titan's ruling,
 -- 2015-06-22;
 -- ereboss-titan-does-not-return-when-an-opponent-leaves-with-a-creature-card-in-their-graveyard).
--- A card an effect brought into a subgame always did (CR 730.4a).
+-- A card an effect brought into a subgame always did (CR 730.4a), and so did
+-- one an effect put outside the game.
 leftItsZone :: LeftTheGame.LeftTheGame -> Bool
 leftItsZone l = case LeftTheGame.cause l of
   GameExit.OwnerLeft -> LeftTheGame.from l == Zone.Battlefield
   GameExit.IntoSubgame -> True
+  GameExit.PutOutside -> True
 
 -- CR 400.7: the event group this turn in which this id stopped existing: the
 -- first logged GameEvent.Moved naming it among Moved.departures, or CR 800.4a's

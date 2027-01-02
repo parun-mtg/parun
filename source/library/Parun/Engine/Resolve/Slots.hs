@@ -213,6 +213,7 @@ import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -854,6 +855,8 @@ effectPlayerRefs effect = case effect of
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
+  Effect.AddCompanions {} -> []
+  Effect.GiveFromOutsideTheGame {} -> []
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
   Effect.DrawGame -> []
   Effect.ReverseTurnOrder -> []
@@ -1287,6 +1290,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LoseGame {} -> Map.empty
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
+  Effect.AddCompanions {} -> Map.empty
+  Effect.GiveFromOutsideTheGame {} -> Map.empty
   Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.DrawGame {} -> Map.empty
   Effect.ReverseTurnOrder {} -> Map.empty
@@ -2148,6 +2153,8 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.LoseGame {} -> True
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
+  Effect.AddCompanions {} -> True
+  Effect.GiveFromOutsideTheGame {} -> True
   Effect.RemoveCommanderDamage {} -> True
   Effect.DrawGame {} -> True
   Effect.ReverseTurnOrder {} -> True
@@ -2462,6 +2469,8 @@ hasRead wanted =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.AddCompanions {} -> False
+        Effect.GiveFromOutsideTheGame {} -> False
         Effect.RemoveCommanderDamage {} -> False
         Effect.DrawGame {} -> False
         Effect.ReverseTurnOrder {} -> False
@@ -2778,6 +2787,8 @@ boundSlots effect = case effect of
   Effect.LoseGame {} -> Set.empty
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
+  Effect.AddCompanions {} -> Set.empty
+  Effect.GiveFromOutsideTheGame given -> Set.fromList [GiveFromOutsideTheGame.player given, GiveFromOutsideTheGame.slot given]
   Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.DrawGame {} -> Set.empty
   Effect.ReverseTurnOrder {} -> Set.empty
@@ -4179,6 +4190,8 @@ foreseen effect = case effect of
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.ResetModes -> Nothing
 

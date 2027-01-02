@@ -1951,6 +1951,8 @@ effectObjectRefs effect =
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
+        Effect.AddCompanions {} -> []
+        Effect.GiveFromOutsideTheGame {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.DrawGame {} -> []
         Effect.ReverseTurnOrder {} -> []
