@@ -8,6 +8,7 @@
 -- name?"; it asks Prompt.LookUpCard instead.
 module Parun.Interpreter where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
@@ -20,6 +21,7 @@ import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Legality as Legality
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card.Type
@@ -29,8 +31,11 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.Legality as Legality.Type
+import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
 
@@ -192,7 +197,7 @@ lookingUpCards ::
   m a
 lookingUpCards registry failed answer asked = case Asked.prompt asked of
   Prompt.LookUpCard name -> fetched failed (Registry.fetchCard registry name)
-  Prompt.ReferenceCards predicate amount set -> fmap (referenceCards (Registry.printings registry) (Asked.game asked) predicate amount set) (fetched failed (Registry.cards registry))
+  Prompt.ReferenceCards predicate amount set pool -> fmap (referenceCards (Registry.printings registry) (Registry.legalities registry) (Asked.game asked) predicate amount set pool) (fetched failed (Registry.cards registry))
   Prompt.ReferenceNames reading predicate -> fmap (referenceNames (Asked.game asked) reading predicate) (fetched failed (referenceFor predicate registry))
   Prompt.ReferencePrinted quality -> pure (PrintingTable.choosable quality (Registry.printings registry))
   _ -> answer asked
@@ -219,16 +224,19 @@ referenceNames gs reading predicate =
 
 -- | CR 108.1: Prompt.ReferenceCards' answer over the reference's cards: the
 -- first-face name of each the filter admits, with a printing in the set where
--- the pick names one, a reprint's included. Parun.Scenario answers it so too.
+-- the pick names one, a reprint's included, and legal or restricted in the pool
+-- where it names one (docs/decisions/which-cards-are-tournament-legal-or-eternal-legal.md).
+-- Parun.Scenario answers it so too.
 -- Implementation-defined: a variant (Card.variant) whose name fetches another
 -- card is left out, since the pick is fetched back by that name.
-referenceCards :: PrintingTable.PrintingTable -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Maybe Integer -> Maybe Text.Text -> [Card.Type.Card] -> [CardName.CardName]
-referenceCards table gs predicate amount set cards =
+referenceCards :: PrintingTable.PrintingTable -> LegalityTable.LegalityTable -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Maybe Integer -> Maybe Text.Text -> Maybe Text.Text -> [Card.Type.Card] -> [CardName.CardName]
+referenceCards table legalities gs predicate amount set pool cards =
   let plain = Set.fromList (Foldable.concatMap (Foldable.toList . Card.combinedNames) (filter (Maybe.isNothing . Card.Type.variant) cards))
       named = Face.name . NonEmpty.head . Card.Type.faces
       fetched' card = Maybe.isNothing (Card.Type.variant card) || Set.notMember (named card) plain
       within = maybe (const True) (\code -> flip Set.member (PrintingTable.cardsIn code table) . Card.cardKey) set
-   in fmap named (filter (\card -> within card && fetched' card && Projection.referenceAdmits (Game.teams gs) amount predicate card) cards)
+      playable = maybe (const True) (\name -> maybe False (/= Legality.Type.Banned) . Monad.join . Legality.poolStanding legalities name . Printing.ofCard) pool
+   in fmap named (filter (\card -> within card && playable card && fetched' card && Projection.referenceAdmits (Game.teams gs) amount predicate card) cards)
 
 -- A registry's answer, its failure handed to the host's handler.
 fetched :: (Monad m) => (InvalidCorpus.InvalidCorpus -> m a) -> m (Either InvalidCorpus.InvalidCorpus a) -> m a

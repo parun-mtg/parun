@@ -49,6 +49,7 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.NamePlace as NamePlace
 import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
@@ -101,8 +102,8 @@ data Filter keyword
     HasName CardName.CardName
   | -- | CR 206.3: one of its names was originally printed in this expansion.
     HasNameOriginallyPrintedIn Expansion.Expansion
-  | -- | CR 201.1: one of its names contains this text, in either case.
-    NameContains Text.Text
+  | -- | CR 201.1: one of its names contains this text at this place, in either case.
+    NameContains NamePlace.NamePlace Text.Text
   | -- | CR 201.1: in one of its names, two capitalized words begin with one letter.
     NameAlliterates
   | -- | CR 607.2d: one of its names has a letter the source chose at this place.

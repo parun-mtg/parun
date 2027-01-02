@@ -338,10 +338,8 @@ spec s dataRoot reference cards corpus = do
       pool = Parun.CardSpec.surveyedPool corpus
       -- The pool-wide Oracle text cases' too, a part at a time.
       survey = Parun.OracleReadingSpec.surveyed corpus
-  -- The legality table read once and parsed at the first check that reaches it,
-  -- then shared; if it does not parse, Legality.named reports why.
-  table <- MonadIO.liftIO (Legality.loadTable (Legality.tablePath dataRoot))
-  let checkerNamed = either (const (Legality.named dataRoot)) (Legality.namedIn dataRoot) table
+  -- The registry's legality table, parsed at the first check that reaches it.
+  let checkerNamed = Legality.namedIn dataRoot (Registry.legalities registry)
   Parun.AbilitySlotLintSpec.spec s registry corpus pool
   Parun.ActivateSpec.spec s registry
   Parun.ActivationProhibitionSpec.spec s registry

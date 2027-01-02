@@ -1,0 +1,99 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "The Rebellious Intelligence",
+            "label": "rebel"
+          }
+        ],
+        "command": [
+          {
+            "card": "Shimatsu the Bloodcloaked",
+            "commander": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Goblin Piker"
+          }
+        ],
+        "name": "alice",
+        "outsideTheGame": [
+          {
+            "key": "Goblin Piker",
+            "value": 1
+          },
+          {
+            "key": "Hill Giant",
+            "value": 1
+          },
+          {
+            "key": "Raging Goblin",
+            "value": 1
+          },
+          {
+            "key": "Wind Drake",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "library": [
+          {
+            "card": "Swamp"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "EndStep"
+  },
+  "description": "CR 903.11 / 903.11a: in a Commander game The Rebellious Intelligence still takes a random card from outside the game, but none of a color outside alice's commander's identity nor of a name she owns in the game",
+  "note": "Wind Drake is blue and Shimatsu the Bloodcloaked red, and a Goblin Piker is in her library, so the two draws of the number are Hill Giant and Raging Goblin (docs/decisions/whether-playtest-wish-reaches-into-a-commander-game.md).",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "RandomNumber",
+          "with": 2
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Raging Goblin"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    }
+  ]
+}

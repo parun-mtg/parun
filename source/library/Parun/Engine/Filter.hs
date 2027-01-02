@@ -107,6 +107,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.NamePlace as NamePlace
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.ObjectId as ObjectId
@@ -2618,7 +2619,11 @@ matches context view predicate = case predicate of
     Set.member n (names view)
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
-  Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
+  Filter.NameContains place text ->
+    let holds name = case place of
+          NamePlace.Anywhere -> Text.isInfixOf (Text.toLower text) (Text.toLower (CardName.unwrap name))
+          NamePlace.FirstWord -> NameWords.firstWordIs text name
+     in Foldable.any holds (names view)
   Filter.TextHasWord word -> RulesText.hasWord word (rulesText view)
   Filter.NameAlliterates -> Foldable.any NameWords.alliterative (names view)
   -- Any of the letters chosen, for a card choosing two (Leading Performance).
@@ -3619,7 +3624,7 @@ manaValueThresholds predicate = case predicate of
   Filter.ProducesColorOf _ -> []
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
-  Filter.NameContains _ -> []
+  Filter.NameContains {} -> []
   Filter.TextHasWord _ -> []
   Filter.NameAlliterates -> []
   Filter.NameHasChosenLetter _ -> []
@@ -3814,7 +3819,7 @@ statesAQuality predicate = case predicate of
   Filter.ProducesColorOf _ -> True
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
-  Filter.NameContains _ -> True
+  Filter.NameContains {} -> True
   Filter.TextHasWord _ -> True
   Filter.NameAlliterates -> True
   Filter.NameHasChosenLetter _ -> True
@@ -4029,7 +4034,7 @@ readsSourceValues predicate = case predicate of
   -- countsAsNamedFor). A wish's candidates are outside the game, and no
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
-  Filter.NameContains _ -> False
+  Filter.NameContains {} -> False
   Filter.TextHasWord _ -> False
   Filter.NameAlliterates -> False
   Filter.NameHasChosenLetter _ -> True

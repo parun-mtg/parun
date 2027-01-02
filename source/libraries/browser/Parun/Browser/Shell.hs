@@ -1102,7 +1102,7 @@ tableOf shell = do
   case kept of
     Just t -> pure t
     Nothing -> do
-      t <- Right <$> Legality.loadBundle (Legality.bundlePath Browser.dataRoot)
+      t <- Right <$> Registry.loadLegalityBundle (Registry.legalityBundlePath Browser.dataRoot)
       IORef.modifyIORef' (loaded shell) $ \l -> l {legalityTable = Just t}
       pure t
 

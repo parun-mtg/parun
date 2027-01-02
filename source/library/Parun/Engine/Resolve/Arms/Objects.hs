@@ -461,7 +461,7 @@ conjure settle resolution chosen payload =
             -- reference's cards the filter admits, ONCE, off the pre-effect
             -- board like the count. Filtered, not trusted: an answer outside
             -- the names takes the head, and a card the filter does not admit is
-            -- not conjured. The set is the interpreter's word alone
+            -- not conjured. The set and the pool are the interpreter's word alone
             -- (Prompt.ReferenceCards).
             referenceAmount from = FromReference.amount from >>= Common.evaluateForRecipient viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) conjuring
             admitted predicate amount name = do
@@ -476,7 +476,7 @@ conjure settle resolution chosen payload =
               ConjureCards.Reference from -> do
                 let amount = referenceAmount from
                     predicate = FromReference.filter from
-                names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from))
+                names <- Game.ask (Prompt.ReferenceCards predicate amount (FromReference.set from) (FromReference.pool from))
                 maybe (pure []) (fmap (fmap (Bifunctor.first (>>= admitted predicate amount))) . flip pickNames count) (NonEmpty.nonEmpty (ListUtils.nubOrd names))
             conjureEach put n = Foldable.concat <$> (batches (Integer.toNaturalSaturating n) >>= traverse (\(pick, count) -> pick >>= maybe (pure []) (put count)))
             intoZone zone concealed place = conjureEach (\count (card, copied) -> Maybe.catMaybes <$> Monad.replicateM (Natural.toIntSaturating count) (Event.conjure owning card copied zone LibraryPosition.defaultValue concealed >>= \made -> made <$ Foldable.traverse_ place made))

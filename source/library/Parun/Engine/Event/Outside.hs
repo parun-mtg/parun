@@ -35,9 +35,11 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -131,8 +133,7 @@ matchesPrinted predicate source pid gs =
    in \view -> Filter.matches context view predicate
 
 -- `eligible`, whoever is to see the cards. None in a Commander game (CR 903.11),
--- into which no wish brings a card: the one effect that does is a permission
--- (`offerOwned`).
+-- but for an effect that says it reaches into one (`payloadOffer`, `offerOwned`).
 admissible :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
 admissible predicate source pid gs = if Commander.isCommanderGame gs then [] else bringable predicate source pid gs
 
@@ -212,7 +213,12 @@ commanderAdmits pid card gs
 -- offers of one printing alone, whose copies are indistinguishable, or, under
 -- differentIn (CR 201.2b), a count that takes every offered card once. An "up
 -- to" is always asked. Under differentIn the count is as many as the offered
--- cards can make together (CR 609.3).
+-- cards can make together (CR 609.3), and under sharing as many as hold one value
+-- in common. An answer is kept card by card while the cards on offer can still
+-- complete it (`outsideReach`).
+--
+-- AT RANDOM nobody chooses, and nobody but the player sees the cards unless they
+-- are revealed.
 --
 -- With no eligible card the library a destination shuffles is shuffled all the
 -- same (CR 701.24d). The reveal is logged as the card ARRIVES, which nothing can
@@ -220,18 +226,19 @@ commanderAdmits pid card gs
 --
 -- Under `sample` the offer is what `lookAtSample` showed the player, and a card
 -- exiled face down is one they looked at, so they may go on looking (CR 406.3).
-bringInto :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
+-- Answers the objects brought in.
+bringInto :: FromOutsideTheGame.FromOutsideTheGame Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
 bringInto payload source pid = do
   offer <- case FromOutsideTheGame.sample payload of
-    Nothing -> State.gets (outsideOffer (FromOutsideTheGame.filter payload) source pid)
+    Nothing -> State.gets (payloadOffer payload source pid)
     Just size -> lookAtSample (FromOutsideTheGame.filter payload) source pid size
   gs0 <- State.get
   let arrival = FromOutsideTheGame.destination payload
       axes = FromOutsideTheGame.differentIn payload
       (available, most) = availableAmong payload offer gs0
-      kept = differingKept (\card -> outsideDiffering axes card gs0)
       atMost = min (FromOutsideTheGame.count payload) most
       atLeast = if FromOutsideTheGame.upTo payload then 0 else atMost
+      kept cards = if maybe False (>= atLeast) (outsideReach payload available gs0 cards) then cards else []
       forced
         | atMost == 0 = True
         | Set.null axes = atMost == Foldable.sum (Map.elems available) || Map.size available == 1
@@ -239,6 +246,8 @@ bringInto payload source pid = do
   chosen <- case NonEmpty.nonEmpty (Map.toList available) of
     Nothing -> pure []
     Just candidates
+      | FromOutsideTheGame.selection payload == CardSelection.AtRandom ->
+          drawOutsideMany atMost (Foldable.concatMap (\(card, n) -> List.genericReplicate n card) candidates)
       | atLeast == atMost && forced ->
           pure (settleOutside kept available atLeast atMost [])
       | otherwise -> do
@@ -252,6 +261,7 @@ bringInto payload source pid = do
     Foldable.for_ brought (State.modify' . Mint.conceal (Set.singleton pid))
   Record.recordPlaced False (fst (arrivalOf arrival)) brought
   Monad.when (arrivalShuffles arrival) (Library.shuffleLibrary pid)
+  pure brought
 
 -- CR 701.20a: show cards that stay outside the game, each through a `standIn`
 -- that is gone once it is shown (CR 400.11). A melded or merged main-game
@@ -283,19 +293,22 @@ drawOutside cards =
       without place = fmap snd (filter ((/= place) . fst) placed)
    in fmap (\(place, card) -> (card, without place)) <$> Game.drawSelection placed
 
+-- This many of these cards at random, or every one where there are no more.
+drawOutsideMany :: Natural.Type.Natural -> [OutsideCard.OutsideCard] -> Game.Type.Game [OutsideCard.OutsideCard]
+drawOutsideMany n cards
+  | n >= List.genericLength cards = pure cards
+  | n == 0 = pure []
+  | otherwise = drawOutside cards >>= maybe (pure []) (\(card, rest) -> (card :) <$> drawOutsideMany (n - 1) rest)
+
 -- CR 701.20e: `pid` looks at `size` cards of their sideboard at random, or at
 -- all of them where it holds no more; answers those an effect may bring in,
 -- with how many copies of each were seen. Nothing while `seesOutside` bars it.
 lookAtSample :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Map.Map OutsideCard.OutsideCard Natural.Type.Natural)
 lookAtSample predicate source pid size = do
   gs <- State.get
-  let draw n cards
-        | n >= List.genericLength cards = pure cards
-        | n == 0 = pure []
-        | otherwise = drawOutside cards >>= maybe (pure []) (\(card, rest) -> (card :) <$> draw (n - 1) rest)
   if seesOutside pid gs
     then do
-      seen <- draw size (sideboardOf pid gs)
+      seen <- drawOutsideMany size (sideboardOf pid gs)
       held <- lookOutside pid pid seen
       State.modify' (\g -> Foldable.foldl' (flip forgetFound) g held)
       let admitted = Set.fromList (admissible predicate source pid gs)
@@ -312,21 +325,62 @@ lookOutside looker owner cards = do
 
 -- The cards `bringInto` offers, and how many of them can come together (CR
 -- 609.3).
-outsideAvailable :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Map.Map OutsideCard.OutsideCard Natural.Type.Natural, Natural.Type.Natural)
-outsideAvailable payload source pid gs = availableAmong payload (outsideOffer (FromOutsideTheGame.filter payload) source pid gs) gs
+outsideAvailable :: FromOutsideTheGame.FromOutsideTheGame Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Map.Map OutsideCard.OutsideCard Natural.Type.Natural, Natural.Type.Natural)
+outsideAvailable payload source pid gs = availableAmong payload (payloadOffer payload source pid gs) gs
+
+-- `outsideOffer` as the payload reads it. For a random selection it is the same
+-- whoever decides for `pid`: nobody looks at the cards or chooses among them, so
+-- CR 724.4 bars nothing.
+-- docs/decisions/what-a-controlled-player-may-take-from-outside-the-game.md
+payloadOffer :: FromOutsideTheGame.FromOutsideTheGame Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural
+payloadOffer payload source pid gs =
+  let predicate = FromOutsideTheGame.filter payload
+      found
+        | FromOutsideTheGame.intoCommanderGames payload = filter (\card -> commanderAdmits pid card gs) (bringable predicate source pid gs)
+        | otherwise = admissible predicate source pid gs
+      open = FromOutsideTheGame.selection payload == CardSelection.AtRandom || seesOutside pid gs
+   in if open then copiesOutside pid gs found else Map.empty
 
 -- `outsideAvailable` among these cards. A card no group admits (CR 201.2b's
--- nameless one) is not offered.
-availableAmong :: FromOutsideTheGame.FromOutsideTheGame -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural -> GameState.GameState -> (Map.Map OutsideCard.OutsideCard Natural.Type.Natural, Natural.Type.Natural)
+-- nameless one, or one holding no value to share) is not offered, nor, where the
+-- count is not "up to", one no group that large holds.
+availableAmong :: FromOutsideTheGame.FromOutsideTheGame Keyword.Type.Keyword -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural -> GameState.GameState -> (Map.Map OutsideCard.OutsideCard Natural.Type.Natural, Natural.Type.Natural)
 availableAmong payload offer gs =
+  let reach = outsideReach payload offer gs
+      most = Maybe.fromMaybe 0 (reach [])
+      least = if FromOutsideTheGame.upTo payload then 1 else min (FromOutsideTheGame.count payload) most
+      joins card _ = maybe False (>= least) (reach [card])
+   in (Map.filterWithKey joins offer, most)
+
+-- CR 609.3: how many of these cards, up to the count, a group holding `taken` can
+-- come to where no two share a value on the payload's differentIn axes (CR
+-- 201.2b) and all hold one value of its sharing in common (the ruling on
+-- Greatest Show in the Multiverse, 2022-10-07); Nothing where `taken` is no such
+-- group itself. With neither stated, every copy counts and there is no cap.
+outsideReach :: FromOutsideTheGame.FromOutsideTheGame Keyword.Type.Keyword -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural -> GameState.GameState -> [OutsideCard.OutsideCard] -> Maybe Natural.Type.Natural
+outsideReach payload offer gs taken =
   let axes = FromOutsideTheGame.differentIn payload
+      count = FromOutsideTheGame.count payload
       valuesOf card = outsideDiffering axes card gs
-      available = Map.filterWithKey (\card _ -> Maybe.isJust (valuesOf card)) offer
-      most = if Set.null axes then Foldable.sum (Map.elems available) else mostDifferingOf (FromOutsideTheGame.count payload) (fmap valuesOf (Map.keys available))
-   in (available, most)
+      groups = case FromOutsideTheGame.sharing payload of
+        Nothing -> [offer]
+        Just trait ->
+          let held = Map.mapWithKey (\card _ -> foldMap (Filter.traitValues trait) (outsideView card gs)) offer
+           in fmap (\value -> Map.filterWithKey (\card _ -> maybe False (Set.member value) (Map.lookup card held)) offer) (Set.toList (Set.unions held))
+      reachIn members
+        | not (Foldable.all (\card -> Map.member card members) taken) = Nothing
+        | Set.null axes = Just (Foldable.sum (Map.elems members))
+        | otherwise = do
+            values <- traverse valuesOf taken
+            Monad.guard (differingKept valuesOf taken == taken)
+            let apart card = maybe False (Set.disjoint (Set.unions values)) (valuesOf card)
+                others = filter (\card -> Foldable.notElem card taken && apart card) (Map.keys members)
+                size = Natural.length taken
+            Just (size + mostDifferingOf (Natural.minusSaturating count size) (fmap valuesOf others))
+   in Foldable.foldl' max Nothing (fmap reachIn groups)
 
 -- CR 608.2d: can `bringInto` not reach the count the payload states?
-outsideFallsShort :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
+outsideFallsShort :: FromOutsideTheGame.FromOutsideTheGame Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 outsideFallsShort payload source pid gs = not (FromOutsideTheGame.upTo payload) && snd (outsideAvailable payload source pid gs) < FromOutsideTheGame.count payload
 
 -- CR 608.2d: the seat the pick's relation names, chosen by the player bringing
@@ -356,18 +410,20 @@ pickOutside source pid revealed (OutsidePick.MkOutsidePick relation count) = do
 -- CR 201.2b: one card's values on a FromOutsideTheGame's differentIn axes, read
 -- off the face `eligible` reads (CR 604.3).
 outsideDiffering :: Set.Set DifferentIn.DifferentIn -> OutsideCard.OutsideCard -> GameState.GameState -> Maybe (Set.Set (DifferentIn.DifferentIn, DifferingValue.DifferingValue))
-outsideDiffering axes card gs =
-  let printed printingId = Game.resolveFaceFor Nothing <$> Game.cardOfPrinting printingId gs
-      face = case card of
+outsideDiffering axes card gs = if Set.null axes then Just Set.empty else Filter.differingOf axes =<< outsideView card gs
+
+-- A card outside the game as `ownedOutside` views it, face down as CR 708.2a's
+-- 2/2 with no printing.
+outsideView :: OutsideCard.OutsideCard -> GameState.GameState -> Maybe Filter.View
+outsideView card gs =
+  let printed printingId = Projection.viewOfPrinting <$> Game.printingOf printingId gs
+   in case card of
         OutsideCard.InPool printingId -> printed printingId
         OutsideCard.InAnotherGame outerId -> do
           entry <- Map.lookup outerId (GameState.outsideObjects gs)
           case OutsideObject.facing entry of
-            Facing.FaceDown state -> Just (Card.faceDownFace (FaceDownState.listed state))
+            Facing.FaceDown state -> Just (Projection.viewOfCard (Card.faceDownFace (FaceDownState.listed state)))
             Facing.FaceUp -> printed (OutsideObject.printing entry)
-   in if Set.null axes
-        then Just Set.empty
-        else Filter.differingOf axes . Projection.viewOfCard =<< face
 
 -- The members, in order, that share no value with a member kept ahead of them.
 differingKept :: (Ord v) => (a -> Maybe (Set.Set v)) -> [a] -> [a]

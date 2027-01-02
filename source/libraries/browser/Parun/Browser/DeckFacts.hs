@@ -24,7 +24,7 @@ type Packed = Prim.JSVal
 packed :: (Stack.HasCallStack) => IO Packed
 packed = do
   (registry, loaded, _) <- Registry.loadBundled Browser.dataRoot
-  checks <- Legality.loadBundle (Legality.bundlePath Browser.dataRoot) >>= Legality.builtChecks Browser.dataRoot
+  checks <- Registry.loadLegalityBundle (Registry.legalityBundlePath Browser.dataRoot) >>= Legality.builtChecks Browser.dataRoot
   let deckRoot = Decks.rootIn Browser.dataRoot
       facts = DeckFacts.factsOf (Registry.rootIn Browser.dataRoot) (LazyMap.fromList loaded) registry checks
   files <- Lobby.playableIn deckRoot <$> Decks.listRoot deckRoot

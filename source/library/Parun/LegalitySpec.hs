@@ -155,7 +155,7 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
   Spec.it s "a bundled table decodes each card's legalities apart" $ do
     let bundle = Text.pack "Abundance\0{oh no\0Shock\0{\"modern\":\"Legal\"}\0"
     table <- S.withCorpusDir "legalities" [("legalities.bundle", bundle)] $ \root -> do
-      table <- Legality.loadBundle (Legality.bundlePath (DataRoot.MkDataRoot root))
+      table <- Registry.loadLegalityBundle (Registry.legalityBundlePath (DataRoot.MkDataRoot root))
       table <$ Spec.assertEqWith s "the cards named" (Map.keys (LegalityTable.cards table)) (fmap Text.pack ["Abundance", "Shock"])
     Spec.assertEqWith s "Shock's" (Map.lookup (Text.pack "Shock") (LegalityTable.cards table)) (Just (Map.singleton (Text.pack "modern") Legality.Type.Legal))
 
@@ -494,13 +494,13 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
             pure pool
         )
         (traverse (Legality.loadFormat root) names)
-    table <- Legality.loadTable (Legality.tablePath dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
+    table <- Registry.loadLegalities (Registry.legalitiesPath dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
     let known = foldMap Map.keysSet (LegalityTable.cards table)
     Spec.assertEqWith s "unknown pools" (filter (\x -> Set.notMember x known) pools) []
 
   Spec.it s "the shipped table renders back to its own file" $ do
-    let path = Legality.tablePath dataRoot
-    table <- Legality.loadTable path >>= either (Spec.assertFailure s . Text.unpack) pure
+    let path = Registry.legalitiesPath dataRoot
+    table <- Registry.loadLegalities path >>= either (Spec.assertFailure s . Text.unpack) pure
     bytes <- ByteString.readFile path
     Spec.assertEqWith s "rendered" (Encoding.encodeUtf8 (Legality.renderTable table)) bytes
 
