@@ -90,6 +90,8 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseReadAheadChapter {} -> PromptKind.ChooseReadAheadChapter
   Prompt.ChooseDamageSource {} -> PromptKind.ChooseDamageSource
   Prompt.ChooseDelayedTriggerEvent {} -> PromptKind.ChooseDelayedTriggerEvent
+  Prompt.ChooseTurnEffect {} -> PromptKind.ChooseTurnEffect
+  Prompt.ChooseTriggeredAbility {} -> PromptKind.ChooseTriggeredAbility
   Prompt.ChooseCardInGraveyard {} -> PromptKind.ChooseCardInGraveyard
   Prompt.ChooseCardInHand {} -> PromptKind.ChooseCardInHand
   Prompt.ChooseCardFromAmong {} -> PromptKind.ChooseCardFromAmong
@@ -110,6 +112,7 @@ promptKindOf prompt = case prompt of
   Prompt.ChooseSticker {} -> PromptKind.ChooseSticker
   Prompt.ChooseStickerOrNone {} -> PromptKind.ChooseStickerOrNone
   Prompt.ChooseNamePosition {} -> PromptKind.ChooseNamePosition
+  Prompt.ChooseHostAbility {} -> PromptKind.ChooseHostAbility
   Prompt.ChooseCompanion {} -> PromptKind.ChooseCompanion
   Prompt.ChooseFromOutsideTheGame {} -> PromptKind.ChooseFromOutsideTheGame
   Prompt.ChooseRoom {} -> PromptKind.ChooseRoom

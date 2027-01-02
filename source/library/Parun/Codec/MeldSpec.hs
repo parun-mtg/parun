@@ -34,7 +34,7 @@ spec s = Spec.describe s "Parun.Codec.Meld" $ do
       (Meld.codec cardCodec Common.text)
       Meld.MkMeld
         { Meld.objects = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "melding")),
-          Meld.result = Text.pack "Hanweir, the Writhing Township",
+          Meld.result = Just (Text.pack "Hanweir, the Writhing Township"),
           Meld.riders = EntryRiders.defaultValue
         }
       " {\"objects\":{\"type\":\"InSlot\",\"value\":\"melding\"},\"result\":\"Hanweir, the Writhing Township\"} "
@@ -46,7 +46,18 @@ spec s = Spec.describe s "Parun.Codec.Meld" $ do
       (Meld.codec cardCodec Common.text)
       Meld.MkMeld
         { Meld.objects = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "melding")),
-          Meld.result = Text.pack "Mishra, Lost to Phyrexia",
+          Meld.result = Just (Text.pack "Mishra, Lost to Phyrexia"),
           Meld.riders = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just EntryAttack.Chosen}
         }
       " {\"objects\":{\"type\":\"InSlot\",\"value\":\"melding\"},\"result\":\"Mishra, Lost to Phyrexia\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}}} "
+  -- Monster Mash-Up's "combined into one creature".
+  Spec.it s "no combined back face: the key is omitted" $
+    CommonSpec.assertCodec
+      s
+      (Meld.codec cardCodec Common.text)
+      Meld.MkMeld
+        { Meld.objects = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "creatures")),
+          Meld.result = Nothing,
+          Meld.riders = EntryRiders.defaultValue
+        }
+      " {\"objects\":{\"type\":\"InSlot\",\"value\":\"creatures\"}} "

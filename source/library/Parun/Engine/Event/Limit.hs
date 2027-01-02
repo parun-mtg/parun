@@ -4,7 +4,6 @@
 -- ability triggers or resolves (CR 603.2h).
 module Parun.Engine.Event.Limit where
 
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -66,8 +65,8 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- CR 704.5v: the objects an ability has triggered from since the last scan,
 -- before any of it is placed, for Parun.Engine.Sba's earlier CR 704.5 pass.
 --
--- The event and state scans, and the CR 603.12 reflexive entries, each under
--- the CR 603.4 check and then withinTriggerLimit. The rest of the CR 603.7
+-- The event and state scans, and the entries waiting for no event
+-- (Trigger.firesAtOnce), then withinTriggerLimit. The rest of the CR 603.7
 -- store is left out: whether such an entry triggers can turn on its
 -- controller's CR 603.7b choice, which a state-based action cannot ask, and no
 -- battle face in MTGJSON's 2026-08-23 dump arms one.
@@ -76,12 +75,8 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- a Siege at defense 0 waits for its own enters ability").
 triggeredSources :: GameState.GameState -> Set.Set ObjectId.ObjectId
 triggeredSources gs =
-  let reflexive = do
-        entry <- Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))
-        Monad.guard (Trigger.isReflexive entry)
-        Monad.guard (Trigger.delayedArmed gs entry)
-        pure (Trigger.reflexiveFiring entry)
-      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (Record.unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers (Left gs)
+  let atOnce = Foldable.concatMap (Trigger.firingAtOnce gs) (Seq.filter Trigger.firesAtOnce (StoredEffects.delayedTriggers (GameState.stored gs)))
+      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (Record.unscannedGrouped gs) gs) <> atOnce <> Trigger.stateTriggers (Left gs)
    in Set.fromList
         ( do
             TriggerSource.OfObject oid <- fmap PendingTrigger.source (withinTriggerLimit gs pending)

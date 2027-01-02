@@ -257,6 +257,7 @@ codec keywordCodec =
       Arm.payload "HasExileMark" ExileMark.codec Filter.HasExileMark (\x -> case x of Filter.HasExileMark y -> Just y; _ -> Nothing),
       Arm.nullary "Transformed" Filter.Transformed,
       Arm.nullary "IsDoubleFaced" Filter.IsDoubleFaced,
+      Arm.nullary "IsCombined" Filter.IsCombined,
       Arm.payload "Printed" PrintedFact.codec Filter.Printed (\x -> case x of Filter.Printed y -> Just y; _ -> Nothing),
       Arm.nullary "IsRingBearer" Filter.IsRingBearer,
       Arm.nullary "IsPaired" Filter.IsPaired,
@@ -578,6 +579,7 @@ tagOf x = case x of
   Filter.HasExileMark {} -> "HasExileMark"
   Filter.Transformed {} -> "Transformed"
   Filter.IsDoubleFaced {} -> "IsDoubleFaced"
+  Filter.IsCombined {} -> "IsCombined"
   Filter.Printed {} -> "Printed"
   Filter.IsRingBearer {} -> "IsRingBearer"
   Filter.IsPaired {} -> "IsPaired"

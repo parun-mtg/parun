@@ -629,6 +629,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.StationMeasure -> False
   Quantity.Type.ControllerGranted _ -> False
   Quantity.Type.AsCast {} -> False
+  Quantity.Type.AsLastIn {} -> False
   Quantity.Type.AgainstSlot {} -> False
   -- AgainstSlot's answer: CR 607.2a's linked pile is read off the board, which
   -- a printed box (CR 208.2) cannot name.
@@ -1869,6 +1870,7 @@ effectObjectRefs effect =
         Effect.Forage -> []
         Effect.Populate _ -> []
         Effect.TimeTravel -> []
+        Effect.HoldTurnEffect -> []
         Effect.Recruit -> []
         Effect.Discover {} -> []
         Effect.Learn -> []
@@ -2019,9 +2021,9 @@ effectObjectRefs effect =
         -- and a chooser-shaped ref written on either side would name nothing. WHICH
         -- counters go to which recipient IS a choice, and it is asked of the answer
         -- rather than of the ref (Prompt.ChooseDistributedMovedCounters).
-        Effect.MoveCounters (MoveCounters.MkMoveCounters from _ _ to) -> read_ [from, to]
+        Effect.MoveCounters (MoveCounters.MkMoveCounters from _ _ _ to) -> read_ [from, to]
         Effect.RemoveCounters x -> read_ [RemoveCounters.ref x]
-        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong _ from _ _) -> read_ [from]
+        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong _ from _ _ _) -> read_ [from]
         Effect.GainPlayerCounters {} -> []
         Effect.RemovePlayerCounters {} -> []
         Effect.PayAny {} -> []
@@ -2046,6 +2048,7 @@ effectObjectRefs effect =
         Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
         Effect.Goad ref -> read_ [ref]
+        Effect.TriggerAbilityOf ref -> read_ [ref]
         Effect.ChooseSides ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
         Effect.Pair ref -> [([OnePermanent], ref)]
@@ -2992,7 +2995,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let self = SlotName.MkSlotName (Text.pack "self")
         many = SlotName.MkSlotName (Text.pack "many")
         group = ObjectRef.EachMatching (Filter.Type.And [])
-        moveOnto kinds to = Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot self) kinds Nothing to)
+        moveOnto kinds to = Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot self) kinds Nothing Nothing to)
         moving kinds to = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (moveOnto kinds to))}
         targeting slot kinds = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneModeTargeting (Map.singleton many slot) (Seq.singleton (moveOnto kinds (ObjectRef.InSlot many)))}
         binding kinds = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList [Effect.Tap (Tap.MkTap group (Just many) Nothing), moveOnto kinds (ObjectRef.InSlot many)])}
@@ -4489,6 +4492,23 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects back))) "the real Dinosaur Headdress states none and is accepted"
     Spec.assertBool s (Foldable.any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects (baked back))) "and the same card entering tapped is rejected"
     Spec.assertBool s (Foldable.any nonEntryCopyRiderOffends (CardSpec.cardReplacementEffects (copying (S.combinedFace vesuvan)))) "and Vesuvan Shapeshifter with copied counters is rejected"
+  -- Unprinted: what one copied object would answer, counters copied from it or a
+  -- linked trigger naming it, beside a copy of several (AsCopy.count), where
+  -- Parun.Engine.Event.Copy.becomeCopyAs answers the first.
+  Spec.it s "no copy of several objects reads which one it copied" $ do
+    ps <- S.allPrintings s corpus
+    glurg <- S.printingOf s registry "It Came from Planet Glurg"
+    let asking asCopy = not (Seq.null (AsCopy.whenYouDo asCopy)) || Foldable.any (\c -> Maybe.isJust (CopyClause.counters c) || CopyClause.copiedCounters c) (AsCopy.clauses asCopy)
+        severalOf replacement = case replacement of
+          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) | AsCopy.count asCopy /= Quantity.Type.Literal 1 -> [asCopy]
+          ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) | AsCopy.count asCopy /= Quantity.Type.Literal 1 -> [asCopy]
+          ReplacementEffect.AttachR (AttachR.MkAttachR _ (AttachRewrite.AsCopy asCopy)) | AsCopy.count asCopy /= Quantity.Type.Literal 1 -> [asCopy]
+          _ -> []
+        offends = CardSpec.anyFace (Foldable.any (Foldable.any asking . severalOf) . CardSpec.cardReplacementEffects) . Printing.card
+        several = Foldable.concatMap severalOf (CardSpec.cardReplacementEffects (S.combinedFace glurg))
+    Spec.assertEqWith s "no printing does" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+    Spec.assertEqWith s "It Came from Planet Glurg copies several and reads none" (fmap asking several) [False]
+    Spec.assertBool s (Foldable.all (\asCopy -> asking asCopy {AsCopy.clauses = [CopyClause.MkCopyClause Nothing [] Nothing True]}) several) "the lint sees it copying counters"
   -- The sibling of the lint above, for the OTHER PlayerId the engine bakes and
   -- the codec accepts. See phasePatternOffends for why a card cannot name a
   -- player, and for why this is a lint rather than a type split (#437).
@@ -7121,7 +7141,7 @@ cardMovesOntoGroupUnasked face =
         ObjectRef.InSlot slot -> Set.member slot plural
         _ -> not (movesAtMostOne to)
       offends effect = case effect of
-        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ to) -> unasked kinds && ontoGroup to
+        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ becoming to) -> (unasked kinds || Maybe.isJust becoming) && ontoGroup to
         _ -> False
    in Foldable.any offends effects
 

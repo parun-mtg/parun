@@ -30,7 +30,8 @@ data Binding = MkBinding
   { -- | CR 601.2c: the targets chosen for this slot; each re-validated at CR 608.2b.
     --
     -- Nothing and never an empty set for a slot the caster declined (CR 115.6),
-    -- which keeps CR 608.2b measuring the slots FILLED.
+    -- which keeps CR 608.2b measuring the slots FILLED. Only
+    -- Parun.Engine.Binding.unfilled holds an empty one.
     targets :: Maybe (Set.Set Recipient.Recipient),
     -- | CR 601.2b: the X chosen in the cost, or a number bound, maybe negative (CR 107.1b).
     amount :: Maybe Integer,

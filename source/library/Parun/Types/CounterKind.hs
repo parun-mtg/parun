@@ -2,6 +2,8 @@
 
 module Parun.Types.CounterKind where
 
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Parun.Types.CounterName as CounterName
 
 -- | CR 122.1: a marker that modifies characteristics or interacts with a rule.
@@ -64,3 +66,36 @@ powerToughness power toughness = case (power, toughness) of
   (1, 1) -> PlusOnePlusOne
   (-1, -1) -> MinusOneMinusOne
   _ -> UnsafePowerToughness power toughness
+
+-- | CR 122.1: every kind of counter the CR or a printed card names, given the
+-- keywords a counter can be of (CR 122.1b).
+printed :: [keyword] -> [CounterKind keyword]
+printed keywords =
+  [ PlusOnePlusOne,
+    MinusOneMinusOne,
+    Time,
+    Fade,
+    Stun,
+    Shield,
+    Lore,
+    Loyalty,
+    Finality,
+    Age,
+    Level,
+    Hone,
+    Defense,
+    BasePowerToughness (Just 4) Nothing,
+    BasePowerToughness Nothing (Just 4)
+  ]
+    <> fmap Named CounterName.printed
+    <> fmap Keyword keywords
+    <> resizing
+
+-- | The +X/+Y counters (CR 122.1a) but the two with names of their own.
+resizing :: [CounterKind keyword]
+resizing = do
+  sign <- [1, -1]
+  p <- [0 .. 2]
+  t <- [0 .. 2]
+  Monad.guard (Foldable.notElem (p, t) [(0, 0), (1, 1)])
+  pure (powerToughness (sign * p) (sign * t))

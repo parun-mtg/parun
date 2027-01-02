@@ -79,6 +79,9 @@ import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.PrintingBorder as PrintingBorder
+import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SeatSide as SeatSide
@@ -393,7 +396,11 @@ adjectiveWords =
         -- CR 123.4.
         (Text.pack "stickered", Filter.Stickered),
         -- Treacherous Trapezist's reminder text.
-        (Text.pack "alliterative", Filter.NameAlliterates)
+        (Text.pack "alliterative", Filter.NameAlliterates),
+        (Text.pack "silver-bordered or acorn", Filter.Or [bordered PrintingBorder.MkSilver, Filter.Printed (PrintedFact.Marked PrintingMark.Acorn)]),
+        (Text.pack "silver-bordered", bordered PrintingBorder.MkSilver),
+        (Text.pack "black-bordered", bordered PrintingBorder.MkBlack),
+        (Text.pack "white-bordered", bordered PrintingBorder.MkWhite)
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) Supertype.every
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) Supertype.every
@@ -406,6 +413,14 @@ adjectiveWords =
         <> [(Text.pack "enchanted", enchanted), (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype (Subtype.Listed ListedSubtype.Equipment))), (Text.pack "modified", Oracle.Filter.modifiedFilter), (Text.pack "transformed", Filter.Transformed)]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) Subtype.everyWorded
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) Color.five
+
+-- | Whether its printing has this border.
+bordered :: PrintingBorder.PrintingBorder -> Conjunct
+bordered = Filter.Printed . PrintedFact.Bordered
+
+-- | CR 207.2: "reminder text", "flavor text", its printing's own.
+written :: Grammar.Grammar s Conjunct
+written = Grammar.choice (fmap (\(w, mark) -> Grammar.exactly w (Filter.Printed (PrintedFact.Marked mark))) [("flavor text", PrintingMark.FlavorText), ("reminder text", PrintingMark.ReminderText)])
 
 -- | Whether an Aura is attached (CR 303.4b).
 enchanted :: Conjunct
@@ -613,6 +628,8 @@ isQualifier f = case f of
   Filter.Not (Filter.HasKeyword _) -> True
   Filter.HasKeywordFamily _ -> True
   Filter.Not (Filter.HasKeywordFamily _) -> True
+  Filter.Printed (PrintedFact.Marked _) -> True
+  Filter.Not (Filter.Printed (PrintedFact.Marked _)) -> True
   Filter.TagWasSpent _ -> True
   Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs || isExcepted f || Past.isPast f || Foldable.all (Maybe.isJust . likenessOf) fs
   Filter.Measures _ -> True
@@ -701,6 +718,8 @@ qualifiers kind number =
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " keywordFamily,
           Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@(Filter.HasKeywordFamily _) -> Just g; _ -> Nothing) keywordFamily),
+          Grammar.before " with " written,
+          Grammar.before " without " (Grammar.embed Filter.Not (\f -> case f of Filter.Not g@(Filter.Printed _) -> Just g; _ -> Nothing) written),
           -- CR 107.3. Of one spell it is said by what it is asked of, whose X it names.
           case (kind, number) of
             (Spell, Oracle.Filter.Singular) -> Grammar.choice []

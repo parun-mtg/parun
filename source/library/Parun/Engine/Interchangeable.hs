@@ -248,7 +248,7 @@ lone pcs grants parents targeted gs oid =
         Source.OfCardCopy _ -> source
         Source.OfInherentTrigger _ -> source
       withoutSerials obj = obj {Object.identity = fmap unserial (Object.identity obj), Object.source = unserialSource (Object.source obj)}
-      -- What Filter.BeforeMove's nest reads: the record of what it was before
+      -- What Filter.BeforeMove's nest and Quantity.AsLastIn read: the record of what it was before
       -- this turn's move, and any slot naming an earlier id, which no search
       -- for the two ids would find. Every earlier id the whole game's log
       -- knows, since a FromAnywhere ref follows a slot bound on an earlier turn
@@ -609,6 +609,7 @@ unread oid =
       Mentions.aimed = const mempty,
       Mentions.status = mempty,
       Mentions.ownStatus = mempty,
+      Mentions.counter = const mempty,
       Mentions.melded = id
     }
 

@@ -5192,6 +5192,7 @@ filterReads f = case f of
   Filter.Type.Transformed -> Set.empty
   -- CR 109.3: what represents an object is no characteristic.
   Filter.Type.IsDoubleFaced -> Set.empty
+  Filter.Type.IsCombined -> Set.empty
   -- CR 109.3: nor is the printing, which no Modification writes.
   Filter.Type.Printed _ -> Set.empty
   -- CR 109.3 / 613.1f: the aspect GainAbility, LoseNamedAbility and
@@ -5441,6 +5442,7 @@ filterReadsPeers f = case f of
   Filter.Type.HasExileMark _ -> False
   Filter.Type.Transformed -> False
   Filter.Type.IsDoubleFaced -> False
+  Filter.Type.IsCombined -> False
   Filter.Type.Printed _ -> False
   Filter.Type.IsInZone _ -> False
   Filter.Type.WasCastFrom _ -> False
@@ -5827,6 +5829,8 @@ quantityReads q = case q of
   Quantity.Type.WasCastFrom _ -> Set.empty
   -- CR 601.2i: frozen as the spell became cast, so no projection changes it.
   Quantity.Type.AsCast _ -> Set.empty
+  -- CR 608.2h: last known information, which no projection changes.
+  Quantity.Type.AsLastIn _ _ -> Set.empty
   Quantity.Type.BlockersBeyond _ -> Set.empty
 
 -- What an Aggregation reads off each member the Filter kept.

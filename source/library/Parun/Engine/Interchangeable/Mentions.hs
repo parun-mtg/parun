@@ -38,6 +38,7 @@ import qualified Data.Monoid as Monoid
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding.Engine
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.ActedOn as ActedOn
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -50,6 +51,8 @@ import qualified Parun.Types.Actor as Actor
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AimedPlayers as AimedPlayers
 import qualified Parun.Types.AlternativeCost as AlternativeCost
+import qualified Parun.Types.Amass as Amass
+import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachRestriction as AttachRestriction
 import qualified Parun.Types.AttackCost as AttackCost
@@ -87,6 +90,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLimit as CounterLimit
+import qualified Parun.Types.CounterLinked as CounterLinked
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -105,7 +109,9 @@ import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
+import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRestriction as EntryRestriction
+import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Expiry as Expiry
@@ -241,6 +247,9 @@ data Asking r = MkAsking
     -- | The same read, asked of the source alone ("as long as this creature is
     -- untapped").
     ownStatus :: r,
+    -- | A kind of counter the tree names, or an instruction or a keyword's entry
+    -- it holds puts by its rules (CR 122.1).
+    counter :: CounterKind.CounterKind Keyword.Keyword -> r,
     -- | What an inline card answers as a meld pair's combined back face (CR
     -- 713.1a), given what it answers as any inline card.
     melded :: r -> r
@@ -266,6 +275,7 @@ combinedBackFaces =
             aimed = const mempty,
             status = mempty,
             ownStatus = mempty,
+            counter = const mempty,
             melded = \(inline, backs) -> ([], inline <> backs)
           }
    in snd . foldMap (faceNames asking (\card -> ([card], []))) . Card.faces
@@ -289,6 +299,7 @@ readsPrevention =
             aimed = const mempty,
             status = mempty,
             ownStatus = mempty,
+            counter = const mempty,
             melded = id
           }
    in Monoid.getAny
@@ -321,6 +332,7 @@ readsSourceLinks =
       aimed = const mempty,
       status = mempty,
       ownStatus = mempty,
+      counter = const mempty,
       melded = id
     }
 
@@ -342,6 +354,29 @@ slotReads =
       aimed = const Set.empty,
       status = mempty,
       ownStatus = mempty,
+      counter = const mempty,
+      melded = id
+    }
+
+-- | CR 122.1: the question whose answer is the kinds of counter a tree names.
+countersNamed :: Asking (Set.Set (CounterKind.CounterKind Keyword.Keyword))
+countersNamed =
+  MkAsking
+    { names = const Set.empty,
+      context = Set.empty,
+      slotRead = const Set.empty,
+      keyed = Set.empty,
+      history = const Set.empty,
+      prevention = Set.empty,
+      sourceLinks = Set.empty,
+      exilePile = Set.empty,
+      exileTally = Set.empty,
+      defending = Set.empty,
+      host = Set.empty,
+      aimed = const Set.empty,
+      status = Set.empty,
+      ownStatus = Set.empty,
+      counter = Set.singleton,
       melded = id
     }
 
@@ -382,6 +417,7 @@ describesSpellTargets =
       aimed = pure,
       status = mempty,
       ownStatus = mempty,
+      counter = const [],
       melded = id
     }
 
@@ -417,6 +453,7 @@ readsDefendingPlayer =
             aimed = const mempty,
             status = mempty,
             ownStatus = mempty,
+            counter = const mempty,
             melded = id
           }
    in Monoid.getAny . Const.getConst . Children.modeChildren (modalVisitors asking (const mempty) (const mempty)) {Children.modalTargetSlot = const (Const.Const mempty)}
@@ -524,7 +561,7 @@ filterNames asking criterion = case criterion of
      in foldMap (const (aimed asking (Filter.And rest) <> slotNames asking Binding.Engine.castSpell)) targeting <> foldMap (if Foldable.any isSource rest then ownNames asking else filterNames asking) rest
   -- The operand may read the enclosing amount as well as a slot.
   Filter.Measures measures -> measuresNames asking measures
-  Filter.HasCounters _comparison operand _kind -> operandNames asking operand
+  Filter.HasCounters _comparison operand kind -> operandNames asking operand <> counterKindNames asking kind
   -- The parity, printed or the source's choice, is the same for every candidate.
   Filter.MeasureParity measure _parity -> measureNames asking measure
   Filter.IsTarget -> slotNames asking Binding.Engine.announcedTargets
@@ -554,10 +591,10 @@ filterNames asking criterion = case criterion of
   Filter.EnteredThisTurn (EnteredZone.MkEnteredZone to _from _window _under discarded) -> keyed asking <> history asking (if to == Zone.Battlefield then HistoryRead.Entries else HistoryRead.Moves) <> (if discarded then history asking HistoryRead.Discards else mempty)
   Filter.BeforeMove nested -> keyed asking <> history asking HistoryRead.Moves <> filterNames asking nested
   Filter.TappedForManaThisTurn nested -> keyed asking <> history asking HistoryRead.TapsForMana <> filterNames asking nested
-  Filter.CountersMovedThisTurn _ _ -> keyed asking <> history asking HistoryRead.CounterMoves
+  Filter.CountersMovedThisTurn _ kind -> keyed asking <> history asking HistoryRead.CounterMoves <> foldMap (counterKindNames asking) kind
   Filter.BecameSource -> keyed asking <> history asking HistoryRead.Moves
   Filter.LinkedToSource _link -> keyed asking <> sourceLinks asking
-  Filter.CounterLinkedToSource _moved -> keyed asking <> sourceLinks asking
+  Filter.CounterLinkedToSource moved -> keyed asking <> sourceLinks asking <> counterKindNames asking (case moved of CounterLinked.PutWith kind -> kind; CounterLinked.RemovedWith kind -> kind)
   Filter.IsExiledWithSource _pile -> exilePile asking
   Filter.IsLastExiledWithSource -> exilePile asking <> exileTally asking
   Filter.AttachedNoLaterThanSource -> contextNames asking
@@ -752,7 +789,7 @@ ruleVisitors asking =
       Children.ruleCondition = Const.Const . conditionNames asking,
       Children.ruleQuantity = Const.Const . quantityNames asking,
       Children.ruleCost = Const.Const . costNames asking,
-      Children.ruleCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
+      Children.ruleCounterKind = Const.Const . counterKindNames asking,
       Children.ruleActivations = Const.Const . activationCriteriaNames asking,
       Children.ruleLooksBack = Const.Const . history asking
     }
@@ -785,7 +822,7 @@ copyVisitors asking onAbility onEffect =
   Children.MkCopyChildren
     { Children.copyFilter = Const.Const . filterNames asking,
       Children.copyQuantity = Const.Const . quantityNames asking,
-      Children.copyCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
+      Children.copyCounterKind = Const.Const . counterKindNames asking,
       Children.copyKeyword = Const.Const . keywordNames asking,
       Children.copySubtype = pure,
       Children.copyColor = pure,
@@ -820,18 +857,21 @@ optionalCostNames asking x = case x of
 costComponentNames :: (Monoid r) => Asking r -> CostComponent.CostComponent Keyword.Keyword -> r
 costComponentNames asking component = paidManaNames asking component <> Const.getConst (Children.costComponentChildren (costVisitors asking) component)
 
--- A component's own reference to what the source is attached to: "enchanted
--- creature's mana cost".
+-- A component's own reference to what the source is attached to, "enchanted
+-- creature's mana cost", or to the kind of counter it is paid in by its rules.
 paidManaNames :: (Monoid r) => Asking r -> CostComponent.CostComponent keyword -> r
 paidManaNames asking component = case component of
   CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> host asking
+  CostComponent.AddLoyaltyToThis _ -> counter asking CounterKind.Loyalty
+  CostComponent.RemoveLoyaltyFromThis _ -> counter asking CounterKind.Loyalty
+  CostComponent.Blight _ -> counter asking CounterKind.MinusOneMinusOne
   _ -> mempty
 
 costVisitors :: (Monoid r) => Asking r -> Children.CostChildren Keyword.Keyword (Const.Const r)
 costVisitors asking =
   Children.MkCostChildren
     { Children.costFilter = Const.Const . filterNames asking,
-      Children.costCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
+      Children.costCounterKind = Const.Const . counterKindNames asking,
       Children.costSlot = Const.Const . slotNames asking,
       Children.costPlayer = Const.Const . playerRefNames asking,
       -- A colour or creature type names no object and reads no history.
@@ -843,25 +883,26 @@ costVisitors asking =
 costReductionNames :: (Monoid r) => Asking r -> CostReduction.CostReduction -> r
 costReductionNames asking = Const.getConst . Children.costReductionChildren (abilityVisitors asking (const mempty) (const mempty) (const mempty))
 
-counterKindNames :: (Monoid r) => Asking r -> (keyword -> r) -> CounterKind.CounterKind keyword -> r
-counterKindNames _asking onKeyword x = case x of
-  CounterKind.PlusOnePlusOne -> mempty
-  CounterKind.MinusOneMinusOne -> mempty
-  CounterKind.Keyword keyword -> onKeyword keyword
-  CounterKind.Loyalty -> mempty
-  CounterKind.Lore -> mempty
-  CounterKind.Defense -> mempty
-  CounterKind.Time -> mempty
-  CounterKind.Fade -> mempty
-  CounterKind.Age -> mempty
-  CounterKind.Shield -> mempty
-  CounterKind.Finality -> mempty
-  CounterKind.Stun -> mempty
-  CounterKind.Level -> mempty
-  CounterKind.Hone -> mempty
-  CounterKind.BasePowerToughness _ _ -> mempty
-  CounterKind.UnsafePowerToughness _ _ -> mempty
-  CounterKind.Named _counterName -> mempty
+counterKindNames :: (Monoid r) => Asking r -> CounterKind.CounterKind Keyword.Keyword -> r
+counterKindNames asking x =
+  counter asking x <> case x of
+    CounterKind.PlusOnePlusOne -> mempty
+    CounterKind.MinusOneMinusOne -> mempty
+    CounterKind.Keyword keyword -> keywordNames asking keyword
+    CounterKind.Loyalty -> mempty
+    CounterKind.Lore -> mempty
+    CounterKind.Defense -> mempty
+    CounterKind.Time -> mempty
+    CounterKind.Fade -> mempty
+    CounterKind.Age -> mempty
+    CounterKind.Shield -> mempty
+    CounterKind.Finality -> mempty
+    CounterKind.Stun -> mempty
+    CounterKind.Level -> mempty
+    CounterKind.Hone -> mempty
+    CounterKind.BasePowerToughness _ _ -> mempty
+    CounterKind.UnsafePowerToughness _ _ -> mempty
+    CounterKind.Named _counterName -> mempty
 
 counterRestrictionNames :: (Monoid r) => Asking r -> CounterRestriction.CounterRestriction -> r
 counterRestrictionNames asking = Const.getConst . Children.counterRestrictionChildren (ruleVisitors asking)
@@ -942,6 +983,18 @@ effectNames asking onCard onAbility x =
           | ChosenQuality.ExiledCard _ _ <- ChooseQuality.quality chosen -> exilePile asking
           | ChosenQuality.CardType _ _ _ (CardTypeOffer.SharedIn _ _) <- ChooseQuality.quality chosen -> exilePile asking
         Effect.Fight fight -> hoppedNames asking (Fight.hop fight) (Fight.first fight)
+        -- The kind each puts by its rules, its text here naming none.
+        Effect.Adapt _ -> counter asking CounterKind.PlusOnePlusOne
+        Effect.Amass amass -> counter asking (case Amass.kind amass of AmassKind.Army _ _ -> CounterKind.PlusOnePlusOne; AmassKind.EmpowerJace -> CounterKind.Loyalty)
+        Effect.Assimilate _ -> counter asking CounterKind.PlusOnePlusOne
+        Effect.Blight _ -> counter asking CounterKind.MinusOneMinusOne
+        Effect.Bolster _ -> counter asking CounterKind.PlusOnePlusOne
+        Effect.Connive _ -> counter asking CounterKind.PlusOnePlusOne
+        Effect.CounterAndMark _ -> counter asking CounterKind.PlusOnePlusOne
+        Effect.Earthbend _ -> counter asking CounterKind.PlusOnePlusOne
+        Effect.Explore _ -> counter asking CounterKind.PlusOnePlusOne
+        Effect.Mentor _ -> counter asking CounterKind.PlusOnePlusOne
+        Effect.TimeTravel -> counter asking CounterKind.Time
         _ -> mempty
    in own <> effectParts asking onCard onAbility x
 
@@ -965,8 +1018,8 @@ effectParts asking onCard onAbility =
           Children.onAbility = Const.Const . onAbility,
           Children.onCost = Const.Const . costNames asking,
           Children.onKeyword = Const.Const . keywordNames asking,
-          Children.onCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
-          Children.onWhichCounters = Const.Const . whichCountersNames asking (keywordNames asking),
+          Children.onCounterKind = Const.Const . counterKindNames asking,
+          Children.onWhichCounters = Const.Const . whichCountersNames asking,
           Children.onMovedKinds = Const.Const . movedKindsNames asking,
           Children.onRemovalCount = Const.Const . removalCountNames asking,
           Children.onModification = Const.Const . modificationNames asking onAbility,
@@ -1145,7 +1198,7 @@ keywordNames asking =
           -- A gift token's creature type names no object and reads no history.
           Children.keywordSubtype = const (Const.Const mempty),
           Children.keywordScope = Const.Const . scopeNames asking,
-          Children.keywordCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
+          Children.keywordCounterKind = Const.Const . counterKindNames asking,
           Children.keywordPlayer = Const.Const . playerRefNames asking,
           Children.keywordLooksBack = Const.Const . history asking
         }
@@ -1317,7 +1370,7 @@ countVisitors asking =
   Children.MkCountChildren
     { Children.countQuantity = Const.Const . quantityNames asking,
       Children.countPlayer = Const.Const . playerRefNames asking,
-      Children.countKind = Const.Const . counterKindNames asking (keywordNames asking),
+      Children.countKind = Const.Const . counterKindNames asking,
       Children.countCost = Const.Const . costNames asking,
       Children.countBasis = Const.Const . costBasisNames asking
     }
@@ -1447,8 +1500,13 @@ exceptedAbilityNames asking ability =
    in foldMap (\n -> names asking (\oid -> Binding.Engine.isAcquiredFrom oid n)) name <> grantedAbilityNames asking (const mempty) ability
 
 projectedCharacteristicsNames :: (Monoid r) => Asking r -> ProjectedCharacteristics.ProjectedCharacteristics -> r
-projectedCharacteristicsNames asking x = case x of
-  ProjectedCharacteristics.MkProjectedCharacteristics _names _supertypes keywords _colors _underlyingColors _strippedColors _damageColors _manaCost _manaValue _power _toughness _basePower _baseToughness _printedPower _printedToughness _loyalty _defense _intensity characteristicPT _cardTypes _subtypes _printedSubtypes staticAbilities playerAbilities grantedPlayerAbilities grantedStaticAbilities grantedRuleAbilities storedStaticAbilities storedRuleAbilities specialActions activatedAbilities replacementEffects triggeredAbilities delayedAbilities enchant castingPermissions ruleAbilities _lostAbilities _lostRulesText barredKeywords lentKeywords _hasFullText _wordChanges textChangedKeywords rewordedKeywords combatDamageAmounts _combatDamageOptions _controllerGrants _goadedBy _tapCounts _loyaltyIsToughness _lethalDamage _notesExiled (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices _becomesAsPaid optionalCosts alternativeCosts costReductions) castingRestrictions _actsBeforeGame grantedCostReductions _costIncreases grantedAlternativeCosts grantedSpendManaAsThough _halves exceptions mergedDonors prepare alternativeSpell _prototyped spell counterability _copyability _circled _characteristicColors _countsAsNamedFor flipped -> foldMap (keywordNames asking) (Map.keys keywords) <> foldMap (keywordDesignatorNames asking) barredKeywords <> foldMap (lentKeywordNames asking) lentKeywords <> foldMap (characteristicPTNames asking) characteristicPT <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty))) staticAbilities <> foldMap (playerStaticAbilityNames asking) playerAbilities <> foldMap (playerStaticAbilityNames asking . snd) grantedPlayerAbilities <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty)) . snd) grantedStaticAbilities <> ruleAbilitiesNames asking grantedRuleAbilities <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty))) storedStaticAbilities <> ruleAbilitiesNames asking storedRuleAbilities <> foldMap (specialActionNames asking (const mempty)) specialActions <> foldMap (activatedAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) activatedAbilities <> foldMap (printedReplacementNames asking (const mempty) (grantedAbilityNames asking (const mempty)) (effectNames asking (const mempty) (grantedAbilityNames asking (const mempty)))) replacementEffects <> foldMap (triggeredAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) triggeredAbilities <> foldMap (triggeredAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) delayedAbilities <> foldMap (targetSlotNames asking) enchant <> foldMap (castingPermissionNames asking) castingPermissions <> ruleAbilitiesNames asking ruleAbilities <> foldMap (keywordNames asking) (Map.keys textChangedKeywords) <> foldMap (foldMap (keywordNames asking) . Map.keys) rewordedKeywords <> foldMap (combatDamageAmountNames asking) combatDamageAmounts <> foldMap (costComponentNames asking) additionalCosts <> foldMap (costChoiceNames asking) additionalCostChoices <> foldMap (optionalCostNames asking) optionalCosts <> foldMap (alternativeCostNames asking) alternativeCosts <> foldMap (costReductionNames asking) costReductions <> foldMap (castingRestrictionNames asking) castingRestrictions <> foldMap (costReductionNames asking) grantedCostReductions <> foldMap (alternativeCostNames asking) grantedAlternativeCosts <> foldMap (spendManaAsThoughNames asking) grantedSpendManaAsThough <> foldMap (Const.getConst . copyExceptionNames asking (exceptedAbilityNames asking) pure) exceptions <> foldMap (projectedCharacteristicsNames asking) mergedDonors <> foldMap (faceNames asking (const mempty)) prepare <> foldMap (faceNames asking (const mempty)) alternativeSpell <> modalNames asking (const mempty) (grantedAbilityNames asking (const mempty)) spell <> counterabilityNames asking counterability <> foldMap (projectedCharacteristicsNames asking) flipped
+projectedCharacteristicsNames asking = projectedCharacteristicsParts asking (const mempty)
+
+-- projectedCharacteristicsNames, given what the text answers for each card it
+-- holds, a token's say.
+projectedCharacteristicsParts :: (Monoid r) => Asking r -> (Card.Card -> r) -> ProjectedCharacteristics.ProjectedCharacteristics -> r
+projectedCharacteristicsParts asking onCard x = case x of
+  ProjectedCharacteristics.MkProjectedCharacteristics _names _supertypes keywords _colors _underlyingColors _strippedColors _damageColors _manaCost _manaValue _power _toughness _basePower _baseToughness _printedPower _printedToughness _loyalty _defense _intensity characteristicPT _cardTypes _subtypes _printedSubtypes staticAbilities playerAbilities grantedPlayerAbilities grantedStaticAbilities grantedRuleAbilities storedStaticAbilities storedRuleAbilities specialActions activatedAbilities replacementEffects triggeredAbilities delayedAbilities enchant castingPermissions ruleAbilities _lostAbilities _lostRulesText barredKeywords lentKeywords _hasFullText _wordChanges textChangedKeywords rewordedKeywords combatDamageAmounts _combatDamageOptions _controllerGrants _goadedBy _tapCounts _loyaltyIsToughness _lethalDamage _notesExiled (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices _becomesAsPaid optionalCosts alternativeCosts costReductions) castingRestrictions _actsBeforeGame grantedCostReductions _costIncreases grantedAlternativeCosts grantedSpendManaAsThough _halves exceptions mergedDonors prepare alternativeSpell _prototyped spell counterability _copyability _circled _characteristicColors _countsAsNamedFor flipped -> foldMap (keywordNames asking) (Map.keys keywords) <> foldMap (keywordDesignatorNames asking) barredKeywords <> foldMap (lentKeywordNames asking) lentKeywords <> foldMap (characteristicPTNames asking) characteristicPT <> foldMap (staticAbilityNames asking (grantedAbilityNames asking onCard)) staticAbilities <> foldMap (playerStaticAbilityNames asking) playerAbilities <> foldMap (playerStaticAbilityNames asking . snd) grantedPlayerAbilities <> foldMap (staticAbilityNames asking (grantedAbilityNames asking onCard) . snd) grantedStaticAbilities <> ruleAbilitiesNames asking grantedRuleAbilities <> foldMap (staticAbilityNames asking (grantedAbilityNames asking onCard)) storedStaticAbilities <> ruleAbilitiesNames asking storedRuleAbilities <> foldMap (specialActionNames asking onCard) specialActions <> foldMap (activatedAbilityNames asking onCard (grantedAbilityNames asking onCard)) activatedAbilities <> foldMap (printedReplacementNames asking onCard (grantedAbilityNames asking onCard) (effectNames asking onCard (grantedAbilityNames asking onCard))) replacementEffects <> foldMap (triggeredAbilityNames asking onCard (grantedAbilityNames asking onCard)) triggeredAbilities <> foldMap (triggeredAbilityNames asking onCard (grantedAbilityNames asking onCard)) delayedAbilities <> foldMap (targetSlotNames asking) enchant <> foldMap (castingPermissionNames asking) castingPermissions <> ruleAbilitiesNames asking ruleAbilities <> foldMap (keywordNames asking) (Map.keys textChangedKeywords) <> foldMap (foldMap (keywordNames asking) . Map.keys) rewordedKeywords <> foldMap (combatDamageAmountNames asking) combatDamageAmounts <> foldMap (costComponentNames asking) additionalCosts <> foldMap (costChoiceNames asking) additionalCostChoices <> foldMap (optionalCostNames asking) optionalCosts <> foldMap (alternativeCostNames asking) alternativeCosts <> foldMap (costReductionNames asking) costReductions <> foldMap (castingRestrictionNames asking) castingRestrictions <> foldMap (costReductionNames asking) grantedCostReductions <> foldMap (alternativeCostNames asking) grantedAlternativeCosts <> foldMap (spendManaAsThoughNames asking) grantedSpendManaAsThough <> foldMap (Const.getConst . copyExceptionNames asking (exceptedAbilityNames asking) pure) exceptions <> foldMap (projectedCharacteristicsParts asking onCard) mergedDonors <> foldMap (faceNames asking onCard) prepare <> foldMap (faceNames asking onCard) alternativeSpell <> modalNames asking onCard (grantedAbilityNames asking onCard) spell <> counterabilityNames asking counterability <> foldMap (projectedCharacteristicsParts asking onCard) flipped
 
 quantityNames :: (Monoid r) => Asking r -> Quantity.Quantity -> r
 quantityNames asking x =
@@ -1508,7 +1566,9 @@ quantityNames asking x =
         Quantity.Measure measure -> measureNames asking measure
         Quantity.PhasesBegunThisTurn _ -> history asking HistoryRead.StepBegins
         Quantity.EnteredThisTurn -> history asking HistoryRead.Entries
-        Quantity.CountersMovedThisTurn _ _ -> history asking HistoryRead.CounterMoves
+        Quantity.CountersMovedThisTurn _ kind -> history asking HistoryRead.CounterMoves <> foldMap (counterKindNames asking) kind
+        Quantity.ObjectCounters kind -> counterKindNames asking kind
+        Quantity.AsLastIn _ _ -> keyed asking <> history asking HistoryRead.Moves
         Quantity.PlaneswalkedTo _ -> history asking HistoryRead.Planeswalks
         Quantity.EnteredFrom _ -> history asking HistoryRead.Entries
         Quantity.WasCastFrom _ -> history asking HistoryRead.Entries <> history asking HistoryRead.Casts
@@ -1543,29 +1603,51 @@ removalCountNames asking = Const.getConst . Children.removalCountChildren (count
 
 -- The history reads sit in the children (a draw-step exception, bloodthirst).
 replacementEffectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> (effect -> r) -> ReplacementEffect.ReplacementEffect card ability effect -> r
-replacementEffectNames asking onCard onAbility onEffect =
-  Const.getConst
-    . Children.replacementEffectChildren
-      Children.MkReplacementChildren
-        { Children.replacementFilter = Const.Const . filterNames asking,
-          Children.replacementQuantity = Const.Const . quantityNames asking,
-          Children.replacementEffect = Const.Const . onEffect,
-          Children.replacementAbility = Const.Const . onAbility,
-          Children.replacementCard = Const.Const . onCard,
-          Children.replacementKeyword = Const.Const . keywordNames asking,
-          -- A subtype or colour names no object and reads no history.
-          Children.replacementSubtype = const (Const.Const mempty),
-          Children.replacementColor = const (Const.Const mempty),
-          Children.replacementCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
-          Children.replacementProcedureCost = Const.Const . costNames asking,
-          Children.replacementWhose = Const.Const . controllerRelationNames asking,
-          Children.replacementRecipient = Const.Const . recipientNames asking,
-          Children.replacementDamage = Const.Const . damagePatternNames asking,
-          Children.replacementCounters = Const.Const . withCountersNames asking,
-          Children.replacementCopy = Const.Const . asCopyNames asking onAbility onEffect,
-          Children.replacementLooksBack = Const.Const . history asking,
-          Children.replacementCondition = Const.Const . conditionNames asking
-        }
+replacementEffectNames asking onCard onAbility onEffect replacement =
+  entryCounters asking replacement <> Const.getConst (replacementParts asking onCard onAbility onEffect replacement)
+
+-- The kinds of counter an entry puts on by its keyword's rules.
+entryCounters :: (Monoid r) => Asking r -> ReplacementEffect.ReplacementEffect card ability effect -> r
+entryCounters asking replacement =
+  let put rewrite = case rewrite of
+        EntryRewrite.Riot -> counter asking CounterKind.PlusOnePlusOne
+        EntryRewrite.ReadAhead -> counter asking CounterKind.Lore
+        EntryRewrite.Unleash -> counter asking CounterKind.PlusOnePlusOne
+        EntryRewrite.Sunburst -> counter asking CounterKind.PlusOnePlusOne <> counter asking (CounterKind.Named Keyword.Engine.chargeCounter)
+        EntryRewrite.ModularSunburst -> counter asking CounterKind.PlusOnePlusOne
+        EntryRewrite.Bloodthirst _ -> counter asking CounterKind.PlusOnePlusOne
+        EntryRewrite.RevealAnyNumber _ -> counter asking CounterKind.PlusOnePlusOne
+        EntryRewrite.Tribute _ -> counter asking CounterKind.PlusOnePlusOne
+        EntryRewrite.Compleated _ -> counter asking CounterKind.Loyalty
+        EntryRewrite.InOrder _ rewrites -> foldMap put rewrites
+        _ -> mempty
+   in case replacement of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> put rewrite
+        _ -> mempty
+
+replacementParts :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> (effect -> r) -> ReplacementEffect.ReplacementEffect card ability effect -> Const.Const r (ReplacementEffect.ReplacementEffect card ability effect)
+replacementParts asking onCard onAbility onEffect =
+  Children.replacementEffectChildren
+    Children.MkReplacementChildren
+      { Children.replacementFilter = Const.Const . filterNames asking,
+        Children.replacementQuantity = Const.Const . quantityNames asking,
+        Children.replacementEffect = Const.Const . onEffect,
+        Children.replacementAbility = Const.Const . onAbility,
+        Children.replacementCard = Const.Const . onCard,
+        Children.replacementKeyword = Const.Const . keywordNames asking,
+        -- A subtype or colour names no object and reads no history.
+        Children.replacementSubtype = const (Const.Const mempty),
+        Children.replacementColor = const (Const.Const mempty),
+        Children.replacementCounterKind = Const.Const . counterKindNames asking,
+        Children.replacementProcedureCost = Const.Const . costNames asking,
+        Children.replacementWhose = Const.Const . controllerRelationNames asking,
+        Children.replacementRecipient = Const.Const . recipientNames asking,
+        Children.replacementDamage = Const.Const . damagePatternNames asking,
+        Children.replacementCounters = Const.Const . withCountersNames asking,
+        Children.replacementCopy = Const.Const . asCopyNames asking onAbility onEffect,
+        Children.replacementLooksBack = Const.Const . history asking,
+        Children.replacementCondition = Const.Const . conditionNames asking
+      }
 
 ruleAbilitiesNames :: (Monoid r) => Asking r -> RuleAbilities.RuleAbilities -> r
 ruleAbilitiesNames asking = Const.getConst . Children.ruleAbilitiesChildren (ruleVisitors asking)
@@ -1647,7 +1729,7 @@ triggerConditionNames asking x = case x of
               Children.triggerTurn = Const.Const . turnScopeNames asking,
               Children.triggerOrdinal = \events _ -> Const.Const (history asking events),
               Children.triggerFrequency = \events -> Const.Const . triggerFrequencyNames asking events,
-              Children.triggerCounters = Const.Const . whichCountersNames asking (keywordNames asking),
+              Children.triggerCounters = Const.Const . whichCountersNames asking,
               -- A colour of mana names no object and reads no history.
               Children.triggerMana = const (Const.Const mempty),
               Children.triggerPlayer = Const.Const . playerRefNames asking,
@@ -1679,9 +1761,9 @@ triggeredAbilityNames asking onCard onAbility = Const.getConst . Children.trigge
 untapRestrictionNames :: (Monoid r) => Asking r -> UntapRestriction.UntapRestriction -> r
 untapRestrictionNames asking = Const.getConst . Children.untapRestrictionChildren (ruleVisitors asking)
 
-whichCountersNames :: (Monoid r) => Asking r -> (keyword -> r) -> WhichCounters.WhichCounters keyword -> r
-whichCountersNames asking onKeyword x = case x of
-  WhichCounters.OfKind counterKind -> counterKindNames asking onKeyword counterKind
+whichCountersNames :: (Monoid r) => Asking r -> WhichCounters.WhichCounters Keyword.Keyword -> r
+whichCountersNames asking x = case x of
+  WhichCounters.OfKind counterKind -> counterKindNames asking counterKind
   WhichCounters.OfAnyKind -> mempty
 
 withCountersNames :: (Monoid r) => Asking r -> WithCounters.WithCounters -> r

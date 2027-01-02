@@ -136,6 +136,8 @@ chosen namer thing response =
         Response.ChoseReadAheadChapter x -> number x
         Response.ChoseDamageSource x -> thing x
         Response.ChoseDelayedTriggerEvent {} -> Nothing
+        Response.ChoseTurnEffect {} -> Nothing
+        Response.ChoseTriggeredAbility {} -> Nothing
         Response.ChoseDieResult {} -> Nothing
         Response.ChoseStoredRerolls {} -> Nothing
         Response.ChoseMovedCounter x -> counter x
@@ -160,6 +162,7 @@ chosen namer thing response =
         Response.ChoseSticker x -> word Codec.StickerRef.codec x
         Response.ChoseStickerOrNone x -> maybe (Just R.Null) (word Codec.StickerRef.codec) x
         Response.ChoseNamePosition x -> number x
+        Response.ChoseHostAbility x -> number x
         Response.ChoseCompanion {} -> Nothing
         Response.SelectedStickerSheetAtRandom {} -> Nothing
         Response.ChoseFromOutsideTheGame {} -> Nothing

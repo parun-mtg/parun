@@ -21,10 +21,13 @@
 # One printing a line, so a new set's diff names its printings.
 def sided: split(" // ") as $n | ($n | length / 2) as $half | if $n[:$half] == $n[$half:] then $n[:$half] | join(" // ") else . end;
 # Reminder text's parenthesis, apart from those of Gatherer's old hybrid symbols
-# ("{(u/r)}").
+# ("{(u/r)}"). No basic land is marked: the text MTGJSON gives one is Oracle's, not
+# printed on it. Nor, below, is a card no face of which is a permanent's: no
+# creature is one, and a crewed Vehicle is.
+def permanent: .types | any(IN("Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"));
 def marks($set):
   (if (.flavorText // "") != "" then "f" else "" end)
-  + (if (.types | index("Creature")) and (.originalText // .text // "" | gsub("\\{[^{}]*\\}"; "") | contains("(")) then "r" else "" end)
+  + (if (.supertypes | index("Basic") | not) and (.originalText // .text // "" | gsub("\\{[^{}]*\\}"; "") | contains("(")) then "r" else "" end)
   + (if .frameVersion == "1993" or .frameVersion == "1997" then "o" else "" end)
   + (if .promoTypes // [] | index("boosterfun") then "b" else "" end)
   + (if .promoTypes // [] | index("playtest") then "p" else "" end)
@@ -44,11 +47,11 @@ def entry:
 | [.data[] | .code as $set | .name as $titled | (.releaseDate[:4] | tonumber) as $year | .cards[] | (.promoTypes // [] | index("playtest")) as $playtest | (if .layout == "meld" then .faceName elif .layout == "reversible_card" then .name | sided else .name end) as $plain
     | ([" (\($titled))", (if $playtest then " (playtest)" else empty end)] | map($plain + .) | map(select($known[.])) | first // $plain) as $name | select($known[$name])
     | {set: $set, name: $name, funny: (.isFunny // false), oracle: .identifiers.scryfallOracleId, number, rarity: (if .rarity == "bonus" then "special" else .rarity end), lights: (.attractionLights // []),
-       border: .borderColor, watermark, marks: marks($set), year: (.originalReleaseDate // "" | .[:4] | if . == "" or tonumber == $year then null else tonumber end)}]
+       border: .borderColor, watermark, marks: marks($set), permanent: permanent, year: (.originalReleaseDate // "" | .[:4] | if . == "" or tonumber == $year then null else tonumber end)}]
 | (reduce (.[] | select(.funny | not)) as $printing ({}; .[$printing.name][$printing.oracle] = true)) as $real
-| map(select($real[.name] == null or $real[.name][.oracle]) | {set, number, card: .name, rarity, lights, border, watermark, marks, year})
+| map(select($real[.name] == null or $real[.name][.oracle]) | {set, number, card: .name, rarity, lights, border, watermark, marks, permanent, year})
 | group_by([.set, .card, .lights, .number])
-| map(. as $faces | .[0] + {watermark: ([$faces[].watermark | values] | first // null), marks: ("frobpla" | explode | map([.] | implode | select(. as $mark | any($faces[]; .marks | contains($mark)))) | add // "")})
+| map(. as $faces | .[0] + {watermark: ([$faces[].watermark | values] | first // null), marks: ("frobpla" | explode | map([.] | implode | select(. as $mark | any($faces[]; .marks | contains($mark)) and ($mark != "r" or any($faces[]; .permanent)))) | add // "")})
 | group_by(.set)
 | map({code: .[0].set, lines: map("      \(.number | tojson): \(entry | tojson)")})
 | "{\n  \"date\": \($date | tojson),\n  \"printings\": {\n"

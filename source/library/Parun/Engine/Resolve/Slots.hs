@@ -872,7 +872,7 @@ effectPlayerRefs effect = case effect of
   Effect.PutCounters x -> Maybe.maybeToList (PutCounters.putter x)
   Effect.Divide divide -> [Divide.chooser divide]
   Effect.RemoveCounters {} -> []
-  Effect.RemoveCountersAmong {} -> []
+  Effect.RemoveCountersAmong x -> Maybe.maybeToList (RemoveCountersAmong.removers x)
   Effect.MoveCounters {} -> []
   Effect.PutCountersFrom x -> Maybe.maybeToList (PutCountersFrom.putter x)
   Effect.PutCounterOfEachKind {} -> []
@@ -891,6 +891,7 @@ effectPlayerRefs effect = case effect of
   Effect.Host {} -> []
   Effect.Detain {} -> []
   Effect.Goad {} -> []
+  Effect.TriggerAbilityOf {} -> []
   Effect.ChooseSides {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
@@ -998,6 +999,7 @@ effectPlayerRefs effect = case effect of
   Effect.Forage -> []
   Effect.Populate _ -> []
   Effect.TimeTravel -> []
+  Effect.HoldTurnEffect -> []
   Effect.Recruit -> []
   Effect.Discover (Discover.MkDiscover ref _ _) -> [ref]
   Effect.Learn -> []
@@ -1200,6 +1202,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Forage -> Map.empty
   Effect.Populate _ -> Map.empty
   Effect.TimeTravel -> Map.empty
+  Effect.HoldTurnEffect -> Map.empty
   Effect.Recruit -> Map.empty
   Effect.Discover (Discover.MkDiscover _ quantity _) -> quantitySlots quantity
   Effect.Learn -> Map.empty
@@ -1340,13 +1343,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     CounterKindsFrom.KindsBound slot -> oneSlot slot
     CounterKindsFrom.KeywordsOn _ _ -> Map.empty
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> quantitySlots quantity
-  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
+  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
   -- CR 122.5's pair is joined at the head. The bound slot is a DEFINITION.
   --
   -- Both sides report SlotArity.Many, but a slot the count names as an object
   -- still comes out One, through joinTwo's `min`, so "up to two target
   -- creatures" cannot fill it.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> foldMap quantitySlots (MovedKinds.quantityOf kinds)
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> foldMap quantitySlots (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters gain -> joinSlots (fmap (quantitySlots . PlayerCountersPart.quantity) (Foldable.toList (PlayerCounters.parts gain)))
   Effect.RemovePlayerCounters removal -> quantitySlots (RemovePlayerCounters.quantity removal)
   -- The SlotName is a DEFINITION.
@@ -1363,6 +1366,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Host _ -> Map.empty
   Effect.Detain _ -> Map.empty
   Effect.Goad _ -> Map.empty
+  Effect.TriggerAbilityOf _ -> Map.empty
   Effect.ChooseSides _ -> Map.empty
   Effect.Pair _ -> Map.empty
   Effect.GrantLookAtExiled _ -> Map.empty
@@ -1672,7 +1676,7 @@ turnUpRewriteReads rewrite = case rewrite of
   TurnUpRewrite.ChoiceOf _ -> ([], [])
 
 -- What a copy rewrite reads, on either event class: the eligible filter, its
--- amount, each clause's CR 707.9f condition and CR 707.9e counters, and a
+-- count and amount, each clause's CR 707.9f condition and CR 707.9e counters, and a
 -- domain's slot (CR 608.2h). Every duration an AsCopy states names no slot.
 asCopyReads :: AsCopy.AsCopy ability effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 asCopyReads asCopy =
@@ -1681,7 +1685,7 @@ asCopyReads asCopy =
         CopyDomain.InSlot slot -> [Filter.Type.IsBound slot]
         CopyDomain.InZone _ -> []
         CopyDomain.InPile _ -> []
-   in (AsCopy.eligible asCopy : domain, Maybe.maybeToList (AsCopy.amount asCopy) <> foldMap clause (AsCopy.clauses asCopy))
+   in (AsCopy.eligible asCopy : domain, AsCopy.count asCopy : Maybe.maybeToList (AsCopy.amount asCopy) <> foldMap clause (AsCopy.clauses asCopy))
 
 -- Every Quantity a Condition holds. A Quantity carries card text on two axes,
 -- the Filter of every Count under it and the Filter a CR 122.1b keyword counter
@@ -2077,6 +2081,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Forage -> True
   Effect.Populate _ -> True
   Effect.TimeTravel -> True
+  Effect.HoldTurnEffect -> True
   Effect.Recruit -> True
   Effect.Discover (Discover.MkDiscover _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Learn -> True
@@ -2176,10 +2181,10 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.PutCountersFrom {} -> True
   Effect.PutCounterOfEachKind {} -> True
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
-  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (RemovalCount.quantityOf count)
+  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (RemovalCount.quantityOf count)
   -- CR 122.5's GIVER may carry a count too, through its ObjectRef, which is
   -- effectObjectRefs' half.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters gain -> Foldable.all (Quantity.slotsAreExhaustive . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
   Effect.RemovePlayerCounters removal -> Quantity.slotsAreExhaustive (RemovePlayerCounters.quantity removal)
   Effect.PayAny payload -> Foldable.all Quantity.slotsAreExhaustive (PayAny.upTo payload)
@@ -2195,6 +2200,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Host _ -> True
   Effect.Detain _ -> True
   Effect.Goad _ -> True
+  Effect.TriggerAbilityOf _ -> True
   Effect.ChooseSides _ -> True
   Effect.Pair _ -> True
   Effect.GrantLookAtExiled _ -> True
@@ -2389,6 +2395,7 @@ hasRead wanted =
         Effect.Forage -> False
         Effect.Populate _ -> False
         Effect.TimeTravel -> False
+        Effect.HoldTurnEffect -> False
         Effect.Recruit -> False
         Effect.Discover (Discover.MkDiscover _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Learn -> False
@@ -2479,8 +2486,8 @@ hasRead wanted =
         Effect.PutCountersFrom {} -> False
         Effect.PutCounterOfEachKind {} -> False
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.hasRead wanted quantity
-        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> Foldable.any (Quantity.hasRead wanted) (RemovalCount.quantityOf count)
-        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
+        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) (RemovalCount.quantityOf count)
+        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
         Effect.GainPlayerCounters gain -> Foldable.any (Quantity.hasRead wanted . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
         Effect.RemovePlayerCounters removal -> Quantity.hasRead wanted (RemovePlayerCounters.quantity removal)
         Effect.PayAny payload -> Foldable.any (Quantity.hasRead wanted) (PayAny.upTo payload)
@@ -2496,6 +2503,7 @@ hasRead wanted =
         Effect.Host _ -> False
         Effect.Detain _ -> False
         Effect.Goad _ -> False
+        Effect.TriggerAbilityOf _ -> False
         Effect.ChooseSides _ -> False
         Effect.Pair _ -> False
         Effect.GrantLookAtExiled _ -> False
@@ -2711,6 +2719,7 @@ boundSlots effect = case effect of
   Effect.Forage -> Set.empty
   Effect.Populate mSlot -> foldMap Set.singleton mSlot
   Effect.TimeTravel -> Set.empty
+  Effect.HoldTurnEffect -> Set.empty
   Effect.Recruit -> Set.empty
   -- CR 701.57c's discovered card, as it was in exile.
   Effect.Discover (Discover.MkDiscover _ _ mSlot) -> foldMap Set.singleton mSlot
@@ -2790,7 +2799,7 @@ boundSlots effect = case effect of
   Effect.RemoveCounters removeCounters -> foldMap Set.singleton (RemoveCounters.tally removeCounters)
   Effect.RemoveCountersAmong removeCounters -> foldMap Set.singleton (RemoveCountersAmong.tally removeCounters)
   -- How many counters CR 122.5 ACTUALLY moved.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ _ mSlot _) -> foldMap Set.singleton mSlot
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ _ mSlot _ _) -> foldMap Set.singleton mSlot
   Effect.GainPlayerCounters {} -> Set.empty
   Effect.RemovePlayerCounters removal -> foldMap Set.singleton (RemovePlayerCounters.tally removal)
   -- CR 107.14 / 119.4: how much the payer paid.
@@ -2807,6 +2816,7 @@ boundSlots effect = case effect of
   Effect.Host _ -> Set.empty
   Effect.Detain _ -> Set.empty
   Effect.Goad _ -> Set.empty
+  Effect.TriggerAbilityOf _ -> Set.empty
   Effect.ChooseSides _ -> Set.empty
   Effect.Pair _ -> Set.empty
   Effect.GrantLookAtExiled _ -> Set.empty
@@ -4052,6 +4062,7 @@ foreseen effect = case effect of
   Effect.GainPlayerCounters {} -> Nothing
   Effect.GiveGift {} -> Nothing
   Effect.Goad {} -> Nothing
+  Effect.TriggerAbilityOf {} -> Nothing
   Effect.ChooseSides {} -> Nothing
   Effect.GrantCopyCast {} -> Nothing
   Effect.GrantLookAtExiled {} -> Nothing
@@ -4142,6 +4153,7 @@ foreseen effect = case effect of
   Effect.Tap {} -> Nothing
   Effect.TemptWithTheRing {} -> Nothing
   Effect.TimeTravel {} -> Nothing
+  Effect.HoldTurnEffect {} -> Nothing
   Effect.Transform {} -> Nothing
   Effect.TurnFaceDown {} -> Nothing
   Effect.TurnFaceUp {} -> Nothing
