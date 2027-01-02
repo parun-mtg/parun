@@ -1077,6 +1077,10 @@ announceOptionalCosts boardOf allows splicings modes pid sid candidates reaches 
       --
       -- `lawful` is `paid` with each answer held to its limit: an answer past one
       -- rejects the cast in castProposed, and closes no later question.
+      --
+      -- The face's own optional costs are asked about later, so each is priced
+      -- with any that widens what the spell targets (printedDeclarations):
+      -- cr-601-2f-under-kopala-cleaver-blow-s-replicate-is-asked-for-the-target-a-payment-allows
       payable question (paid, lawful) =
         let declared = declareOptional question paid
             pricedAt (key, (among, (extra, narrowing, spending, candidate))) printed cards =
