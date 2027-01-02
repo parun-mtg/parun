@@ -1630,12 +1630,6 @@ candidateInZone pid oid name proposed candidate =
   let board = proposedFor pid oid (CandidateCost.castAs candidate) proposed
       choice = candidateChoice pid oid board candidate
    in case (Game.zoneOf oid board, proposedFace oid name board) of
-        -- Flashforward's permission admits its own cost alone (CR 118.9a), and
-        -- no other permission that cost
-        -- (boltfire-in-exile-is-cast-for-its-flashforward-cost-alone).
-        (Just Zone.Exile, Just face)
-          | (CandidateCost.keyword candidate >>= Keyword.familyOf) == Just KeywordFamily.Flashforward -> flashforwardOpens pid oid face board
-          | otherwise -> exileOpen True pid oid face board || PlayerEffect.mayCastFrom choice pid Zone.Exile oid board
         (Just zone, Just face) -> permittedFrom choice pid oid face board zone
         (Nothing, Just _) -> permittedOutside choice pid oid name board
         _ -> False
@@ -1689,6 +1683,8 @@ permitsCastFromExile choice pid oid face gs =
     || flashforwardOpens pid oid face gs
 
 -- Does flashforward let `pid`, the exiled card's owner, cast it for that cost?
+-- No way of castWays', so candidatesWithWays withholds every other cost
+-- (a-boltfire-in-exile-is-not-cast-for-one-red-mana).
 flashforwardOpens :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 flashforwardOpens pid oid face gs = ownedBy pid oid gs && Cost.familyPermissionOpens KeywordFamily.Flashforward Zone.Exile pid oid face gs
 
@@ -2355,7 +2351,8 @@ castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (Playe
 
 -- castableSpells over ONE control-grant walk and one projection of `gs`, and
 -- `pid`'s PlayerEffect.applying list on it. Not for a permanent (spellmorph):
--- that projection is the face-down permanent's, not its card's.
+-- that projection is the face-down permanent's, not its card's. A REGRESSION
+-- FENCE: no scenario tells the two apart.
 castableSpellsGiven :: [PlayerEffect.PrintedRow] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Maybe SharedBoard -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpellsGiven printed effects shared pid gs =
   let ungated = Projection.gatherUngated gs

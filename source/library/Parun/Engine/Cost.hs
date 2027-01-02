@@ -1194,7 +1194,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   let free = permissionCost price face
                   pure ((untagged (free {Cost.components = grantedComponents (Just offer) <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
               -- Flashforward is the OWNER's, and never part of a cast an effect
-              -- offers (CR 608.2g), for `yours`' reason.
+              -- offers (CR 608.2g), for `yours`' reason
+              -- (a-boltfire-ragavan-exiles-from-bob-is-not-cast-for-its-flashforward-cost).
               flashforwarded =
                 if not permitted && fmap Object.owner (Game.lookupObject oid gs) == Just pid
                   then fmap (\cost -> CandidateCost.plain (Just (Keyword.Type.Flashforward cost)) (withAdditional cost)) (Keyword.flashforwardCosts keywords)
@@ -1406,8 +1407,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
                       (untagged (permissionCost alternative face)) {CandidateCost.alternative = True} : flashforwarded
                 -- Where flashforward alone opens the card, the printed cost is
-                -- withheld by Parun.Engine.Cast.candidateInZone
-                -- (boltfire-in-exile-is-cast-for-its-flashforward-cost-alone).
+                -- withheld by Parun.Engine.Cast.candidatesWithWays
+                -- (a-boltfire-in-exile-is-not-cast-for-one-red-mana).
                 Just Zone.Exile -> ordinary <> flashforwarded
                 -- Nothing but spellmorph casts a card from the battlefield.
                 Just Zone.Battlefield -> spellmorphed

@@ -2066,7 +2066,7 @@ unearth cost =
 -- Fossilize (Sue, Everlasting Dinosaur's reminder text): "Return this card from
 -- your graveyard to the battlefield with a finality counter on it. It's an
 -- artifact and not a creature." Unearth's return, with none of its riders; no
--- timing is stated, so it is activated at instant speed (CR 602.1). Being an
+-- timing is stated, so it is activated at instant speed (CR 117.1b). Being an
 -- artifact is no duration's, so it lasts as long as the permanent does (CR
 -- 611.2a), and is so as it enters (CR 611.2e).
 fossilize :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
