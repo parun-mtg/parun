@@ -2,11 +2,12 @@
 
 module Parun.Types.LifeLossRewrite where
 
+import qualified Data.Sequence as Seq
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Scaling as Scaling
 
 -- | CR 614.1a: how a replacement rewrites a would-lose-life event.
-data LifeLossRewrite
+data LifeLossRewrite effect
   = -- | The loss is cut to leave this total; a player already below it loses it all (Worship).
     LeaveAtLeast Natural.Natural
   | -- | The loss is resized, and may grow (Bloodletter of Aclazotz).
@@ -20,4 +21,8 @@ data LifeLossRewrite
     GainInstead
   | -- | CR 701.27a / 119.5: turn the source, set its controller's life to this, losing if unturned.
     TransformSourceOrLose Natural.Natural
+  | -- | CR 614.6: these effects run instead, or the second where the first can't be (CR 118.12).
+    --
+    -- As Parun.Types.DamageRewrite's RunEffects.
+    RunEffects (Seq.Seq effect) (Seq.Seq effect)
   deriving (Eq, Ord, Show)

@@ -14,6 +14,7 @@ import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.CostModifier as CostModifier
 import qualified Parun.Codec.CounterProhibition as CounterProhibition
 import qualified Parun.Codec.DamagePattern as DamagePattern
+import qualified Parun.Codec.DrawPlace as DrawPlace
 import qualified Parun.Codec.DrawReveal as DrawReveal
 import qualified Parun.Codec.EntriesTrigger as EntriesTrigger
 import qualified Parun.Codec.ExtraVotes as ExtraVotes
@@ -172,7 +173,7 @@ codec =
           Arm.payload "StateBasedActionDoesntApply" sbaExemption (uncurry PlayerEffect.StateBasedActionDoesntApply) (\x -> case x of PlayerEffect.StateBasedActionDoesntApply y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "CantSetSchemesInMotion" PlayerEffect.CantSetSchemesInMotion,
           Arm.nullary "BlankPlanarDieRollsAreChaos" PlayerEffect.BlankPlanarDieRollsAreChaos,
-          Arm.nullary "DrawsFromBottom" PlayerEffect.DrawsFromBottom,
+          Arm.payload "DrawsFrom" DrawPlace.codec PlayerEffect.DrawsFrom (\x -> case x of PlayerEffect.DrawsFrom y -> Just y; _ -> Nothing),
           Arm.nullary "PhasesReversed" PlayerEffect.PhasesReversed,
           Arm.nullary "TurnEffectsDontEnd" PlayerEffect.TurnEffectsDontEnd,
           Arm.nullary "StackReversed" PlayerEffect.StackReversed,
@@ -252,7 +253,7 @@ tagOf x = case x of
   PlayerEffect.StateBasedActionDoesntApply {} -> "StateBasedActionDoesntApply"
   PlayerEffect.CantSetSchemesInMotion {} -> "CantSetSchemesInMotion"
   PlayerEffect.BlankPlanarDieRollsAreChaos {} -> "BlankPlanarDieRollsAreChaos"
-  PlayerEffect.DrawsFromBottom {} -> "DrawsFromBottom"
+  PlayerEffect.DrawsFrom {} -> "DrawsFrom"
   PlayerEffect.PhasesReversed {} -> "PhasesReversed"
   PlayerEffect.TurnEffectsDontEnd {} -> "TurnEffectsDontEnd"
   PlayerEffect.StackReversed {} -> "StackReversed"

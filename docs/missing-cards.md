@@ -294,7 +294,6 @@ section 6 says what is out of scope and why.
 | Hazmat Suit (Used) | UST | Impossible | What a player says, does, knows or is |  |
 | Head of Security (Rank) | OUNK | Not yet | The card type Rank, which no rule defines | #16509 |
 | Head to Head | UNH | Impossible | What a player says, does, knows or is |  |
-| Heart of a Duelist | MB2 | Not yet | Drawing from any place in your library | #16673 |
 | Hela, Mistress of Darkness // Dark Tutor | MDD | Not yet | Its release: the set is not out yet |  |
 | Hela's Arcanum | MDD | Not yet | Its release: the set is not out yet |  |
 | Heroes of Bloomburrow | HHO | Not yet | A keyword chosen from those an animal creature on the battlefield has, then granted by a static ability | #16646 |
@@ -367,7 +366,6 @@ section 6 says what is out of scope and why.
 | Leech Medic | UNK | Impossible | A token card put into a hand, as Bone Rattler and Gunk Slug want |  |
 | Letter Bomb | UNH | Impossible | A physical act or object (a signature on the card) |  |
 | Lexivore | UGL | Impossible | Printed lines of text |  |
-| Lich's Duel Mastery | MB2 | Not yet | Effects run in place of a life loss | #16673 |
 | Lifening Elemental | MB2 | Not yet | Splice from a creature card, adding its keyword to the spell | #16673 |
 | Lila, Hospitality Hostess | UNF | Not yet | Rarity | #16682 |
 | Little Girl | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
@@ -504,7 +502,6 @@ section 6 says what is out of scope and why.
 | Questionable Cuisine | UNF | Impossible | The players' surroundings or belongings |  |
 | Rafi, Retro Racer | UNK | Impossible | Combat damage that uses the stack, as Stack of Paperwork |  |
 | Rainbow Dash | SLD | Not yet | A percentage of coolness each player has from 0%, raised 20 at a time, tested at 100% and reset | #16646 |
-| Ral's Vanguard | CMB1, CMB2 | Not yet | A requirement on the starting deck, and one more card or damage where a spell would draw or deal any | #16678 |
 | Rampant, Growth | UNK | Not yet | One slug with Lava Axe, Rampant Growth and Ransack the Lab | #16705 |
 | Ransack, the Lab | UNK | Not yet | One slug with Lava Axe, Rampant Growth and Ransack the Lab | #16705 |
 | Rarity | PTG | Impossible | What a player says, does, knows or is |  |
