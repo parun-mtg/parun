@@ -2237,14 +2237,19 @@ turnFaceDown resolution (TurnFaceDown.MkTurnFaceDown ref listed) = do
   -- the earlier stamp to go to the permanent CR 613.7m put first.
   gs0 <- State.get
   let alreadyDown target = maybe False (Facing.isFaceDown . Object.facing) (Map.lookup target (GameState.objects gs0))
-      -- CR 708.2: of what has characteristics then, only a permanent.
+      named = Slots.objectRefObjects resolution gs0 ref
+      -- CR 406.3: an exiled card turned face down keeps whoever may look at it,
+      -- nobody for one exiled face up.
+      exiledUp oid = Game.zoneOf oid gs0 == Just Zone.Exile && maybe False (not . Object.exiledFaceDown) (Game.lookupObject oid gs0)
+      -- CR 708.2: only a permanent takes a listing.
       turnable target = Set.member target (GameState.battlefield gs0) && not (alreadyDown target || Game.isDoubleFacedPermanent target gs0)
-      faceUp = filter turnable (Slots.objectRefObjects resolution gs0 ref)
+      faceUp = filter turnable named
       -- "Turn this card face down": a conspiracy, which CR 315.5b leaves no
       -- characteristics whatever the effect lists. Being no permanent (CR
       -- 315.3), it logs no event.
-      conspiracies = filter (\target -> Conspiracy.isConspiracy target gs0 && not (alreadyDown target)) (Slots.objectRefObjects resolution gs0 ref)
+      conspiracies = filter (\target -> Conspiracy.isConspiracy target gs0 && not (alreadyDown target)) named
       faceDownAs characteristics = Game.turnFacing (Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.TurnedFaceDown, FaceDownState.listed = characteristics, FaceDownState.turnsUpBefore = Set.empty})
+  State.modify' (\g -> g {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.exiledFaceDown = True}))) (GameState.objects g) (filter exiledUp named)})
   Foldable.traverse_ (State.modify' . faceDownAs FaceDownCharacteristics.noneValue) conspiracies
   ordered <- Restamp.order faceUp
   State.modify'

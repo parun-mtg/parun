@@ -38,6 +38,23 @@ insertAfter k word name =
         (_, token : rest) -> token : go (if isBlank token then n else n - 1) rest
    in CardName.MkCardName (Text.unwords (go k (Text.words (CardName.unwrap name))))
 
+-- | A printed name, or none for a name that is only a blank
+-- (docs/decisions/what-stet-deletes-from-a-name.md).
+printed :: CardName.CardName -> Set.Set CardName.CardName
+printed name = if Foldable.null (wordsOf name) then Set.empty else Set.singleton name
+
+-- | The name without the character `initial` reads, or Nothing where no letter
+-- or digit is left (docs/decisions/what-stet-deletes-from-a-name.md).
+deleteInitial :: CardName.CardName -> Maybe CardName.CardName
+deleteInitial name =
+  let (before, rest) = Text.break (not . passedOver) (CardName.unwrap name)
+      left = Text.unwords (Text.words (before <> Text.drop 1 rest))
+   in if Text.all passedOver left then Nothing else Just (CardName.MkCardName left)
+
+-- | CR 123.6d: what a name's first letter is read past.
+passedOver :: Char -> Bool
+passedOver c = Char.isSpace c || Char.isPunctuation c
+
 -- | CR 123.6d, either case.
 letterCount :: Text.Text -> Text.Text -> Natural.Type.Natural
 letterCount letters text =
@@ -76,7 +93,7 @@ initialLetter text = initial text >>= letterPosition
 -- | CR 123.6d: the letter the text starts with, upper case, whatever its
 -- alphabet; as initialLetter otherwise.
 initial :: Text.Text -> Maybe Char
-initial text = fmap Char.toUpper (Text.find (\c -> not (Char.isSpace c || Char.isPunctuation c)) text >>= \c -> if Char.isLetter c then Just c else Nothing)
+initial text = fmap Char.toUpper (Text.find (not . passedOver) text >>= \c -> if Char.isLetter c then Just c else Nothing)
 
 -- | Treacherous Trapezist's "alliterative": two or more capitalized words, by CR
 -- 123.6a's count of words, begin with the same letter, adjacent or not (its

@@ -572,6 +572,7 @@ fixtureRegistry reference =
       Registry.characteristics = pure (Right reference),
       Registry.printings = PrintingTable.empty,
       Registry.firstPrinted = const Nothing,
+      Registry.printedIn = const Set.empty,
       Registry.stickerSheets = Map.empty
     }
 
@@ -2066,6 +2067,7 @@ stubView table oid =
                 Filter.doubleFaced = False,
                 Filter.combined = False,
                 Filter.printing = Nothing,
+                Filter.createdTokens = [],
                 Filter.textBoxPrint = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,

@@ -645,8 +645,8 @@ data Prompt r where
   --
   -- Elided only where taking it is impossible (CR 608.2d).
   ChooseSubstitute :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
-  -- | CR 614.1a: which token kind a replacement substitutes, by index; past the end is the first.
-  ChooseTokenKind :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardName.CardName -> Prompt Natural.Natural
+  -- | CR 614.1a / 608.2d: which token kind is created, by index; past the end is the first.
+  ChooseTokenKind :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Card.Card -> Prompt Natural.Natural
   -- | CR 701.21a: which matching permanents are sacrificed to pay a cost, the Natural how many.
   --
   -- The Seq is what the players before this one in an edict's APNAP pass
@@ -874,6 +874,7 @@ data Prompt r where
   ChooseHybridHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty ManaSymbol.ManaSymbol -> Prompt ManaSymbol.ManaSymbol
   -- | CR 601.2f / 601.2h: which total the payer takes, of those the reductions' orders reach.
   --
-  -- Or a confined X's ways to be spent. Cheapest first; not filtered by
+  -- Or those its amounts reach, for a reduction by one of several
+  -- (AppliedReduction.orElse), or a confined X's ways to be spent. Cheapest first; not filtered by
   -- payability.
   ChooseReducedCost :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaCost.ManaCost -> Prompt ManaCost.ManaCost

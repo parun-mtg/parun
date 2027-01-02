@@ -18,6 +18,10 @@ data PrintingFacts = MkPrintingFacts
     -- | PrintingEntry.watermark.
     watermark :: Maybe Text.Text,
     marks :: Set.Set PrintingMark.PrintingMark,
+    -- | The codes of the sets its card was originally printed in (PrintingTable.originallyAmong).
+    originally :: Set.Set Text.Text,
+    -- | How many releases its card was printed in (PrintingTable.releasesAmong).
+    releases :: Natural.Natural,
     -- | The year it was released, its set's unless it has its own; Nothing where the table has neither.
     year :: Maybe Natural.Natural
   }

@@ -2381,6 +2381,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.combined = False,
       -- Likewise.
       Filter.printing = Nothing,
+      -- Unprinted: whether a departed object's card creates a token.
+      Filter.createdTokens = [],
       Filter.textBoxPrint = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this

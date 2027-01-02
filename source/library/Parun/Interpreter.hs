@@ -17,6 +17,7 @@ import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
+import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Registry as Registry
@@ -108,9 +109,9 @@ cardNames registry gs chooser restriction =
 -- CR 201.4b-f: the faces a card offers a name by, each the characteristics
 -- that name is judged by: every face, a split half, back face, flip card's or
 -- adventurer, omen or preparation card's alternative alike, and a meld card's
--- combined back faces.
+-- combined back faces. A face named by a blank has no name to offer.
 choosableFaces :: Card.Type.Card -> [Face.Face Card.Type.Card]
-choosableFaces card = Foldable.concatMap (NonEmpty.toList . Card.Type.faces) (card : melded card)
+choosableFaces card = filter (not . Set.null . NameWords.printed . Face.name) (Foldable.concatMap (NonEmpty.toList . Card.Type.faces) (card : melded card))
 
 -- CR 201.4 / 723.5: the card a chosen name answers to. The card the registry
 -- answers with, else, for a name several cards hold only as an alternative and

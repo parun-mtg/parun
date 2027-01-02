@@ -1,0 +1,159 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Stet, Draconic Proofreader",
+            "label": "stet",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Ornithopter",
+            "label": "orni"
+          }
+        ],
+        "manaPool": "W"
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Ornithopter",
+            "label": "other"
+          },
+          {
+            "card": "Bog Wraith",
+            "label": "wraith"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "Stet deletes bob's first letter, so a card beginning with O finds him and the wraith beginning with B is out of it",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$stet",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "step": "BeginningOfCombat",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "BeginningOfCombat",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Attack": [
+          "$stet"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "refuse": {
+        "ChooseTargets": {
+          "victim": [
+            "$wraith"
+          ]
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "victim": [
+            "$bob"
+          ]
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 16
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    }
+  ]
+}

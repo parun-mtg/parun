@@ -17,6 +17,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
@@ -200,6 +201,21 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
            in Text.isInfixOf (Text.pack "\x00d7\&2") (Html.toText (Board.view Wording.unnamed (Web.Question.readOnly id) Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))
     Spec.assertEqWith s "two of one, one of each" (tiled [old, old], tiled [old, new]) (True, False)
 
+  -- Magma Giant's first printing is a starter set's, Kemba's Skyguard has a
+  -- duel deck's from before Scars of Mirrodin, Skinrender a promo's,
+  -- and the last of them came out in two sets of one day.
+  Spec.it s "a card was originally printed in its earliest expansion, core, commander, draft or starter set" $ do
+    let table = Registry.printings registry
+        originally name = PrintingTable.originallyAmong table (Registry.printedIn registry (Text.pack name))
+    Spec.assertEq s (fmap originally ["Magma Giant", "Kemba's Skyguard", "Skinrender", "Bloodshot Trainee", "Chimil, the Inner Sun"]) (fmap (Set.fromList . fmap Text.pack) [["P02"], ["SOM"], ["SOM"], ["FUT"], ["LCC", "LCI"]])
+
+  -- Leonin Scimitar's fifth set printed it in Spanish alone; Darksteel Axe has
+  -- four; Watchwolf's sixth was sold only online.
+  Spec.it s "a card's releases are the sets with an English printing of it, those sold only online left out" $ do
+    let table = Registry.printings registry
+        releases name = Map.size (PrintingTable.releasesAmong table (Registry.printedIn registry (Text.pack name)))
+    Spec.assertEq s (fmap releases ["Leonin Scimitar", "Darksteel Axe", "Watchwolf"]) [4, 4, 5]
+
   Spec.it s "a collector number is its last run of digits, and none without one" $ do
     let numeral = PrintingIdentity.numeral . at "PLST"
     Spec.assertEq s (fmap numeral ["64", "64\9733", "12a", "10E-5", "A25-141", "\9733"]) [Just 64, Just 64, Just 12, Just 5, Just 141, Nothing]
@@ -275,7 +291,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     angel <- S.printingOf s registry "Serra Angel"
     let uncommon = at "30A" "39"
     entry <- maybe (Spec.assertFailure s "not in the table") pure (Registry.printingAt registry uncommon)
-    let (oid, gs) = S.addPermanent (Registry.printedAs (Registry.printings registry) (Printing.card angel) uncommon entry) S.alice empty
+    let (oid, gs) = S.addPermanent (Registry.printedAs registry (Printing.card angel) uncommon entry) S.alice empty
         hidden = gs {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Manifested}) oid (GameState.objects gs)}
         gone g = S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Graveyard)
         asked g = fmap (\view -> Filter.matches (Filter.contextIn g Nothing Nothing) view (Filter.Type.Printed (PrintedFact.AtRarity Rarity.MkUncommon))) (Projection.viewWithLastKnownAnywhere g oid)

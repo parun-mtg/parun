@@ -119,6 +119,7 @@ import qualified Parun.Codec.ExchangeSidesSpec
 import qualified Parun.Codec.ExchangeValuesSpec
 import qualified Parun.Codec.ExchangeZonesSpec
 import qualified Parun.Codec.ExchangedValueSpec
+import qualified Parun.Codec.ExchangedZonesSpec
 import qualified Parun.Codec.ExertSpec
 import qualified Parun.Codec.ExileCardsTotallingSpec
 import qualified Parun.Codec.ExileFromGraveyardSpec
@@ -251,6 +252,7 @@ spec s = do
   Parun.Codec.ExcessDestinationSpec.spec s
   Parun.Codec.ExchangeBlocksSpec.spec s
   Parun.Codec.ExchangedValueSpec.spec s
+  Parun.Codec.ExchangedZonesSpec.spec s
   Parun.Codec.ExchangeSidesSpec.spec s
   Parun.Codec.ExchangeValuesSpec.spec s
   Parun.Codec.ExchangeZonesSpec.spec s
