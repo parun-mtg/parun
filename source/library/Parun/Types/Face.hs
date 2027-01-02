@@ -118,6 +118,8 @@ data Face card = MkFace
     circlesTwo :: Bool,
     -- | CR 100.2a: how many cards of this name a deck may hold, where the card says.
     deckLimit :: Maybe DeckLimit.DeckLimit,
+    -- | CR 113.6n: whether this card prints "This card is banned."
+    banned :: Bool,
     -- | CR 903.5e / 315.5a: the deck-construction rules this commander or conspiracy changes.
     deckRules :: Set.Set DeckRule.DeckRule,
     -- | CR 607.2n: the exile this card allows before its owner shuffles to start the game.

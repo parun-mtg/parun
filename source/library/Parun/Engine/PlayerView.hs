@@ -19,6 +19,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.CombatRestriction as CombatRestriction
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Cost as Cost
@@ -857,7 +858,7 @@ printedAs :: GameState.GameState -> PrintingId.PrintingId -> Seq.Seq PrintedCard
 printedAs gs card = maybe Seq.empty Seq.singleton $ do
   printing <- Game.printingOf card gs
   identity <- Printing.identity printing
-  pure (PrintedCard.MkPrintedCard (Face.name (NonEmpty.head (Card.faces (Printing.card printing)))) identity)
+  pure (PrintedCard.MkPrintedCard (Engine.Card.lookupName (Printing.card printing)) identity)
 
 -- | An ability's or effect's source, but for one in a hidden zone `viewpoint`
 -- does not see (CR 400.2).

@@ -12,14 +12,15 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Legality as Legality.Codec
+import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Json.Value as Value
@@ -63,7 +64,7 @@ candidate value = do
   toughness <- traverse (fmap Toughness.MkToughness . literal) printedToughness
   keywords <- traverse keyword (Normalise.normalise (Face.typeLine face) (Face.name face) (Maybe.fromMaybe Text.empty (Face.oracleText face)))
   let keyworded = face {Face.power = power, Face.toughness = toughness, Face.keywords = Map.fromListWith (+) (fmap (\k -> (k, 1)) keywords)}
-  pure Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = keyworded :| []}
+  pure Card.MkCard {Card.synthetic = False, Card.variant = Nothing, Card.layout = Layout.Normal, Card.faces = keyworded :| []}
 
 -- | The face a candidate record prints, no rules text read: its name, Oracle
 -- text verbatim (empty where MTGJSON has none), mana cost, colour indicator,
@@ -173,13 +174,8 @@ exactText exact key@(card, name) = case foldMap Set.toList (Map.lookup key exact
   [text] -> Right (Just text)
   _ -> Left (Text.pack "texts: more than one for " <> card <> Text.pack " (" <> name <> Text.pack ")")
 
--- | A card as MTGJSON names it: its faces' names joined with " // ", a meld
--- card's own face alone.
-cardKey :: Card.Card -> Text.Text
-cardKey = Text.intercalate (Text.pack " // ") . fmap (CardName.unwrap . Face.name) . NonEmpty.toList . Card.faces
-
 -- | Each card's legalities from the reduction's @legalities@, keyed by
--- 'cardKey', then by pool.
+-- Parun.Engine.Card.cardKey, then by pool.
 legalities :: Value.Value -> Either Text.Text (Map.Map Text.Text (Map.Map Text.Text Legality.Legality))
 legalities value =
   let entry v = do
@@ -189,15 +185,24 @@ legalities value =
         pure (card, pools)
    in fmap Map.fromList (Common.asArray value >>= traverse entry)
 
+-- | Those of 'legalities' that are of these cards. A variant (Card.variant) is in
+-- no format's pool, which the reduction can't say under its key.
+pooled :: [Card.Card] -> Map.Map Text.Text (Map.Map Text.Text a) -> Map.Map Text.Text (Map.Map Text.Text a)
+pooled cards every =
+  let (variants, others) = List.partition (Maybe.isJust . Card.variant) cards
+      keys = Set.fromList . fmap EngineCard.cardKey
+   in Map.union (Map.restrictKeys every (keys others)) (Map.fromSet (const Map.empty) (keys variants))
+
 -- | The card with each face's Oracle text set from 'texts', where it has one;
--- Left where 'exactText' finds two.
+-- Left where 'exactText' finds two. A variant (Card.variant) keeps the text it
+-- has: the reduction's is the other card's of its name.
 stamp :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Card.Card -> Either Text.Text Card.Card
 stamp (exact, byFace) card =
   let stampFace face = do
         let name = CardName.unwrap (Face.name face)
-        own <- exactText exact (cardKey card, name)
+        own <- exactText exact (EngineCard.cardKey card, name)
         pure (maybe face (\text -> face {Face.oracleText = Just text}) (Foldable.asum [own, Map.lookup name byFace]))
-   in fmap (\faces -> card {Card.faces = faces}) (traverse stampFace (Card.faces card))
+   in if Maybe.isJust (Card.variant card) then Right card else fmap (\faces -> card {Card.faces = faces}) (traverse stampFace (Card.faces card))
 
 -- | A line of normalised Oracle text as the keyword it names: a bare one, or
 -- one whose payload is a number, a mana cost (CR 107.4) or both, read by

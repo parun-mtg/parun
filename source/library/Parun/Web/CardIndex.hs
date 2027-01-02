@@ -127,7 +127,7 @@ entryOf c =
           Just
             MkEntry
               { -- As a deck list writes it (Parun.DeckList.written).
-                name = CardName.MkCardName (Text.intercalate (Text.pack " // ") (NonEmpty.toList (fmap (CardName.unwrap . Face.name) (EngineCard.combinedFaces c)))),
+                name = CardName.MkCardName (DeckList.written c),
                 faces = printed,
                 cost = Face.manaCost (EngineCard.combined c),
                 value = Quantity.manaValueOf (EngineCard.combined c),

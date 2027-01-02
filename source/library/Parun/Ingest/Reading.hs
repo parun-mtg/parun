@@ -79,10 +79,10 @@ cardFrom spellbook pair (layout, printed) = do
   let turned = layout == Layout.Transforming
       melds (f, _, _) = Foldable.any (Text.isInfixOf (Text.pack "meld them into")) (Face.oracleText f)
       -- Card data gives it no text of its own.
-      combined f = Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton f {Face.oracleText = Nothing}}
+      combined f = Card.MkCard {Card.synthetic = False, Card.variant = Nothing, Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton f {Face.oracleText = Nothing}}
   melded <- traverse (fmap combined . face spellbook Nothing False) (Monad.mfilter (const (Foldable.any melds printed)) pair)
   faces <- every (zipWith (face spellbook melded) (False : repeat turned) printed)
-  let whole = fmap (\each -> Card.MkCard {Card.synthetic = False, Card.layout = layout, Card.faces = each}) (NonEmpty.nonEmpty faces)
+  let whole = fmap (\each -> Card.MkCard {Card.synthetic = False, Card.variant = Nothing, Card.layout = layout, Card.faces = each}) (NonEmpty.nonEmpty faces)
   case whole of
     Just read_ | Maybe.isJust (Oracle.renderable read_) -> Right read_
     _ -> refuse "faces: not as many as its layout has"
@@ -312,6 +312,7 @@ add f ability =
         Ability.Permitted p -> Right f {Face.castingPermissions = Face.castingPermissions f <> [p], Face.delayedAbilities = Map.union (Casting.penalties p) (Face.delayedAbilities f)}
         Ability.Commanding -> Right f {Face.canBeYourCommander = True}
         Ability.Building rs -> Right f {Face.deckRules = Set.union rs (Face.deckRules f)}
+        Ability.Banned -> Right f {Face.banned = True}
         Ability.Limited n -> Right f {Face.deckLimit = Just n}
         Ability.Intense n -> Right f {Face.startingIntensity = Just n}
         Ability.Least n -> Right f {Face.minimumX = n}

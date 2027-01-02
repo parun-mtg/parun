@@ -18,6 +18,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Engine.Card as EngineCard
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Registry as Registry
@@ -33,6 +34,7 @@ import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Rarity as Rarity
 import qualified Parun.Types.SideDeck as SideDeck
@@ -207,6 +209,49 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
     $ \registry -> do
       deck <- deckOf s "shared-prepare" registry "1 Blossom-Blessed Angel // Seed Suture\n"
       Spec.assertEqWith s "the angel" (entriesOf (Deck.cards deck)) [(Text.pack "Blossom-Blessed Angel", 1)]
+
+  -- Cards told apart by their keys alone (Card.variant), and two no other card
+  -- has both halves of, which need no suffix.
+  Spec.it s "a variant's line names it by its key, and its printing must be its own" $ do
+    let files = ["bind.json", "bind-liberate-playtest.json", "fast-furious.json", "fast-furious-unknown-event.json", "fire-ice.json", "lava-axe.json", "lava-axe-unknown-event.json", "liberate.json", "start-fire-playtest.json", "start-finish.json"]
+        entry = flip PrintingEntry.plain Rarity.MkCommon . Text.pack
+        table =
+          PrintingTable.empty
+            { PrintingTable.printings =
+                Map.fromList
+                  [ (Text.pack "CMB1", Map.singleton (Text.pack "88") (entry "Bind // Liberate (playtest)")),
+                    (Text.pack "MH2", Map.singleton (Text.pack "123") (entry "Fast // Furious")),
+                    (Text.pack "UNK", Map.singleton (Text.pack "20250218") (entry "Fast // Furious (Unknown Event)"))
+                  ]
+            }
+        keys deck = Map.fromList (fmap (\(printing, count) -> (Text.unpack (EngineCard.cardKey (Printing.card printing)), (count, fmap PrintingIdentity.set (Printing.identity printing)))) (Map.toList (Deck.cards deck)))
+    contents <- traverse (S.committedJson dataRoot) files
+    S.withCorpusDir "variants" (zip files contents) $ \root -> do
+      registry <- fmap (Registry.withPrintings table) (Registry.fileRegistry root)
+      deck <- deckOf s "variants" registry "1 Fast // Furious (Unknown Event)\n2 Fast // Furious\n3 Bind // Liberate (CMB1) 88\n4 Start // Fire\n5 Lava, Axe\n6 Lava Axe\n"
+      Spec.assertEqWith
+        s
+        "each line's card and printing"
+        (keys deck)
+        ( Map.fromList
+            [ ("Fast // Furious (Unknown Event)", (1, Just (Text.pack "UNK"))),
+              ("Fast // Furious", (2, Just (Text.pack "MH2"))),
+              ("Bind // Liberate (playtest)", (3, Just (Text.pack "CMB1"))),
+              ("Start // Fire (playtest)", (4, Nothing)),
+              ("Lava, Axe (Unknown Event)", (5, Nothing)),
+              ("Lava Axe", (6, Nothing))
+            ]
+        )
+      again <- deckOf s "variants-again" registry (Text.unpack (DeckList.render registry Nothing deck))
+      Spec.assertEqWith s "and its render parses back" again deck
+      problems <- problemsOf s "another's printing" registry "1 Fast // Furious (UNK) 20250218\n1 Fast // Furious (Unknown Event) (MH2) 123\n"
+      Spec.assertEqWith
+        s
+        "a printing of the other card of the name"
+        problems
+        [ DeckList.PrintingDisagrees 1 (CardName.MkCardName (Text.pack "Fast // Furious")) (Text.pack "UNK") (Text.pack "20250218"),
+          DeckList.PrintingDisagrees 2 (CardName.MkCardName (Text.pack "Fast // Furious (Unknown Event)")) (Text.pack "MH2") (Text.pack "123")
+        ]
 
   -- CR 100.4: a sideboard is a group of cards beside the deck rather than part
   -- of it, which is why Parun.Types.Deck keeps the two apart. Distinct cards on

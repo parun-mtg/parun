@@ -30,7 +30,6 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
-import qualified Parun.Ingest as Ingest
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
@@ -389,7 +388,7 @@ lineOf registry first (number, within, raw) =
 noteOf :: (Monad m) => Registry.Registry m -> Natural.Natural -> Text.Text -> m (Either InvalidCorpus.InvalidCorpus (Either Problem Line))
 noteOf registry number text =
   let unreadable = Right (Left (Unreadable number text))
-      carrier values name = fmap (fmap (fmap (\card -> Note (CardName.MkCardName (written card)) values))) (resolve registry number (CardName.MkCardName name))
+      carrier values name = fmap (fmap (fmap (\card -> Note (CardName.MkCardName (printedName card)) values))) (resolve registry number (CardName.MkCardName name))
    in case annotationsOf text of
         _ | maybe False (Char.isDigit . fst) (Text.uncons text) -> case countOf text of
           Just (noted, name) -> carrier [DraftNote.Number noted] name
@@ -416,7 +415,7 @@ noteIn registry number note =
         then pure bad
         else case Text.unpack (Text.toLower (Text.strip kind)) of
           "color" -> pure (found (lookup (Text.toUpper value) (fmap (\color -> (colorLetter color, DraftNote.Color color)) [minBound .. maxBound])))
-          "name" -> fmap (fmap (fmap (DraftNote.Name . CardName.MkCardName . written))) (resolve registry number (CardName.MkCardName value))
+          "name" -> fmap (fmap (fmap (DraftNote.Name . CardName.MkCardName . printedName))) (resolve registry number (CardName.MkCardName value))
           "type" ->
             pure
               ( found
@@ -620,17 +619,17 @@ printingNamed text = case List.reverse (Text.words text) of
 -- set code and collector number it names, else the first the table holds of
 -- the card (Registry.firstPrinted), else the card and no printing of it.
 --
--- The printing at a suffix must be of the line's card, by Parun.Ingest.cardKey,
--- the key MTGJSON names it by.
+-- The printing at a suffix must be of the line's card, by
+-- Parun.Engine.Card.cardKey.
 printingOf :: PrintingTable.PrintingTable -> (Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry)) -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
 printingOf table first number name at card =
   let being (identity, entry) = Registry.printedAs card identity entry
    in case at of
-        Nothing -> Right (maybe (Printing.ofCard card) being (first (Ingest.cardKey card)))
+        Nothing -> Right (maybe (Printing.ofCard card) being (first (EngineCard.cardKey card)))
         Just (set, collector) -> case Map.lookup set (PrintingTable.printings table) >>= Map.lookup collector of
           Nothing -> Left (NoSuchPrinting number set collector)
           Just entry
-            | PrintingEntry.card entry /= Ingest.cardKey card -> Left (PrintingDisagrees number name set collector)
+            | PrintingEntry.card entry /= EngineCard.cardKey card -> Left (PrintingDisagrees number name set collector)
             | otherwise -> Right (being (PrintingIdentity.MkPrintingIdentity set collector, entry))
 
 -- The printing a line names after its card: the one it is, unless its bare
@@ -639,7 +638,7 @@ printingOf table first number name at card =
 -- with them.
 suffixFor :: Registry.Registry m -> Printing.Printing -> Maybe PrintingIdentity.PrintingIdentity
 suffixFor registry printing =
-  let key = Ingest.cardKey (Printing.card printing)
+  let key = EngineCard.cardKey (Printing.card printing)
       bare = fmap fst (Registry.firstPrinted registry key)
    in case Printing.identity printing of
         Just identity -> if bare == Just identity then Nothing else Just identity
@@ -677,7 +676,9 @@ suffix (PrintingIdentity.MkPrintingIdentity set number) = Text.singleton '(' <> 
 -- whole when its halves name no one card. The halves go first because a miss
 -- searches the whole pool (Registry.registryOver,
 -- Registry.withCharacteristics), reading every card file: seconds in the
--- browser (#12373).
+-- browser (#12373). So are a variant's key ("Fast // Furious (Unknown Event)"),
+-- its last half no card's name, and a variant whose halves are each another
+-- card's (Bind // Liberate).
 resolve :: (Monad m) => Registry.Registry m -> Natural.Natural -> CardName.CardName -> m (Either InvalidCorpus.InvalidCorpus (Either Problem Card.Card))
 resolve registry number name =
   let halves = halvesOf name
@@ -758,5 +759,12 @@ render registry header listed =
 -- `halvesOf` accepts the unspaced spelling too. Every other layout shows one
 -- face (CR 710.2, 712.6a, 713.1b, 716.4, 721.4, 723.4), so its inset or back
 -- face's name, which another card may share, is not written.
+--
+-- A variant (Card.variant) is written by its key, which alone names it.
 written :: Card.Card -> Text.Text
-written = Text.intercalate (Text.pack " // ") . NonEmpty.toList . fmap (CardName.unwrap . Face.name) . EngineCard.combinedFaces
+written card = if Maybe.isJust (Card.variant card) then EngineCard.cardKey card else printedName card
+
+-- | 'written' without what tells a variant apart: the name a draft note gives a
+-- card, which the game compares with the names cards have (CR 201.2a).
+printedName :: Card.Card -> Text.Text
+printedName = Text.intercalate (Text.pack " // ") . NonEmpty.toList . fmap (CardName.unwrap . Face.name) . EngineCard.combinedFaces

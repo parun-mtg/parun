@@ -206,7 +206,7 @@ incubator =
    in card Layout.Transforming (front :| [back])
 
 card :: Layout.Layout -> NonEmpty (Face.Type.Face Card.Card) -> Card.Card
-card layout faces = Card.MkCard {Card.synthetic = False, Card.layout = layout, Card.faces = faces}
+card layout faces = Card.MkCard {Card.synthetic = False, Card.variant = Nothing, Card.layout = layout, Card.faces = faces}
 
 -- | A colorless face of one type and subtype, named for the latter (CR 111.4).
 face :: CardType.CardType -> Subtype.Subtype -> [Keyword.Keyword] -> [Ability] -> Face.Type.Face Card.Card

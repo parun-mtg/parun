@@ -289,6 +289,61 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       byOwn <- Registry.named registry "Other Aviator"
       Spec.assertEqWith s "and each card its own name" (fmap (fmap faceNames) byOwn) (Right (Just (fmap (CardName.MkCardName . Text.pack) ["Other Aviator", "Jump"])))
 
+  -- Over both registries: the one over files and the
+  -- web client's.
+  Spec.it s "CR 201.2a a variant leaves its name to the first card of it, unless the name asked is exactly its own" $ do
+    let files = ["bind.json", "bind-liberate-playtest.json", "fast-furious.json", "fast-furious-unknown-event.json", "fire-ice.json", "joven-and-chandler.json", "joven-and-chandler-unknown-event.json", "lava-axe.json", "lava-axe-unknown-event.json", "liberate.json", "start-fire-playtest.json", "start-finish.json"]
+    contents <- traverse (S.committedJson dataRoot) files
+    S.withCorpusDir "variants" (zip files contents) $ \root -> do
+      read' <- Registry.readRoot root
+      let loaded = fmap (fmap Registry.parseCard) read'
+          several = filter (either (const False) (\card -> Foldable.length (Card.Type.faces card) > 1 || Maybe.isJust (Card.Type.variant card)) . snd) loaded
+          whole, web :: Registry.Registry IO
+          whole = Registry.registryOver root loaded
+          web = Registry.withCharacteristics root several loaded (fmap (fmap Registry.parseCharacteristics) read') whole
+          asked =
+            [ ("Joven and Chandler", "Joven and Chandler"),
+              ("Joven and Chandler (Unknown Event)", "Joven and Chandler (Unknown Event)"),
+              ("joven-and-chandler-unknown-event", "Joven and Chandler (Unknown Event)"),
+              ("Lava Axe", "Lava Axe"),
+              ("Lava, Axe", "Lava, Axe (Unknown Event)"),
+              ("lava-axe", "Lava Axe"),
+              ("lava axe", "Lava Axe"),
+              ("Bind", "Bind"),
+              ("Start", "Start // Finish"),
+              ("Fire", "Fire // Ice"),
+              ("Furious", "Fast // Furious"),
+              ("Bind // Liberate", "Bind // Liberate (playtest)")
+            ]
+      Foldable.for_ [("files", whole), ("web client", web)] $ \(label, registry) -> do
+        Foldable.for_ asked $ \(name, key) -> do
+          answer <- Registry.named registry name
+          Spec.assertEqWith s (label <> ": " <> name) (fmap (fmap (Text.unpack . Card.cardKey)) answer) (Right (Just key))
+        -- CR 709.4a: no name either card has.
+        joined <- Registry.named registry "Fast // Furious"
+        Spec.assertEqWith s (label <> ": a joined name another card is filed by") (fmap (fmap Card.cardKey) joined) (Right Nothing)
+
+  Spec.it s "a variant alone answers to its name, and two with no other card of it are refused" $ do
+    joven <- S.committedJson dataRoot "joven-and-chandler-unknown-event.json"
+    let other :: Text.Text
+        other = Text.Extra.replace ('"' :| "variant\": \"Unknown Event\"") (Text.pack "\"variant\": \"playtest\"") joven
+    Spec.assertBool s (other /= joven) "the fixture's variant was actually changed"
+    withCorpus "variant-alone" [("joven-and-chandler-unknown-event.json", joven)] $ \_ registry -> do
+      answer <- Registry.named registry "Joven and Chandler"
+      Spec.assertEqWith s "alone" (fmap (fmap Card.cardKey) answer) (Right (Just (Text.pack "Joven and Chandler (Unknown Event)")))
+    Foldable.for_ [("two variants", "playtest", other), ("one variant twice", "again", joven)] $ \(label, suffix, second) ->
+      withCorpus "variant-twice" [("joven-and-chandler-unknown-event.json", joven), ("joven-and-chandler-" <> suffix <> ".json", second)] $ \root registry -> do
+        problems <- problemsOf s label (Registry.named registry "Joven and Chandler")
+        Spec.assertBool s (Foldable.any (\problem -> List.isInfixOf (root <> "/joven-and-chandler-unknown-event.json") problem && List.isInfixOf (root <> "/joven-and-chandler-" <> suffix <> ".json") problem) problems) (label <> ": names both: " <> show problems)
+
+  -- The pick is fetched back by name (Game.lookUpCard).
+  Spec.it s "CR 108.1 a reference pick offers a variant only where its name fetches it" $ do
+    let files = ["joven-and-chandler.json", "joven-and-chandler-unknown-event.json", "lava-axe.json", "lava-axe-unknown-event.json"]
+    contents <- traverse (S.committedJson dataRoot) files
+    withCorpus "variant-picks" (zip files contents) $ \_ registry -> do
+      names <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = Setup.emptyGame S.bothPlayers, Asked.prompt = Prompt.ReferenceCards (Filter.And []) Nothing Nothing}
+      Spec.assertEq s (List.sort (fmap (Text.unpack . CardName.unwrap) names)) ["Joven and Chandler", "Lava Axe", "Lava, Axe"]
+
   -- Registry.ambiguities refuses a name two cards own and a card repeating its
   -- own face name; "a lookup reaching two cards that claim its name" is the
   -- two-cards half, this is the one-card half. Built by hand

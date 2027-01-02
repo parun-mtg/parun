@@ -116,6 +116,7 @@ theRingEmblem temptations =
   Card.MkCard
     { Card.layout = Layout.Normal,
       Card.synthetic = False,
+      Card.variant = Nothing,
       Card.faces =
         NonEmpty.singleton
           Face.MkFace
@@ -136,6 +137,7 @@ theRingEmblem temptations =
               Face.anteOnly = False,
               Face.circlesTwo = False,
               Face.deckLimit = Nothing,
+              Face.banned = False,
               Face.deckRules = Set.empty,
               Face.pregameExile = Nothing,
               Face.draftAbilities = [],

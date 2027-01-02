@@ -66,7 +66,7 @@ def believable($date; $words):
 .meta.date as $date
 | [.data[] | .code as $set | .releaseDate as $released | $table[0].printings[$set] as $known
     | select($known)
-    | .cards | map(. + {key: (if .layout == "meld" then .faceName else .name end)}) | map(select($known[.number].card == .key))
+    | .cards | map(. + {key: (if .layout == "meld" then .faceName else .name end)}) | map(select(.key as $key | $known[.number].card | . == $key or (. != null and startswith($key + " ("))))
     | group_by(.number)[] | sort_by(.side // "")
     | map({name: (.faceName // .name), words: (.text // "" | tokens)}) as $faces
     | (map(.originalText // empty) | unique) as $raw

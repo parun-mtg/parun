@@ -143,6 +143,8 @@ codec cardCodec =
       <*> Fields.defaulted "circlesTwo" False Common.boolean Face.circlesTwo
       -- CR 100.2a: Nothing is the absence of an "A deck can have" line.
       <*> Fields.defaulted "deckLimit" Nothing (Common.maybe DeckLimit.codec) Face.deckLimit
+      -- False is the absence of a "This card is banned." line.
+      <*> Fields.defaulted "banned" False Common.boolean Face.banned
       -- CR 903.5e: empty is the absence of a commander's deck-construction rule.
       <*> Fields.defaulted "deckRules" Set.empty (Common.set DeckRule.codec) Face.deckRules
       <*> Fields.defaulted "pregameExile" Nothing (Common.maybe PregameExile.codec) Face.pregameExile

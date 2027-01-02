@@ -7,6 +7,7 @@
 module Parun.Types.Card where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Text as Text
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Layout as Layout
 
@@ -19,6 +20,8 @@ data Card = MkCard
     -- a face is REFERRED to by name.
     faces :: NonEmpty.NonEmpty (Face.Face Card),
     -- | A synthetic test card, outside the Oracle card reference; the rules never read this.
-    synthetic :: Bool
+    synthetic :: Bool,
+    -- | What tells this card from another of its name or file slug, in its key's brackets; the rules never read this.
+    variant :: Maybe Text.Text
   }
   deriving (Eq, Ord, Show)

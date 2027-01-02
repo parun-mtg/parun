@@ -9,10 +9,12 @@
 # each by its name, release date, type and whether it is digital-only. An artist
 # and an illustration are left out (#16825). $pool is
 # those keys, one per pool card file. A funny card that shares a real
-# card's name (Red Herring) is left out, by its Oracle id: an un-set's basic
-# land is the real card. A reversible card prints one card on both sides, and
+# card's name goes by its variant's key, its set's name or "playtest" in
+# brackets, if the pool has that (Joven and Chandler); else it is left out (Red
+# Herring), by its Oracle id: an un-set's basic land is the real card. A
+# reversible card prints one card on both sides, and
 # is that card: MTGJSON names it twice over ("X // X"). Run as
-#   jq -r --slurpfile pool <(jq '[.faces[].name] | join(" // ")' data/cards/*.json) \
+#   jq -r --slurpfile pool <(jq '([.faces[].name] | join(" // ")) + if .variant then " (\(.variant))" else "" end' data/cards/*.json) \
 #     -f script/ingest/printings.jq _scratch/AllPrintings.json > data/printings.json
 # MTGJSON stamps few of Unfinity's acorn cards, so a UNF card that no Vintage
 # deck may hold counts as one.
@@ -39,7 +41,8 @@ def entry:
 .meta.date as $date
 | .data as $data
 | ($pool | map({(.): true}) | add) as $known
-| [.data[] | .code as $set | (.releaseDate[:4] | tonumber) as $year | .cards[] | (if .layout == "meld" then .faceName elif .layout == "reversible_card" then .name | sided else .name end) as $name | select($known[$name])
+| [.data[] | .code as $set | .name as $titled | (.releaseDate[:4] | tonumber) as $year | .cards[] | (.promoTypes // [] | index("playtest")) as $playtest | (if .layout == "meld" then .faceName elif .layout == "reversible_card" then .name | sided else .name end) as $plain
+    | ([" (\($titled))", (if $playtest then " (playtest)" else empty end)] | map($plain + .) | map(select($known[.])) | first // $plain) as $name | select($known[$name])
     | {set: $set, name: $name, funny: (.isFunny // false), oracle: .identifiers.scryfallOracleId, number, rarity: (if .rarity == "bonus" then "special" else .rarity end), lights: (.attractionLights // []),
        border: .borderColor, watermark, marks: marks($set), year: (.originalReleaseDate // "" | .[:4] | if . == "" or tonumber == $year then null else tonumber end)}]
 | (reduce (.[] | select(.funny | not)) as $printing ({}; .[$printing.name][$printing.oracle] = true)) as $real

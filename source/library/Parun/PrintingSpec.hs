@@ -165,6 +165,23 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     Spec.assertEqWith s "one date" (PrintedTexts.Type.date texts) (PrintingTable.date (Registry.printings registry))
     Spec.assertEqWith s "every text's printing in the table, face for face" broken []
 
+  -- Both cards are named Joven and Chandler, and that name fetches the other.
+  Spec.it s "a variant's sheet reads its own text, not the other card's of its name" $ do
+    variant <- printingAt "Joven and Chandler (Unknown Event)" (at "UNK" "20230525")
+    plain <- printingAt "Joven and Chandler" (at "MBC" "24")
+    let lookUp n
+          | n == CardName.MkCardName (Text.pack "Joven and Chandler (Unknown Event)") = Right (Just (Printing.card variant))
+          | otherwise = lookUpIn [plain] n
+        saidOf printing = do
+          let (oid, gs) = S.addHandCard printing S.alice empty
+          o <- viewOf S.alice oid gs
+          sides <- either (Spec.assertFailure s . show) pure (Web.Card.sidesOf Printed.MkComing Catalog.MkCatalog {Catalog.cardNamed = lookUp, Catalog.rarityOf = const Nothing} o)
+          pure (Foldable.any (Text.isPrefixOf (Text.pack "Backup 2")) (Foldable.concat (Maybe.mapMaybe (Side.textIn Side.MkOracle) sides)))
+    its <- saidOf variant
+    Spec.assertEqWith s "the variant has backup" its True
+    others <- saidOf plain
+    Spec.assertEqWith s "the MBC card has none" others False
+
   -- docs/decisions/whether-two-printings-of-a-card-are-one-option.md
   Spec.it s "two printings of a card in a hand are two offers, and two copies of one are one" $ do
     old <- printingAt "Elvish Spirit Guide" (at "ALL" "89")

@@ -500,6 +500,22 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     found <- violationsNamed checkerNamed s registry "modern" [("Black Lotus", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "violations" found [Violation.NotLegalCard (nameOf "Black Lotus")]
 
+  -- The MBC card of the name is legal in commander, the other in nothing.
+  Spec.it s "a variant has its own standing, not the other card's of its name" $ do
+    found <- violationsNamed checkerNamed s registry "commander" [("Joven and Chandler", 1), ("Joven and Chandler (Unknown Event)", 1)] []
+    Spec.assertEqWith s "the variant alone" (filter (== Violation.NotLegalCard (nameOf "Joven and Chandler")) found) [Violation.NotLegalCard (nameOf "Joven and Chandler")]
+    plain <- violationsNamed checkerNamed s registry "commander" [("Joven and Chandler", 1)] []
+    Spec.assertBool s (Foldable.notElem (Violation.NotLegalCard (nameOf "Joven and Chandler")) plain) "not the MBC card"
+
+  Spec.it s "CR 113.6n: Gleemox is banned in every format, one without a pool included" $ do
+    let deck = [("Gleemox", 1), ("Mountain", 59)] :: [(String, Natural.Natural)]
+        banned = Violation.BannedCard (nameOf "Gleemox")
+    Foldable.for_ [minBound .. maxBound] $ \family -> do
+      found <- violationsIn s registry GameSettings.plain (Format.MkFormat family Nothing Set.empty) LegalityTable.empty deck []
+      Spec.assertBool s (Foldable.elem banned found) (show family <> ": " <> show found)
+    sideboard <- violationsIn s registry GameSettings.plain (Format.MkFormat RuleFamily.Constructed Nothing Set.empty) LegalityTable.empty [("Mountain", 60)] [("Gleemox", 1)]
+    Spec.assertEqWith s "in a sideboard" sideboard [banned]
+
   Spec.it s "a card the table does not have has no legality data, which is not not legal" $ do
     found <- violationsNamed checkerNamed s registry "vintage" [("Synthetic Ability Audit", 1), ("Mountain", 59)] []
     Spec.assertEqWith s "violations" found [Violation.NoLegalityData (nameOf "Synthetic Ability Audit")]
@@ -627,6 +643,12 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
   Spec.it s "CR 903.3a: a legendary sorcery that can be your commander leads a deck" $ do
     ashaya <- ledViolations s registry RuleFamily.Commander ["Ashaya's Enduring Bond"] [("Mountain", 50), ("Forest", 49)] []
     Spec.assertEqWith s "Ashaya's Enduring Bond leading" ashaya []
+
+  Spec.it s "CR 903.3a: a nonlegendary sorcery that can be your commander leads a deck" $ do
+    comma <- ledViolations s registry RuleFamily.Commander ["Lava, Axe"] [("Mountain", 99)] []
+    Spec.assertEqWith s "Lava, Axe leading" comma []
+    plain <- ledViolations s registry RuleFamily.Commander ["Lava Axe"] [("Mountain", 99)] []
+    Spec.assertEqWith s "Lava Axe leading" plain [Violation.IllegalCommander (nameOf "Lava Axe")]
 
   Spec.it s "CR 903.5e: Grizzlegom, Hurloon Hero admits land cards of any colour identity" $ do
     lands <- ledViolations s registry RuleFamily.Commander ["Grizzlegom, Hurloon Hero"] [("Watery Grave", 1), ("Island", 1), ("Mountain", 97)] []

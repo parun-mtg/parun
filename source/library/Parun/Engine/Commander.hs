@@ -127,20 +127,22 @@ deckBuildingPartner settings printing =
                && Set.size (colorIdentity printing) <= 1
            )
 
--- | CR 903.3's requirement of a deck's one commander, or CR 903.3a's. Brawl adds
--- a planeswalker card (CR 903.12c).
+-- | CR 903.3's requirement of a deck's one commander, or CR 903.3a's, which asks
+-- for no supertype (Parun.LegalitySpec's "CR 903.3a: a nonlegendary sorcery").
+-- Brawl adds a planeswalker card (CR 903.12c).
 --
 -- The Vehicle and Spacecraft clauses, (b) and (c), are REGRESSION FENCES and
 -- not proved: neither has a legendary printing in the corpus (Dawnsire, Sunstar
 -- Dreadnought and U.S.S. Enterprise-D, Galaxy-Class would prove them).
 soleCommander :: GameSettings.GameSettings -> Printing.Printing -> Bool
 soleCommander settings printing =
-  legendary printing
-    && ( creatureCard printing
-           || hasType CardType.Artifact (Subtype.Listed ListedSubtype.Vehicle) printing
-           || (hasType CardType.Artifact (Subtype.Listed ListedSubtype.Spacecraft) printing && hasPowerToughnessBox printing)
-           || (GameSettings.brawl settings && Set.member CardType.Planeswalker (printedTypes printing))
-           || Face.canBeYourCommander (Card.frontFace (Printing.card printing))
+  Face.canBeYourCommander (Card.frontFace (Printing.card printing))
+    || ( legendary printing
+           && ( creatureCard printing
+                  || hasType CardType.Artifact (Subtype.Listed ListedSubtype.Vehicle) printing
+                  || (hasType CardType.Artifact (Subtype.Listed ListedSubtype.Spacecraft) printing && hasPowerToughnessBox printing)
+                  || (GameSettings.brawl settings && Set.member CardType.Planeswalker (printedTypes printing))
+              )
        )
 
 -- | CR 903.3(c)'s "with one or more power\/toughness boxes".

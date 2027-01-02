@@ -120,6 +120,7 @@ said a =
         Ability.Permitted p -> Codec.encode Codec.CastingPermission.codec p
         Ability.Commanding -> Value.string "commander"
         Ability.Building rs -> Codec.encode (Common.set Codec.DeckRule.codec) rs
+        Ability.Banned -> Value.string "banned"
         Ability.Limited n -> Codec.encode Codec.DeckLimit.codec n
         Ability.Intense n -> Value.array [Value.string "intensity", Value.integer (toInteger n)]
         Ability.Least n -> Value.array [Value.string "minimumX", Value.integer (toInteger n)]

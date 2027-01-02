@@ -124,6 +124,7 @@ bare n t c i l p x k =
       Face.anteOnly = False,
       Face.circlesTwo = False,
       Face.deckLimit = Nothing,
+      Face.banned = False,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],

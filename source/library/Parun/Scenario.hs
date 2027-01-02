@@ -78,7 +78,6 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Ingest as Ingest
 import qualified Parun.Interpreter as Interpreter
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -1110,7 +1109,7 @@ placeAll registry zone deck owner placements board = case placements of
 printedThere :: Registry.Registry m -> Card.Card -> PrintingIdentity.PrintingIdentity -> Maybe Printing.Printing
 printedThere registry card identity = do
   entry <- Registry.printingAt registry identity
-  Monad.guard (PrintingEntry.card entry == Ingest.cardKey card)
+  Monad.guard (PrintingEntry.card entry == Engine.Card.cardKey card)
   pure (Registry.printedAs card identity entry)
 
 -- | CR 708.2: a placed face-down permanent's status, listing what the rules

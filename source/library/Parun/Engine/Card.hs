@@ -106,6 +106,7 @@ faceDownFace listed =
           Face.anteOnly = False,
           Face.circlesTwo = False,
           Face.deckLimit = Nothing,
+          Face.banned = False,
           Face.deckRules = Set.empty,
           Face.pregameExile = Nothing,
           Face.draftAbilities = [],
@@ -193,6 +194,22 @@ combined = foldSplit . combinedFaces
 -- the two and not a name the object has.
 combinedNames :: Card.Card -> Set.Set CardName.CardName
 combinedNames = Set.fromList . fmap Face.name . NonEmpty.toList . combinedFaces
+
+-- | What the data files know a card by: its faces' names joined with " // ",
+-- as MTGJSON names it (a meld card's own face alone), and its variant in
+-- brackets after them ("Joven and Chandler (Unknown Event)"). Not a name the
+-- card has (CR 709.4a).
+cardKey :: Card.Card -> Text.Text
+cardKey card =
+  Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) (NonEmpty.toList (Card.faces card)))
+    <> foldMap (\variant -> Text.pack " (" <> variant <> Text.singleton ')') (Card.variant card)
+
+-- | A name a registry answers this very card by (Parun.Registry.index): its
+-- first face's, or a variant's key, since another card has its name.
+lookupName :: Card.Card -> CardName.CardName
+lookupName card
+  | Maybe.isJust (Card.variant card) = CardName.MkCardName (cardKey card)
+  | otherwise = Face.name (NonEmpty.head (Card.faces card))
 
 -- CR 612.7 / 108.1: each name a card of the Oracle card reference has, paired
 -- with the characteristics a "nonlegendary creature card" test judges it by. A

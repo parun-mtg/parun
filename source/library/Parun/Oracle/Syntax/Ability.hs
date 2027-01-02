@@ -176,6 +176,8 @@ data Ability
     Building (Set.Set DeckRule.DeckRule)
   | -- | How many of it a deck may hold (CR 100.2a).
     Limited DeckLimit.DeckLimit
+  | -- | It is banned (CR 113.6n).
+    Banned
   | -- | The intensity Alchemy has it start with.
     Intense Natural.Natural
   | -- | The least its X may be (CR 107.3a).
@@ -362,6 +364,9 @@ unqualified =
       Grammar.embed (\(rs, t) -> Joined (fmap Rule rs <> [Triggered t])) (\a -> case a of Joined as | Just (rs, Triggered t) <- List.unsnoc as -> fmap (\ys -> (ys, t)) (traverse (\r -> case r of Rule y -> Just y; _ -> Nothing) rs); _ -> Nothing) (Trigger.speaking (Licensing.triggering Effect.modal)),
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
+      -- The Unknown Event's keyword for it on a sorcery.
+      Grammar.exactly "Spell commander" Commanding,
+      Grammar.exactly (Reference.self <> " is banned.") Banned,
       Grammar.embed Building (\a -> case a of Building rs -> Just rs; _ -> Nothing) building,
       Grammar.embed
         Limited
