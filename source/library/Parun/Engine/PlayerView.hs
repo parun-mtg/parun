@@ -802,8 +802,8 @@ objectLinks gs oid =
           -- CR 723.3c: the copy stands while its permanent stays prepared.
           do
             o <- object
-            x <- Object.preparedCopyOf o
-            Monad.guard (Prepare.copyStands o gs)
+            x <- Prepare.preparedCopyOf o
+            Monad.guard (Prepare.copyStands oid gs)
             pure (ObjectLink.PreparedCopyOf x),
           -- CR 607.1d / 201.5a: an emblem's creator, or the one a token's text
           -- names, while that is still the object it was (CR 400.7).

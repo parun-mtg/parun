@@ -72,6 +72,7 @@ import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -1072,7 +1073,7 @@ namedByAnother oid gs =
                  || Foldable.any (Monoid.getAny . Mentions.keywordInstanceNames (unread oid)) (Object.castInstance obj)
                  || Foldable.any (Set.member oid) (ObjectChoices.objects (Object.chosen obj))
                  || Object.creator obj == Just oid
-                 || Object.preparedCopyOf obj == Just oid
+                 || Object.exiledCopy obj == Just (ExiledCopy.PreparedFor oid)
                  || Map.member oid (Object.damageBySource obj)
                  || Map.member oid (Object.sides obj)
                  || textNames oid gs obj

@@ -690,7 +690,7 @@ objectWith before entry between closed =
         foretold <- field Object.foretold
         foretellCostReduction <- field Object.foretellCostReduction
         warped <- field Object.warped
-        preparedCopyOf <- field Object.preparedCopyOf
+        exiledCopy <- field Object.exiledCopy
         creator <- field Object.creator
         ringBearerFor <- field Object.ringBearerFor
         planarMarker <- field Object.planarMarker
@@ -781,7 +781,7 @@ objectWith before entry between closed =
               Object.foretold = foretold,
               Object.foretellCostReduction = foretellCostReduction,
               Object.warped = warped,
-              Object.preparedCopyOf = preparedCopyOf,
+              Object.exiledCopy = exiledCopy,
               Object.creator = creator,
               Object.ringBearerFor = ringBearerFor,
               Object.planarMarker = planarMarker,

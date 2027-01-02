@@ -20,6 +20,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Foretelling as Foretelling
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -147,8 +148,8 @@ data Object = MkObject
     foretellCostReduction :: Maybe ManaCost.ManaCost,
     -- | CR 702.185b: the turn this warped card was exiled on (CR 702.185a).
     warped :: Maybe Natural.Natural,
-    -- | CR 723.3c: the prepared permanent this exiled copy was minted for.
-    preparedCopyOf :: Maybe ObjectId.ObjectId,
+    -- | CR 704.5e: what keeps this exiled copy of a card in existence; Nothing for any other object.
+    exiledCopy :: Maybe ExiledCopy.ExiledCopy,
     -- | CR 607.1d: the object whose ability created this emblem.
     --
     -- (data/scenarios/tibalt-cosmic-impostor-s-emblem-plays-what-tibalt-exiled.json)
@@ -330,7 +331,7 @@ new o s z t =
       foretold = Nothing,
       foretellCostReduction = Nothing,
       warped = Nothing,
-      preparedCopyOf = Nothing,
+      exiledCopy = Nothing,
       creator = Nothing,
       ringBearerFor = Nothing,
       planarMarker = Nothing,

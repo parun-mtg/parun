@@ -1928,7 +1928,7 @@ entries =
         ],
     entry "each player chooses a creature controlled by the player to their left. each player creates a token that's a copy of the creature they chose, except it has menace" $
       Instructed
-        [ loop (eachOf (PlayerRef.Relative PlayerRelation.AnyPlayer)) (slot "player") False [picking (PlayerRef.InSlot (slot "player")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) (Just (slot "player")))]) (slot "chosen"), Effect.CreateCopy (CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot (slot "chosen")), CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Just (slot "token"), CreateCopy.exceptions = [CopyException.GainKeywords (Set.singleton Keyword.Menace)], CreateCopy.creator = PlayerRef.InSlot (slot "player"), CreateCopy.linked = False, CreateCopy.linkExiled = Nothing})]
+        [ loop (eachOf (PlayerRef.Relative PlayerRelation.AnyPlayer)) (slot "player") False [picking (PlayerRef.InSlot (slot "player")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) (Just (slot "player")))]) (slot "chosen"), Effect.CreateCopy (CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot (slot "chosen")), CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Just (slot "token"), CreateCopy.exceptions = [CopyException.GainKeywords (Set.singleton Keyword.Menace)], CreateCopy.creator = PlayerRef.InSlot (slot "player"), CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield})]
         ],
     entry "each player secretly chooses a number. then those numbers are revealed. each player with the highest number loses that much life. if you are one of those players, put two +1/+1 counters on ~" $
       Told
@@ -2777,7 +2777,7 @@ created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.car
 
 -- | One token that is a copy of that (CR 707.2), created by whom.
 copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)
-copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield}
 
 -- | A card of the reference conjured by you somewhere, into a slot.
 conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureDestination.ConjureDestination -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

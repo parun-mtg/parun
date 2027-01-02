@@ -39,6 +39,7 @@ import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Stack as Stack
@@ -82,13 +83,13 @@ namesOffered gs =
     (Action.legalActions S.alice gs)
 
 -- The exiled objects that are CR 723.3c's copy, by id. Read off
--- Object.preparedCopyOf rather than off the name, so a case can tell "the copy is
+-- Prepare.preparedCopyOf rather than off the name, so a case can tell "the copy is
 -- gone" from "something else named Jump is in exile" -- and so the count is the
 -- rule's own subject rather than a coincidence of naming.
 prepareCopies :: GameState.GameState -> [ObjectId.ObjectId]
 prepareCopies gs =
   filter
-    (\oid -> case Game.lookupObject oid gs of Nothing -> False; Just obj -> Maybe.isJust (Object.preparedCopyOf obj))
+    (\oid -> case Game.lookupObject oid gs of Nothing -> False; Just obj -> Maybe.isJust (Prepare.preparedCopyOf obj))
     (Set.toList (GameState.exile gs))
 
 isPrepared :: ObjectId.ObjectId -> GameState.GameState -> Bool
