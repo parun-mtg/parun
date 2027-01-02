@@ -1538,7 +1538,7 @@ effect context e = case e of
   Effect.Tap t -> Object.tapped context t
   Effect.Untap r -> Object.untapped context r
   Effect.Detain {} -> []
-  Effect.Goad {} -> []
+  Effect.Goad r -> Object.goaded context r
   Effect.ChooseSides {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []

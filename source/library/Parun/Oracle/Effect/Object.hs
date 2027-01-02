@@ -279,6 +279,10 @@ sacrificed context s = case s of
 
 -- | "Untap [objects]" (CR 701.26b). Free over several: "all" or "each" (Rally
 -- the Troops, Veteran Beastrider).
+-- | CR 701.15a.
+goaded :: Target.Context -> ObjectRef.ObjectRef -> [Predicate.Predicate]
+goaded context = acted context (Text.pack "goad ")
+
 untapped :: Target.Context -> ObjectRef.ObjectRef -> [Predicate.Predicate]
 untapped context r = do
   determiner <- [Target.All, Target.Each]

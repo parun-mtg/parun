@@ -72,6 +72,7 @@ import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Board as Board
 import qualified Parun.Types.CandidateCost as CandidateCost
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
@@ -144,6 +145,7 @@ import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
@@ -499,6 +501,22 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 901.3a and in an adjustment's" (spelled "results" (Prompt.AdjustDieRoll alice S.alice (Left PlanarDieFace.Chaos :| []) 1 RollShift.eitherWay Nothing)) faces
     Spec.assertBool s (Foldable.all (Offered.withinOffer exiling) [OptionalDecision.Exercises, OptionalDecision.Declines]) "every option within the offer"
     Spec.assertBool s (Foldable.all (Offered.withinOffer dredge) [Just (o7, 3), Just (o9, 5), Nothing] && not (Offered.withinOffer dredge (Just (o7, 5)))) "each dredge offered, or none, and no card by another's number"
+
+  Spec.it s "CR 614.1c an entry option is worded by what it states" $ do
+    catch <- S.printingOf s registry "Catch of the Day"
+    let worded = do
+          row <- Foldable.concatMap Face.replacementEffects (Card.faces (Printing.card catch))
+          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.InOrder _ choices)) <- [PrintedReplacement.effect row]
+          EntryRewrite.ChoiceOf options <- NonEmpty.toList choices
+          pure (fmap (Text.unpack . PromptOffer.shapeName) options)
+    Spec.assertEqWith
+      s
+      "keywords, abilities, sizes"
+      worded
+      [ ["vigilance", "ward {3}", "islandwalk"],
+        ["Whenever this creature attacks, scry 2.", "Whenever this creature attacks, goad target creature an opponent controls.", "Whenever this creature attacks, tap target creature an opponent controls."],
+        ["6/2", "4/4", "2/6"]
+      ]
 
   Spec.it s "a prompt answered by a set offers each candidate as an element of the answer, within its bounds" $ do
     let o7 = ObjectId.MkObjectId 7

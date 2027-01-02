@@ -1146,8 +1146,18 @@ shapeName shape =
     [ foldMap (\pt -> [Text.pack (show (SetPowerToughness.power pt) <> "/" <> show (SetPowerToughness.toughness pt))]) (EntryOption.size shape),
       Foldable.concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)),
       fmap Subtype.Type.subtypeWord (Set.toList (EntryOption.subtypes shape)),
-      Foldable.concatMap (take 1 . Oracle.grantedText (Oracle.contextOf (Text.pack "this creature") [])) (EntryOption.abilities shape)
+      fmap abilityName (EntryOption.abilities shape)
     ]
+
+-- | An ability an entering shape gives (CR 614.1c), in Oracle's words where it
+-- has some: every printed one is triggered.
+abilityName :: GrantedAbility.GrantedAbility Card.Card -> Text.Text
+abilityName ability =
+  let context = Oracle.contextOf (Text.pack "this creature") []
+      worded = case ability of
+        GrantedAbility.Triggered triggered -> Oracle.triggered context True triggered
+        _ -> Oracle.grantedText context ability
+   in Maybe.fromMaybe (Text.pack "another ability") (Maybe.listToMaybe worded)
 
 triggerEntry :: Reply.Namer -> GameState.GameState -> TriggerEntry.TriggerEntry -> R.Reply
 triggerEntry namer gs entry =
