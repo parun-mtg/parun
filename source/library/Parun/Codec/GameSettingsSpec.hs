@@ -88,7 +88,8 @@ spec s = Spec.describe s "Parun.Codec.GameSettings" $ do
           GameSettings.grandMelee = False,
           GameSettings.ante = False,
           GameSettings.singlePlanarDeck = False,
-          GameSettings.format = Nothing, GameSettings.playerNames = Map.empty
+          GameSettings.format = Nothing,
+          GameSettings.playerNames = Map.empty
         }
       " {\"brawl\":false,\"attackOption\":\"MultiplePlayers\",\"teams\":{\"0\":0,\"1\":1,\"2\":0,\"3\":1},\"sharedTeamTurns\":true,\"sharedTeamLife\":true,\"rangeOfInfluence\":{},\"deployCreatures\":true,\"emperors\":{},\"twoHeadedGiant\":true,\"alternatingTeams\":false,\"grandMelee\":false,\"ante\":false,\"singlePlanarDeck\":false,\"format\":null} "
   -- CR 801.2a: the limited range of influence option, one seat for two players.
@@ -110,7 +111,8 @@ spec s = Spec.describe s "Parun.Codec.GameSettings" $ do
           GameSettings.grandMelee = False,
           GameSettings.ante = False,
           GameSettings.singlePlanarDeck = False,
-          GameSettings.format = Nothing, GameSettings.playerNames = Map.empty
+          GameSettings.format = Nothing,
+          GameSettings.playerNames = Map.empty
         }
       " {\"brawl\":false,\"attackOption\":\"MultiplePlayers\",\"teams\":{},\"sharedTeamTurns\":false,\"sharedTeamLife\":false,\"rangeOfInfluence\":{\"0\":1,\"1\":1},\"deployCreatures\":false,\"emperors\":{},\"twoHeadedGiant\":false,\"alternatingTeams\":false,\"grandMelee\":false,\"ante\":false,\"singlePlanarDeck\":false,\"format\":null} "
   -- CR 809.2 / 809.3: an Emperor game, two teams of three with each team's
@@ -133,7 +135,8 @@ spec s = Spec.describe s "Parun.Codec.GameSettings" $ do
           GameSettings.grandMelee = False,
           GameSettings.ante = False,
           GameSettings.singlePlanarDeck = False,
-          GameSettings.format = Nothing, GameSettings.playerNames = Map.empty
+          GameSettings.format = Nothing,
+          GameSettings.playerNames = Map.empty
         }
       " {\"brawl\":false,\"attackOption\":\"Adjacent\",\"teams\":{\"0\":0,\"1\":0,\"2\":0,\"3\":1,\"4\":1,\"5\":1},\"sharedTeamTurns\":false,\"sharedTeamLife\":false,\"rangeOfInfluence\":{\"0\":1,\"1\":2,\"2\":1,\"3\":1,\"4\":2,\"5\":1},\"deployCreatures\":true,\"emperors\":{\"0\":1,\"1\":4},\"twoHeadedGiant\":false,\"alternatingTeams\":false,\"grandMelee\":false,\"ante\":false,\"singlePlanarDeck\":false,\"format\":null} "
   -- CR 407.1: the same record with the ante option turned on.
@@ -174,6 +177,7 @@ spec s = Spec.describe s "Parun.Codec.GameSettings" $ do
           GameSettings.alternatingTeams = True,
           GameSettings.ante = False,
           GameSettings.singlePlanarDeck = False,
-          GameSettings.format = Nothing, GameSettings.playerNames = Map.empty
+          GameSettings.format = Nothing,
+          GameSettings.playerNames = Map.empty
         }
       " {\"brawl\":false,\"attackOption\":\"MultiplePlayers\",\"teams\":{\"0\":0,\"1\":1,\"2\":0,\"3\":1},\"sharedTeamTurns\":false,\"sharedTeamLife\":false,\"rangeOfInfluence\":{},\"deployCreatures\":false,\"emperors\":{},\"twoHeadedGiant\":false,\"alternatingTeams\":true,\"grandMelee\":false,\"ante\":false,\"singlePlanarDeck\":false,\"format\":null} "
