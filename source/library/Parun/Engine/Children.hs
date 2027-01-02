@@ -2453,6 +2453,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Multikicker cost -> fmap Keyword.Multikicker (keywordCost c cost)
   Keyword.StickerKicker cost -> fmap Keyword.StickerKicker (keywordCost c cost)
   Keyword.Flashback cost -> fmap Keyword.Flashback (keywordCost c cost)
+  Keyword.Flashforward cost -> fmap Keyword.Flashforward (keywordCost c cost)
   Keyword.Fear -> pure keyword_
   Keyword.Morph (Morph.MkMorph cost variant) -> fmap (\paid -> Keyword.Morph (Morph.MkMorph paid variant)) (keywordCost c cost)
   Keyword.Amplify _natural -> pure keyword_
@@ -2499,6 +2500,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Devour (Devour.MkDevour quality count) -> fmap (\narrowed -> Keyword.Devour (Devour.MkDevour narrowed count)) (traverse (keywordFilter c) quality)
   Keyword.Exalted -> pure keyword_
   Keyword.Unearth cost -> fmap Keyword.Unearth (keywordCost c cost)
+  Keyword.Fossilize cost -> fmap Keyword.Fossilize (keywordCost c cost)
   Keyword.Cascade -> pure keyword_
   Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp (LevelUp.MkLevelUp cost splitSecond) -> fmap (\x -> Keyword.LevelUp (LevelUp.MkLevelUp x splitSecond)) (keywordCost c cost)
@@ -2900,6 +2902,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> pure effect
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
+  PlayerEffect.KeepsJumpStartSpells -> pure effect
   PlayerEffect.MayChooseOneOrMoreModes -> pure effect
   PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
@@ -4528,6 +4531,7 @@ costKeywordChildren visit costKeyword = case costKeyword of
   CostKeyword.Flashback -> pure costKeyword
   CostKeyword.Scavenge -> pure costKeyword
   CostKeyword.Unearth -> pure costKeyword
+  CostKeyword.Fossilize _ -> pure costKeyword
   CostKeyword.Embalm -> pure costKeyword
   CostKeyword.Encore _ -> pure costKeyword
   CostKeyword.Equip -> pure costKeyword

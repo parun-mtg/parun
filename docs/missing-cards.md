@@ -69,7 +69,6 @@ section 6 says what is out of scope and why.
 | Blurry Beeble | UST | Impossible | What a player says, does, knows or is |  |
 | Blurry Visionary | MB2 | Impossible | A physical act or object (two cards in one sleeve) |  |
 | Bog Humbugs | HHO | Impossible | What a player says, does, knows or is |  |
-| Boltfire | MB2 | Not yet | Flashforward, an alternative cost from exile alone, the spell put on the bottom of the library whenever it leaves the stack | #16673 |
 | Bone Rattler | CMB1, CMB2 | Impossible | Token cards, both token and card, put into a graveyard |  |
 | Boomstacker | UND | Impossible | A physical act or object |  |
 | Booster Tutor | PAL04, UND, UNH | Impossible | Opening a booster pack |  |
@@ -256,7 +255,6 @@ section 6 says what is out of scope and why.
 | It That Gets Left Hanging | UST | Impossible | People outside the game |  |
 | Item Crate | UNK | Not yet | Tokens with no card type | #16714 |
 | Jermane, Pride of the Circus | UNF | Impossible | Its art |  |
-| Jiffy, Vehicle Repairer | UNK | Not yet | Spells cast with jump-start that aren't exiled | #16714 |
 | Juggletron | UNF | Impossible | Its art |  |
 | Just Desserts | UST | Impossible | π damage; every amount is a finite whole number |  |
 | Keeper of the Sacred Word | UNH | Impossible | What a player says, does, knows or is |  |
@@ -425,7 +423,6 @@ section 6 says what is out of scope and why.
 | Spear of the General | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Spell Counter | UNH | Impossible | What a player says, does, knows or is |  |
 | Spelling Bee | UNF | Impossible | What a player says, does, knows or is |  |
-| Spellmorph Raise Dead | CMB1, CMB2 | Not yet | An instant face down on the battlefield as a 2/2, cast from there for its spellmorph cost | #16678 |
 | Spike, Tournament Grinder | ULST, UST | Not yet | Whether a card was ever banned or restricted in a Constructed format | #16689 |
 | Spirit of the Season | UND | Impossible | The players' surroundings or belongings (the season) |  |
 | Splendid Genesis | PCEL | Impossible | People outside the game |  |
@@ -446,7 +443,6 @@ section 6 says what is out of scope and why.
 | Strike the Weak Spot | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Stroopwafel Cafe | OUNK | Impossible | A Food sacrificed from a library, against CR 701.21a |  |
 | Subcontract | UST | Impossible | People outside the game |  |
-| Sue, Everlasting Dinosaur | UNK | Not yet | Fossilize, given to cards at their mana cost less {2} | #16731 |
 | Summon the Pack | ULST, UST | Impossible | Opening a booster pack |  |
 | Super Secret Tech | UNH | Impossible | Foils |  |
 | Super-Duper Lost | UNF | Impossible | The players' surroundings or belongings |  |

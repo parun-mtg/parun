@@ -571,6 +571,8 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec s PlayerEffect.codec (PlayerEffect.MultiplyCommanderDamage 3) " {\"type\":\"MultiplyCommanderDamage\",\"value\":3} "
   Spec.it s "OneCommanderInCommandZone" $
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.OneCommanderInCommandZone " {\"type\":\"OneCommanderInCommandZone\"} "
+  Spec.it s "KeepsJumpStartSpells" $
+    CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.KeepsJumpStartSpells " {\"type\":\"KeepsJumpStartSpells\"} "
   Spec.it s "BargainsAnyPermanent" $
     CommonSpec.assertCodec s PlayerEffect.codec PlayerEffect.BargainsAnyPermanent " {\"type\":\"BargainsAnyPermanent\"} "
   -- Far Out.

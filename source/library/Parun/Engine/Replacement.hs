@@ -472,8 +472,12 @@ collect affecting damages keeps sources floating =
       -- read one context (candidateContext's).
       --
       -- CR 611.2a: a row under a window waits for that window first.
+      --
+      -- CR 702.133a: jump-start's exile is off while its caster has an effect
+      -- saying so, asked now rather than at the cast
+      -- (jiffy-removed-in-response-has-the-jump-started-vehicle-exiled).
       lives active =
-        Expiry.Engine.begun sources (ActiveReplacement.expiry active) && case ActiveReplacement.condition active of
+        Expiry.Engine.begun sources (ActiveReplacement.expiry active) && not (ActiveReplacement.spellExile active == Just SpellExile.JumpStart && PlayerEffect.keepsJumpStartSpells (ActiveReplacement.controller active) sources) && case ActiveReplacement.condition active of
           Nothing -> True
           Just condition ->
             Condition.holds

@@ -105,6 +105,10 @@ data PlayerEffect
     OneCommanderInCommandZone
   | -- | CR 702.166a: this player may sacrifice any permanent to bargain.
     BargainsAnyPermanent
+  | -- | CR 702.133a / 613.11: a spell this player cast using jump-start isn't exiled by it.
+    --
+    -- Asked as the spell would leave the stack.
+    KeepsJumpStartSpells
   | -- | CR 700.2 / 613.11: may choose one or more different modes rather than the number printed.
     MayChooseOneOrMoreModes
   | -- | CR 701.21a: a sacrifice asking for one of these card types takes any of them (Slobad).
