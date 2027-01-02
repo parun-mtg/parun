@@ -197,7 +197,7 @@ import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SecretChoice as SecretChoice
@@ -217,6 +217,13 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
+
+-- CR 608.1: each spell named resolves, in the order they are named. An ability
+-- does not, nor what has left the stack (CR 608.2b).
+resolveSpell :: Runner.Runner -> Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+resolveSpell runner resolution ref = do
+  gs <- State.get
+  Foldable.for_ (Slots.objectRefObjects resolution gs ref) (Runner.resolveSpell runner)
 
 counter :: Settle.Settle -> Resolution.Resolution -> Counter.Counter -> Game.Type.Game ()
 counter settle resolution (Counter.MkCounter ref mSlot mSources mInstead) = do
@@ -1204,7 +1211,7 @@ adapt resolution quantity = do
 -- The land is bound under Binding.earthbentLand BEFORE the arming opcode: the
 -- delayed ability captures the resolving object's environment (CR 603.7c), and
 -- its condition names this slot.
-earthbendArm :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Earthbend.Type.Earthbend -> Game.Type.Game ()
+earthbendArm :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Earthbend.Type.Earthbend -> Game.Type.Game ()
 earthbendArm applyEffectWith runSubgame resolution chosen earthbend = do
   gs <- State.get
   let lands = Slots.objectRefObjects resolution gs (Earthbend.Type.ref earthbend)
@@ -1225,7 +1232,7 @@ earthbendArm applyEffectWith runSubgame resolution chosen earthbend = do
 -- ObjectRef, whose ids are gone (CR 400.7). Read through Binding.slotObjects
 -- and not ObjectRef.InSlot, since the move binds ONE arrival as a target and
 -- several as a group, and only that reader answers both shapes.
-airbend :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+airbend :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 airbend applyEffectWith runSubgame resolution chosen ref = do
   let airbent g = Map.findWithDefault Set.empty Binding.airbentObjects (Binding.slotObjects (Slots.slotBindings (Resolution.resolving resolution) g))
   before <- State.gets airbent
@@ -1247,7 +1254,7 @@ airbend applyEffectWith runSubgame resolution chosen ref = do
 -- CR 701.72c's link for the permanents is written here, after the instructions
 -- and only for those still on the battlefield; CR 701.72b's move writes its own
 -- (Parun.Engine.Assimilate.cardInstruction).
-assimilate :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+assimilate :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 assimilate applyEffectWith runSubgame resolution chosen ref = do
   named <- Common.askingObjects Common.Present Nothing resolution chosen ref
   onBattlefield <- State.gets (\g oid -> Set.member oid (GameState.battlefield g))
@@ -1261,7 +1268,7 @@ assimilate applyEffectWith runSubgame resolution chosen ref = do
   Monad.unless (Foldable.null cards) (run Assimilate.cardInstruction)
 
 -- CR 702.189a's mana, then CR 702.189b's marker.
-firebend :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAddition.ManaAddition -> Game.Type.Game ()
+firebend :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAddition.ManaAddition -> Game.Type.Game ()
 firebend applyEffectWith runSubgame resolution chosen addition = do
   applyEffectWith runSubgame resolution chosen (Effect.AddMana addition)
   State.modify' (Event.recordAct PlayerAction.Firebend (Resolution.controller resolution))
@@ -1328,7 +1335,7 @@ assemble settle resolution ref = do
 
 -- The Unstable FAQ's reassemble. The control gain is Duration.Indefinite
 -- because the FAQ states no duration (CR 611.2a).
-reassemble :: (Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+reassemble :: (Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 reassemble applyEffectWith runSubgame resolution chosen ref = do
   gs <- State.get
   let slot = Binding.reassembledContraption
@@ -1904,7 +1911,7 @@ addStep step =
 
 -- CR 725.1: end the turn. Its six steps, in its own order, and deliberately NOT
 -- the CR 608 process the fold around this is running.
-endTurn :: (Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Game.Type.Game ()
+endTurn :: (Runner.Runner -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Runner.Runner -> Game.Type.Game ()) -> Runner.Runner -> Game.Type.Game ()
 endTurn runDamageRewriteEffect runReplacementEffects runSubgame = do
   -- CR 725.1a: an ability that triggered before this process began but is not
   -- yet on the stack ceases to exist. A pending trigger is DERIVED from
@@ -1997,7 +2004,7 @@ endTurn runDamageRewriteEffect runReplacementEffects runSubgame = do
 -- CR 725.2: end the combat phase. Its seven steps, in its own order, and
 -- deliberately NOT the CR 608 process around it. It agrees with endTurn on
 -- CR 725.2a-c and differs on what CR 725.2d leaves at the head of the schedule.
-endCombatPhase :: (Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> Game.Type.Game ()
+endCombatPhase :: (Runner.Runner -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> (Runner.Runner -> Game.Type.Game ()) -> Runner.Runner -> Game.Type.Game ()
 endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame = do
   phase <- State.gets (TurnRegisters.phase . GameState.turn)
   case phase of

@@ -1177,7 +1177,7 @@ snapshotView viewOf context gs shape event = case event of
   -- cast rather than off the stack, which it has usually left by the time a
   -- look-back count folds the log. What the snapshot cannot carry, the
   -- Game.*WithLastKnown readers supply.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _ spent faceDown _) ->
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _ spent faceDown _ _) ->
     let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
         -- data/cards/ asks a cast whether it had an activated ability.
         --
@@ -1425,6 +1425,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing
@@ -2370,7 +2371,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.combined = False,
       -- Likewise.
       Filter.printing = Nothing,
-      Filter.textMarks = Nothing,
+      Filter.textBoxPrint = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this
       -- comes from the caller, off CR 608.2h's record for a move and empty for

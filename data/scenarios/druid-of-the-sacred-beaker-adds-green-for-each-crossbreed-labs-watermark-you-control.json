@@ -1,0 +1,162 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Druid of the Sacred Beaker",
+            "label": "druid",
+            "printing": {
+              "number": "106",
+              "set": "UST"
+            },
+            "ready": true
+          },
+          {
+            "card": "Willing Test Subject",
+            "label": "subject",
+            "printing": {
+              "number": "126",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Cogmentor",
+            "label": "cog",
+            "printing": {
+              "number": "143",
+              "set": "UST"
+            }
+          },
+          {
+            "card": "Bear Cub",
+            "label": "cub",
+            "printing": {
+              "number": "552",
+              "set": "FDN"
+            }
+          }
+        ],
+        "hand": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Trained Armodon",
+            "label": "armodon"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Willing Test Subject",
+            "label": "theirs",
+            "printing": {
+              "number": "126",
+              "set": "UST"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Druid of the Sacred Beaker adds {G} for each of your permanents with the Crossbreed Labs watermark",
+  "note": "Two of alice's four permanents have it, the Druid itself among them; bob's Willing Test Subject would make a third {G}, which Trained Armodon's {1}{G}{G} would take.",
+  "timeline": [
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $druid"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$armodon"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

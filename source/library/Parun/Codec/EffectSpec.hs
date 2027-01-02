@@ -1896,6 +1896,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Airbend (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       )
       "Assimilate and Airbend of the same slot encode differently"
+  Spec.it s "ResolveSpell" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ResolveSpell (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))))
+      " {\"type\":\"ResolveSpell\",\"value\":{\"type\":\"InSlot\",\"value\":\"spell\"}} "
   Spec.it s "HoldTurnEffect" $
     CommonSpec.assertJsonCodec s toJson fromJson Effect.HoldTurnEffect " {\"type\":\"HoldTurnEffect\"} "
   Spec.it s "TriggerAbilityOf" $

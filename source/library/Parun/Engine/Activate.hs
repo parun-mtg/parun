@@ -16,7 +16,7 @@ import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Runner as Runner
 
 -- The no-subgame activation, for tests: a triggered mana ability that plays a
 -- subgame while the cost is paid would draw. Engine's live loop uses
@@ -25,6 +25,6 @@ activateAbility :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.Ac
 activateAbility pid srcId ability = Monad.void (activateAbilityWith (const False) Resolve.noSubgame pid srcId ability)
 
 -- CR 602.2: a player activates the ability, paying its own cost. `runSubgame`
--- is the injected nested-game runner, and `refused` Announce.activateAbility's.
-activateAbilityWith :: (Completion.Completion -> Bool) -> Game.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Game (Maybe Completion.Completion)
+-- is the injected Runner, and `refused` Announce.activateAbility's.
+activateAbilityWith :: (Completion.Completion -> Bool) -> Runner.Runner -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Game.Game (Maybe Completion.Completion)
 activateAbilityWith refused runSubgame = Announce.activateAbility Nothing refused (Resolve.performManaAbility runSubgame)

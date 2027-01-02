@@ -669,6 +669,12 @@ library
     Parun.Codec.CostAddition
     Parun.Codec.CostAmount
     Parun.Codec.CostAmountSpec
+    Parun.Codec.CostAnswer
+    Parun.Codec.CostAnswered
+    Parun.Codec.CostAnsweredSpec
+    Parun.Codec.CostAnsweredTrigger
+    Parun.Codec.CostAnsweredTriggerSpec
+    Parun.Codec.CostAnswerSpec
     Parun.Codec.CostBasis
     Parun.Codec.CostBasisSpec
     Parun.Codec.CostChange
@@ -3455,6 +3461,9 @@ library
     Parun.Types.CostAddition
     Parun.Types.CostAdjustments
     Parun.Types.CostAmount
+    Parun.Types.CostAnswer
+    Parun.Types.CostAnswered
+    Parun.Types.CostAnsweredTrigger
     Parun.Types.CostBasis
     Parun.Types.CostChange
     Parun.Types.CostChoice
@@ -4310,6 +4319,7 @@ library
     Parun.Types.RuleFamily
     Parun.Types.RulePermission
     Parun.Types.RuleWaiver
+    Parun.Types.Runner
     Parun.Types.Sacrifice
     Parun.Types.SacrificeCause
     Parun.Types.SacrificeEffect
@@ -4462,6 +4472,7 @@ library
     Parun.Types.Teams
     Parun.Types.TextBox
     Parun.Types.TextBoxMove
+    Parun.Types.TextBoxPrint
     Parun.Types.TextWord
     Parun.Types.TheseDiscard
     Parun.Types.Threshold
