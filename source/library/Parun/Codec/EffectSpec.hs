@@ -232,6 +232,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
@@ -309,6 +310,7 @@ import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
@@ -361,19 +363,19 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 3))) Nothing Nothing Nothing Nothing Nothing Nothing False))
+      (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Quantity.Literal 3))) Nothing Nothing Nothing Nothing Nothing Nothing False False))
       " {\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}}]}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.HasKeyword Keyword.Flying)) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False))
+      (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.HasKeyword Keyword.Flying)) (Quantity.Literal 1))) Nothing Nothing Nothing Nothing Nothing Nothing False False))
       " {\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":1}}]}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Literal 2))) Nothing Nothing Nothing Nothing Nothing Nothing False))
+      (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Literal 2))) Nothing Nothing Nothing Nothing Nothing Nothing False False))
       " {\"type\":\"DealDamage\",\"value\":{\"parts\":[{\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"quantity\":{\"type\":\"Literal\",\"value\":2}}]}} "
   -- Both ObjectRef arms have to survive the trip through the payload.
   Spec.it s "ModifyTarget round-trips both ObjectRef arms" $ do
@@ -1309,7 +1311,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
               ForEach.members = LoopMembers.Every,
               ForEach.slot = SlotName.MkSlotName (Text.pack "victim"),
               ForEach.body =
-                Seq.singleton (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "victim"))) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "exiled")) (Quantity.Measure Measure.ManaValue))))) Nothing Nothing Nothing Nothing Nothing Nothing False)),
+                Seq.singleton (Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "victim"))) (Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot (SlotName.MkSlotName (Text.pack "exiled")) (Quantity.Measure Measure.ManaValue))))) Nothing Nothing Nothing Nothing Nothing Nothing False False)),
               -- CR 608.2f's third sentence, which that rule's own Soulfire
               -- Eruption example states: the library cannot be exiled from twice
               -- at the same time.
@@ -1587,7 +1589,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       ( Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.defaultValue,
@@ -1607,7 +1609,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       ( Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer =
@@ -1623,7 +1625,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
                     CastOffer.Type.payableFromSpent = False,
                     CastOffer.Type.reduction = 0,
                     CastOffer.Type.additionalMana = Nothing,
-                    CastOffer.Type.x = Nothing
+                    CastOffer.Type.x = Nothing,
+                    CastOffer.Type.withoutExtraTurns = False
                   },
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -1765,7 +1768,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Tap (Tap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
-          /= toJson (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+          /= toJson (Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       )
       "Tap and Untap of the same slot encode differently"
   Spec.it s "Untap round-trips both ObjectRef arms" $ do
@@ -1773,14 +1776,22 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+      (Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       " {\"type\":\"Untap\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Untap (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
+      (Effect.Untap (Untap.plain (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))))
       " {\"type\":\"Untap\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  -- Hokori, Dust Drinker's "that player untaps".
+  Spec.it s "Untap naming who untaps round-trips" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Untap (Untap.MkUntap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))))))
+      " {\"type\":\"UntapBy\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"untapper\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}}} "
   -- CR 701.35a. Both ObjectRef arms, since the pool prints one of each: Azorius
   -- Arrester's "detain target creature an opponent controls" is the slot, and
   -- Lavinia of the Tenth's "detain each nonland permanent your opponents control"
@@ -1936,7 +1947,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) 1))
-          /= toJson (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+          /= toJson (Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       )
       "DoesNotUntapNext and Untap of the same slot encode differently"
     Spec.assertBool
@@ -2256,13 +2267,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And [])))
+      (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And []) PlayPermissionOrigin.Granted))
       " {\"type\":\"GrantPlayFromExile\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.Indefinite (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And [])))
+      (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.Indefinite (PlayerRef.Relative PlayerRelation.You) (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And []) PlayPermissionOrigin.Granted))
       " {\"type\":\"GrantPlayFromExile\",\"value\":{\"duration\":{\"type\":\"Indefinite\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
   -- CR 118.14's rider, through the ARM rather than through the payload codec
   -- alone: the Effect layer is what a card's JSON actually goes through, and
@@ -2272,7 +2283,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AnyType Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And [])))
+      (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AnyType Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And []) PlayPermissionOrigin.Granted))
       " {\"type\":\"GrantPlayFromExile\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"spending\":\"AnyType\"}} "
   -- CR 601.3's "that player", through the ARM for the rider above's reason:
   -- Elkin Lair's clause names the upkeep player a slot holds, and the key has to
@@ -2282,7 +2293,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And [])))
+      (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And []) PlayPermissionOrigin.Granted))
       " {\"type\":\"GrantPlayFromExile\",\"value\":{\"duration\":{\"type\":\"UntilEndOfTurn\"},\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"}}} "
   -- CR 406.3's look permission, whose record carries CR 702.75a's rider besides.
   -- It must not collapse into MakePlotted below on the wire: the two write
@@ -2321,7 +2332,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.MakePlotted (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "plotted"))))
-          /= toJson (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.Indefinite (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "plotted"))) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And [])))
+          /= toJson (Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.Indefinite (PlayerRef.Relative PlayerRelation.You) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "plotted"))) ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.And []) PlayPermissionOrigin.Granted))
       )
       "MakePlotted and GrantPlayFromExile of the same slot encode differently"
   -- CR 702.143d's designation, MakePlotted's sibling with a cost. The two write
@@ -2757,7 +2768,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.RollDie RollDie.MkRollDie {RollDie.sides = 20, RollDie.count = Quantity.Literal 1, RollDie.keep = Nothing, RollDie.modifier = Nothing, RollDie.reading = DiceReading.ChooseOne, RollDie.slot = SlotName.MkSlotName (Text.pack "result"), RollDie.other = Nothing, RollDie.roller = PlayerRef.Relative PlayerRelation.You, RollDie.extreme = Nothing, RollDie.store = Nothing})
+      (Effect.RollDie RollDie.MkRollDie {RollDie.sides = 20, RollDie.count = Quantity.Literal 1, RollDie.keep = Nothing, RollDie.modifier = Nothing, RollDie.reading = DiceReading.ChooseOne, RollDie.slot = SlotName.MkSlotName (Text.pack "result"), RollDie.other = Nothing, RollDie.roller = PlayerRef.Relative PlayerRelation.You, RollDie.extreme = Nothing, RollDie.store = Nothing, RollDie.emptying = False, RollDie.natural = Nothing})
       " {\"type\":\"RollDie\",\"value\":{\"sides\":20,\"slot\":\"result\"}} "
   -- CR 706.2's modifier, so the elided field above is not the only shape this
   -- arm round-trips.
@@ -2766,7 +2777,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.RollDie RollDie.MkRollDie {RollDie.sides = 20, RollDie.count = Quantity.Literal 1, RollDie.keep = Nothing, RollDie.modifier = Just (Quantity.Literal 3), RollDie.reading = DiceReading.ChooseOne, RollDie.slot = SlotName.MkSlotName (Text.pack "result"), RollDie.other = Nothing, RollDie.roller = PlayerRef.Relative PlayerRelation.You, RollDie.extreme = Nothing, RollDie.store = Nothing})
+      (Effect.RollDie RollDie.MkRollDie {RollDie.sides = 20, RollDie.count = Quantity.Literal 1, RollDie.keep = Nothing, RollDie.modifier = Just (Quantity.Literal 3), RollDie.reading = DiceReading.ChooseOne, RollDie.slot = SlotName.MkSlotName (Text.pack "result"), RollDie.other = Nothing, RollDie.roller = PlayerRef.Relative PlayerRelation.You, RollDie.extreme = Nothing, RollDie.store = Nothing, RollDie.emptying = False, RollDie.natural = Nothing})
       " {\"type\":\"RollDie\",\"value\":{\"modifier\":{\"type\":\"Literal\",\"value\":3},\"sides\":20,\"slot\":\"result\"}} "
   Spec.it s "FlipCoin" $
     CommonSpec.assertJsonCodec
@@ -2980,7 +2991,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand (Filter.HasCardType CardType.Sorcery) True Set.empty Nothing))
+      (Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand (Filter.HasCardType CardType.Sorcery) True Set.empty Nothing Nothing False))
       " {\"type\":\"FromOutsideTheGame\",\"value\":{\"count\":1,\"destination\":\"Hand\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Sorcery\"},\"reveal\":true,\"upTo\":false}} "
   -- CR 608.2n: no payload at all -- the spell exiling itself is the whole of it.
   Spec.it s "ExileThisSpell" $
@@ -3219,7 +3230,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Heal (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
-          /= toJson (Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+          /= toJson (Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
       )
       "Heal and Untap of the same slot encode differently"
   -- CR 115.7d: Redirect's "you may choose new targets for target spell", and

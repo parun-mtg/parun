@@ -342,6 +342,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -607,6 +608,10 @@ valuesUnder key value = case value of
 -- mana abilities.
 manaOnlyLosses :: CardSpec.Surveyed -> Int
 manaOnlyLosses = CardSpec.surveyedWalk (Text.pack "LoseAllAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))))
+
+-- Every "can't have abilities" a face's encoding carries that names one kind.
+oneKindBars :: CardSpec.Surveyed -> Int
+oneKindBars = Foldable.sum . (\face -> fmap (\kind -> CardSpec.surveyedWalk (Text.pack "CantHaveAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.CantHaveAbilities (Just kind)))) face) [minBound .. maxBound])
 
 -- Every PlayerRef.AtGrant and ObjectRef.AtGrant a face's encoding carries.
 atGrants :: CardSpec.Surveyed -> Int
@@ -882,6 +887,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.CanEnterBattlefield {} -> False
   Filter.Type.HostOfSubjectHasCardType {} -> False
   Filter.Type.IsCommander {} -> False
+  Filter.Type.IsUnCard {} -> False
   Filter.Type.IsToken {} -> False
   Filter.Type.IsCard {} -> False
   Filter.Type.IsActivatedAbility {} -> False
@@ -919,6 +925,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsPrototyped {} -> False
   Filter.Type.IsPreparedSpell {} -> False
   Filter.Type.IsModal {} -> False
+  Filter.Type.WouldCounterSpell {} -> False
   Filter.Type.HasInsetFrame {} -> False
 
 -- Every encoded rule permission's `against` carrying a "permanents" key.
@@ -1157,15 +1164,16 @@ evasionBlockerAtoms needle value = case value of
   Value.Boolean _ -> 0
   Value.Number _ -> 0
 
--- How many copies of `needle` sit in a wish's filter -- the payload of a
--- "FromOutsideTheGame" arm, an effect's or a draw rewrite's -- the position
--- Parun.Engine.Event.Outside.eligible matches (Synthetic Wishful Djinn).
+-- How many copies of `needle` sit in a filter matched against a card outside
+-- the game -- the payload of a "FromOutsideTheGame" arm, an effect's or a draw
+-- rewrite's (Synthetic Wishful Djinn), or of an offer's "Sideboard" arm --
+-- which Parun.Engine.Event.Outside.matchesPrinted answers.
 wishFilterAtoms :: Value.Value -> Value.Value -> Int
 wishFilterAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
-        isWish = Foldable.any (\v -> case v of Value.String t -> String.unwrap t == Text.pack "FromOutsideTheGame"; _ -> False) (named "type")
+        isWish = Foldable.any (\v -> case v of Value.String t -> Foldable.elem (String.unwrap t) [Text.pack "FromOutsideTheGame", Text.pack "Sideboard"]; _ -> False) (named "type")
      in if isWish
           then Foldable.sum (fmap (occurrences needle) (named "value"))
           else Foldable.sum (fmap (wishFilterAtoms needle . Pair.value) pairs)
@@ -3058,7 +3066,8 @@ asksQuality quality face =
    in Foldable.any (\needle -> occurrences needle (CardSpec.surveyedEncoding face) > 0) needles
 
 -- A face naming ManaSpecification.ProducedBy or NoMana anywhere but a spend rule
--- on casting it: an alternative cost's, or its own CastingRestriction.SpendOnly.
+-- on casting it: an alternative cost's, its own CastingRestriction.SpendOnly or
+-- a casting permission's (CastFromZone.spendOnly).
 castOnlySpendRuleOffends :: Face.Face Card.Type.Card -> Bool
 castOnlySpendRuleOffends face =
   let tagged name = Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack name)))
@@ -3073,7 +3082,10 @@ castOnlySpendRuleOffends face =
       spendRule restriction = case restriction of
         CastingRestriction.SpendOnly _ -> True
         _ -> False
-   in go (CardSpec.encodeFace face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.alternativeCosts = []}, Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
+      unruled ability = case PlayerStaticAbility.effect ability of
+        PlayerEffect.CastFrom grant -> ability {PlayerStaticAbility.effect = PlayerEffect.CastFrom grant {CastFromZone.spendOnly = Nothing}}
+        _ -> ability
+   in go (CardSpec.encodeFace face {Face.playerAbilities = fmap unruled (Face.playerAbilities face), Face.castingCosts = (Face.castingCosts face) {CastingCosts.alternativeCosts = []}, Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
 
 -- A face asking about mana from a supertype, subtype or card type
 -- Parun.Engine.Production.productionTagsGiven never stamps, which would answer 0
@@ -3900,7 +3912,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Goblin Welder", 1), -- its graveyard card's target slot, Bioshift's shape over a card's owner (CR 108.4a)
         ("Heart of Bogardan", 1), -- its trigger's damage object, Chandra's Fury's sentence
         ("Goblin Lyre", 1), -- its losing flip's damage amount's Count filter, Weight of Spires's shape
-        ("Portal Manipulator", 1) -- its creatures' target slot, relative to the target player
+        ("Portal Manipulator", 1), -- its creatures' target slot, relative to the target player
+        ("Power Struggle", 1) -- its trigger's second target slot, relative to the upkeep's player
       ]
     -- The REJECTING direction, hand-built for the reason every sibling lint's is:
     -- a card that offends must not be loadable, so no file can carry one. Buried
@@ -5200,7 +5213,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Mint.oneMode (Seq.fromList effects)
     piker <- S.printingOf s registry "Goblin Piker"
     let base = S.combinedFace piker
-        wished = base {Face.spell = spellOf [Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand buried True Set.empty Nothing)]}
+        wished = base {Face.spell = spellOf [Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand buried True Set.empty Nothing Nothing False)]}
     Spec.assertEqWith s "a planted atom in a wish's filter is an offence" (isBoundCounts (CardSpec.survey wished)) (1, 0)
     Spec.assertBool s (isBoundOffends (CardSpec.survey wished)) "and the lint says so"
     -- And the pair that differs in exactly one thing: the same face carrying the
@@ -5266,7 +5279,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- announcement could answer in any engine.
         ignoring = base {Face.specialActions = [SpecialAction.IgnoreThisUntilEndOfTurn (AbilityName.MkAbilityName (Text.pack "the prohibition")) sacrificeCost]}
         -- CR 116.2c: the same special action, as the price of ending an effect.
-        ending = base {Face.spell = spellOf [Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) sacrificeCost)) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) PlayerEffect.CantCastSpells)]}
+        ending = base {Face.spell = spellOf [Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) (Just sacrificeCost) Nothing)) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) PlayerEffect.CantCastSpells)]}
         -- CR 508.1h and CR 509.1d: a declaration announces no target.
         attacking = base {Face.attackCosts = [AttackCost.MkAttackCost (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (PerCreature.Fixed sacrificeCost) (AttackCostScope.Protecting (Set.singleton AttackTargetKind.OfPlayer)) Nothing]}
         blocking = base {Face.blockCosts = [BlockCost.MkBlockCost (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (PerCreature.Fixed sacrificeCost) Nothing PairwiseFrame.Counterpart Nothing]}
@@ -6561,6 +6574,19 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
     Spec.assertEqWith s "the real Blood Sun is accepted" (manaOnlyLosses (CardSpec.survey (S.combinedFace sun))) 0
     Spec.assertEqWith s "the restated Blood Sun is seen" (manaOnlyLosses (CardSpec.survey (planted (S.combinedFace sun)))) 1
+  -- Unprinted: a "can't have abilities" that names one kind of ability
+  -- (Modification.CantHaveAbilities).
+  Spec.it s "CR 113.11 no card bars only one kind of ability" $ do
+    let offenders = fmap fst (filter (Foldable.any ((/= 0) . oneKindBars) . snd) pool)
+    Spec.assertEqWith s "no bar names a kind" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Margle's bar, restated to name a kind, is seen.
+    margle <- S.printingOf s registry "Margle, Cousin of Yargle"
+    let restate m = case m of
+          Modification.CantHaveAbilities _ -> Modification.CantHaveAbilities (Just AbilityKind.NonManaAbility)
+          _ -> m
+        planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
+    Spec.assertEqWith s "the real Margle is accepted" (oneKindBars (CardSpec.survey (S.combinedFace margle))) 0
+    Spec.assertEqWith s "the restated Margle is seen" (oneKindBars (CardSpec.survey (planted (S.combinedFace margle)))) 1
   -- Unprinted: a PlayerRef.AtGrant or ObjectRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
   -- not reach -- outside a granted triggered ability's trigger, askers and
   -- effects, outside a ModifyTarget's or an entry rider's grant, in a
@@ -6581,7 +6607,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     massimo <- S.printingOf s registry "Massimo, the Magician"
     Spec.assertEqWith s "Massimo's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace massimo))) 1
     let named = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))
-        untapping ref = Modification.GainAbility (GrantedAbility.Triggered (Mint.trigger Mint.dealsCombatDamageToAPlayer (Seq.singleton (Effect.Untap (ObjectRef.AtGrant ref)))))
+        untapping ref = Modification.GainAbility (GrantedAbility.Triggered (Mint.trigger Mint.dealsCombatDamageToAPlayer (Seq.singleton (Effect.Untap (Untap.plain (ObjectRef.AtGrant ref))))))
         bakedIn = unbakedAtGrants . CardSpec.survey . granting
         granting ref = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.Indefinite (untapping ref) named Nothing)))}
     Spec.assertEqWith s "one around a read is baked" (bakedIn named) 0
@@ -7567,9 +7593,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         rejected quality = offends (piker, [counting (Production.qualityTag quality)])
     Spec.assertBool s (rejected SourceQuality.Legendary) "a count of legendary sources' mana alone is an offence"
     Spec.assertBool s (rejected SourceQuality.Rainbow) "and so is one of rainbow mana"
+  -- Parun.Engine.Mana.producing stamps ProductionTag.CostLife only where
+  -- KnownPrintings.lifeCostIn finds a casting permission asking for it.
+  Spec.it s "no card asks for mana that cost life only where KnownPrintings does not look" $ do
+    let asks face = occurrences (Codec.encode ProductionTag.Codec.codec ProductionTag.CostLife) (CardSpec.surveyedEncoding face) > 0
+        offends (printing, faces) = not (KnownPrintings.lifeCostIn (Printing.card printing)) && Foldable.any asks faces
+    Spec.assertEqWith s "every card asking has such a permission" (fmap (S.nameOf . Printing.card . fst) (filter offends pool)) []
+    planner <- S.printingOf s registry "Yawgmoth's Day Planner"
+    Spec.assertBool s (asks (CardSpec.survey (S.combinedFace planner))) "Yawgmoth's Day Planner is seen"
+    Spec.assertBool s (KnownPrintings.lifeCostIn (Printing.card planner)) "and found"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let counting = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged ProductionTag.CostLife)) Nothing Nothing Nothing Nothing False)))}
+    Spec.assertBool s (offends (piker, [CardSpec.survey counting])) "a count of such mana alone is an offence"
   -- Unprinted: ManaSpecification.ProducedBy and NoMana are spent only by a spend
-  -- rule on casting a spell, an alternative cost's (Security Rhox) or the
-  -- spell's own (Myr Superion, Hogaak); a mana trigger's
+  -- rule on casting a spell, an alternative cost's (Security Rhox), the
+  -- spell's own (Myr Superion, Hogaak) or a casting permission's (Yawgmoth's
+  -- Day Planner); a mana trigger's
   -- (Parun.Engine.Event.Match's producedSpecified) or an activation's would go
   -- unread or unproved.
   Spec.it s "no card narrows a mana trigger or an activation to mana a kind of source produced, or to none" $ do

@@ -19,6 +19,10 @@ data Card = MkCard
     -- a face is REFERRED to by name.
     faces :: NonEmpty.NonEmpty (Face.Face Card),
     -- | A synthetic test card, outside the Oracle card reference; the rules never read this.
-    synthetic :: Bool
+    synthetic :: Bool,
+    -- | Whether its only paper printings are silver-bordered or acorn-stamped.
+    --
+    -- (docs/decisions/which-cards-are-un-cards.md, script/ingest/un-cards.jq)
+    unCard :: Bool
   }
   deriving (Eq, Ord, Show)

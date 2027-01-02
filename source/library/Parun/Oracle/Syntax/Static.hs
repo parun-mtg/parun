@@ -1428,7 +1428,7 @@ wakeful =
 -- 702.61a, CR 702.66a, CR 702.69a, CR 702.78a, CR 702.85a, CR 702.125a, CR
 -- 702.126a and CR 702.132a.
 asSpell :: [Keyword.Keyword]
-asSpell = [Keyword.Flash, Keyword.Storm, Keyword.Convoke, Keyword.SplitSecond, Keyword.Delve, Keyword.Gravestorm, Keyword.Conspire, Keyword.Cascade, Keyword.Undaunted, Keyword.Improvise, Keyword.Assist]
+asSpell = [Keyword.Flash, Keyword.Storm, Keyword.Convoke TapState.Tapped, Keyword.SplitSecond, Keyword.Delve, Keyword.Gravestorm, Keyword.Conspire, Keyword.Cascade, Keyword.Undaunted, Keyword.Improvise, Keyword.Assist]
 
 -- | A static ability changing those permanents while the condition holds.
 while :: Affected.Affected -> Maybe Condition.Type.Condition -> NonEmpty.NonEmpty Modification -> StaticAbility.StaticAbility Ability
@@ -1588,6 +1588,8 @@ part quotation number =
             Grammar.only (Grammar.before is (change (Grammar.embed (Modification.SetName . NameSource.Printed) (\m -> case m of Modification.SetName (NameSource.Printed name) -> Just name; _ -> Nothing) (Grammar.before "named " Reference.cardName)))),
             Grammar.before is (being quotation number),
             Grammar.only (Grammar.before has (change (Becoming.based (Grammar.choice [Grammar.exactly "its mana value" (Quantity.Measure Measure.ManaValue), Count.amount])))),
+            -- CR 113.11.
+            Grammar.only (change (Grammar.exactly (loses <> "all abilities, can't gain abilities") (Modification.CantHaveAbilities Nothing))),
             Grammar.before loses (changed Becoming.losing),
             Grammar.exactly "can't attack or block" [Right CantAttack, Right CantBlock],
             Grammar.exactly "can't attack or block alone" [Right (CantAttackAlone Nothing 1), Right (CantBlockAlone Nothing 1)],

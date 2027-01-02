@@ -498,6 +498,7 @@ conjure settle resolution chosen payload =
                 -- them all as one CR 613.7m batch
                 -- (data/scenarios/swine-rebellion-*.json).
                 ConjureDestination.Battlefield entry -> conjureEach (onto entry) n
+                ConjureDestination.Command -> conjureEach (\count (card, _) -> Maybe.catMaybes <$> Monad.replicateM (Natural.toIntSaturating count) (Event.makeFaceUp owning card)) n
           _ -> pure []
    in do
         gs <- State.get
@@ -513,9 +514,10 @@ conjure settle resolution chosen payload =
         conjured <- batch (traverse (\conjurer -> (,) conjurer . Foldable.concat <$> sequenceA (conjureFor gs attached payload <$> Conjure.parts payload <*> pure conjurer <*> ownersFor conjurer)) conjurers)
         Common.bindObjects (Resolution.resolving resolution) (Conjure.slot payload) (foldMap snd conjured)
         -- One act for all an instruction had a player conjure, or draft
-        -- (docs/decisions/whether-drafting-a-card-is-conjuring-it.md).
+        -- (docs/decisions/whether-drafting-a-card-is-conjuring-it.md). A plane or
+        -- scheme made in the command zone is not conjured, no card saying so.
         Foldable.for_ conjured $ \(conjurer, made) ->
-          Monad.unless (Foldable.null made)
+          Monad.unless (Foldable.null made || Conjure.destination payload == ConjureDestination.Command)
             . State.modify'
             . Event.recordEvent
             . GameEvent.CountedAct
@@ -969,6 +971,10 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- ruling, 2019-06-14;
                           -- cr-707-10-a-copy-of-a-spliced-spell-has-the-spliced-text).
                           Object.castGrants = [],
+                          -- CR 707.2: nor is what the offer that cast the
+                          -- spell says of its extra turns
+                          -- (niv-mizzets-diary-s-copy-of-time-walk-copied-by-twincast-gives-the-extra-turn).
+                          Object.extraTurnsWithheldFrom = Nothing,
                           -- CR 123.1: stickers are not copiable.
                           Object.stickers = Seq.empty,
                           -- CR 707.2: face-down status is not copied, though

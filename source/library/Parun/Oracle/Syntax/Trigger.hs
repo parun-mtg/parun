@@ -1977,7 +1977,7 @@ castingAs soonest =
         Filter.ManaCostHasSymbol _ -> True
         Filter.HasInsetFrame _ -> True
         Filter.Paid _ -> True
-        Filter.HasKeyword Keyword.Convoke -> True
+        Filter.HasKeywordFamily KeywordFamily.Convoke -> True
         Filter.HasKeyword Keyword.Flash -> True
         _ -> Foldable.elem f [pile, theirs_, elsewhere, stolen, targeting Comparison.AtLeast, targeting Comparison.Exactly]
       -- Cast by the player whose zone it was cast from.
@@ -2010,7 +2010,7 @@ castingAs soonest =
             Befalling.noting (\s -> s {Scope.variable = Just (Quantity.InSlot Trigger.castSpellX)}) (asking " with {X} in its mana cost" (Filter.ManaCostHasSymbol ManaSymbolKind.VariableSymbol)),
             asking " with hybrid mana in its mana cost" (Filter.ManaCostHasSymbol ManaSymbolKind.HybridSymbol),
             asking " that has an Adventure" (Filter.HasInsetFrame Layout.Adventure),
-            asking " that has convoke" (Filter.HasKeyword Keyword.Convoke),
+            asking " that has convoke" (Filter.HasKeywordFamily KeywordFamily.Convoke),
             asking " that has flash" (Filter.HasKeyword Keyword.Flash),
             -- CR 115.1.
             asking " with one or more targets" (targeting Comparison.AtLeast),

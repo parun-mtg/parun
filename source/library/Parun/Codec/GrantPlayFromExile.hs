@@ -12,6 +12,7 @@ import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.PermissionCost as PermissionCost
 import qualified Parun.Codec.PermissionVerb as PermissionVerb
 import qualified Parun.Codec.PlayAllowance as PlayAllowance
+import qualified Parun.Codec.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.TapState as TapState
 import qualified Parun.JsonCodec.Codec as Codec
@@ -22,6 +23,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantZone as GrantZone.Type
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.PermissionVerb as PermissionVerb.Type
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin.Type
 import qualified Parun.Types.PlayerRef as PlayerRef.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TapState as TapState.Type
@@ -52,3 +54,4 @@ codec =
       <*> Fields.defaulted "keywords" [] (Common.list Keyword.codec) GrantPlayFromExile.keywords
       <*> Fields.defaulted "zone" GrantZone.Type.Exile GrantZone.codec GrantPlayFromExile.zone
       <*> Fields.defaulted "matching" (Filter.Type.And []) (Filter.codec Keyword.codec) GrantPlayFromExile.matching
+      <*> Fields.defaulted "origin" PlayPermissionOrigin.Type.Granted PlayPermissionOrigin.codec GrantPlayFromExile.origin

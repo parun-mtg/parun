@@ -30,28 +30,34 @@
               {
                 "effects": [
                   {
-                    "type": "Untap",
+                    "type": "UntapBy",
                     "value": {
-                      "type": "EachMatching",
-                      "value": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasCardType",
-                            "value": "Land"
-                          },
-                          {
-                            "type": "HasSupertype",
-                            "value": "Basic"
-                          },
-                          {
-                            "type": "HeldByBound",
-                            "value": {
-                              "holder": "Controller",
-                              "slot": "target"
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            },
+                            {
+                              "type": "HasSupertype",
+                              "value": "Basic"
+                            },
+                            {
+                              "type": "HeldByBound",
+                              "value": {
+                                "holder": "Controller",
+                                "slot": "target"
+                              }
                             }
-                          }
-                        ]
+                          ]
+                        }
+                      },
+                      "untapper": {
+                        "type": "InSlot",
+                        "value": "target"
                       }
                     }
                   }

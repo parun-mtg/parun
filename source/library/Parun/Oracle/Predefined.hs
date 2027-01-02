@@ -84,6 +84,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Piling as Piling
+import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -206,7 +207,7 @@ incubator =
    in card Layout.Transforming (front :| [back])
 
 card :: Layout.Layout -> NonEmpty (Face.Type.Face Card.Card) -> Card.Card
-card layout faces = Card.MkCard {Card.synthetic = False, Card.layout = layout, Card.faces = faces}
+card layout faces = Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = layout, Card.faces = faces}
 
 -- | A colorless face of one type and subtype, named for the latter (CR 111.4).
 face :: CardType.CardType -> Subtype.Subtype -> [Keyword.Keyword] -> [Ability] -> Face.Type.Face Card.Card
@@ -292,7 +293,8 @@ playExiled =
         GrantPlayFromExile.upTo = Nothing,
         GrantPlayFromExile.keywords = [],
         GrantPlayFromExile.zone = GrantZone.Exile,
-        GrantPlayFromExile.matching = Filter.And []
+        GrantPlayFromExile.matching = Filter.And [],
+        GrantPlayFromExile.origin = PlayPermissionOrigin.Granted
       }
 fetch =
   Effect.Search

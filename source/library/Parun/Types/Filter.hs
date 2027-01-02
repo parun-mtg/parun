@@ -401,6 +401,10 @@ data Filter keyword
     IsCard
   | -- | CR 903.3: it is one of the cards its owner designated as a commander.
     IsCommander
+  | -- | It is a silver-bordered or acorn card, as Parun.Types.Card.unCard says of the card itself.
+    --
+    -- (docs/decisions/which-cards-are-un-cards.md)
+    IsUnCard
   | -- | CR 113.3b: it is an activated ability on the stack, meeting the criteria.
     IsActivatedAbility (ActivationCriteria.ActivationCriteria keyword)
   | -- | CR 113.1c: it is an ability on the stack, of either of CR 113.3's kinds.
@@ -502,6 +506,10 @@ data Filter keyword
     IsPreparedSpell
   | -- | CR 700.2: it is a modal spell.
     IsModal
+  | -- | CR 701.6a: it is a spell whose chosen modes, or any before CR 601.2b, could counter a spell.
+    --
+    -- (docs/decisions/which-spells-would-counter-a-spell.md)
+    WouldCounterSpell
   | -- | CR 716.2a / 721.2a / 723.2a: it has this layout's inset-frame characteristics, used or not.
     HasInsetFrame Layout.Layout
   | And [Filter keyword]

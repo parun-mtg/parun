@@ -220,6 +220,7 @@ costMovesLibraryCard component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
@@ -277,7 +278,7 @@ costMovesLibraryCard component = case component of
   CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.InsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
@@ -323,6 +324,7 @@ costFills component = case component of
   -- Parun.Engine.Cost.afterDraws answers for.
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
@@ -353,7 +355,7 @@ costFills component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
@@ -1098,6 +1100,13 @@ gainsLife effect = case effect of
   Effect.GainLife {} -> True
   _ -> False
 
+-- CR 119.3 / 120.3a: could this effect of a mana ability take life from someone?
+takesLife :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+takesLife effect = case effect of
+  Effect.DealDamage {} -> True
+  Effect.LoseLife {} -> True
+  _ -> False
+
 -- CR 605.1a's library clause, asked of one effect: does it move a card to or
 -- from a library?
 --
@@ -1259,6 +1268,7 @@ movesLibraryCard effect = case effect of
     ConjureDestination.Graveyard -> False
     ConjureDestination.Battlefield _ -> False
     ConjureDestination.Exile _ -> False
+    ConjureDestination.Command -> False
   Effect.CreateCopy {} -> False
   -- CR 707.4: the permanent remains on the battlefield.
   Effect.BecomeCopy {} -> False
