@@ -363,7 +363,18 @@ leastOf selection = case selection of
   ModeSelection.ChooseUpTo _ -> 0
   ModeSelection.ChooseOptionally _ -> 0
   ModeSelection.ChooseExactlyAtRandom n -> n
-  ModeSelection.ChoosePawprints _ -> 0
+  -- As many of its dearest mode as an exact total takes.
+  ModeSelection.ChoosePawprints cp -> case (leastWorth selection, Foldable.toList (ChoosePawprints.pawprints cp)) of
+    (worth, _ : _) | worth > 0 -> let dearest = max 1 (Foldable.maximum (ChoosePawprints.pawprints cp)) in div (worth + dearest - 1) dearest
+    _ -> 0
+
+-- CR 700.2: the least the modes chosen may be worth: a pawprint selection's
+-- whole budget where they must total it, and none for any other, or while that
+-- budget is unsettled.
+leastWorth :: ModeSelection.ModeSelection -> Natural.Type.Natural
+leastWorth selection = case selection of
+  ModeSelection.ChoosePawprints cp | ChoosePawprints.exact cp -> Maybe.fromMaybe 0 (settledCount (ChoosePawprints.most cp))
+  _ -> 0
 
 -- CR 700.2: the MOST modes a selection satisfying this instruction may name.
 -- Nothing for an unsettled ChooseUpTo, ChooseExactlyWithRepeats or
@@ -570,6 +581,8 @@ selectionPossible legal selection
   -- Declining is always an answer.
   | ModeSelection.ChooseOptionally _ <- selection = True
   | mostOf selection == Just 0 = True
+  -- An exact total may be out of reach of the legal modes' worths.
+  | leastWorth selection > 0 = not (Foldable.null (selections legal selection))
   | allowsRepeatsIn selection = leastOf selection == 0 || not (Set.null legal)
   | otherwise = Natural.length legal >= leastOf selection
 
@@ -588,13 +601,19 @@ selectionSatisfiedBy legal selection chosen = case selection of
           && (allowsRepeatsIn selection || Set.size distinct == Seq.length chosen)
           && withinPawprints selection chosen
 
--- CR 700.2i: do these modes' pawprints total no more than the budget, any while
--- it is unsettled, leaving out the dearest as many as it does not count
--- (ChoosePawprints.uncounted)? Always for any other selection. A mode with no
--- listed weight is not printed, so never fits.
+-- CR 700.2i: do these modes' pawprints total no more than the budget, or all of
+-- it where they must (ChoosePawprints.exact), any while it is unsettled, leaving
+-- out as many as it does not count (ChoosePawprints.uncounted)? Always for any
+-- other selection. A mode with no listed weight is not printed, so never fits.
 withinPawprints :: ModeSelection.ModeSelection -> Seq.Seq ModeIndex.ModeIndex -> Bool
 withinPawprints selection chosen = case selection of
-  ModeSelection.ChoosePawprints cp -> maybe False (\weights -> Foldable.all (Foldable.sum (Seq.drop (Natural.toIntSaturating (ChoosePawprints.uncounted cp)) (Seq.sortBy (flip compare) weights)) <=) (settledCount (ChoosePawprints.most cp))) (traverse (pawprintsOf selection) chosen)
+  ModeSelection.ChoosePawprints cp ->
+    let fits weights budget = Foldable.any (if ChoosePawprints.exact cp then (== budget) else (<= budget)) (totals (ChoosePawprints.uncounted cp) (Foldable.toList weights))
+        -- What the modes total, leaving out up to `spare` of them.
+        totals spare weights = case weights of
+          [] -> [0]
+          weight : rest -> fmap (+ weight) (totals spare rest) <> (if spare > 0 then totals (spare - 1) rest else [])
+     in maybe False (\weights -> Foldable.all (fits weights) (settledCount (ChoosePawprints.most cp))) (traverse (pawprintsOf selection) chosen)
   ModeSelection.ChooseOptionally inner -> withinPawprints inner chosen
   _ -> True
 

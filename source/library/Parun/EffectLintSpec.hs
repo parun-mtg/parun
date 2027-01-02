@@ -5463,6 +5463,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           SpecialAction.Perform performance -> SpecialAction.Perform performance {Performance.restrictions = [ActivationRestriction.TimesEver 1]}
           _ -> action
     Spec.assertBool s (offends gates {Face.specialActions = fmap once (Face.specialActions gates)}) "Talon Gates granting it once is rejected"
+  -- CR 311.2: Parun.Engine.Planechase.enteringCounters reads nothing else.
+  Spec.it s "a plane enters with counters alone" $ do
+    ps <- S.allPrintings s corpus
+    let other row = case PrintedReplacement.effect row of
+          ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource rewrite) -> case rewrite of
+            EntryRewrite.WithCounters _ -> False
+            _ -> True
+          _ -> False
+        offends c = Set.member CardType.Plane (TypeLine.types (Face.typeLine c)) && Foldable.any other (Face.replacementEffects c)
+        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
+        tapped = PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) Set.empty Nothing
+    Spec.assertEqWith s "no plane in the pool says how else it enters" (fmap (S.nameOf . Printing.card) offenders) []
+    plane <- S.combinedFace <$> S.printingOf s registry "No Way Out (Plane)"
+    Spec.assertBool s (not (Foldable.null (Face.replacementEffects plane)) && not (offends plane)) "the real No Way Out is accepted"
+    Spec.assertBool s (offends plane {Face.replacementEffects = [tapped]}) "No Way Out entering tapped is rejected"
   -- Parun.Engine.Motivate.motivateCost and Parun.Engine.EndEffect.priceOf charge
   -- the first cost they find.
   Spec.it s "no card has two motivate or two ransom costs" $ do

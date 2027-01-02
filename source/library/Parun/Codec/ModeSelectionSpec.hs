@@ -93,7 +93,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
     CommonSpec.assertCodec
       s
       ModeSelection.codec
-      (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True 0))
+      (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True False 0))
       " {\"type\":\"ChoosePawprints\",\"value\":{\"most\":{\"type\":\"Literal\",\"value\":5},\"pawprints\":[1,2,3],\"repeats\":true}} "
 
   -- The one invariant Parun.Types.ModeSelection states, enforced by

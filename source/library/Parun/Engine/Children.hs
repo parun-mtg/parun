@@ -3712,7 +3712,7 @@ modeSelectionChildren c selection = case selection of
   ModeSelection.ChooseUpTo quantity -> ModeSelection.ChooseUpTo <$> modalQuantity c quantity
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally <$> modeSelectionChildren c inner
   ModeSelection.ChooseExactlyAtRandom _ -> pure selection
-  ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints most pawprints repeats uncounted) -> fmap (\counted -> ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints counted pawprints repeats uncounted)) (modalQuantity c most)
+  ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints most pawprints repeats exact uncounted) -> fmap (\counted -> ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints counted pawprints repeats exact uncounted)) (modalQuantity c most)
 
 -- | A mode's children. Slots a visitor renames together merge.
 modeChildren :: (Applicative f) => ModalChildren card ability f -> Mode.Mode card ability -> f (Mode.Mode card ability)
