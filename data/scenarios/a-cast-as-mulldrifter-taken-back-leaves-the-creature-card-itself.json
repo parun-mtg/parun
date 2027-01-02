@@ -1,0 +1,48 @@
+{
+  "description": "CR 734.1 a Grizzly Bears card whose cast as Mulldrifter is reversed is a Grizzly Bears in hand, and is then cast as one",
+  "note": "One Island does not pay {4}{U}.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Form of the Mulldrifter", "label": "form"},
+          {"card": "Island", "label": "i1"},
+          {"card": "Island", "label": "i2"},
+          {"card": "Island", "label": "i3"},
+          {"card": "Island", "label": "i4"},
+          {"card": "Island", "label": "i5"},
+          {"card": "Forest", "label": "f"}
+        ],
+        "hand": [
+          {"card": "Grizzly Bears", "label": "bears"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Cast": {"object": "$bears", "mana": ["$i1", null], "face": "Mulldrifter", "costOffer": {"type": "ByNoKeyword"}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseOptional": "Exercises"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "$bears", "names": ["Grizzly Bears"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bears", "mana": ["$i1", "$f", null], "face": "Grizzly Bears"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Grizzly Bears", "names": ["Grizzly Bears"]}}}
+  ]
+}

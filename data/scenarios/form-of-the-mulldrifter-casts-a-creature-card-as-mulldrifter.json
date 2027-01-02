@@ -1,0 +1,66 @@
+{
+  "description": "CR 601.3 / 707.2 under Form of the Mulldrifter a Grizzly Bears card is cast as itself or as Mulldrifter, which it is on the stack and on the battlefield and no longer once back in hand",
+  "note": "Divination is no creature card, and the Grizzly Bears in the graveyard is not in hand. The five lands pay {4}{U}, which the two drawn Plains show resolved as Mulldrifter.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Form of the Mulldrifter", "label": "form"},
+          {"card": "Island", "label": "i1"},
+          {"card": "Island", "label": "i2"},
+          {"card": "Island", "label": "i3"},
+          {"card": "Island", "label": "i4"},
+          {"card": "Island", "label": "i5"},
+          {"card": "Forest", "label": "f"}
+        ],
+        "hand": [
+          {"card": "Grizzly Bears", "label": "bears"},
+          {"card": "Divination", "label": "div"},
+          {"card": "Unsummon", "label": "un"}
+        ],
+        "graveyard": [
+          {"card": "Grizzly Bears"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {"card": "Gray Ogre", "label": "ogre"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "Cast $bears Grizzly Bears", "Cast $div", "Cast $un", "Cast $bears Mulldrifter", "ActivateManaAbility $i1", "ActivateManaAbility $i2", "ActivateManaAbility $i3", "ActivateManaAbility $i4", "ActivateManaAbility $i5", "ActivateManaAbility $f"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$bears", "mana": ["$i1", "$i2", "$i3", "$i4", "$f", null], "face": "Mulldrifter", "costOffer": {"type": "ByNoKeyword"}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "stack 1", "names": ["Mulldrifter"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"ManaValue": {"object": "stack 1", "value": 5}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Colors", "is": ["Blue"], "object": "stack 1"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Grizzly Bears#2", "names": ["Mulldrifter"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Grizzly Bears#2", "power": 2, "toughness": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "Grizzly Bears#2", "subtypes": ["Elemental"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "Grizzly Bears#2", "keyword": {"type": "Flying"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Plains", "count": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$un", "mana": ["$i5"], "targets": ["Grizzly Bears#2"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Grizzly Bears#2", "names": ["Grizzly Bears"]}}}
+  ]
+}

@@ -8,6 +8,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Event.Mint as Mint
@@ -43,13 +44,20 @@ import qualified Parun.Types.Source as Source
 -- off the card it became.
 specialize :: ObjectId.ObjectId -> PrintingId.PrintingId -> Game.Type.Game ()
 specialize oid form = do
-  found <- State.gets (Game.lookupObject oid)
-  Foldable.for_ found $ \object -> do
-    State.modify' $ \gs ->
-      let snapshot = Mint.outsideSnapshot (Object.owner object) form gs
-          became = specialized form snapshot oid object gs
-       in Game.supersedeStoredCopies (Set.singleton oid) gs {GameState.objects = Map.insert oid became (GameState.objects gs)}
+  found <- State.gets (Maybe.isJust . Game.lookupObject oid)
+  Monad.when found $ do
+    State.modify' (become oid form)
     State.modify' (Record.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Specialize oid Nothing Nothing [] Nothing)))
+
+-- `specialize`'s change alone: a spell that becomes another card as it is cast
+-- (CastingCosts.becomesAsPaid) does not specialize.
+become :: ObjectId.ObjectId -> PrintingId.PrintingId -> GameState.GameState -> GameState.GameState
+become oid form gs = case Game.lookupObject oid gs of
+  Nothing -> gs
+  Just object ->
+    let snapshot = Mint.outsideSnapshot (Object.owner object) form gs
+        became = specialized form snapshot oid object gs
+     in Game.supersedeStoredCopies (Set.singleton oid) gs {GameState.objects = Map.insert oid became (GameState.objects gs)}
 
 -- This card becomes what it was before it specialized: the printing beneath, its
 -- own copiable values being put aside. A card that never specialized, such as a

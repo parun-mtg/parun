@@ -38,6 +38,7 @@ import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
+import qualified Parun.Engine.Event.Specialize as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Expiry as Expiry
@@ -167,6 +168,7 @@ import qualified Parun.Types.PlayAllowance as PlayAllowance
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayBudget as PlayBudget
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
+import qualified Parun.Types.PlayedAs as PlayedAs
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
@@ -2307,15 +2309,46 @@ castFacings up =
 
 -- Every cast this player may propose right now, in castZones' order.
 castableSpells :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
-castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (sharedBoard (Projection.controlGrants gs) (Projection.projectAll gs) Nothing gs) pid gs
+castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (PlayerEffect.applying pid gs) (sharedBoard (Projection.controlGrants gs) (Projection.projectAll gs) Nothing gs) pid gs
 
--- castableSpells over ONE control-grant walk and one projection of `gs`.
-castableSpellsGiven :: [PlayerEffect.PrintedRow] -> Maybe SharedBoard -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
-castableSpellsGiven printed shared pid gs =
+-- castableSpells over ONE control-grant walk and one projection of `gs`, and
+-- `pid`'s PlayerEffect.applying list on it.
+castableSpellsGiven :: [PlayerEffect.PrintedRow] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Maybe SharedBoard -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
+castableSpellsGiven printed effects shared pid gs =
   let ungated = Projection.gatherUngated gs
       unopened = unpermittedWhereItLies printed ungated gs
       rowGated = unpermittedRowGated printed ungated pid gs
-   in fmap fst (filter (\((oid, name, facing), up) -> castableGiven shared (Just up) pid oid name facing gs) (castProposalReads ungated (\oid -> not (unopened oid || rowGated oid)) pid gs))
+   in fmap fst (filter (\((oid, name, facing), up) -> castableGiven shared (Just up) pid oid name facing gs) (castProposalReads ungated (\oid -> not (unopened oid || rowGated oid)) pid gs)) <> castableAsCopies effects shared pid gs
+
+-- CR 601.3 / 707.2: the casts `pid` may make of a card in hand as another card,
+-- each named for that card, and with the values the card takes on and the name
+-- of the face it is then cast as. That is the card's own name for the other
+-- card's front face, which a stamp leaves as Game.castingFaceOf has it.
+--
+-- A card already cast by the other's name is left out: the two casts are the
+-- same one. `effects` is `pid`'s PlayerEffect.applying list on `gs`.
+castsAsCopy :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map CardName.CardName (CardName.CardName, PC.ProjectedCharacteristics)
+castsAsCopy effects pid oid gs = Map.fromList $ do
+  (original, pc) <- referenceCopies PlayedAs.SpellOfChoice effects pid oid gs
+  face <- castableFacesFor oid (stampedAsCopy pc oid gs)
+  let own = fmap Face.name (castableFacesFor oid gs)
+      front = fmap (Face.name . Card.frontFace) (Game.cardOf oid gs)
+      name = if Maybe.isNothing (PC.halves pc) && Just (Face.name face) == front then original else Face.name face
+  Monad.guard (Foldable.notElem name own)
+  pure (name, (Face.name face, pc))
+
+-- CR 601.3: the casts of castsAsCopy that are legal now, each judged on the
+-- board whose card is the copy, so that its cost, timing and prohibitions are
+-- the other card's. Beside the card's own casts, the choice being the player's.
+castableAsCopies :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Maybe SharedBoard -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
+castableAsCopies effects shared pid gs = do
+  oid <- Game.zoneMembers Zone.Hand pid gs
+  (name, (face, pc)) <- Map.toList (castsAsCopy effects pid oid gs)
+  let stamped = stampedAsCopy pc oid gs
+      up@(MkProposalReads here _ _) = proposalReads pid oid (asProposed oid face Facing.FaceUp stamped)
+  facing <- castFacings here
+  Monad.guard (castableGiven shared (Just up) pid oid face facing stamped)
+  pure (oid, name, facing)
 
 -- Every cast castableSpells asks `castable` about, in castZones' order: each
 -- castable face of each card `among` admits in a zone this player could cast
@@ -2668,15 +2701,31 @@ castSpell perform = castSpellWith perform CastDoor.InWindow
 -- standing (Bookkeeping.drawnModes), until the same answers fail twice, as an
 -- offered cast's do
 -- (docs/decisions/whether-a-cast-taken-back-after-its-mode-is-drawn-draws-again.md).
+--
+-- CR 601.3 / 707.2: a card cast by another card's name is stamped as that card
+-- first (castsAsCopy), so every read of the cast is of it, and is itself again
+-- where the cast is reversed (CR 734.1), its id outliving no cast that stands.
+-- Only in a window: a resolving effect's offer is the one permission its cast
+-- is made under (CR 608.2g).
 castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpellWith perform door pid oid name facing =
-  let attempt failed = do
-        ((), answered) <- Replay.recording (castSpellOnce perform door pid oid name facing)
+castSpellWith perform door pid oid name facing = do
+  lying <- State.get
+  let attempt face failed = do
+        ((), answered) <- Replay.recording (castSpellOnce perform door pid oid face facing)
         gs <- State.get
         let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs))
             reversed = Foldable.any ((/= Zone.Stack) . Object.zone) (Game.lookupObject oid gs)
-        Monad.when (drawn && reversed && Set.notMember answered failed) (attempt (Set.insert answered failed))
-   in attempt Set.empty
+        Monad.when (drawn && reversed && Set.notMember answered failed) (attempt face (Set.insert answered failed))
+      asCopy = case door of
+        CastDoor.InWindow -> Map.lookup name (castsAsCopy (PlayerEffect.applying pid lying) pid oid lying)
+        _ -> Nothing
+      unstamped object = maybe object (\before -> object {Object.bindings = Object.bindings before}) (Game.lookupObject oid lying)
+  case asCopy of
+    Nothing -> attempt name Set.empty
+    Just (face, pc) -> do
+      State.modify' (stampedAsCopy pc oid)
+      attempt face Set.empty
+      State.modify' (\gs -> gs {GameState.objects = Map.adjust unstamped oid (GameState.objects gs)})
 
 castSpellOnce :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
 castSpellOnce perform door pid oid name facing = Event.announcing $ do
@@ -2931,7 +2980,7 @@ playedAsCopy offered pid oid = do
   gs <- State.get
   let effects = PlayerEffect.applying pid gs
       candidates = playAsCopyCandidates effects pid oid gs
-  case (offered, PlayerEffect.playAsCopyPermissions effects pid oid gs, Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
+  case (offered, PlayerEffect.playAsCopyPermissions PlayedAs.LandAtRandom effects pid oid gs, Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
     (False, (src, permission) : _, Just obj, Just card) -> do
       let itself = not (Foldable.null (playableFaces effects pid oid obj card gs))
       taken <-
@@ -2959,24 +3008,26 @@ playedAsCopy offered pid oid = do
 -- forbids, so a retry ends where the narrowed draw does.
 playAsCopyCandidates :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
 playAsCopyCandidates effects pid oid gs =
-  let known predicate = Map.toList (Map.findWithDefault Map.empty predicate (Bookkeeping.referenceCards (GameState.bookkeeping gs)))
-      playable pc =
+  let playable pc =
         let stamped = stampedAsCopy pc oid gs
             rows = PlayerEffect.applying pid stamped
          in not (PlayerEffect.prohibitsPlayingLand rows pid oid stamped) && landTimingOk rows pid oid Nothing stamped
-   in do
-        predicate <- take 1 (playAsCopyFilters effects pid oid gs)
-        (name, printingId) <- known predicate
-        let pc = Event.outsideSnapshot pid printingId gs
-        Monad.guard (playable pc)
-        pure (name, pc)
+   in filter (playable . snd) (referenceCopies PlayedAs.LandAtRandom effects pid oid gs)
+
+-- CR 108.1 / 707.2: the reference cards `pid`'s play-as-copy permissions admit
+-- for `oid`, by name, each as the copiable values the copy takes: those
+-- learnPlayAsCopyCards remembered.
+referenceCopies :: PlayedAs.PlayedAs -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CardName.CardName, PC.ProjectedCharacteristics)]
+referenceCopies playedAs effects pid oid gs =
+  let known predicate = Map.findWithDefault Map.empty predicate (Bookkeeping.referenceCards (GameState.bookkeeping gs))
+   in fmap (\printingId -> Event.outsideSnapshot pid printingId gs) <$> Map.toList (Map.unions (fmap known (playAsCopyFilters playedAs effects pid oid gs)))
 
 -- The filter each play-as-copy permission open to `pid` admits reference cards
 -- for `oid` by, the played card's colors (CR 105.2) baked in.
-playAsCopyFilters :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
-playAsCopyFilters effects pid oid gs =
+playAsCopyFilters :: PlayedAs.PlayedAs -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
+playAsCopyFilters playedAs effects pid oid gs =
   let colors = maybe Set.empty Filter.colors (Projection.fullView gs oid)
-   in fmap (\(_, permission) -> Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission)) (PlayerEffect.playAsCopyPermissions effects pid oid gs)
+   in fmap (\(_, permission) -> Filter.bakeProducedColors (Map.singleton Binding.playedLand colors) (PlayAsCopy.original permission)) (PlayerEffect.playAsCopyPermissions playedAs effects pid oid gs)
 
 -- CR 108.1: ask the interpreter, once per filter, for the reference cards a
 -- play-as-copy permission could make each card in `pid`'s hand a copy of,
@@ -2987,7 +3038,7 @@ learnPlayAsCopyCards :: PlayerId.PlayerId -> Game.Type.Game ()
 learnPlayAsCopyCards pid = do
   gs <- State.get
   let effects = PlayerEffect.applying pid gs
-      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\oid -> playAsCopyFilters effects pid oid gs) (Game.zoneMembers Zone.Hand pid gs)))
+      unasked = Set.filter (\x -> Map.notMember x (Bookkeeping.referenceCards (GameState.bookkeeping gs))) (Set.fromList (Foldable.concatMap (\(playedAs, oid) -> playAsCopyFilters playedAs effects pid oid gs) ((,) <$> [minBound .. maxBound] <*> Game.zoneMembers Zone.Hand pid gs)))
   Foldable.for_ unasked $ \predicate -> do
     names <- Game.ask (Prompt.ReferenceCards predicate Nothing Nothing)
     found <- traverse (\name -> fmap (fmap ((,) name)) (Event.admittedReferenceCard predicate Nothing name)) (ListUtils.nubOrd names)
@@ -4721,6 +4772,14 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- payment's.
                               let emerged = foldMap (Binding.paidObjects Binding.emergeSacrifice . Set.singleton . Recipient.ToObject) (Cost.emergeVictim chosenCandidate)
                               State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setPaid (Map.union emerged bound) (Object.bindings o)}) sid (GameState.objects g)})
+                              -- CR 601.2h / 707.2: the card the option paid makes
+                              -- the spell, in every zone from here on, so what
+                              -- is cast (CR 601.2i) is that card:
+                              -- docs/decisions/what-banned-eldraine-card-is-as-it-is-cast.md.
+                              let becoming = do
+                                    option <- Maybe.listToMaybe (CandidateCost.printedChoices chosenCandidate)
+                                    Maybe.listToMaybe (List.genericDrop option (CastingCosts.becomesAsPaid (Face.castingCosts face)))
+                              Foldable.for_ becoming (Game.lookUpCard Monad.>=> Foldable.traverse_ (State.modify' . Event.become sid))
                               -- CR 107.3 / 601.2h: which of the spent mana paid X
                               -- (Object.manaSpentOnX), split off the total as
                               -- confineX split it.

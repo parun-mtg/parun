@@ -119,6 +119,10 @@ import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingFacts as PrintingFacts
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -639,6 +643,11 @@ data View = MkView
     -- copying a double-faced permanent is one-faced (CR 701.27d). False for a
     -- candidate with no card behind it.
     doubleFaced :: Bool,
+    -- The printing the candidate's own card is, off Object.source
+    -- (Parun.Engine.Game.shownPrintingOf), never the projection: no
+    -- characteristic (CR 109.3) and not copiable (CR 707.2). Nothing for a
+    -- candidate with no card of its own, or face down.
+    printing :: Maybe Printing.Printing,
     -- | CR 122.1: the counters on the candidate, counted per kind. Not a
     -- characteristic (CR 109.3).
     --
@@ -1004,6 +1013,7 @@ nobodyView =
       exileMarks = Set.empty,
       transformed = False,
       doubleFaced = False,
+      printing = Nothing,
       -- CR 122.1: a player's counters are Player.counters, read by
       -- Quantity.PlayerCounters. This field is the OBJECT half.
       counters = Map.empty,
@@ -2429,6 +2439,14 @@ reachesTapping reach tapping = case reach of
   ProhibitedCost.WithTapSymbol -> tapping
   ProhibitedCost.WithoutTapSymbol -> not tapping
 
+-- Filter.Printed's question of the printing a card is: False of a card made by
+-- name alone, which has neither an identity nor facts.
+printedAs :: PrintedFact.PrintedFact -> Printing.Printing -> Bool
+printedAs fact held = case fact of
+  PrintedFact.InSet code -> fmap PrintingIdentity.set (Printing.identity held) == Just code
+  PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity (Printing.facts held) == Just rarity
+  PrintedFact.Marked mark -> Foldable.any (Set.member mark . PrintingFacts.marks) (Printing.facts held)
+
 -- A pure fold over the Filter tree that never inspects which effect produced
 -- it. Exhaustive, not over Parun.Engine.Children: an interpreter, every atom
 -- meaning something of its own.
@@ -3132,6 +3150,7 @@ matches context view predicate = case predicate of
   -- CR 701.27h, both exclusions inside the field.
   Filter.Transformed -> transformed view
   Filter.IsDoubleFaced -> doubleFaced view
+  Filter.Printed fact -> Foldable.any (printedAs fact) (printing view)
   -- CR 602.1 with CR 605.1a's classification, applied by the builder that holds
   -- the abilities. A live read: a land Humility has stripped stops matching at
   -- once, and CR 702.29b's and CR 702.77b's abilities are in the list.
@@ -3562,6 +3581,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasExileMark _ -> []
   Filter.Transformed -> []
   Filter.IsDoubleFaced -> []
+  Filter.Printed _ -> []
   Filter.IsRingBearer -> []
   Filter.IsPaired -> []
   Filter.IsHaunted -> []
@@ -3740,6 +3760,7 @@ statesAQuality predicate = case predicate of
   Filter.HasExileMark _ -> True
   Filter.Transformed -> True
   Filter.IsDoubleFaced -> True
+  Filter.Printed _ -> True
   Filter.IsRingBearer -> True
   Filter.IsPaired -> True
   Filter.IsHaunted -> True
@@ -3936,6 +3957,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasExileMark _ -> False
   Filter.Transformed -> False
   Filter.IsDoubleFaced -> False
+  Filter.Printed _ -> False
   Filter.IsRingBearer -> False
   Filter.IsPaired -> False
   Filter.IsHaunted -> False
@@ -4099,6 +4121,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasExileMark {} -> False
   Filter.Transformed {} -> False
   Filter.IsDoubleFaced {} -> False
+  Filter.Printed {} -> False
   Filter.IsRingBearer {} -> False
   Filter.IsPaired {} -> False
   Filter.IsHaunted {} -> False

@@ -14,8 +14,10 @@ import qualified Parun.Types.Zone as Zone
 data EntersTrigger = MkEntersTrigger
   { permanent :: ActingPermanent.ActingPermanent,
     batching :: Batching.Batching,
-    -- | CR 111.13: origins that don't count: the stack, for "whenever you create a token".
+    -- | Origins that don't count, for "if it didn't enter from" one (Name-Sticker Goblin).
     excluding :: Set.Set Zone.Zone,
+    -- | CR 701.7a, 111.13: the event is a token being created, not a permanent entering.
+    created :: Bool,
     -- | CR 712.11a: only a permanent that "enters transformed".
     transformed :: Bool
   }
@@ -28,6 +30,7 @@ defaultValue =
     { permanent = ActingPermanent.Self,
       batching = Batching.EachOccurrence,
       excluding = Set.empty,
+      created = False,
       transformed = False
     }
 

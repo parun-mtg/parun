@@ -1,0 +1,41 @@
+{
+  "description": "CR 601.3 / 702.8a on an opponent's turn a Briarpack Alpha card under Form of the Mulldrifter is cast as itself and not as Mulldrifter",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Form of the Mulldrifter", "label": "form"},
+          {"card": "Tropical Island", "label": "t1"},
+          {"card": "Tropical Island", "label": "t2"},
+          {"card": "Tropical Island", "label": "t3"},
+          {"card": "Tropical Island", "label": "t4"},
+          {"card": "Tropical Island", "label": "t5"}
+        ],
+        "hand": [
+          {"card": "Briarpack Alpha", "label": "alpha"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "bob",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "Cast $alpha", "ActivateManaAbility $t1", "ActivateManaAbility $t2", "ActivateManaAbility $t3", "ActivateManaAbility $t4", "ActivateManaAbility $t5"]}}}
+  ]
+}

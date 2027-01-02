@@ -1,0 +1,46 @@
+{
+  "description": "CR 716.3a / 707.2 an Ardenvale Tactician card under Form of the Mulldrifter is cast as itself, as Dizzying Swoop, or as Mulldrifter",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Form of the Mulldrifter", "label": "form"},
+          {"card": "Plains", "label": "t1"},
+          {"card": "Plains", "label": "t2"},
+          {"card": "Plains", "label": "t3"},
+          {"card": "Plains", "label": "t4"},
+          {"card": "Island", "label": "t5"}
+        ],
+        "hand": [
+          {"card": "Ardenvale Tactician", "label": "tac"}
+        ],
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"},
+          {"card": "Plains"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Offered", "player": "alice", "is": ["Pass", "Cast $tac Ardenvale Tactician", "Cast $tac Dizzying Swoop", "Cast $tac Mulldrifter", "ActivateManaAbility $t1", "ActivateManaAbility $t2", "ActivateManaAbility $t3", "ActivateManaAbility $t4", "ActivateManaAbility $t5"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$tac", "mana": ["$t1", "$t2", "$t3", "$t4", "$t5"], "face": "Mulldrifter", "costOffer": {"type": "ByNoKeyword"}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Ardenvale Tactician", "names": ["Mulldrifter"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Plains", "count": 2}}}
+  ]
+}
