@@ -23,6 +23,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.DeckOption as DeckOption.Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Types.Card as Card.Type
@@ -31,6 +32,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommanderLife as CommanderLife
+import qualified Parun.Types.DeckOption as DeckOption
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
@@ -272,7 +274,8 @@ startingLifeChanges pid gs = do
 
 -- | CR 903.4, over every face (CR 903.4d, 903.4e). Rules text is Face.oracleText
 -- less its reminder text (CR 903.4c), plus the symbols circled on this copy
--- (CR 207.5) and the colour chosen for it as a commander (CR 903.4b).
+-- (CR 207.5), the colour chosen for it as a commander (CR 903.4b) and those an
+-- option chosen for it gives its identity alone (The Strixhaven-Lorwyn Rover).
 colorIdentity :: Printing.Printing -> Set.Set Color.Color
 colorIdentity printing =
   let ofFace face =
@@ -282,7 +285,7 @@ colorIdentity printing =
           <> symbolColors (foldMap ManaSymbolText.rulesTextSymbols (Face.oracleText face))
       symbolColors :: [ManaSymbol.ManaSymbol] -> Set.Set Color.Color
       symbolColors = Set.fromList . Foldable.concatMap ManaSymbolText.symbolColors
-   in Printing.circled printing <> foldMap ofFace (Card.Type.faces (Printing.card printing))
+   in Printing.circled printing <> foldMap DeckOption.identityColors (DeckOption.Engine.chosen printing) <> foldMap ofFace (Card.Type.faces (Printing.card printing))
 
 -- | CR 604.3 / 903.4b: the colours a colour-defining ability defines, given
 -- the colour chosen for it before the game, if any (CR 607.5a).

@@ -7495,6 +7495,15 @@ main.sideboarding .confirm {
   font-size: 13px;
 }
 
+/* A choice among too many to draw, and a name to write. */
+#app .choice select.option-menu,
+#app .choice input.new-name {
+  height: 36px;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
 #app .choice button.toggle.on {
   border: 3px solid var(--text);
   background: var(--raised);

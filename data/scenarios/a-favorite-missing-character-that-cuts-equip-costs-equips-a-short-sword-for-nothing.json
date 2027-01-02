@@ -1,0 +1,84 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Your Favorite Missing Character",
+            "label": "zed",
+            "newName": "Zed the Lost",
+            "options": [
+              "white",
+              "black",
+              "equip"
+            ]
+          },
+          {
+            "card": "Short Sword",
+            "label": "sword"
+          },
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Shivan Dragon"
+          },
+          {
+            "card": "Shivan Dragon"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "a Favorite Missing Character that cuts equip costs equips a Short Sword for nothing",
+  "note": "alice has no mana for Short Sword's equip {1}.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$sword",
+          "targets": [
+            "$zed"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$zed",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

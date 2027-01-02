@@ -3,7 +3,7 @@
 module Parun.Codec.DeckOptions where
 
 import qualified Data.Typeable as Typeable
-import qualified Parun.Codec.DeckOption as DeckOption
+import qualified Parun.Codec.DeckChoice as DeckChoice
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -13,5 +13,5 @@ codec :: (Typeable.Typeable card, Eq card) => Codec.Codec card -> Codec.Codec (D
 codec cardCodec =
   Fields.object $
     DeckOptions.MkDeckOptions
-      <$> Fields.defaulted "exactlyOne" False Common.boolean DeckOptions.exactlyOne
-      <*> Fields.required "options" (Common.list (DeckOption.codec cardCodec)) DeckOptions.options
+      <$> Fields.defaulted "newName" False Common.boolean DeckOptions.newName
+      <*> Fields.required "choices" (Common.list (DeckChoice.codec cardCodec)) DeckOptions.choices

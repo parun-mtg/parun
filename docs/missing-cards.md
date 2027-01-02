@@ -52,7 +52,6 @@ section 6 says what is out of scope and why.
 | A-Town | UNK | Impossible | The players' surroundings or belongings (the city) |  |
 | Autograph Book | UNF | Impossible | People outside the game |  |
 | Avatar of Me | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
-| Awoken Nephilim | UNK | Not yet | A name or a number chosen in deck building and written on the card | #16705 |
 | Axe of the Warmonger | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Bad Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Bad Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
@@ -516,7 +515,6 @@ section 6 says what is out of scope and why.
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |
 | The Slayer | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Snapstone Wielder | UNK | Not yet | A deck rule without lands, counters spent as mana, and a random card cast with random targets | #16731 |
-| The Strixhaven-Lorwyn Rover | UNK | Not yet | A college and a creature type chosen before the game, the college giving its color identity | #16705 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
@@ -586,7 +584,6 @@ section 6 says what is out of scope and why.
 | You, Iterative Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | You, Magic Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |
-| Your Favorite Missing Character | UNK | Not yet | Colors, creature types, a name and an ability chosen in deck building | #16705 |
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
 | Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zone of Flame | MB2 | Not yet | An Aura enchanting a zone | #16691 |

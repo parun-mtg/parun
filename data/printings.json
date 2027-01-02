@@ -106743,6 +106743,7 @@
       "23": {"card":"_____","rarity":"uncommon","border":"silver","marks":"f"}
     },
     "UNK": {
+      "20230751": {"card":"Awoken Nephilim","rarity":"rare","marks":"p"},
       "20230801": {"card":"Gen, Confider of Ages","rarity":"mythic","marks":"frp"},
       "20230510": {"card":"Shadowmoor Draw Spell","marks":"p"},
       "20230930": {"card":"Playtest Wish","rarity":"rare","marks":"p"},
@@ -107090,6 +107091,7 @@
       "20240239": {"card":"The Scholar of Seas","rarity":"rare","marks":"fp","year":2024},
       "20241007": {"card":"The Sixth Seraph","rarity":"rare","marks":"rp","year":2024},
       "20240234": {"card":"The Spike Cactus","rarity":"rare","marks":"fp","year":2024},
+      "20260537": {"card":"The Strixhaven-Lorwyn Rover","rarity":"mythic","marks":"frp","year":2026},
       "20261126": {"card":"The Stylish Spellslayer","rarity":"rare","marks":"rp","year":2026},
       "20260706": {"card":"The Swamp Kitten","rarity":"rare","marks":"rp","year":2026},
       "20241008": {"card":"The Tokenator","rarity":"rare","marks":"rp","year":2024},
@@ -107136,6 +107138,7 @@
       "20250619": {"card":"Yet Another Night in Vegas","rarity":"rare","marks":"p","year":2025},
       "20250626": {"card":"You and Ooze Army?","rarity":"uncommon","marks":"p","year":2025},
       "20250607": {"card":"You're Toast!","rarity":"uncommon","marks":"p","year":2025},
+      "20250642": {"card":"Your Favorite Missing Character","rarity":"uncommon","marks":"p","year":2025},
       "20230761": {"card":"Your Mana Rock","marks":"p"},
       "20241042": {"card":"Zimone's Homework","rarity":"rare","marks":"rp","year":2024}
     },

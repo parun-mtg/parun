@@ -241,6 +241,7 @@ import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
+import qualified Parun.Types.DeckChoice as DeckChoice
 import qualified Parun.Types.DeckOption as DeckOption
 import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
@@ -3955,15 +3956,25 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> traverse (faceSpecialAction c) specialActions
 
 -- | What the options a face offers as its deck is built add to it, each a child
--- of the face as the abilities it prints are.
+-- of the face as the abilities it prints are. Not its filters, as no filter of
+-- a face is a child, nor the card it may become, which the pool has as a card
+-- of its own.
 deckOptionsChildren :: (Applicative f) => FaceChildren card f -> DeckOptions.DeckOptions card -> f (DeckOptions.DeckOptions card)
-deckOptionsChildren c (DeckOptions.MkDeckOptions exactlyOne options) =
-  let option (DeckOption.MkDeckOption name points genericMana power toughness keywords activatedAbilities triggeredAbilities) =
+deckOptionsChildren c (DeckOptions.MkDeckOptions newName choices) =
+  let option (DeckOption.MkDeckOption name points genericMana power toughness colorIndicator identityColors subtypes keywords activatedAbilities playerAbilities triggeredAbilities fills becomes) =
         DeckOption.MkDeckOption name points genericMana power toughness
-          <$> fmap (Map.fromListWith (+)) (traverse (\(printed, count) -> (\k -> (k, count)) <$> faceKeyword c printed) (Map.toList keywords))
+          <$> fmap Set.fromList (traverse (faceColor c) (Set.toList colorIndicator))
+          <*> pure identityColors
+          <*> pure subtypes
+          <*> fmap (Map.fromListWith (+)) (traverse (\(printed, count) -> (\k -> (k, count)) <$> faceKeyword c printed) (Map.toList keywords))
           <*> traverse (faceActivated c) activatedAbilities
+          <*> traverse (facePlayerStatic c) playerAbilities
           <*> traverse (faceTriggered c) triggeredAbilities
-   in DeckOptions.MkDeckOptions exactlyOne <$> traverse option options
+          <*> pure fills
+          <*> pure becomes
+      choice (DeckChoice.MkDeckChoice fewest atMost creatureTypes options) =
+        DeckChoice.MkDeckChoice fewest atMost creatureTypes <$> traverse option options
+   in DeckOptions.MkDeckOptions newName <$> traverse choice choices
 
 -- | What each of a face's children answers, in order: 'faceChildren' gathering
 -- a list. Monomorphic so the unoptimized test layer calls the specialized walk.

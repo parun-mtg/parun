@@ -2,143 +2,147 @@
   "faces": [
     {
       "deckOptions": {
-        "options": [
+        "choices": [
           {
-            "keywords": [
+            "options": [
               {
-                "type": "Flash"
-              }
-            ],
-            "name": "flash",
-            "points": 1
-          },
-          {
-            "keywords": [
-              {
-                "type": "Deathtouch"
-              }
-            ],
-            "name": "deathtouch",
-            "points": 1
-          },
-          {
-            "keywords": [
-              {
-                "type": "Reach"
-              }
-            ],
-            "name": "reach",
-            "points": 1
-          },
-          {
-            "keywords": [
-              {
-                "type": "Vigilance"
-              }
-            ],
-            "name": "vigilance",
-            "points": 1
-          },
-          {
-            "keywords": [
-              {
-                "type": "Ward",
-                "value": {
-                  "cost": {
-                    "mana": [
-                      {
-                        "type": "Generic",
-                        "value": 2
-                      }
-                    ]
+                "keywords": [
+                  {
+                    "type": "Flash"
                   }
-                }
-              }
-            ],
-            "name": "ward",
-            "points": 1
-          },
-          {
-            "activatedAbilities": [
+                ],
+                "name": "flash",
+                "points": 1
+              },
               {
-                "cost": {
-                  "components": [
-                    {
-                      "type": "TapThis"
+                "keywords": [
+                  {
+                    "type": "Deathtouch"
+                  }
+                ],
+                "name": "deathtouch",
+                "points": 1
+              },
+              {
+                "keywords": [
+                  {
+                    "type": "Reach"
+                  }
+                ],
+                "name": "reach",
+                "points": 1
+              },
+              {
+                "keywords": [
+                  {
+                    "type": "Vigilance"
+                  }
+                ],
+                "name": "vigilance",
+                "points": 1
+              },
+              {
+                "keywords": [
+                  {
+                    "type": "Ward",
+                    "value": {
+                      "cost": {
+                        "mana": [
+                          {
+                            "type": "Generic",
+                            "value": 2
+                          }
+                        ]
+                      }
                     }
-                  ],
-                  "mana": []
-                },
-                "modal": {
-                  "modes": [
-                    {
-                      "clauses": [
+                  }
+                ],
+                "name": "ward",
+                "points": 1
+              },
+              {
+                "activatedAbilities": [
+                  {
+                    "cost": {
+                      "components": [
                         {
-                          "effects": [
+                          "type": "TapThis"
+                        }
+                      ],
+                      "mana": []
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
                             {
-                              "type": "AddMana",
-                              "value": {
-                                "production": {
-                                  "type": "AnyColor"
+                              "effects": [
+                                {
+                                  "type": "AddMana",
+                                  "value": {
+                                    "production": {
+                                      "type": "AnyColor"
+                                    }
+                                  }
                                 }
-                              }
+                              ]
                             }
                           ]
                         }
                       ]
                     }
-                  ]
-                }
-              }
-            ],
-            "name": "mana",
-            "points": 2
-          },
-          {
-            "name": "+1/+1",
-            "points": 3,
-            "power": 1,
-            "toughness": 1
-          },
-          {
-            "name": "+0/+2",
-            "points": 3,
-            "toughness": 2
-          },
-          {
-            "name": "draw",
-            "points": 4,
-            "triggeredAbilities": [
+                  }
+                ],
+                "name": "mana",
+                "points": 2
+              },
               {
-                "condition": {
-                  "type": "Enters",
-                  "value": {}
-                },
-                "modal": {
-                  "modes": [
-                    {
-                      "clauses": [
+                "name": "+1/+1",
+                "points": 3,
+                "power": 1,
+                "toughness": 1
+              },
+              {
+                "name": "+0/+2",
+                "points": 3,
+                "toughness": 2
+              },
+              {
+                "name": "draw",
+                "points": 4,
+                "triggeredAbilities": [
+                  {
+                    "condition": {
+                      "type": "Enters",
+                      "value": {}
+                    },
+                    "modal": {
+                      "modes": [
                         {
-                          "effects": [
+                          "clauses": [
                             {
-                              "type": "Draw",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
+                              "effects": [
+                                {
+                                  "type": "Draw",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
                                 }
-                              }
+                              ]
                             }
                           ]
                         }
                       ]
                     }
-                  ]
-                }
+                  }
+                ]
               }
             ]
           }
