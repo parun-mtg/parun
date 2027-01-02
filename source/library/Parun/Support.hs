@@ -769,6 +769,7 @@ playLandAnswer p = case p of
           A.Activate _ _ -> False
           A.DiscardFromHand _ -> False
           A.PerformAsASorcery _ -> False
+          A.CastAsAnother _ _ -> False
           A.Motivate _ -> False
           A.SuperHaste _ -> False
           A.TurnConspiracyFaceUp _ -> False
@@ -1849,6 +1850,7 @@ isCastOf oid action = case action of
   A.Unlock _ _ -> False
   A.DiscardFromHand _ -> False
   A.PerformAsASorcery _ -> False
+  A.CastAsAnother _ _ -> False
   A.Motivate _ -> False
   A.SuperHaste _ -> False
   A.TurnConspiracyFaceUp _ -> False

@@ -319,6 +319,8 @@ actionName naming view action =
         "Pass" -> Text.pack "Pass"
         "PlayLand" -> Text.pack "Play " <> subject <> from
         "Cast" -> Text.pack "Cast " <> subject <> from <> castFacing action
+        -- CR 201.4: as a card still to be named, and what allows it.
+        "CastAsAnother" -> Text.pack "Cast " <> subject <> from <> Text.pack " as another card" <> foldMap (\src -> Text.pack " (" <> objectName view src <> Text.pack ")") (Protocol.field "under" action)
         -- The ability's Oracle text where the offer carries it, which says
         -- what it costs and does.
         "Activate"

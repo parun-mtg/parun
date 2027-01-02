@@ -17,6 +17,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.ExileLooker as ExileLooker
@@ -122,6 +123,12 @@ mintExiledCopy pid card copied = do
 -- board that is thrown away with the read.
 outsideSnapshot :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
 outsideSnapshot pid printingId gs = let (oid, board) = mintOutside pid printingId gs in Copy.copiedSnapshot oid board
+
+-- CR 707.2 / 712.8b: outsideSnapshot of the printing showing its face `name`.
+outsideSnapshotOf :: PlayerId.PlayerId -> CardName.CardName -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
+outsideSnapshotOf pid name printingId gs =
+  let (oid, board) = mintOutside pid printingId gs
+   in Copy.copiedSnapshot oid board {GameState.objects = Map.adjust (\o -> o {Object.face = Just name}) oid (GameState.objects board)}
 
 -- Alchemy's conjure keyword action: create the given card out of nothing and
 -- put it into the conjuring player's zone. DIGITAL-ONLY, so there is no rule to

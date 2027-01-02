@@ -851,6 +851,7 @@ namedByRelation oid gs =
         || keyed (TurnRegisters.castPermissionsUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.rollModifiersUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.freeCastsUsedThisTurn (GameState.turn gs))
+        || keyed (TurnRegisters.playsAsCopyUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.notedThisTurn (GameState.turn gs))
         || maybe False keyed (Scratch.keptFaceDown (GameState.scratch gs))
         || maybe False (Foldable.elem oid) (Scratch.announcedTops (GameState.scratch gs))
@@ -883,6 +884,7 @@ namedByRelation oid gs =
         || Foldable.any (keyed . TurnRegisters.castPermissionsUsedThisTurn) parked
         || Foldable.any (keyed . TurnRegisters.rollModifiersUsedThisTurn) parked
         || Foldable.any (keyed . TurnRegisters.freeCastsUsedThisTurn) parked
+        || Foldable.any (keyed . TurnRegisters.playsAsCopyUsedThisTurn) parked
         || Foldable.any (keyed . TurnRegisters.notedThisTurn) parked
         || Foldable.any (Foldable.any (triggeredNames oid) . TurnRegisters.instructionsTakenThisTurn) parked
         || Foldable.any
