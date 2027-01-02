@@ -431,6 +431,7 @@ printed self keyword = case keyword of
     [if Foldable.null rider then amount else amount <> Text.pack ". The copy " <> Text.intercalate (Text.pack " and ") rider <> Text.pack "."]
   Keyword.ReadAhead -> [Text.pack "Read ahead"]
   Keyword.BedtimeStory -> [Text.pack "Bedtime story"]
+  Keyword.FlipAhead -> [Text.pack "Flip ahead"]
   Keyword.Ravenous -> [Text.pack "Ravenous"]
   -- Tokens that aren't legendary are a sentence of the grant's, not worded here.
   Keyword.Squad c -> Cost.keyworded self (keywordWord self) (Text.pack "Squad") (PaidCopies.cost c)
@@ -759,6 +760,7 @@ standalone =
     Keyword.Compleated,
     Keyword.ReadAhead,
     Keyword.BedtimeStory,
+    Keyword.FlipAhead,
     Keyword.Ravenous,
     Keyword.ForMirrodin,
     Keyword.Bargain,

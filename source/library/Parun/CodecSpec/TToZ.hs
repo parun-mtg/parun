@@ -44,11 +44,14 @@ import qualified Parun.Codec.TopOfLibraryUntilSpec
 import qualified Parun.Codec.TotalCapSpec
 import qualified Parun.Codec.TotalPowerActSpec
 import qualified Parun.Codec.ToughnessSpec
+import qualified Parun.Codec.TrackerChangeSpec
 import qualified Parun.Codec.TrackerPlaceSpec
 import qualified Parun.Codec.TrackerSpec
+import qualified Parun.Codec.TrackerTriggerSpec
 import qualified Parun.Codec.TraitSpec
 import qualified Parun.Codec.TransformRSpec
 import qualified Parun.Codec.TransformRewriteSpec
+import qualified Parun.Codec.TransformSpec
 import qualified Parun.Codec.TransformTriggerSpec
 import qualified Parun.Codec.TransformedSpec
 import qualified Parun.Codec.TriggerAbilityOfSpec
@@ -118,8 +121,11 @@ import qualified Parun.Spec as Spec
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
   Parun.Codec.TargetedSubjectSpec.spec s
+  Parun.Codec.TrackerChangeSpec.spec s
   Parun.Codec.TrackerPlaceSpec.spec s
+  Parun.Codec.TrackerTriggerSpec.spec s
   Parun.Codec.TransformRSpec.spec s
+  Parun.Codec.TransformSpec.spec s
   Parun.Codec.TransformRewriteSpec.spec s
   Parun.Codec.TransformTriggerSpec.spec s
   Parun.Codec.UntilPaidSpec.spec s

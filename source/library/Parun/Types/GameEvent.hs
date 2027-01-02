@@ -80,6 +80,7 @@ import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
+import qualified Parun.Types.TrackerChange as TrackerChange
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
@@ -271,6 +272,8 @@ data GameEvent
     GameBegan
   | -- | CR 717.2a: a permanent's class level changed, with the levels before and after.
     ClassLevelSet ClassLevelChange.ClassLevelChange
+  | -- | A place on a permanent's printed tracker holds another number (Baron Von Count).
+    TrackerChanged TrackerChange.TrackerChange
   | -- | CR 702.170a: a card became plotted; the id is the card AS IT SITS IN EXILE (CR 400.7).
     Plotted ObjectId.ObjectId
   | -- | CR 701.26a: this permanent became tapped; never one that enters tapped (CR 603.2e).

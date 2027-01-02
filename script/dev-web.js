@@ -18,6 +18,7 @@ const chunks = {
   formats: "decks",
   "legalities.json": "rules",
   "printed-texts.json": "printed",
+  "printing-art.json": "rules",
   "printings.json": "rules",
   puzzles: "decks",
   "scenario-manifest.json": "scenarios",

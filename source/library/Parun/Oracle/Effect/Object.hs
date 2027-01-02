@@ -126,7 +126,8 @@ copied context c
     CopyStackObject.copier c == CopyStackObject.defaultCopier,
     Foldable.null (CopyStackObject.exceptions c),
     Maybe.isNothing (CopyStackObject.slot c),
-    Maybe.isNothing (CopyStackObject.carrier c) = do
+    Maybe.isNothing (CopyStackObject.carrier c),
+    Maybe.isNothing (CopyStackObject.chapter c) = do
       ref <- Target.object context Target.All (CopyStackObject.ref c)
       joined <- [". You may", " and you may", ", and you may"]
       [Predicate.MkPredicate Nothing (Text.pack "copy " <> Target.wording ref <> Text.pack joined <> Text.pack " choose new targets for the copy") [] (Target.mentions ref) Nothing False]

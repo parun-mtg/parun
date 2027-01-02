@@ -53,6 +53,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
+import qualified Parun.Types.TrackerTrigger as TrackerTrigger
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 
@@ -129,6 +130,8 @@ data TriggerCondition
     CountersChange CounterTrigger.CounterTrigger
   | -- | CR 717.2a: the bearer became level N, a crossing rather than an equality.
     SelfBecomesClassLevel ClassLevel.ClassLevel
+  | -- | CR 603.2: a place on the bearer's printed tracker came to hold another number.
+    TrackerChanges TrackerTrigger.TrackerTrigger
   | -- | CR 601.2i: a spell became cast, the bearer itself or one a Filter admits.
     SpellCast SpellCast.SpellCast
   | -- | CR 602.2b / 601.2i: an ability the Filter admits was activated, by its "thatPlayer".

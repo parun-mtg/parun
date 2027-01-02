@@ -109,7 +109,11 @@ damageEvent gs kind cause source target amount =
             DamageEvent.dealtByProliferatelink = False,
             DamageEvent.dealtByOnionfect = False,
             -- The DealDamage arm's, likewise.
-            DamageEvent.psychic = False
+            DamageEvent.psychic = False,
+            -- The DealDamage and Fight arms', likewise.
+            DamageEvent.fightOrBite = False,
+            -- The batch's to stamp, with the excess.
+            DamageEvent.lethal = False
           }
 
 -- damageEvent's keyword riders, added to those the event already carries: the
@@ -211,6 +215,7 @@ damageOf event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing

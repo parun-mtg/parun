@@ -811,7 +811,7 @@ itzquinthSpec s registry = Spec.describe s "Announcing a trigger's targets (CR 6
   -- The same board, and an interpreter that answers outside the offer with a
   -- value it has never used before. Recipient is unbounded and
   -- Target.chooseTargets does not validate its answer, so keying the refused
-  -- announcements on the raw answer would re-ask forever; Engine.placeBorne
+  -- announcements on the raw answer would re-ask forever; TriggerPlacement.placeBorne
   -- keys on the answer narrowed to the offer, which is drawn from a finite set.
   --
   -- The Wall is still there, so a coherent announcement exists on this board:
@@ -854,7 +854,7 @@ answeringItzquinthAfresh dealer p = case p of
 
 -- CR 603.3d imports CR 601.2c whole, the announced number of targets included,
 -- so a count the slot's text refuses is an illegal announcement on this road
--- too, and Engine.placeBorne asks Target.selectionLegal whole rather than its
+-- too, and TriggerPlacement.placeBorne asks Target.selectionLegal whole rather than its
 -- joint conjunct alone.
 --
 -- Only an interpreter that ignores the offer can produce one:

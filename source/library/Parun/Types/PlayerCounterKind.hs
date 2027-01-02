@@ -25,4 +25,6 @@ data PlayerCounterKind
     Merch
   | -- | CR 122.1: got and spent by Keyword.Spark's abilities.
     Spark
+  | -- | CR 122.1: read by no rule, only by card text.
+    Token
   deriving (Bounded, Enum, Eq, Ord, Show)

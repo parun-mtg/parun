@@ -131,6 +131,8 @@ data Filter keyword
     ManaCostRepeatsSymbol
   | -- | CR 107.3 / 107.4g: this symbol is in its mana cost or an activation cost (CR 602.2b).
     ManaCostHasSymbol ManaSymbolKind.ManaSymbolKind
+  | -- | This digit is written in its mana cost, text box, power or toughness (Baron Von Count).
+    HasNumeral Natural.Natural
   | -- | CR 202.1: its mana cost is this, in any symbol order; False where it has none (CR 202.1b).
     HasManaCost ManaCost.ManaCost
   | -- | CR 108.3 / 108.4: its holder relates thus to the perspective; False where it has none.

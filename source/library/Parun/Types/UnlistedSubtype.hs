@@ -65,6 +65,7 @@ data UnlistedSubtype
   | Fan -- The Sphere's token
   | Fighter -- Dungeon Master's token
   | Gorilla -- Gorilla Tactics' token
+  | Half -- Smelt // Herd // Saw's token
   | Hawk -- The Cobra King
   | Judge -- The Wise Sable
   | Killbot -- Curious Killbot
@@ -81,6 +82,7 @@ data UnlistedSubtype
   | Teddy -- Gift Shop's token
   | Tree -- Maître Tree
   | Windmill -- Windmill Slam's token
+  | Zonian -- The Zonian Brawler
   | -- The planar types (Mojave Desert).
     Amsterdam
   | Atlanta
@@ -155,6 +157,7 @@ word subtype = case subtype of
   Fan -> Text.pack "Fan"
   Fighter -> Text.pack "Fighter"
   Gorilla -> Text.pack "Gorilla"
+  Half -> Text.pack "Half"
   Hawk -> Text.pack "Hawk"
   Judge -> Text.pack "Judge"
   Killbot -> Text.pack "Killbot"
@@ -171,6 +174,7 @@ word subtype = case subtype of
   Teddy -> Text.pack "Teddy"
   Tree -> Text.pack "Tree"
   Windmill -> Text.pack "Windmill"
+  Zonian -> Text.pack "Zonian"
   Amsterdam -> Text.pack "Amsterdam"
   Atlanta -> Text.pack "Atlanta"
   BlindEternities -> Text.pack "Blind Eternities"
@@ -244,6 +248,7 @@ cardTypes subtype = case subtype of
   Fan -> Set.fromList [CardType.Creature, CardType.Kindred]
   Fighter -> Set.fromList [CardType.Creature, CardType.Kindred]
   Gorilla -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Half -> Set.fromList [CardType.Creature, CardType.Kindred]
   Hawk -> Set.fromList [CardType.Creature, CardType.Kindred]
   Judge -> Set.fromList [CardType.Creature, CardType.Kindred]
   Killbot -> Set.fromList [CardType.Creature, CardType.Kindred]
@@ -260,6 +265,7 @@ cardTypes subtype = case subtype of
   Teddy -> Set.fromList [CardType.Creature, CardType.Kindred]
   Tree -> Set.fromList [CardType.Creature, CardType.Kindred]
   Windmill -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Zonian -> Set.fromList [CardType.Creature, CardType.Kindred]
   Amsterdam -> Set.singleton CardType.Plane
   Atlanta -> Set.singleton CardType.Plane
   BlindEternities -> Set.singleton CardType.Plane

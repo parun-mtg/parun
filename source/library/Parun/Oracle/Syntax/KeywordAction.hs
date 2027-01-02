@@ -234,7 +234,7 @@ again =
 -- | Instructions of a word or two of their own.
 special :: Grammar Effect
 special =
-  let replicated how = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.EachOnStack Filter.IsSource, CopyStackObject.targets = how, CopyStackObject.quantity = Quantity.Recorded PlayerRecord.CommanderCasts Reference.you, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
+  let replicated how = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.EachOnStack Filter.IsSource, CopyStackObject.targets = how, CopyStackObject.quantity = Quantity.Recorded PlayerRecord.CommanderCasts Reference.you, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing, CopyStackObject.chapter = Nothing}
       empower n = Effect.Amass Amass.MkAmass {Amass.player = Reference.you, Amass.quantity = n, Amass.kind = AmassKind.EmpowerJace, Amass.slot = Nothing}
       numbered name make match = Grammar.embed make match (Grammar.before (name <> " ") Number.amount)
    in Grammar.choice

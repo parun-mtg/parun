@@ -752,7 +752,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
       -- declaration CR 603.3d offered; an ability whose environment binds no
       -- player leaves them standing, admitting nothing.
       --
-      -- Engine.placeBorne bakes and then renames, where this renames and then
+      -- TriggerPlacement.placeBorne bakes and then renames, where this renames and then
       -- bakes; the bake never reads the names a mode DECLARES (Modal.ownSlot),
       -- so the order does not matter (Parun.ModalSpec's "a repeated mode on a
       -- trigger keeps").

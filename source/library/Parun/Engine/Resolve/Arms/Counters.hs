@@ -76,6 +76,7 @@ import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Ring as Ring
 import qualified Parun.Engine.Side as Side
 import qualified Parun.Engine.Soulbond as Soulbond
+import qualified Parun.Engine.Station as Station
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TimeTravel as TimeTravel
@@ -170,6 +171,8 @@ import qualified Parun.Types.PaidResource as PaidResource
 import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseGrant as PhaseGrant
 import qualified Parun.Types.PhaseOut as PhaseOut
@@ -215,6 +218,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -288,8 +292,8 @@ counter settle resolution (Counter.MkCounter ref mSlot mSources mInstead) = do
     let permanents = Set.toList (Set.fromList (filter (\src -> Set.member src (GameState.battlefield after)) (Maybe.mapMaybe (\oid -> Map.lookup oid sourceOf) countered)))
     Monad.unless (Foldable.null permanents) (State.modify' (Common.bindObjectsSlot (Resolution.resolving resolution) slot (Seq.fromList permanents)))
 
-putCounters :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounters.PutCounters -> Game.Type.Game ()
-putCounters resolution chosen put@PutCounters.MkPutCounters {PutCounters.totalAtMost = totalAtMost, PutCounters.slot = mSlot, PutCounters.putter = mPutter} = do
+putCounters :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounters.PutCounters -> Game.Type.Game ()
+putCounters settle resolution chosen put@PutCounters.MkPutCounters {PutCounters.totalAtMost = totalAtMost, PutCounters.slot = mSlot, PutCounters.putter = mPutter} = do
   -- Every part's objects, amounts and kinds are settled before any counter
   -- lands (CR 608.2d, 608.2h), so a part reads nothing an earlier one placed.
   asked <- fmap Foldable.fold . Traversable.for (PutCounters.parts put) $ \(PutCountersPart.MkPutCountersPart kind alternatives quantity ref) -> do
@@ -338,9 +342,15 @@ putCounters resolution chosen put@PutCounters.MkPutCounters {PutCounters.totalAt
       [] <$ State.modify' (Common.setPool (Just (LoopPool.Counters (earlier <> Seq.fromList (fmap (fmap (Map.singleton cause)) placements)))))
     (Just cause, _)
       | not (Foldable.null placements) -> do
-          landed <- Event.simultaneously (Event.putCountersTogether totalAtMost cause placements)
+          landed <- Event.simultaneously (Event.putCountersTogether settle totalAtMost cause placements)
           pure (filter ((> 0) . snd) (zip (fmap fst placements) (fmap Foldable.sum landed)))
     _ -> pure []
+  -- "Fully station": the station ability's own placement alone, by its
+  -- controller (CR 702.184a).
+  Monad.when (Station.isStation (Resolution.resolving resolution) gs) $ do
+    after <- State.get
+    Foldable.for_ (filter (Station.unlocked gs after . fst) placed) $ \(target, _) ->
+      State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.FullyStation target Nothing Nothing [Resolution.controller resolution] Nothing)))
   -- The recipients the funnel settled at least one counter on, and beside them
   -- the counters it settled in all, a replacement's included (CR 614.16). On
   -- `resolving` alone, never the source, so a later activation that places
@@ -387,8 +397,8 @@ divide resolution (Divide.MkDivide quantity among chooser fewest slot) = do
           State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.insert slot binding))
     _ -> pure ()
 
-putCountersFrom :: Resolution.Resolution -> PutCountersFrom.PutCountersFrom -> Game.Type.Game ()
-putCountersFrom resolution (PutCountersFrom.MkPutCountersFrom fromSlot kind ref mPutter) = do
+putCountersFrom :: Settle.Settle -> Resolution.Resolution -> PutCountersFrom.PutCountersFrom -> Game.Type.Game ()
+putCountersFrom settle resolution (PutCountersFrom.MkPutCountersFrom fromSlot kind ref mPutter) = do
   gs <- State.get
   -- CR 122.8: a PUT and nothing else, so none of CR 122.5's impossibilities
   -- apply: the first object's counters ceased to exist as it changed zones
@@ -401,7 +411,7 @@ putCountersFrom resolution (PutCountersFrom.MkPutCountersFrom fromSlot kind ref 
   -- (bold-plagiarist-s-copied-counters-are-put-by-the-opponent).
   Monad.unless (Map.null tally) . Foldable.for_ (maybe (Just (Resolution.controller resolution)) (Common.oneSeat resolution gs) mPutter) $ \pid ->
     Event.simultaneously $
-      Event.putCountersTogether Nothing (CounterCause.ByEffect pid) (fmap (\target -> (target, tally)) targets)
+      Event.putCountersTogether settle Nothing (CounterCause.ByEffect pid) (fmap (\target -> (target, tally)) targets)
 
 -- CR 122.6: one counter of each kind `among` names, on what `ref` names: the
 -- kinds on its permanents, those its trigger event bound, or the keyword
@@ -421,8 +431,8 @@ putCountersFrom resolution (PutCountersFrom.MkPutCountersFrom fromSlot kind ref 
 -- placement of the sum
 -- (docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md;
 -- contractual-safeguard-*, aven-courier-*, bribe-taker-*).
-putCounterOfEachKind :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounterOfEachKind.PutCounterOfEachKind -> Game.Type.Game ()
-putCounterOfEachKind resolution chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among put onlyLacking ref mTally) = do
+putCounterOfEachKind :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounterOfEachKind.PutCounterOfEachKind -> Game.Type.Game ()
+putCounterOfEachKind settle resolution chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among put onlyLacking ref mTally) = do
   gs <- State.get
   let present = Set.toAscList $ case among of
         CounterKindsFrom.KindsOn objects -> foldMap (Set.fromList . Common.objectKinds gs) (Slots.objectRefObjects resolution gs objects)
@@ -451,7 +461,7 @@ putCounterOfEachKind resolution chosen (PutCounterOfEachKind.MkPutCounterOfEachK
     if Foldable.null picks
       then pure []
       else
-        Event.simultaneously . Event.putCountersTogether Nothing cause . Map.toList $
+        Event.simultaneously . Event.putCountersTogether settle Nothing cause . Map.toList $
           Map.fromListWith (Map.unionWith (+)) (fmap (\(target, kind) -> (target, Map.singleton kind 1)) picks)
   -- What the funnel settled, a replacement's counters included (CR 614.16),
   -- bound at zero too: a later instruction sums several of these.
@@ -756,8 +766,8 @@ removeByEach resolution gs asked count which permanents players = do
   Event.simultaneously (Foldable.for_ taken (\(pid, flat) -> Foldable.for_ (Map.toList flat) (\((permanent, kind), n) -> Event.removeCounters (Just pid) permanent kind n)))
   pure (Foldable.sum (fmap (Foldable.sum . snd) taken))
 
-moveCounters :: Resolution.Resolution -> MoveCounters.MoveCounters -> Game.Type.Game ()
-moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot becoming toRef) = do
+moveCounters :: Settle.Settle -> Resolution.Resolution -> MoveCounters.MoveCounters -> Game.Type.Game ()
+moveCounters settle resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot becoming toRef) = do
   -- CR 122.5: move counters off each permanent `from` names onto those `to`
   -- names. ATOMIC, so every impossibility the rule names is checked BEFORE
   -- either half runs; this is not a RemoveCounters followed by a PutCounters.
@@ -1045,7 +1055,7 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot becomin
   -- The cause is Event.resolvingCounterCause's, since the move may be
   -- CR 118.12's cost, and CR 122.5's move is a put.
   cause <- State.gets (Event.resolvingCounterCause (Resolution.controller resolution))
-  let place batches = fmap (Foldable.sum . fmap Foldable.sum . zipWith (Map.intersectionWith min) (fmap snd batches)) (Event.putCountersTogether Nothing cause batches)
+  let place batches = fmap (Foldable.sum . fmap Foldable.sum . zipWith (Map.intersectionWith min) (fmap snd batches)) (Event.putCountersTogether settle Nothing cause batches)
   -- One written instruction is one CR 608.2f action, whatever the kinds that
   -- cross, so the whole move is one bracket
   -- (cr-122-5-every-kind-moved-arrives-in-one-event).
@@ -1077,8 +1087,8 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot becomin
 -- AnotherCounter.Proliferated binds the permanents any of those proliferates
 -- put a counter on, once each, and nothing where none did
 -- (ripples-of-potential-*).
-proliferate :: Resolution.Resolution -> Maybe AnotherCounter.AnotherCounter -> Game.Type.Game ()
-proliferate resolution targeted =
+proliferate :: Settle.Settle -> Resolution.Resolution -> Maybe AnotherCounter.AnotherCounter -> Game.Type.Game ()
+proliferate settle resolution targeted =
   let inSlot slot =
         let recipients = Set.toList (Map.findWithDefault Set.empty slot (Resolution.legal resolution))
          in ( Maybe.mapMaybe Recipient.objectOf recipients,
@@ -1086,7 +1096,7 @@ proliferate resolution targeted =
                 Recipient.ToPlayer pid <- recipients
                 pure pid
             )
-      chosen = Common.proliferate (Resolution.source resolution) (Resolution.controller resolution)
+      chosen = Common.proliferate settle (Resolution.source resolution) (Resolution.controller resolution)
    in case targeted of
         Nothing -> Monad.void chosen
         Just (AnotherCounter.Proliferated slot) -> do
@@ -1096,13 +1106,13 @@ proliferate resolution targeted =
           gs <- State.get
           let (permanents, players) = inSlot slot
           case step of
-            KindStep.Another -> Monad.void (Common.giveAnotherOfEachKind (Resolution.source resolution) (Resolution.controller resolution) gs permanents players)
+            KindStep.Another -> Monad.void (Common.giveAnotherOfEachKind settle (Resolution.source resolution) (Resolution.controller resolution) gs permanents players)
             -- Unprinted: a player in an AnotherOrRemoveOne slot gets nothing, no
             -- printing offering a player's counters that choice; Parun.CardSpec's
             -- cardKindChoiceReachesPlayer keeps it out of card data.
             KindStep.AnotherOrRemoveOne ->
               -- CR 608.2h: read before any counter moves.
-              anotherOrRemoveOne (Resolution.source resolution) (Resolution.controller resolution) gs (fmap (\oid -> (oid, Common.objectKinds gs oid)) permanents)
+              anotherOrRemoveOne settle (Resolution.source resolution) (Resolution.controller resolution) gs (fmap (\oid -> (oid, Common.objectKinds gs oid)) permanents)
         Just (AnotherCounter.ChosenKind (SlotStep.MkSlotStep slot step)) -> do
           gs <- State.get
           let (permanents, players) = inSlot slot
@@ -1114,7 +1124,7 @@ proliferate resolution targeted =
           case step of
             -- CR 122.6: through the funnels, in one CR 608.2f bracket.
             KindStep.Another -> Event.simultaneously $ do
-              Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect (Resolution.controller resolution)) (Maybe.mapMaybe (\(oid, picked) -> fmap (\kind -> (oid, Map.singleton kind 1)) picked) picks))
+              Monad.void (Event.putCountersTogether settle Nothing (CounterCause.ByEffect (Resolution.controller resolution)) (Maybe.mapMaybe (\(oid, picked) -> fmap (\kind -> (oid, Map.singleton kind 1)) picked) picks))
               Event.putPlayerCounters
                 ( do
                     (pid, Just kind) <- playerPicks
@@ -1124,7 +1134,7 @@ proliferate resolution targeted =
             -- (CR 608.2d). Unprinted: a player's pick gets nothing, as in
             -- EachKind's arm; cardKindChoiceReachesPlayer fences it.
             KindStep.AnotherOrRemoveOne ->
-              anotherOrRemoveOne (Resolution.source resolution) (Resolution.controller resolution) gs (fmap (Bifunctor.second Foldable.toList) picks)
+              anotherOrRemoveOne settle (Resolution.source resolution) (Resolution.controller resolution) gs (fmap (Bifunctor.second Foldable.toList) picks)
 
 -- Which of the offered kinds lose one is asked once, before either half runs
 -- (CR 608.2d); the kinds it leaves get another. An answer outside the offer
@@ -1133,8 +1143,8 @@ proliferate resolution targeted =
 -- (CR 101.2;
 -- clockspinning-can-t-remove-an-opponent-s-stun-counter-under-fear-of-sleep-paralysis,
 -- clockspinning-under-solemnity-removes-the-counter-unasked).
-anotherOrRemoveOne :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, [CounterKind.CounterKind Keyword.Keyword])] -> Game.Type.Game ()
-anotherOrRemoveOne source controller gs candidates = do
+anotherOrRemoveOne :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, [CounterKind.CounterKind Keyword.Keyword])] -> Game.Type.Game ()
+anotherOrRemoveOne settle source controller gs candidates = do
   let present =
         Map.fromList
           ( do
@@ -1157,7 +1167,7 @@ anotherOrRemoveOne source controller gs candidates = do
   -- loops read the board before the removals.
   Event.simultaneously $ do
     let kept oid = Map.filterWithKey (\kind _ -> not (Map.member (oid, kind) removed))
-    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (filter (not . Map.null . snd) (Map.toList (Map.mapWithKey kept present))))
+    Monad.void (Event.putCountersTogether settle Nothing (CounterCause.ByEffect controller) (filter (not . Map.null . snd) (Map.toList (Map.mapWithKey kept present))))
     Foldable.for_ (Map.keys removed) $ \(oid, kind) -> Event.removeCounters (Just controller) oid kind 1
 
 -- CR 701.39a: "bolster N", prompting only for a TIE. A creature the projection
@@ -1822,12 +1832,12 @@ returnDuringNextUntap resolution ref =
     let mark o = o {Object.returnsDuringUntap = Set.insert (Resolution.controller resolution) (Object.returnsDuringUntap o)}
      in gs {GameState.objects = Foldable.foldr (Map.adjust mark) (GameState.objects gs) (Slots.objectRefObjects resolution gs ref)}
 
-transform :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
+transform :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Transform.Transform Card.Type.Card -> Game.Type.Game ()
 transform = Common.turnPermanentsOver
 
 -- CR 701.28a routes a convert through rules 701.27a-g unchanged.
 convert :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
-convert = Common.turnPermanentsOver
+convert resolution chosen = Common.turnPermanentsOver resolution chosen . Transform.plain
 
 flipArm :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 flipArm resolution ref =

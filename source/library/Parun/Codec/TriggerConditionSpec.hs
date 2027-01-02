@@ -119,6 +119,8 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 import qualified Parun.Types.TargetedSubject as TargetedSubject
+import qualified Parun.Types.TrackerPlace as TrackerPlace
+import qualified Parun.Types.TrackerTrigger as TrackerTrigger
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
@@ -167,7 +169,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence))
+      (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False))
       " {\"type\":\"DealsDamage\",\"value\":{\"actor\":{\"type\":\"Self\"},\"kind\":\"Combat\",\"recipients\":[{\"type\":\"Player\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}]}} "
   -- CR 120.3: the same history read the other way round -- the permanent was
   -- DEALT damage.
@@ -438,6 +440,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       (TriggerCondition.SelfBecomesClassLevel (ClassLevel.MkClassLevel 2))
       " {\"type\":\"SelfBecomesClassLevel\",\"value\":2} "
+  Spec.it s "TrackerChanges round-trips its place" $
+    CommonSpec.assertCodec
+      s
+      TriggerCondition.codec
+      (TriggerCondition.TrackerChanges (TrackerTrigger.MkTrackerTrigger (TrackerPlace.Worded (Text.pack "doom")) (Just 1) Nothing))
+      " {\"type\":\"TrackerChanges\",\"value\":{\"place\":{\"type\":\"Worded\",\"value\":\"doom\"},\"from\":1}} "
   -- CR 601.2i. A PAIR: a Filter over the SPELL, holding Young Pyromancer's two
   -- printed narrowings -- who cast it and what it was -- plus the TurnScope,
   -- which is the axis the Filter cannot carry. Young Pyromancer prints no turn,

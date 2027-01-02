@@ -73,7 +73,7 @@ codec =
       <*> Fields.defaulted "unlockedHalves" Set.empty (Common.set RoomHalf.codec) ObjectView.unlockedHalves
       <*> Fields.defaulted "designations" Set.empty (Common.set Designation.codec) ObjectView.designations
       <*> Fields.defaulted "designationValues" Map.empty (Common.keyedList (Common.keyValue Designation.codec Common.natural)) ObjectView.designationValues
-      <*> Fields.defaulted "tracker" Map.empty (Common.keyedList (Common.keyValue (TrackerPlace.codec Common.natural) Common.natural)) ObjectView.tracker
+      <*> Fields.defaulted "tracker" Map.empty (Common.keyedList (Common.keyValue (TrackerPlace.codec PlayerId.codec Common.natural) Common.natural)) ObjectView.tracker
       <*> Fields.defaulted "onAdventure" False Common.boolean ObjectView.onAdventure
       <*> Fields.defaulted "ventureRoom" Nothing (Common.maybe RoomIndex.codec) ObjectView.ventureRoom
       <*> Fields.contramap ObjectView.chosen ObjectChoices.fields

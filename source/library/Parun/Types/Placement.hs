@@ -51,6 +51,8 @@ data Placement = MkPlacement
     circled :: Set.Set Color.Color,
     -- | The options chosen for it as its deck was built, a Built Bear's (Parun.Types.DeckOption.name).
     options :: Set.Set Text.Text,
+    -- | The name chosen for it as its deck was built, Your Favorite Missing Character's (Parun.Types.DeckOptions.newName).
+    newName :: Maybe CardName.CardName,
     -- | CR 607.2n: the name of the cards its owner exiled it with before the game, in exile only.
     exiledWith :: Maybe CardName.CardName,
     -- | The marks it carries on entering the scenario: a Contraption's sprocket (the Unstable FAQ).

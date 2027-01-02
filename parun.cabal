@@ -21,6 +21,7 @@ extra-source-files:
   data/legalities.json
   data/oracle-unrendered/*.txt
   data/printed-texts.json
+  data/printing-art.json
   data/printings.json
   data/puzzles/*.json
   data/scenario-manifest.json
@@ -852,6 +853,7 @@ library
     Parun.Codec.DealtDamageSpec
     Parun.Codec.DealtDamageTo
     Parun.Codec.DealtDamageToSpec
+    Parun.Codec.DeckChoice
     Parun.Codec.DeckLimit
     Parun.Codec.DeckLimitSpec
     Parun.Codec.DeckOption
@@ -1832,6 +1834,8 @@ library
     Parun.Codec.PrintedTexts
     Parun.Codec.PrintedTextsSpec
     Parun.Codec.Printing
+    Parun.Codec.PrintingArt
+    Parun.Codec.PrintingArtSpec
     Parun.Codec.PrintingBorder
     Parun.Codec.PrintingEntry
     Parun.Codec.PrintingFacts
@@ -2060,6 +2064,7 @@ library
     Parun.Codec.SeatView
     Parun.Codec.SeatViewSpec
     Parun.Codec.SecretChoice
+    Parun.Codec.SetArt
     Parun.Codec.SetBasePowerToughness
     Parun.Codec.SetBasePowerToughnessSpec
     Parun.Codec.SetClassLevel
@@ -2277,17 +2282,23 @@ library
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
     Parun.Codec.Tracker
+    Parun.Codec.TrackerChange
+    Parun.Codec.TrackerChangeSpec
     Parun.Codec.TrackerPlace
     Parun.Codec.TrackerPlaceSpec
     Parun.Codec.TrackerSpec
+    Parun.Codec.TrackerTrigger
+    Parun.Codec.TrackerTriggerSpec
     Parun.Codec.Trait
     Parun.Codec.TraitSpec
+    Parun.Codec.Transform
     Parun.Codec.Transformed
     Parun.Codec.TransformedSpec
     Parun.Codec.TransformR
     Parun.Codec.TransformRewrite
     Parun.Codec.TransformRewriteSpec
     Parun.Codec.TransformRSpec
+    Parun.Codec.TransformSpec
     Parun.Codec.TransformTrigger
     Parun.Codec.TransformTriggerSpec
     Parun.Codec.TriggerAbilityOf
@@ -2647,6 +2658,7 @@ library
     Parun.Engine.NamesApart
     Parun.Engine.NameWords
     Parun.Engine.NoteList
+    Parun.Engine.Numeral
     Parun.Engine.ObjectIds
     Parun.Engine.ObjectRestriction
     Parun.Engine.Offered
@@ -2711,6 +2723,7 @@ library
     Parun.Engine.SplitSecond
     Parun.Engine.Stack
     Parun.Engine.Star
+    Parun.Engine.Station
     Parun.Engine.Sticker
     Parun.Engine.StickerSupply
     Parun.Engine.Stored
@@ -2725,6 +2738,7 @@ library
     Parun.Engine.Throwing
     Parun.Engine.TimeTravel
     Parun.Engine.TokenMaking
+    Parun.Engine.TriggerPlacement
     Parun.Engine.Turn
     Parun.Engine.TurnEffect
     Parun.Engine.UntapRestriction
@@ -3599,6 +3613,7 @@ library
     Parun.Types.DealtDamageTo
     Parun.Types.Decider
     Parun.Types.Deck
+    Parun.Types.DeckChoice
     Parun.Types.DeckLimit
     Parun.Types.DeckOption
     Parun.Types.DeckOptions
@@ -4245,6 +4260,7 @@ library
     Parun.Types.PrintedReplacement
     Parun.Types.PrintedTexts
     Parun.Types.Printing
+    Parun.Types.PrintingArt
     Parun.Types.PrintingBorder
     Parun.Types.PrintingEntry
     Parun.Types.PrintingFacts
@@ -4391,6 +4407,7 @@ library
     Parun.Types.Selection
     Parun.Types.SelfInclusion
     Parun.Types.SequentialTest
+    Parun.Types.SetArt
     Parun.Types.SetBasePowerToughness
     Parun.Types.SetClassLevel
     Parun.Types.SetEntry
@@ -4549,8 +4566,11 @@ library
     Parun.Types.TotalPowerAct
     Parun.Types.Toughness
     Parun.Types.Tracker
+    Parun.Types.TrackerChange
     Parun.Types.TrackerPlace
+    Parun.Types.TrackerTrigger
     Parun.Types.Trait
+    Parun.Types.Transform
     Parun.Types.Transformed
     Parun.Types.TransformR
     Parun.Types.TransformRewrite

@@ -20,6 +20,8 @@ data DeckRule
     ChosenExtraColor (Filter.Filter Keyword.Keyword)
   | -- | "Your minimum deck size is reduced by" this many, each copy again (CR 100.2b).
     MinimumReducedBy Natural.Natural
+  | -- | "If this is your commander, your minimum deck size is" this (CR 101.1, 903.5a, 903.5e).
+    MinimumSetTo Natural.Natural
   | -- | "[Quality] cards in your deck have 'Your deck may contain any number of this card.'" (CR 101.1)
     AnyNumberOf (Filter.Filter Keyword.Keyword)
   | -- | "Your starting deck can't have" matching cards, or contains only others (CR 101.1).

@@ -40,6 +40,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingArt as PrintingArt
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
@@ -73,7 +74,7 @@ withPool dataRoot label action =
         spires <- S.committedJson dataRoot "cryptic-spires.json"
         piper <- S.committedJson dataRoot "the-prismatic-piper.json"
         spdr <- S.committedJson dataRoot "sp-dr-piloted-by-peni.json"
-        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json", "animus-of-predation.json", "unknown-event-shores.json", "common-curve-filler.json", "built-bear.json"]
+        noted <- traverse (\file -> fmap ((,) file) (S.committedJson dataRoot file)) ["regicide.json", "smuggler-captain.json", "paliano-vanguard.json", "cogwork-tracker.json", "animus-of-predation.json", "unknown-event-shores.json", "common-curve-filler.json", "built-bear.json", "awoken-nephilim.json", "your-favorite-missing-character.json"]
         S.withCorpusDir label ([("goblin-piker.json", piker), ("wax-wane.json", waxWane), (angelFile, angel), ("emergency-phytomedic-seed-suture.json", phytomedic), ("bumper-cars.json", cars), ("cryptic-spires.json", spires), ("the-prismatic-piper.json", piper), ("sp-dr-piloted-by-peni.json", spdr)] <> noted) (Registry.fileRegistry >=> action . withData bySlug)
 
 -- Two Bumper Cars printings and a Goblin Piker, as data/printings.json holds
@@ -89,6 +90,7 @@ printings =
             ]
         )
         Map.empty
+        PrintingArt.empty
 
 -- The lights of each printing in a deck's Attraction deck, by count.
 attractionLights :: Deck.Deck -> [(Set.Set Natural.Natural, Natural.Natural)]
@@ -686,6 +688,26 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
           DeckList.ChoiceMissing 4 (named "Common Curve Filler") DeckList.DeckOptions,
           DeckList.BadAnnotation 5 (Text.pack "options: 3 4"),
           DeckList.BadAnnotation 6 (Text.pack "options: 10")
+        ]
+
+  Spec.it s "a card renamed as its deck was built is listed by its own name, with what was chosen and the name given it"
+    . withPool dataRoot "renamed"
+    $ \registry -> do
+      let list = "1 Awoken Nephilim {options: witch-maw}\n3 Your Favorite Missing Character {options: blue elf red surveil time-lord} {name: Bob: the 2nd}\n"
+      deck <- deckOf s "renamed" registry list
+      Spec.assertEqWith s "named" (List.sort (fmap (Text.unpack . CardName.unwrap . Face.name . NonEmpty.head . Card.faces . Printing.card) (Map.keys (Deck.cards deck)))) ["Bob: the 2nd", "Witch-Maw Nephilim"]
+      Spec.assertEqWith s "written back" (DeckList.render registry Nothing deck) (Text.pack list)
+      problems <- problemsOf s "misnamed" registry "1 Your Favorite Missing Character {options: blue red surveil}\n1 Your Favorite Missing Character {options: blue red white surveil} {name: Bob}\n1 Your Favorite Missing Character {options: blue red} {name: Bob}\n1 Your Favorite Missing Character {options: bear blue cat dog elf red surveil} {name: Bob}\n1 Goblin Piker {name: Bob}\n"
+      let named = CardName.MkCardName . Text.pack
+      Spec.assertEqWith
+        s
+        "each line"
+        problems
+        [ DeckList.ChoiceMissing 1 (named "Your Favorite Missing Character") DeckList.NewName,
+          DeckList.BadAnnotation 2 (Text.pack "options: blue red white surveil"),
+          DeckList.BadAnnotation 3 (Text.pack "options: blue red"),
+          DeckList.BadAnnotation 4 (Text.pack "options: bear blue cat dog elf red surveil"),
+          DeckList.ChoiceNotMade 5 (named "Goblin Piker") DeckList.NewName
         ]
 
   -- A printing suffix comes before the annotation, as an export writes it.

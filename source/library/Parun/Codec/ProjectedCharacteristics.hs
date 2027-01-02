@@ -143,6 +143,8 @@ codec =
       <*> Fields.defaulted "copyability" Copyability.Type.Copyable Copyability.codec PC.copyability
       <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) PC.circled
       <*> Fields.defaulted "textSymbols" Set.empty (Common.set ManaSymbol.codec) PC.textSymbols
+      <*> Fields.defaulted "textNumerals" Set.empty (Common.set Common.natural) PC.textNumerals
+      <*> Fields.defaulted "boxNumerals" Set.empty (Common.set Common.natural) PC.boxNumerals
       <*> Fields.defaulted "characteristicColors" Nothing (Common.maybe CharacteristicColors.codec) PC.characteristicColors
       <*> Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) PC.countsAsNamedFor
       <*> Fields.defaulted "countsAsCreatures" Nothing (Common.maybe Common.natural) PC.countsAsCreatures

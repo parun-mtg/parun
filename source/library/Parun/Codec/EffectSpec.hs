@@ -316,6 +316,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TrackerPlace as TrackerPlace
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerChoice as TriggerChoice
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
@@ -1151,19 +1152,19 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) CopyTargets.ChosenByController CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing))
+      (Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) CopyTargets.ChosenByController CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing Nothing))
       " {\"type\":\"CopyStackObject\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"targets\":{\"type\":\"ChosenByController\"}}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) (CopyTargets.ForEach (ObjectRef.EachMatching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))) CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing))
+      (Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) (CopyTargets.ForEach (ObjectRef.EachMatching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))) CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing Nothing))
       " {\"type\":\"CopyStackObject\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"targets\":{\"type\":\"ForEach\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}}}}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing))
+      (Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing Nothing))
       " {\"type\":\"CopyStackObject\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"}}} "
   -- Unstable Shapeshifter's own pair. The two refs take DIFFERENT shapes on
   -- purpose: they are not interchangeable, and a codec that swapped them would
@@ -2000,14 +2001,22 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Transform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
+      (Effect.Transform (Transform.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")))))
       " {\"type\":\"Transform\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Transform (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
+      (Effect.Transform (Transform.plain (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))))
       " {\"type\":\"Transform\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  -- Untap's split: a third side takes a tag of its own.
+  Spec.it s "Transform with a third side is a TransformInto" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Transform (Transform.MkTransform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (Text.pack "Horror"))))
+      " {\"type\":\"TransformInto\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"into\":\"Horror\"}} "
   -- CR 701.28a. Transform's wire shape exactly, and the assertion that matters is
   -- that the two do not share a TAG: they resolve through one code path, so a
   -- collapsed encoding would be invisible everywhere else.
@@ -2027,7 +2036,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Convert (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
-          /= toJson (Effect.Transform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
+          /= toJson (Effect.Transform (Transform.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")))))
       )
       "Convert and Transform of the same slot encode differently"
   -- CR 710.2. Arm.tagged forces the TAG of a new constructor and not its arm,
@@ -2049,7 +2058,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Flip (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
-          /= toJson (Effect.Transform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
+          /= toJson (Effect.Transform (Transform.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")))))
       )
       "Flip and Transform of the same slot encode differently"
   -- CR 701.42a. The slot Hanweir Battlements' own exile bound, plus the combined

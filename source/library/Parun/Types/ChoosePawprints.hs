@@ -18,6 +18,8 @@ data ChoosePawprints = MkChoosePawprints
     pawprints :: Seq.Seq Natural.Natural,
     -- | CR 700.2d: whether one mode may be chosen more than once.
     repeats :: Bool,
+    -- | CR 700.2: whether the modes must be worth the whole of `most` ("that total exactly").
+    exact :: Bool,
     -- | How many modes may be chosen past the budget, whatever their worth (CastOffer.additionalModes).
     uncounted :: Natural.Natural
   }

@@ -34,6 +34,10 @@ data Trait
     ManaValue
   | -- | CR 508.1b: the player or planeswalker it is attacking, a battle being neither.
     Attacked
+  | -- | An artist of the printing it is, on the faces it shows (CR 109.3: no characteristic).
+    Artist
+  | -- | The illustration of the printing it is, a land's alone; none with an art sticker on it (CR 123.9).
+    Illustration
   | -- | Its printing's watermark, no characteristic (CR 109.3).
     Watermark
   | -- | CR 207.2c / 701 / 702: a keyword or ability word, by name alone (RulesText.namedAbilities).

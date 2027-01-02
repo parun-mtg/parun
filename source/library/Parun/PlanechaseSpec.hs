@@ -1028,7 +1028,7 @@ raidersSpec s registry = Spec.describe s "Raiders' Allegiance" $ do
                       }
                 }
             )
-        hit target kind = DamageEvent.MkDamageEvent pikerId (Recipient.ToPlayer target) 1 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False False False False False
+        hit target kind = DamageEvent.MkDamageEvent pikerId (Recipient.ToPlayer target) 1 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False False False False False False False
         damaged = S.runPure S.identityAnswer (begin Phase.PrecombatMain stocked) (Damage.applyDamage Settle.none [hit S.bob DamageKind.Combat, hit S.carol DamageKind.Combat, hit S.dave DamageKind.Noncombat])
         raided = S.runPure S.identityAnswer (begin Phase.PostcombatMain damaged) Engine.priorityLoop
     Spec.assertEqWith s "CR 510.2 two players took combat damage: alice has two point counters" (S.playerCounterOf PlayerCounterKind.Point S.alice raided) 2
@@ -1055,7 +1055,7 @@ raidersSpec s registry = Spec.describe s "Raiders' Allegiance" $ do
                       }
                 }
             )
-        hit source target = DamageEvent.MkDamageEvent source (Recipient.ToPlayer target) 1 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False
+        hit source target = DamageEvent.MkDamageEvent source (Recipient.ToPlayer target) 1 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False
         damaged = S.runPure S.identityAnswer (begin Phase.PrecombatMain ranged) (Damage.applyDamage Settle.none [hit alicePiker S.bob, hit davePiker S.carol])
         raided = S.runPure S.identityAnswer (begin Phase.PostcombatMain damaged) Engine.priorityLoop
     Spec.assertEqWith s "CR 801.18 two players took combat damage: alice has two point counters" (S.playerCounterOf PlayerCounterKind.Point S.alice raided) 2
@@ -1091,6 +1091,13 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
     Spec.assertEqWith s "CR 701.31d alice drew one for walking to Panopticon" (S.handSize S.alice walked) 1
     Spec.assertEqWith s "Panopticon is the face-up plane" (faceUpNames walked) [cardName "Panopticon"]
     Spec.assertEqWith s "CR 901.5 starting on Panopticon draws nothing" (S.handSize S.alice started) 0
+
+  -- CR 614.1c: "No Way Out enters with three dread counters", the starting plane
+  -- included.
+  Spec.it s "CR 614.1c No Way Out as the starting plane has its three counters" $ do
+    started <- planarBoard s registry ["No Way Out (Plane)"]
+    Spec.assertEqWith s "the face-up plane" (faceUpNames started) [cardName "No Way Out"]
+    Spec.assertEqWith s "its counters" (fmap (\oid -> fmap Object.counters (Game.lookupObject oid started)) (Foldable.toList (GameState.command started))) [Just (Map.singleton (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "dread"))) 3)]
 
   -- Agyrem: "Whenever chaos ensues, creatures can't attack you until a player
   -- planeswalks." alice's chaos on her turn stores the restriction; it outlasts

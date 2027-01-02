@@ -145,6 +145,8 @@ import qualified Parun.Types.TappedForKeyword as TappedForKeyword
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TrackerChange as TrackerChange
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.Transformed as Transformed
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -189,7 +191,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.DamageDealt (DamageEvent.MkDamageEvent (ObjectId.MkObjectId 1) (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) 2 0 True False False 3 (Just (PlayerId.MkPlayerId 2)) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False))
+      (GameEvent.DamageDealt (DamageEvent.MkDamageEvent (ObjectId.MkObjectId 1) (Recipient.ToPlayer (PlayerId.MkPlayerId 1)) 2 0 True False False 3 (Just (PlayerId.MkPlayerId 2)) Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False))
       ( "{\"type\":\"DamageDealt\",\"value\":{\"source\":1,\"target\":{\"type\":\"ToPlayer\",\"value\":1},\"amount\":2,"
           <> "\"dealtByDeathtouch\":true,\"dealtByToxic\":3,\"dealtByLifelink\":2,\"kind\":\"Combat\"}}"
       )
@@ -853,6 +855,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.ClassLevelSet (ClassLevelChange.MkClassLevelChange (ObjectId.MkObjectId 4) (ClassLevel.MkClassLevel 1) (ClassLevel.MkClassLevel 3)))
       " {\"type\":\"ClassLevelSet\",\"value\":{\"object\":4,\"before\":1,\"after\":3}} "
+  Spec.it s "TrackerChanged" $
+    CommonSpec.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.TrackerChanged (TrackerChange.MkTrackerChange (ObjectId.MkObjectId 4) (TrackerPlace.Worded (Text.pack "doom")) 1 5))
+      " {\"type\":\"TrackerChanged\",\"value\":{\"object\":4,\"place\":{\"type\":\"Worded\",\"value\":\"doom\"},\"before\":1,\"after\":5}} "
   -- CR 702.170a. The id is the CR 400.7 incarnation in exile, not the one that
   -- was in the hand.
   Spec.it s "Plotted" $

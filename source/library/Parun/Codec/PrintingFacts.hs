@@ -24,3 +24,5 @@ codec =
       <*> Fields.defaulted "originally" Set.empty (Common.set Common.text) PrintingFacts.originally
       <*> Fields.defaulted "releases" 0 Common.natural PrintingFacts.releases
       <*> Fields.defaulted "year" Nothing (Common.maybe Common.natural) PrintingFacts.year
+      <*> Fields.defaulted "artists" [] (Common.list (Common.set Common.text)) PrintingFacts.artists
+      <*> Fields.defaulted "illustrations" [] (Common.list Common.natural) PrintingFacts.illustrations

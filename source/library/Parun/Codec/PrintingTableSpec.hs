@@ -9,6 +9,7 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PrintingTable as PrintingTable
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.PrintingArt as PrintingArt
 import qualified Parun.Types.PrintingBorder as PrintingBorder
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingTable as PrintingTable
@@ -41,5 +42,6 @@ spec s = Spec.describe s "Parun.Codec.PrintingTable" $ do
                 (Text.pack "PRM", SetEntry.MkSetEntry (Text.pack "Magic Online Promos") (Text.pack "2002-06-24") (Text.pack "promo") True)
               ]
           )
+          PrintingArt.empty
       )
       " {\"date\":\"2026-11-07\",\"printings\":{\"LEA\":{\"232\":{\"card\":\"Black Lotus\",\"rarity\":\"rare\"}},\"TSB\":{\"1\":{\"card\":\"Akroma, Angel of Wrath\",\"rarity\":\"special\"}},\"UNF\":{\"12\":{\"card\":\"A Good Day to Pie\"},\"166\":{\"card\":\"Comet, Stellar Pup\",\"rarity\":\"mythic\",\"border\":\"borderless\",\"watermark\":\"set\",\"marks\":\"frobpla\",\"year\":2023},\"202a\":{\"card\":\"Bumper Cars\",\"rarity\":\"uncommon\",\"lights\":[2,3,6]}}},\"sets\":{\"LEA\":{\"name\":\"Limited Edition Alpha\",\"released\":\"1993-08-05\",\"type\":\"core\"},\"PRM\":{\"name\":\"Magic Online Promos\",\"released\":\"2002-06-24\",\"type\":\"promo\",\"digital\":true}}} "

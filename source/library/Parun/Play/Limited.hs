@@ -5,7 +5,6 @@
 -- always makes one deck.
 module Parun.Play.Limited where
 
-import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -34,6 +33,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DeckChoice as DeckChoice
 import qualified Parun.Types.DeckOption as DeckOption
 import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
@@ -230,11 +230,14 @@ circle colors printing = case Face.circles (EngineCard.combined (Printing.card p
   0 -> printing
   count -> printing {Printing.circled = Set.take (Natural.toIntSaturating count) colors}
 
--- | A printing with the option chosen that rates it best, the first of equals,
--- if its card needs one; a card that needs none is left as printed.
+-- | A printing with the options chosen that rate it best, the first of equals,
+-- as few as its card needs, and a name given it if it needs one; a card that
+-- needs none is left as printed.
 optioned :: (Printing.Printing -> Rarity.Rarity) -> Printing.Printing -> Printing.Printing
 optioned rarityOf printing = Maybe.fromMaybe printing $ do
   offer <- DeckOption.Engine.offered (Printing.card printing)
-  Monad.guard (DeckOptions.exactlyOne offer)
-  written <- NonEmpty.nonEmpty (fmap (\option -> DeckOption.Engine.choose (Set.singleton (DeckOption.name option)) printing) (DeckOptions.options offer))
-  pure (strongest (fst . rated rarityOf) written)
+  let needed choice = filter ((== DeckChoice.fewest choice) . Natural.length) (List.subsequences (if DeckChoice.fewest choice == 0 then [] else DeckOption.Engine.optionsOf choice))
+      written picked = if Foldable.null picked then printing else DeckOption.Engine.choose (Set.fromList (fmap DeckOption.name picked)) printing
+      named = if DeckOptions.newName offer then DeckOption.Engine.rename (CardName.MkCardName (Text.pack "Parun's Pick")) else id
+  some <- NonEmpty.nonEmpty (fmap (written . Foldable.concat) (traverse needed (DeckOptions.choices offer)))
+  pure (named (strongest (fst . rated rarityOf) some))

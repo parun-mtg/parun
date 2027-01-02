@@ -57,3 +57,5 @@ codec =
       <*> Fields.defaulted "dealtByProliferatelink" False Common.boolean DamageEvent.dealtByProliferatelink
       <*> Fields.defaulted "dealtByOnionfect" False Common.boolean DamageEvent.dealtByOnionfect
       <*> Fields.defaulted "psychic" False Common.boolean DamageEvent.psychic
+      <*> Fields.defaulted "fightOrBite" False Common.boolean DamageEvent.fightOrBite
+      <*> Fields.defaulted "lethal" False Common.boolean DamageEvent.lethal

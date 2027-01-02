@@ -29,6 +29,10 @@ data DamageTrigger = MkDamageTrigger
     -- | FirstTimeEachTurn: one occurrence per damager per turn, whoever the first damage reached.
     frequency :: TriggerFrequency.TriggerFrequency,
     -- | OneOrMore: one occurrence per damager per event, however many recipients (CR 603.2c).
-    batching :: Batching.Batching
+    batching :: Batching.Batching,
+    -- | Only damage a creature dealt by fighting or biting (DamageEvent.fightOrBite).
+    fightOrBite :: Bool,
+    -- | CR 120.6: only damage that was lethal to the creature dealt it (DamageEvent.lethal).
+    lethal :: Bool
   }
   deriving (Eq, Ord, Show)

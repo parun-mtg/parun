@@ -188,7 +188,7 @@ codec =
       -- CR 701.37c's number, with the same designation on the wire that
       -- HasDesignation above carries: which mark's value is asked is a value.
       Arm.nullary "StoredResultsOfSameValue" Quantity.StoredResultsOfSameValue,
-      Arm.payload "Tracked" (TrackerPlace.codec codec) Quantity.Tracked (\x -> case x of Quantity.Tracked y -> Just y; _ -> Nothing),
+      Arm.payload "Tracked" (TrackerPlace.codec PlayerRef.codec codec) Quantity.Tracked (\x -> case x of Quantity.Tracked y -> Just y; _ -> Nothing),
       Arm.nullary "ItsDieResult" Quantity.ItsDieResult,
       Arm.payload "DesignationValue" Designation.codec Quantity.DesignationValue (\x -> case x of Quantity.DesignationValue y -> Just y; _ -> Nothing),
       -- CR 702.143c, nothing on the wire: the object is whichever one the

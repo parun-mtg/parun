@@ -229,6 +229,7 @@ objectSetup name =
       Placement.printing = Nothing,
       Placement.circled = Set.empty,
       Placement.options = Set.empty,
+      Placement.newName = Nothing,
       Placement.exiledWith = Nothing,
       Placement.designations = Set.empty,
       Placement.stickers = []
@@ -1969,6 +1970,7 @@ stubView table oid =
                 -- CR 202.1: the table registers no mana cost, so CR 700.5's
                 -- devotion reads no symbol off this stub.
                 Filter.manaCost = Nothing,
+                Filter.numerals = Set.empty,
                 Filter.controller = ctrl,
                 -- CR 108.3: the table registers no owner, so this stub answers
                 -- Nothing and HeldBy Owner is vacuously False against it. No case

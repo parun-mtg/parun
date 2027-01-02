@@ -152,6 +152,7 @@ import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -2378,6 +2379,10 @@ cardsOfWithLastKnown oid gs =
 sourceOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe Source.Source
 sourceOfWithLastKnown = liveOrLastKnown Object.source LastKnown.source
 
+-- The face an object shows or last showed, as shownFace names it.
+shownFaceWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe CardName.CardName
+shownFaceWithLastKnown oid gs = Monad.join (liveOrLastKnown shownFace LastKnown.face oid gs)
+
 -- CR 108.3 / 608.2h (data/scenarios/count's cr-108-3-* scenarios). Read off the
 -- object rather than a projected view, since nothing moves ownership.
 ownerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
@@ -2486,6 +2491,24 @@ turnFaceOver now oid gs = case turnsTo oid gs of
          in restampStickers oid stamped {GameState.objects = Map.insert oid turned {Object.turnedOverAt = Just now, Object.timestamp = ts} (GameState.objects stamped)}
     | otherwise -> (turnStoredCopies oid gs) {GameState.objects = Map.insert oid turned {Object.turnedOverAt = Just now} (GameState.objects gs)}
   Nothing -> gs
+
+-- This board with `side` the third side of the transformed token `oid`, which
+-- Card.nextFace turns it to. Nothing for a permanent that is no transformed
+-- token. One that shows a third side turns to nothing, so no caller gives it
+-- another (docs/decisions/what-a-tokens-third-side-is.md).
+--
+-- A token copy's own stamps are of the two faces it was created with, so they
+-- go and its card answers; a copy effect over it stays (CR 701.27c).
+withThirdSide :: Card.Type.Card -> ObjectId.ObjectId -> GameState.GameState -> Maybe GameState.GameState
+withThirdSide side oid gs = do
+  object <- lookupObject oid gs
+  pid <- case Object.source object of
+    Source.OfToken x -> Just x
+    _ -> Nothing
+  card <- cardOfPrinting pid gs
+  Monad.guard (isTransformedPermanent oid gs)
+  let (sided, interned) = intern (Printing.ofCard card {Card.Type.faces = Card.Type.faces card <> Card.Type.faces side}) gs
+  pure interned {GameState.objects = Map.insert oid object {Object.source = Source.OfToken sided, Object.bindings = Binding.withoutCreatedCopy (Object.bindings object)} (GameState.objects interned)}
 
 -- CR 613.7g: a merged permanent takes no new timestamp, CR 731.2i saying it is
 -- not double-faced (Parun.MutateSpec's "CR 731.2i each double-faced component
@@ -2711,7 +2734,7 @@ storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Obj
 
 -- | The marks the abilities acquired as `acquisition` made on the object's
 -- tracker (CR 607.5), or had as it left (CR 608.2h).
-trackerUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (TrackerPlace.TrackerPlace Natural.Type.Natural) Natural.Type.Natural
+trackerUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (TrackerPlace.TrackerPlace PlayerId.PlayerId Natural.Type.Natural) Natural.Type.Natural
 trackerUnder acquisition oid = Maybe.fromMaybe Map.empty . (Map.lookup acquisition Monad.<=< liveOrLastKnown Object.tracker LastKnown.tracker oid)
 
 -- | The object with so many of each of these results stored on it no more
@@ -3138,25 +3161,29 @@ isDoubleFacedCard oid gs = maybe False Card.isDoubleFaced (cardOf oid gs)
 shownPrintingOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Printing.Printing
 shownPrintingOf oid gs = do
   obj <- lookupObject oid gs
-  shownPrinting (Facing.isFaceDown (Object.facing obj)) (Object.source obj) gs
+  shownPrinting (Facing.isFaceDown (Object.facing obj)) (shownFace obj) (Object.source obj) gs
 
 -- The printing behind a Source, live or in CR 608.2h's record, given whether the
--- object is face down, which has none to show. Not printingOfObject, which
--- answers a copy by the printing it copies: a copy of a card is no card (CR
+-- object is face down, which has none to show, and the face it shows
+-- (shownFace), which `printingShowing` cuts the art to. Not printingOfObject,
+-- which answers a copy by the printing it copies: a copy of a card is no card (CR
 -- 707.10), and a printing is not copiable (CR 707.2).
 --
 -- A merged permanent answers by its topmost component (CR 731.2a) and a melded
 -- one by its first card
 -- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md).
-shownPrinting :: Bool -> Source.Source -> GameState.GameState -> Maybe Printing.Printing
-shownPrinting isFaceDown source gs =
+shownPrinting :: Bool -> Maybe CardName.CardName -> Source.Source -> GameState.GameState -> Maybe Printing.Printing
+shownPrinting isFaceDown face source gs =
   let meldCard = ComponentCard.printing . NonEmpty.head . MeldSource.components
+      showing = fmap (printingShowing face) . flip printingOf gs
+      -- CR 713.1a: the combined back face is by its cards' artist, and no land.
+      melded = fmap (\held -> held {Printing.facts = fmap (\facts -> facts {PrintingFacts.illustrations = []}) (Printing.facts held)}) . flip printingOf gs . meldCard
       ownPrinting = case source of
-        Source.OfCard pid -> Just pid
-        Source.OfMeld meld -> Just (meldCard meld)
+        Source.OfCard pid -> showing pid
+        Source.OfMeld meld -> melded meld
         Source.OfMerge components -> case ShownComponent.component (NonEmpty.head components) of
-          MergeComponent.OfCard card -> Just (ComponentCard.printing card)
-          MergeComponent.OfMeld meld -> Just (meldCard meld)
+          MergeComponent.OfCard card -> showing (ComponentCard.printing card)
+          MergeComponent.OfMeld meld -> melded meld
           MergeComponent.OfToken _ _ -> Nothing
         Source.OfToken _ -> Nothing
         Source.OfAbility _ -> Nothing
@@ -3165,7 +3192,22 @@ shownPrinting isFaceDown source gs =
         Source.OfSpellCopy _ -> Nothing
         Source.OfCardCopy _ -> Nothing
         Source.OfInherentTrigger _ -> Nothing
-   in if isFaceDown then Nothing else ownPrinting >>= flip printingOf gs
+   in if isFaceDown then Nothing else ownPrinting
+
+-- A printing with the artists and illustrations of the one face a double-faced
+-- card shows, its front where none is named. Any other card shows its every face
+-- (CR 709.1, 716.2;
+-- docs/decisions/which-artists-credits-name-the-same-person.md).
+printingShowing :: Maybe CardName.CardName -> Printing.Printing -> Printing.Printing
+printingShowing face held =
+  let names = fmap Face.name (NonEmpty.toList (Card.Type.faces (Printing.card held)))
+      place = Maybe.fromMaybe 0 (face >>= flip List.elemIndex names)
+      shown :: [a] -> [a]
+      shown each = case each of
+        _ : _ : _ | Card.isDoubleFaced (Printing.card held) -> take 1 (drop place each)
+        _ -> each
+      cut facts = facts {PrintingFacts.artists = shown (PrintingFacts.artists facts), PrintingFacts.illustrations = shown (PrintingFacts.illustrations facts)}
+   in held {Printing.facts = fmap cut (Printing.facts held)}
 
 -- CR 108.2: the cards among a player's zone's members: a token awaiting CR
 -- 704.5d sits in the zone without being one
@@ -3658,6 +3700,7 @@ castOf event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -3953,6 +3996,7 @@ abilityResolved event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -4053,6 +4097,7 @@ discardOf event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -4431,6 +4476,7 @@ movedChange event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -4541,6 +4587,7 @@ damageDealt event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -4754,6 +4801,7 @@ lifeChangeOf direction event =
         GameEvent.DaytimeChanged _ -> Nothing
         GameEvent.GameBegan -> Nothing
         GameEvent.ClassLevelSet _ -> Nothing
+        GameEvent.TrackerChanged _ -> Nothing
         GameEvent.Plotted _ -> Nothing
         GameEvent.BecameAttacked _ -> Nothing
         GameEvent.AttackersDeclared _ -> Nothing

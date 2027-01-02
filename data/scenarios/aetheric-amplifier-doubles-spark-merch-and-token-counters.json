@@ -38,6 +38,10 @@
           {
             "key": "Merch",
             "value": 3
+          },
+          {
+            "key": "Token",
+            "value": 4
           }
         ],
         "library": [
@@ -89,7 +93,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Aetheric Amplifier doubles spark and merch counters",
+  "description": "Aetheric Amplifier doubles spark, merch and token counters",
   "note": "The card's list of player counter kinds is written out, so a kind it left out would stay as it was.",
   "timeline": [
     {
@@ -136,6 +140,18 @@
         "PlayerCounters": {
           "count": 6,
           "kind": "Merch",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PlayerCounters": {
+          "count": 8,
+          "kind": "Token",
           "player": "alice"
         }
       },

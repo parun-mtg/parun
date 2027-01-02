@@ -100,7 +100,7 @@ beneathShape :: SlotName.SlotName
 beneathShape = SlotName.MkSlotName (Text.pack "beneathShape")
 
 -- CR 702.165d: a triggered ability's SOURCE's copiable values (CR 707.2),
--- stamped as the ability is put on the stack (Parun.Engine.Engine.placeBorne),
+-- stamped as the ability is put on the stack (TriggerPlacement.placeBorne),
 -- so what backup grants is fixed then rather than read off the source at
 -- resolution.
 placedSourceCopy :: SlotName.SlotName
@@ -1814,6 +1814,11 @@ turnCopy m = case (Map.lookup ownCopySource m, Map.lookup turnedCopySource m) of
 -- no card's.
 withoutCopyEffect :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 withoutCopyEffect m = maybe id (Map.insert ownCopySource) (Map.lookup shownMergeSource m) (Map.delete copySource (withoutEntryShape m))
+
+-- These bindings without the values a token copy was created with, of either
+-- face, a copy effect's stamp staying (Parun.Engine.Game.withThirdSide).
+withoutCreatedCopy :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+withoutCreatedCopy m = Map.withoutKeys m (Set.fromList [ownCopySource, turnedCopySource, beneathShape])
 
 -- These bindings with no copiable values stamped of any kind: a permanent that
 -- becomes another card (Parun.Engine.Event.Specialize).

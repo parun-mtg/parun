@@ -243,6 +243,7 @@ codec =
       Arm.nullary "Battlebond" Keyword.Battlebond,
       Arm.nullary "ReadAhead" Keyword.ReadAhead,
       Arm.nullary "BedtimeStory" Keyword.BedtimeStory,
+      Arm.nullary "FlipAhead" Keyword.FlipAhead,
       Arm.payload "Prototype" Prototype.codec Keyword.Prototype (\x -> case x of Keyword.Prototype y -> Just y; _ -> Nothing),
       Arm.nullary "ForMirrodin" Keyword.ForMirrodin,
       Arm.payload "Toxic" Common.natural Keyword.Toxic (\x -> case x of Keyword.Toxic y -> Just y; _ -> Nothing),
@@ -486,6 +487,7 @@ tagOf x = case x of
   Keyword.Battlebond {} -> "Battlebond"
   Keyword.ReadAhead {} -> "ReadAhead"
   Keyword.BedtimeStory {} -> "BedtimeStory"
+  Keyword.FlipAhead {} -> "FlipAhead"
   Keyword.Prototype {} -> "Prototype"
   Keyword.ForMirrodin {} -> "ForMirrodin"
   Keyword.Toxic {} -> "Toxic"

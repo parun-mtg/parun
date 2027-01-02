@@ -272,6 +272,7 @@ playerCounter kind = case kind of
   PlayerCounterKind.Contract -> Nothing
   PlayerCounterKind.Merch -> Nothing
   PlayerCounterKind.Spark -> Nothing
+  PlayerCounterKind.Token -> Nothing
 
 -- | The protocol's name for an object's counter.
 counter :: CounterKind.CounterKind Keyword.Keyword -> Text.Text
