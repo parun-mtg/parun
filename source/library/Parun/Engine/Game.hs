@@ -2724,7 +2724,7 @@ storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Obj
 
 -- | The marks the abilities acquired as `acquisition` made on the object's
 -- tracker (CR 607.5), or had as it left (CR 608.2h).
-trackerUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (TrackerPlace.TrackerPlace Natural.Type.Natural) Natural.Type.Natural
+trackerUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (TrackerPlace.TrackerPlace PlayerId.PlayerId Natural.Type.Natural) Natural.Type.Natural
 trackerUnder acquisition oid = Maybe.fromMaybe Map.empty . (Map.lookup acquisition Monad.<=< liveOrLastKnown Object.tracker LastKnown.tracker oid)
 
 -- | The object with so many of each of these results stored on it no more
@@ -3671,6 +3671,7 @@ castOf event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -3966,6 +3967,7 @@ abilityResolved event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -4066,6 +4068,7 @@ discardOf event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -4444,6 +4447,7 @@ movedChange event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -4554,6 +4558,7 @@ damageDealt event = case event of
   GameEvent.DaytimeChanged _ -> Nothing
   GameEvent.GameBegan -> Nothing
   GameEvent.ClassLevelSet _ -> Nothing
+  GameEvent.TrackerChanged _ -> Nothing
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
@@ -4767,6 +4772,7 @@ lifeChangeOf direction event =
         GameEvent.DaytimeChanged _ -> Nothing
         GameEvent.GameBegan -> Nothing
         GameEvent.ClassLevelSet _ -> Nothing
+        GameEvent.TrackerChanged _ -> Nothing
         GameEvent.Plotted _ -> Nothing
         GameEvent.BecameAttacked _ -> Nothing
         GameEvent.AttackersDeclared _ -> Nothing

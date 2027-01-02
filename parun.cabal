@@ -2278,9 +2278,13 @@ library
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
     Parun.Codec.Tracker
+    Parun.Codec.TrackerChange
+    Parun.Codec.TrackerChangeSpec
     Parun.Codec.TrackerPlace
     Parun.Codec.TrackerPlaceSpec
     Parun.Codec.TrackerSpec
+    Parun.Codec.TrackerTrigger
+    Parun.Codec.TrackerTriggerSpec
     Parun.Codec.Trait
     Parun.Codec.TraitSpec
     Parun.Codec.Transform
@@ -2650,6 +2654,7 @@ library
     Parun.Engine.NamesApart
     Parun.Engine.NameWords
     Parun.Engine.NoteList
+    Parun.Engine.Numeral
     Parun.Engine.ObjectIds
     Parun.Engine.ObjectRestriction
     Parun.Engine.Offered
@@ -4552,7 +4557,9 @@ library
     Parun.Types.TotalPowerAct
     Parun.Types.Toughness
     Parun.Types.Tracker
+    Parun.Types.TrackerChange
     Parun.Types.TrackerPlace
+    Parun.Types.TrackerTrigger
     Parun.Types.Trait
     Parun.Types.Transform
     Parun.Types.Transformed

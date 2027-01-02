@@ -348,6 +348,7 @@ unpredictable event = case event of
   GameEvent.DaytimeChanged {} -> False
   GameEvent.GameBegan -> False
   GameEvent.ClassLevelSet {} -> False
+  GameEvent.TrackerChanged {} -> False
   GameEvent.Plotted {} -> False
   GameEvent.BecameTapped {} -> False
   GameEvent.TappedToPay {} -> False

@@ -5,6 +5,7 @@ module Parun.Engine.Quantity where
 import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Bitraversable as Bitraversable
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
@@ -766,7 +767,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- 608.2h; a-second-instant-finds-bucket-list-already-full-and-draws-one-more).
         Quantity.Tracked place -> do
           src <- Filter.source context
-          at <- traverse (fmap Integer.toNaturalSaturating . recur) place
+          at <- Bitraversable.bitraverse (\ref -> case playersOf ref of Just [pid] -> Just pid; _ -> Nothing) (fmap Integer.toNaturalSaturating . recur) place
           pure (toInteger (Map.findWithDefault 0 at (Game.trackerUnder (Count.readerAcquisition context src gs) src gs)))
         -- CR 702.191a's amount: zero for a spell cast for no mana.
         Quantity.ManaSpent part -> case part of

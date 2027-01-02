@@ -346,6 +346,10 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     circled :: Set.Set Color.Color,
     -- | CR 107.4 / 207.1: the mana symbols printed in its text box, copiable (CR 707.2).
     textSymbols :: Set.Set ManaSymbol.ManaSymbol,
+    -- | CR 207.1: the digits printed in its text box, copiable (CR 707.2).
+    textNumerals :: Set.Set Natural.Natural,
+    -- | CR 208.1: the digits printed in its power and toughness boxes, copiable (CR 707.2).
+    boxNumerals :: Set.Set Natural.Natural,
     -- | CR 604.3 / 613.3: its colour-defining ability, copiable; devoid is in `keywords` instead.
     --
     -- A colour chosen before the game is read off the object itself

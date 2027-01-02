@@ -279,6 +279,8 @@ spec s = Spec.describe s "Parun.Web.Card" $ do
   Spec.it s "a tracker is one mark, naming its places in order" $ do
     let tracked = ObjectViewSpec.hidden {ObjectView.tracker = Map.fromList [(TrackerPlace.Worded (Text.pack "instant"), 1), (TrackerPlace.Numbered 7, 1), (TrackerPlace.Numbered 0, 2)]}
     Spec.assertEqWith s "the label, and the sheet's line" (Web.Card.marked (Naming.MkNaming Map.empty) tracked) [("Tracker: 0 \215\&2, 7, instant", "Marked on its printed tracker: 0 \215\&2, 7, instant")]
+    let counted = ObjectViewSpec.hidden {ObjectView.tracker = Map.singleton (TrackerPlace.OfPlayer (PlayerId.MkPlayerId 0)) 4}
+    Spec.assertEqWith s "a player's place is named by its player" (Web.Card.marked (Naming.MkNaming (Map.singleton (PlayerId.MkPlayerId 0) (Text.pack "Alice"))) counted) [("Tracker: Alice \215\&4", "Marked on its printed tracker: Alice \215\&4")]
 
   Spec.describe s "artName" $ do
     let quiet = view {PlayerView.witnessed = [], PlayerView.witnessedLastTurn = []}

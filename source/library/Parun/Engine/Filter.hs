@@ -222,6 +222,9 @@ data View = MkView
     -- CR 202.1: the mana cost itself, read where `manaValue` is, and Nothing
     -- also for a CR 202.1b land. Not recoverable from the value.
     manaCost :: Maybe ManaCost.ManaCost,
+    -- CR 207.1 / 208.1: the digits written in its mana cost, text box, power and
+    -- toughness (Parun.Engine.Numeral.shown).
+    numerals :: Set.Set Natural.Natural,
     controller :: Maybe PlayerId.PlayerId,
     -- CR 108.3 / 111.2: the candidate's OWNER, off Object.owner, which only
     -- Game.setOwner rewrites, so no projection is consulted.
@@ -948,6 +951,7 @@ nobodyView =
       intensity = Nothing,
       manaValue = Nothing,
       manaCost = Nothing,
+      numerals = Set.empty,
       controller = Nothing,
       owner = Nothing,
       commander = False,
@@ -2637,6 +2641,7 @@ matches context view predicate = case predicate of
   -- stands in for the mana cost (CR 602.2b).
   Filter.ManaCostHasSymbol kind ->
     Foldable.any (ManaSymbolText.isOfKind kind) (foldMap ManaCost.unwrap (manaCost view) <> foldMap ManaCost.unwrap (activationCost view))
+  Filter.HasNumeral digit -> Set.member digit (numerals view)
   -- CR 202.1: the same cost by manaCostKey. An object with no mana cost (CR
   -- 202.1b) has none to be the same, and {0} is a mana cost (CR 118.5a).
   Filter.HasManaCost wanted ->
@@ -3556,6 +3561,7 @@ manaValueThresholds predicate = case predicate of
   Filter.MeasureParity {} -> []
   Filter.ManaCostRepeatsSymbol -> []
   Filter.ManaCostHasSymbol _ -> []
+  Filter.HasNumeral _ -> []
   Filter.HasManaCost _ -> []
   Filter.HasCardType _ -> []
   Filter.HasSupertype _ -> []
@@ -3749,6 +3755,7 @@ statesAQuality predicate = case predicate of
   Filter.MeasureParity {} -> True
   Filter.ManaCostRepeatsSymbol -> True
   Filter.ManaCostHasSymbol _ -> True
+  Filter.HasNumeral _ -> True
   Filter.HasManaCost _ -> True
   Filter.HasCardType _ -> True
   Filter.HasSupertype _ -> True
@@ -3930,6 +3937,7 @@ readsSourceValues predicate = case predicate of
     ParityOperand.ChosenParity -> True
   Filter.ManaCostRepeatsSymbol -> False
   Filter.ManaCostHasSymbol _ -> False
+  Filter.HasNumeral _ -> False
   Filter.HasManaCost _ -> False
   Filter.HasCardType _ -> False
   Filter.HasSupertype _ -> False
@@ -4130,6 +4138,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.MeasureParity {} -> False
   Filter.ManaCostRepeatsSymbol {} -> False
   Filter.ManaCostHasSymbol {} -> False
+  Filter.HasNumeral {} -> False
   Filter.HasManaCost {} -> False
   Filter.HasCardType {} -> False
   Filter.HasSupertype {} -> False
