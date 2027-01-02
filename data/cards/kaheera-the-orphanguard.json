@@ -8,43 +8,45 @@
         {
           "type": "Companion",
           "value": {
-            "type": "EachCard",
-            "value": {
-              "type": "Or",
-              "value": [
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  }
-                },
-                {
-                  "type": "Or",
-                  "value": [
-                    {
-                      "type": "HasSubtype",
-                      "value": "Cat"
-                    },
-                    {
-                      "type": "HasSubtype",
-                      "value": "Elemental"
-                    },
-                    {
-                      "type": "HasSubtype",
-                      "value": "Nightmare"
-                    },
-                    {
-                      "type": "HasSubtype",
-                      "value": "Dinosaur"
-                    },
-                    {
-                      "type": "HasSubtype",
-                      "value": "Beast"
+            "condition": {
+              "type": "EachCard",
+              "value": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
                     }
-                  ]
-                }
-              ]
+                  },
+                  {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Cat"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Elemental"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Nightmare"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Dinosaur"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Beast"
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           }
         }

@@ -4459,7 +4459,7 @@ kindsCanCross gs from to becoming kinds =
         MovedKinds.EveryOfKind wanted -> Map.member wanted onFrom
         MovedKinds.AnyNumberOfKind wanted -> Map.member wanted onFrom
         MovedKinds.EachAbsentKind ->
-          let onTo = Map.filter (> 0) (maybe Map.empty Object.counters (Game.lookupObject to gs))
+          let onTo = Map.filter (> 0) (Projection.countersOn to gs)
            in not (Map.null (Map.withoutKeys onFrom (Map.keysSet onTo)))
         MovedKinds.Every -> not (Map.null onFrom)
         MovedKinds.Chosen _ -> not (Map.null onFrom)
@@ -4523,7 +4523,7 @@ proliferateOnce source controller = do
 
 -- CR 122.1: the kinds of counter on a permanent, and on a player, in `gs`.
 objectKinds :: GameState.GameState -> ObjectId.ObjectId -> [CounterKind.CounterKind Keyword.Type.Keyword]
-objectKinds gs oid = foldMap (Map.keys . Map.filter (> 0) . Object.counters) (Game.lookupObject oid gs)
+objectKinds gs oid = Map.keys (Map.filter (> 0) (Projection.countersOn oid gs))
 
 playerKinds :: GameState.GameState -> PlayerId.PlayerId -> [PlayerCounterKind.PlayerCounterKind]
 playerKinds gs pid = foldMap (Map.keys . Map.filter (> 0) . Player.counters) (Map.lookup pid (GameState.players gs))

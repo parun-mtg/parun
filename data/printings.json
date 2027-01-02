@@ -20048,12 +20048,14 @@
       "85": {"card":"Vazal, the Compleat","rarity":"rare","marks":"rp"},
       "33": {"card":"Visitor from Planet Q","rarity":"rare","marks":"p"},
       "121": {"card":"Waste Land","rarity":"rare","marks":"rp"},
+      "70": {"card":"Whammy Burn","rarity":"rare","marks":"p"},
       "50": {"card":"Witty Demon","rarity":"rare","marks":"p"},
       "14": {"card":"Wizened Arbiter","rarity":"rare","marks":"p"},
       "103": {"card":"Wrath of Sod","rarity":"rare","marks":"p"},
       "51": {"card":"Xyru Specter","rarity":"rare","marks":"p"},
       "52": {"card":"Yawgmoth's Testament","rarity":"rare","marks":"p"},
-      "15": {"card":"You're in Command","rarity":"rare","marks":"p"}
+      "15": {"card":"You're in Command","rarity":"rare","marks":"p"},
+      "104": {"card":"Zyym, Mesmeric Lord","rarity":"rare","marks":"p"}
     },
     "CMB2": {
       "86": {"card":"A Good Thing","rarity":"rare","marks":"p"},
@@ -20139,12 +20141,14 @@
       "85": {"card":"Vazal, the Compleat","rarity":"rare","marks":"rp"},
       "33": {"card":"Visitor from Planet Q","rarity":"rare","marks":"p"},
       "121": {"card":"Waste Land","rarity":"rare","marks":"rp"},
+      "70": {"card":"Whammy Burn","rarity":"rare","marks":"p"},
       "50": {"card":"Witty Demon","rarity":"rare","marks":"p"},
       "14": {"card":"Wizened Arbiter","rarity":"rare","marks":"p"},
       "103": {"card":"Wrath of Sod","rarity":"rare","marks":"p"},
       "51": {"card":"Xyru Specter","rarity":"rare","marks":"p"},
       "52": {"card":"Yawgmoth's Testament","rarity":"rare","marks":"p"},
-      "15": {"card":"You're in Command","rarity":"rare","marks":"p"}
+      "15": {"card":"You're in Command","rarity":"rare","marks":"p"},
+      "104": {"card":"Zyym, Mesmeric Lord","rarity":"rare","marks":"p"}
     },
     "CMD": {
       "140": {"card":"Acidic Slime","rarity":"uncommon","marks":"r"},
@@ -106725,6 +106729,8 @@
     "UNK": {
       "20230801": {"card":"Gen, Confider of Ages","rarity":"mythic","marks":"frp"},
       "20230510": {"card":"Shadowmoor Draw Spell","marks":"p"},
+      "20230930": {"card":"Playtest Wish","rarity":"rare","marks":"p"},
+      "20230931": {"card":"The Companion of the Wilds","rarity":"rare","marks":"rp"},
       "20250901": {"card":"17-Year Cicadas","rarity":"uncommon","marks":"p","year":2025},
       "20260506": {"card":"A Chaotic Night in Vegas","rarity":"rare","marks":"rp","year":2026},
       "20230522": {"card":"Across the Multiverse","rarity":"uncommon","marks":"rp"},

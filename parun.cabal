@@ -596,6 +596,8 @@ library
     Parun.Codec.CommittedCrimeSpec
     Parun.Codec.CompanionCondition
     Parun.Codec.CompanionConditionSpec
+    Parun.Codec.CompanionUse
+    Parun.Codec.CompanionUseSpec
     Parun.Codec.CompanyCount
     Parun.Codec.CompanyCountSpec
     Parun.Codec.ComparedTo
@@ -717,6 +719,8 @@ library
     Parun.Codec.CountedAgainstSpec
     Parun.Codec.CountedDiscard
     Parun.Codec.CountedDiscardSpec
+    Parun.Codec.CountedLoyalty
+    Parun.Codec.CountedLoyaltySpec
     Parun.Codec.Counter
     Parun.Codec.Counterability
     Parun.Codec.CounterabilitySpec
@@ -1374,6 +1378,8 @@ library
     Parun.Codec.LoyaltyGrantSpec
     Parun.Codec.LoyaltyKind
     Parun.Codec.LoyaltyKindSpec
+    Parun.Codec.LoyaltyMeasure
+    Parun.Codec.LoyaltyMeasureSpec
     Parun.Codec.LoyaltySpec
     Parun.Codec.MakeForetold
     Parun.Codec.MakeForetoldSpec
@@ -2574,6 +2580,7 @@ library
     Parun.Engine.Event.LoopOutcome
     Parun.Engine.Event.LoopProgress
     Parun.Engine.Event.LoopScope
+    Parun.Engine.Event.Loyalty
     Parun.Engine.Event.Match
     Parun.Engine.Event.Meld
     Parun.Engine.Event.Merge
@@ -3431,6 +3438,7 @@ library
     Parun.Types.CommittedCrime
     Parun.Types.Companion
     Parun.Types.CompanionCondition
+    Parun.Types.CompanionUse
     Parun.Types.CompanyCount
     Parun.Types.ComparedTo
     Parun.Types.Compares
@@ -3507,6 +3515,7 @@ library
     Parun.Types.CountedAct
     Parun.Types.CountedAgainst
     Parun.Types.CountedDiscard
+    Parun.Types.CountedLoyalty
     Parun.Types.Counter
     Parun.Types.Counterability
     Parun.Types.CounterAct
@@ -3918,6 +3927,7 @@ library
     Parun.Types.LoyaltyClause
     Parun.Types.LoyaltyGrant
     Parun.Types.LoyaltyKind
+    Parun.Types.LoyaltyMeasure
     Parun.Types.MakeForetold
     Parun.Types.Mana
     Parun.Types.ManaAbilityPerformer
@@ -4076,6 +4086,7 @@ library
     Parun.Types.OutsideOffer
     Parun.Types.OutsidePick
     Parun.Types.OwedDraw
+    Parun.Types.OwedLoyalty
     Parun.Types.OwnedZone
     Parun.Types.OwnershipChange
     Parun.Types.OwnPrice

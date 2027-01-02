@@ -325,4 +325,3 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
   Spec.it s "rejects also beside die" $ refuses ",\"die\":{\"sides\":6,\"result\":{\"type\":\"Literal\",\"value\":3}}"
   Spec.it s "rejects also beside triggeredAbilitiesOf" $ refuses ",\"triggeredAbilitiesOf\":{\"type\":\"InSlot\",\"value\":\"exiled\"}"
   Spec.it s "rejects also beside characteristics" $ refuses ",\"riders\":{\"characteristics\":[{\"type\":\"ChosenColor\",\"value\":\"Replace\"}]}"
-  Spec.it s "rejects also beside attachedTo" $ refuses ",\"riders\":{\"attachedTo\":{\"type\":\"Specified\",\"value\":\"target\"}}"

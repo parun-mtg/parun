@@ -1146,7 +1146,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         positions =
           [ ("quantity", \n -> Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile (pileOf n) (Filter.Type.And []) (Quantity.Type.Literal 1))) Nothing Nothing Nothing Nothing False)),
             ("filter", \n -> Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices you Nothing (Filter.Type.IsExiledWithSource (pileOf n)) [] (Quantity.Type.Literal 1) Nothing Nothing CardSelection.ByChoice)),
-            ("permission pool", \n -> Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast (PermissionPool.InExiledPile (pileOf n)) [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing))))
+            ("permission pool", \n -> Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast (PermissionPool.InExiledPile (pileOf n)) [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing False))))
           ]
         fixture effect = (CardSpec.vanillaFace "Synthetic Dangling Pile" CardSpec.instantLine) {Face.activatedAbilities = [(CardSpec.oneEffectActivated Nothing effect) {ActivatedAbility.name = Just (named "warden")}]}
         verdict (label, plant) = (label, abilityNameOffends (CardSpec.survey (fixture (plant "warden"))), abilityNameOffends (CardSpec.survey (fixture (plant "nobody"))))
@@ -3246,7 +3246,7 @@ onMusicianGrant f face =
 
 -- The doctored reader: the filter names an ability nobody declares.
 renamedRead :: ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)
-renamedRead m = m {ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "target")) (Filter.Type.Not (Filter.Type.HasAbility (Just (AbilityTrait.IsNamed (AbilityName.MkAbilityName (Text.pack "nobody")))))))}
+renamedRead m = m {ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "target")) (Filter.Type.Not (Filter.Type.HasAbility (Just (AbilityTrait.IsNamed (AbilityName.MkAbilityName (Text.pack "nobody")))))) False)}
 
 -- The doctored grant: the triggered ability carries no name.
 unnamedGrant :: ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)

@@ -5,26 +5,28 @@
         {
           "type": "Companion",
           "value": {
-            "type": "EachCard",
-            "value": {
-              "type": "Or",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Land"
-                },
-                {
-                  "type": "Measures",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measure": "ManaValue",
-                    "operand": {
-                      "type": "Literal",
-                      "value": 3
+            "condition": {
+              "type": "EachCard",
+              "value": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Land"
+                  },
+                  {
+                    "type": "Measures",
+                    "value": {
+                      "comparison": "AtLeast",
+                      "measure": "ManaValue",
+                      "operand": {
+                        "type": "Literal",
+                        "value": 3
+                      }
                     }
                   }
-                }
-              ]
+                ]
+              }
             }
           }
         }

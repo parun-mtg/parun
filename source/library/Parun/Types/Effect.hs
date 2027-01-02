@@ -234,7 +234,7 @@ data Effect card ability
     ExileThisSpell
   | -- | CR 701.20e: one player looks at the cards named, which the slot binds for later clauses.
     LookAt LookAt.LookAt
-  | -- | CR 608.2c / 608.2d: the cards named are reordered within the positions they occupy.
+  | -- | CR 608.2c / 608.2d: the cards named are reordered where they lie, or as a hand's slot names them.
     Arrange Arrange.Arrange
   | -- | CR 701.22a: the players named each scry this many.
     Scry PlayerQuantity.PlayerQuantity

@@ -51,8 +51,10 @@
         {
           "type": "Companion",
           "value": {
-            "type": "CardsOverMinimum",
-            "value": 20
+            "condition": {
+              "type": "CardsOverMinimum",
+              "value": 20
+            }
           }
         }
       ],
