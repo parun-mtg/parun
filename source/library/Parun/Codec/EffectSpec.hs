@@ -316,6 +316,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TrackerPlace as TrackerPlace
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerChoice as TriggerChoice
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
@@ -2000,14 +2001,22 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Transform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
+      (Effect.Transform (Transform.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")))))
       " {\"type\":\"Transform\",\"value\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Transform (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
+      (Effect.Transform (Transform.plain (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))))
       " {\"type\":\"Transform\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  -- Untap's split: a third side takes a tag of its own.
+  Spec.it s "Transform with a third side is a TransformInto" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Transform (Transform.MkTransform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Just (Text.pack "Horror"))))
+      " {\"type\":\"TransformInto\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"into\":\"Horror\"}} "
   -- CR 701.28a. Transform's wire shape exactly, and the assertion that matters is
   -- that the two do not share a TAG: they resolve through one code path, so a
   -- collapsed encoding would be invisible everywhere else.
@@ -2027,7 +2036,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Convert (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
-          /= toJson (Effect.Transform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
+          /= toJson (Effect.Transform (Transform.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")))))
       )
       "Convert and Transform of the same slot encode differently"
   -- CR 710.2. Arm.tagged forces the TAG of a new constructor and not its arm,
@@ -2049,7 +2058,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
     Spec.assertBool
       s
       ( toJson (Effect.Flip (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
-          /= toJson (Effect.Transform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
+          /= toJson (Effect.Transform (Transform.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")))))
       )
       "Flip and Transform of the same slot encode differently"
   -- CR 701.42a. The slot Hanweir Battlements' own exile bound, plus the combined

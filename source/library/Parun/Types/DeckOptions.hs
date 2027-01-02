@@ -2,13 +2,13 @@
 
 module Parun.Types.DeckOptions where
 
-import qualified Parun.Types.DeckOption as DeckOption
+import qualified Parun.Types.DeckChoice as DeckChoice
 
--- | The options a card's player chooses among as they build their deck.
+-- | What a card's player chooses for it as they build their deck.
 data DeckOptions card = MkDeckOptions
-  { -- | Whether exactly one is chosen, rather than any number of them.
-    exactlyOne :: Bool,
-    -- | In printed order, each with a name of its own.
-    options :: [DeckOption.DeckOption card]
+  { -- | Whether they give it a name of its own, one no card has.
+    newName :: Bool,
+    -- | In printed order.
+    choices :: [DeckChoice.DeckChoice card]
   }
   deriving (Eq, Ord, Show)

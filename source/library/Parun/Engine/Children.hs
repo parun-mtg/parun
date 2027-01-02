@@ -241,6 +241,7 @@ import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
+import qualified Parun.Types.DeckChoice as DeckChoice
 import qualified Parun.Types.DeckOption as DeckOption
 import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
@@ -634,6 +635,7 @@ import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 import qualified Parun.Types.TransformTrigger as TransformTrigger
@@ -1609,7 +1611,7 @@ effectChildren c effect = case effect of
   Effect.Pair (Pair.MkPair ref partnerType) -> fmap Effect.Pair (Pair.MkPair <$> onObjectRef c ref <*> pure partnerType)
   Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext ref steps) -> fmap (\rewritten -> Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext rewritten steps)) (onObjectRef c ref)
   Effect.ReturnDuringNextUntap ref -> fmap Effect.ReturnDuringNextUntap (onObjectRef c ref)
-  Effect.Transform ref -> fmap Effect.Transform (onObjectRef c ref)
+  Effect.Transform (Transform.MkTransform ref into) -> fmap Effect.Transform (Transform.MkTransform <$> onObjectRef c ref <*> traverse (onCard c) into)
   Effect.Convert ref -> fmap Effect.Convert (onObjectRef c ref)
   Effect.Flip ref -> fmap Effect.Flip (onObjectRef c ref)
   Effect.Meld (Meld.MkMeld objects result riders) -> fmap Effect.Meld (Meld.MkMeld <$> onObjectRef c objects <*> traverse (onMelded c) result <*> onEntryRiders c riders)
@@ -2115,7 +2117,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.Enters (EntersTrigger.MkEntersTrigger permanent batching excluding created transformed) -> fmap TriggerCondition.Enters (EntersTrigger.MkEntersTrigger <$> actingChildren c permanent <*> pure batching <*> pure excluding <*> pure created <*> pure transformed)
   TriggerCondition.StepBegins step -> fmap TriggerCondition.StepBegins (stepBeginsChildren c step)
   TriggerCondition.StateIs (StateTrigger.MkStateTrigger subject state) -> fmap TriggerCondition.StateIs (StateTrigger.MkStateTrigger <$> actingChildren c subject <*> triggerState c state)
-  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients comparison amount perRecipient frequency batching) -> (\renamed qualified often -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger renamed kind qualified comparison amount perRecipient often batching)) <$> actingChildren c actor <*> traverseSet (damageRecipientChildren (triggerPlayer c) (triggerFilter c)) recipients <*> triggerFrequency c HistoryRead.Damage frequency
+  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients comparison amount perRecipient frequency batching fightOrBite lethal) -> (\renamed qualified often -> TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger renamed kind qualified comparison amount perRecipient often batching fightOrBite lethal)) <$> actingChildren c actor <*> traverseSet (damageRecipientChildren (triggerPlayer c) (triggerFilter c)) recipients <*> triggerFrequency c HistoryRead.Damage frequency
   TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage recipient kind by) batching wholeBatch excess atLeast frequency) ->
     (\renamed often -> TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage renamed kind by) batching wholeBatch excess atLeast often)) <$> actingChildren c recipient <*> triggerFrequency c HistoryRead.Damage frequency
   TriggerCondition.PlayerIsDealtDamage (PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching turn) -> fmap (TriggerCondition.PlayerIsDealtDamage . PlayerIsDealtDamage.MkPlayerIsDealtDamage dealt orTheirPlaneswalkers batching) (triggerTurn c turn)
@@ -2453,6 +2455,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Multikicker cost -> fmap Keyword.Multikicker (keywordCost c cost)
   Keyword.StickerKicker cost -> fmap Keyword.StickerKicker (keywordCost c cost)
   Keyword.Flashback cost -> fmap Keyword.Flashback (keywordCost c cost)
+  Keyword.Flashforward cost -> fmap Keyword.Flashforward (keywordCost c cost)
   Keyword.Fear -> pure keyword_
   Keyword.Morph (Morph.MkMorph cost variant) -> fmap (\paid -> Keyword.Morph (Morph.MkMorph paid variant)) (keywordCost c cost)
   Keyword.Amplify _natural -> pure keyword_
@@ -2499,6 +2502,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Devour (Devour.MkDevour quality count) -> fmap (\narrowed -> Keyword.Devour (Devour.MkDevour narrowed count)) (traverse (keywordFilter c) quality)
   Keyword.Exalted -> pure keyword_
   Keyword.Unearth cost -> fmap Keyword.Unearth (keywordCost c cost)
+  Keyword.Fossilize cost -> fmap Keyword.Fossilize (keywordCost c cost)
   Keyword.Cascade -> pure keyword_
   Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp (LevelUp.MkLevelUp cost splitSecond) -> fmap (\x -> Keyword.LevelUp (LevelUp.MkLevelUp x splitSecond)) (keywordCost c cost)
@@ -2900,6 +2904,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> pure effect
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
+  PlayerEffect.KeepsJumpStartSpells -> pure effect
   PlayerEffect.MayChooseOneOrMoreModes -> pure effect
   PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
@@ -3951,15 +3956,25 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> traverse (faceSpecialAction c) specialActions
 
 -- | What the options a face offers as its deck is built add to it, each a child
--- of the face as the abilities it prints are.
+-- of the face as the abilities it prints are. Not its filters, as no filter of
+-- a face is a child, nor the card it may become, which the pool has as a card
+-- of its own.
 deckOptionsChildren :: (Applicative f) => FaceChildren card f -> DeckOptions.DeckOptions card -> f (DeckOptions.DeckOptions card)
-deckOptionsChildren c (DeckOptions.MkDeckOptions exactlyOne options) =
-  let option (DeckOption.MkDeckOption name points genericMana power toughness keywords activatedAbilities triggeredAbilities) =
+deckOptionsChildren c (DeckOptions.MkDeckOptions newName choices) =
+  let option (DeckOption.MkDeckOption name points genericMana power toughness colorIndicator identityColors subtypes keywords activatedAbilities playerAbilities triggeredAbilities fills becomes) =
         DeckOption.MkDeckOption name points genericMana power toughness
-          <$> fmap (Map.fromListWith (+)) (traverse (\(printed, count) -> (\k -> (k, count)) <$> faceKeyword c printed) (Map.toList keywords))
+          <$> fmap Set.fromList (traverse (faceColor c) (Set.toList colorIndicator))
+          <*> pure identityColors
+          <*> pure subtypes
+          <*> fmap (Map.fromListWith (+)) (traverse (\(printed, count) -> (\k -> (k, count)) <$> faceKeyword c printed) (Map.toList keywords))
           <*> traverse (faceActivated c) activatedAbilities
+          <*> traverse (facePlayerStatic c) playerAbilities
           <*> traverse (faceTriggered c) triggeredAbilities
-   in DeckOptions.MkDeckOptions exactlyOne <$> traverse option options
+          <*> pure fills
+          <*> pure becomes
+      choice (DeckChoice.MkDeckChoice fewest atMost creatureTypes options) =
+        DeckChoice.MkDeckChoice fewest atMost creatureTypes <$> traverse option options
+   in DeckOptions.MkDeckOptions newName <$> traverse choice choices
 
 -- | What each of a face's children answers, in order: 'faceChildren' gathering
 -- a list. Monomorphic so the unoptimized test layer calls the specialized walk.
@@ -4528,6 +4543,7 @@ costKeywordChildren visit costKeyword = case costKeyword of
   CostKeyword.Flashback -> pure costKeyword
   CostKeyword.Scavenge -> pure costKeyword
   CostKeyword.Unearth -> pure costKeyword
+  CostKeyword.Fossilize _ -> pure costKeyword
   CostKeyword.Embalm -> pure costKeyword
   CostKeyword.Encore _ -> pure costKeyword
   CostKeyword.Equip -> pure costKeyword

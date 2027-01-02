@@ -1166,10 +1166,10 @@ representativeEvents cond =
       resolvedIntoGraveyard = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed arrived Zone.Stack Zone.Graveyard) S.emptyCharacteristics) {Moved.duringResolution = True}
       combatDamage =
         GameEvent.DamageDealt
-          (DamageEvent.MkDamageEvent departed (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False)
+          (DamageEvent.MkDamageEvent departed (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False)
       combatDamageToAlice =
         GameEvent.DamageDealt
-          (DamageEvent.MkDamageEvent departed (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False)
+          (DamageEvent.MkDamageEvent departed (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False)
       -- A row whose arm reads no arrival table, which is every arm but one.
       noTable e = (Map.empty, e)
       one e = noTable e :| []
@@ -1223,7 +1223,7 @@ representativeEvents cond =
               events = do
                 kind <- kinds
                 recipient <- recipients
-                pure (noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed recipient 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False False False False False)))
+                pure (noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed recipient 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False False False False False False False)))
            in case events of
                 event : rest -> event :| rest
                 [] -> one combatDamage
@@ -1232,18 +1232,18 @@ representativeEvents cond =
         -- condition admits both, as the arm above does: a floor claimed for one
         -- kind and not the other would come apart here.
         TriggerCondition.IsDealtDamage _ ->
-          noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToCreature departed) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False))
-            :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToCreature departed) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False))]
+          noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToCreature departed) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False False False))
+            :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToCreature departed) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False))]
         -- CR 120.3's event pointed at a player, alice being the "you", in both
         -- kinds for the arm above's reason. A reading that admits the player's
         -- planeswalkers admits damage to one too, so its second event names one.
         TriggerCondition.PlayerIsDealtDamage watched
           | PlayerIsDealtDamage.orTheirPlaneswalkers watched ->
-              noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False))
-                :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlaneswalker departed) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False))]
+              noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False))
+                :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlaneswalker departed) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False))]
         TriggerCondition.PlayerIsDealtDamage _ ->
-          noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False))
-            :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False))]
+          noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False False False False False False False))
+            :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent arrived (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False))]
         -- The same one event, and NOT because the batch reading matches nothing:
         -- Event.matchesTrigger answers alike for both (its batch arm delegates to
         -- DealsDamage's), CR 603.2c's once-per-step scoping living in
@@ -1252,7 +1252,7 @@ representativeEvents cond =
         TriggerCondition.PermanentsDealDamageToPlayer p
           | PermanentsDealDamageToPlayer.orBattle p ->
               noTable combatDamage
-                :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed (Recipient.ToBattle arrived) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False))]
+                :| [noTable (GameEvent.DamageDealt (DamageEvent.MkDamageEvent departed (Recipient.ToBattle arrived) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False False False))]
         TriggerCondition.PermanentsDealDamageToPlayer _ -> one combatDamage
         -- CR 726.2's and CR 727.2's damage, dealt to alice: the inherent
         -- abilities' "you" is the monarch or the holder, the player hit.
@@ -1736,20 +1736,20 @@ everyTriggerCondition =
     TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Beginning BeginningStep.Upkeep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.StateIs (StateTrigger.ofSelf (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))),
     TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching (Filter.Type.HasCardType CardType.Creature)) (Condition.Type.All [])),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])]) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Noncombat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.OneOrMore),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.HasAttached Filter.Type.IsSource)) Nothing Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Planeswalker (Filter.Type.And [])]) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])]) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Noncombat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.OneOrMore False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.HasAttached Filter.Type.IsSource)) Nothing Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Planeswalker (Filter.Type.And [])]) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence False False),
     TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime),
     TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.EachOccurrence False False 0 TriggerFrequency.EveryTime),
     TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage (ActingPermanent.Matching (Filter.Type.And [])) Nothing Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime),

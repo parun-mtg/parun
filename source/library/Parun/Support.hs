@@ -229,6 +229,7 @@ objectSetup name =
       Placement.printing = Nothing,
       Placement.circled = Set.empty,
       Placement.options = Set.empty,
+      Placement.newName = Nothing,
       Placement.exiledWith = Nothing,
       Placement.designations = Set.empty,
       Placement.stickers = []
@@ -636,6 +637,7 @@ isCreatureRecipient r = case r of
   Recipient.ToPlayer _ -> False
   Recipient.ToObject _ -> False
   Recipient.ToPile _ -> False
+  Recipient.ToTracker _ -> False
 
 -- The offered way of tapping a source whose yield is `wanted`, or the head
 -- where it offers no such yield. The first such option, where a source offers

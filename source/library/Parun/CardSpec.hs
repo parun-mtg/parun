@@ -34,6 +34,7 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.CounterKinds as CounterKinds
+import qualified Parun.Engine.DeckOption as DeckOption.Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Match as Match
 import qualified Parun.Engine.Filter as Filter
@@ -285,7 +286,6 @@ import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DeckOption as DeckOption
-import qualified Parun.Types.DeckOptions as DeckOptions
 import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Defense as Defense
@@ -678,6 +678,7 @@ import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.Trait as Trait
+import qualified Parun.Types.Transform as Transform
 import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 import qualified Parun.Types.TransformTrigger as TransformTrigger
@@ -1039,7 +1040,7 @@ objectRefPositions =
         ("choose-sides", Effect.ChooseSides (plantedRef "cs"), [plantedRef "cs"]),
         ("does-not-untap-next", Effect.DoesNotUntapNext (DoesNotUntapNext.MkDoesNotUntapNext (plantedRef "du") 1), [plantedRef "du"]),
         ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
-        ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
+        ("transform", Effect.Transform (Transform.plain (plantedRef "tr")), [plantedRef "tr"]),
         ("convert", Effect.Convert (plantedRef "cv"), [plantedRef "cv"]),
         ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") (Just ()) EntryRiders.defaultValue), [plantedRef "me"]),
         ("phase-out", Effect.PhaseOut (PhaseOut.MkPhaseOut (plantedRef "po") Nothing Nothing Nothing Nothing), [plantedRef "po"]),
@@ -3078,6 +3079,10 @@ namedTokens =
       CardName.MkCardName (Text.pack "Baneslayer Angel"),
       -- Kibo, Uktabi Prince's "a colorless artifact token named Banana".
       CardName.MkCardName (Text.pack "Banana"),
+      -- Item Crate's "with the listed name", beside its own Banana.
+      CardName.MkCardName (Text.pack "Shell"),
+      CardName.MkCardName (Text.pack "Star"),
+      CardName.MkCardName (Text.pack "Best Shell"),
       -- CR 111.10d's predefined Walker (Hansk, Slayer Zealot).
       CardName.MkCardName (Text.pack "Walker"),
       -- Synthetic Ursine Rite's, whose card-authored name spells its own Bear
@@ -3506,6 +3511,7 @@ keywordPayloadFilters :: Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
 keywordPayloadFilters keyword = case keyword of
   Keyword.Cycling (Cycling.MkCycling cost mFilter) -> costFilters cost <> Maybe.maybeToList mFilter
   Keyword.Flashback cost -> costFilters cost
+  Keyword.Flashforward cost -> costFilters cost
   -- CR 702.138a: the escape cost, flashback's shape -- its "exile N other cards
   -- from your graveyard" component carries the Filter that names them.
   Keyword.Escape cost -> costFilters cost
@@ -3768,6 +3774,7 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.107a's payload is a COST, and a cost's Filters are its components'.
   Keyword.LevelUp x -> costFilters (LevelUp.cost x)
   Keyword.Unearth cost -> costFilters cost
+  Keyword.Fossilize cost -> costFilters cost
   Keyword.Embalm cost -> costFilters cost
   Keyword.Eternalize cost -> costFilters cost
   Keyword.Outlast cost -> costFilters cost
@@ -4584,6 +4591,7 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Flashback -> []
     CostKeyword.Scavenge -> []
     CostKeyword.Unearth -> []
+    CostKeyword.Fossilize _ -> []
     CostKeyword.Embalm -> []
     CostKeyword.Encore _ -> []
     CostKeyword.Equip -> []
@@ -5020,6 +5028,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> []
   PlayerEffect.OneCommanderInCommandZone -> []
   PlayerEffect.BargainsAnyPermanent -> []
+  PlayerEffect.KeepsJumpStartSpells -> []
   PlayerEffect.MayChooseOneOrMoreModes -> []
   PlayerEffect.SacrificesInterchangeably {} -> []
   PlayerEffect.MaximumLifeTotal _ -> []
@@ -6418,7 +6427,7 @@ effectFilters effect = case effect of
   Effect.MakeWarped ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.DoesNotUntapNext payload -> frame SourceHostFramed (objectRefFilters (DoesNotUntapNext.ref payload))
   Effect.ReturnDuringNextUntap ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.Transform ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Transform (Transform.MkTransform ref into) -> frame SourceHostFramed (objectRefFilters ref) <> foldMap (overFaces cardFilters) into
   Effect.Convert ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Flip ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> foldMap (overFaces cardFilters) card
@@ -9022,7 +9031,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.DeckList writes each by its name, a word among others in braces.
   Spec.it s "a card offers options to its deck's builder exactly when it prints them, each named by a word of its own" $ do
     Spec.assertBool s (not (Foldable.null corpus)) "the corpus is not empty"
-    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from"]
+    let instructions = fmap Text.pack ["During deckbuilding, circle any number of", "During deckbuilding, choose a number from", "During deck construction, name a", "During deckbuilding, choose any two colors", "Before the game beings, choose a"]
         word name = not (Text.null name) && name == Text.toLower name && not (Text.any (\c -> Char.isSpace c || Foldable.elem c "{}") name)
         offends (path, result) = case result of
           Left reason -> Just (path <> ": " <> Text.unpack reason)
@@ -9030,7 +9039,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             let faces = Foldable.toList (Card.Type.faces card)
                 prints = Foldable.any (\line -> Foldable.any (maybe False (Text.isInfixOf line) . Face.oracleText) faces) instructions
                 offers = Maybe.mapMaybe Face.deckOptions faces
-                names = Foldable.concatMap (fmap DeckOption.name . DeckOptions.options) offers
+                names = Foldable.concatMap (fmap DeckOption.name . DeckOption.Engine.everyOption) offers
              in if prints /= not (Foldable.null names)
                   then Just (path <> ": prints options " <> show prints <> " but offers " <> show names)
                   else
@@ -9038,6 +9047,18 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                       then Nothing
                       else Just (path <> ": options a deck list can't tell apart: " <> show names)
     Spec.assertEqWith s "every card printing options offers them, and only those" (Maybe.mapMaybe offends corpus) []
+  Spec.it s "a card an option makes of another is that card in the pool" $ do
+    let made = do
+          (path, Right card) <- corpus
+          option <- Foldable.concatMap DeckOption.Engine.everyOption (DeckOption.Engine.offered card)
+          other <- Foldable.toList (DeckOption.becomes option)
+          pure (path, other)
+        differs (path, other) = do
+          found <- Registry.fetchCard registry (Card.lookupName other)
+          pure (if found == Right (Just other) then Nothing else Just (path <> ": " <> Text.unpack (Card.cardKey other)))
+    Spec.assertEqWith s "Awoken Nephilim's five" (Foldable.length made) 5
+    offenders <- traverse differs made
+    Spec.assertEqWith s "each the pool's" (Maybe.catMaybes offenders) []
   -- CR 100.2a: a card carries a deck limit exactly when it prints "A deck can
   -- have", Can't Quite Recall's "Forbidden" or megalegendary's reminder (Vazal,
   -- the Compleat); Parun.Legality reads the field and never the text.
@@ -9803,7 +9824,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Foldable.concatMap
             (NonEmpty.toList . Card.Type.faces)
             ( Foldable.concatMap
-                (\effect -> case effect of Effect.Create create | stickered == not (Foldable.null (EntryRiders.stickers (Create.riders create))) -> fmap CreatePart.card (NonEmpty.toList (Create.parts create)); _ -> [])
+                (\effect -> case effect of Effect.Create create | stickered == not (Foldable.null (EntryRiders.stickers (Create.riders create))) -> fmap CreatePart.card (NonEmpty.toList (Create.parts create)); Effect.Transform payload | not stickered -> Maybe.maybeToList (Transform.into payload); _ -> [])
                 (cardResolutionEffects face)
             )
         tokens stickered = Foldable.concatMap (overFaces (tokensOf stickered) . Printing.card) ps

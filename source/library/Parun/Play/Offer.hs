@@ -34,6 +34,7 @@ import qualified Parun.Codec.ManaType as Codec.ManaType
 import qualified Parun.Codec.Measure as Codec.Measure
 import qualified Parun.Codec.PlanarDieFace as Codec.PlanarDieFace
 import qualified Parun.Codec.Reply as Codec.Reply
+import qualified Parun.Codec.SoleDesignation as Codec.SoleDesignation
 import qualified Parun.Codec.StoredResult as Codec.StoredResult
 import qualified Parun.Codec.Subtype as Codec.Subtype
 import qualified Parun.Codec.TextWord as Codec.TextWord
@@ -88,6 +89,7 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Types.Tracker as Tracker
 import qualified Parun.Types.Zone as Zone
 import qualified Text.Read as Read
 
@@ -127,7 +129,10 @@ recipientName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 recipientName naming view reply = case reply of
   R.Array [R.Text tag, R.Text x]
     | tag == Text.pack "Player" -> maybe x (Wording.player naming) (playerOf (R.Text x))
+    | tag == Text.pack "CitysBlessing" -> maybe x (Wording.trackerName naming . Tracker.CitysBlessing) (playerOf (R.Text x))
+    | tag == Text.pack "Designation" -> maybe x (Wording.trackerName naming . Tracker.Sole) (decoded Codec.SoleDesignation.codec (R.Text x))
     | otherwise -> listedName naming view (R.Text x)
+  R.Array [R.Text tag, R.Null] | tag == Text.pack "DayAndNight" -> Wording.trackerName naming Tracker.DayAndNight
   _ -> Text.pack "something"
 
 -- | CR 406.4's pile, named by its number in the offer's "piles", and as a
@@ -426,10 +431,10 @@ recipientPlayer reply = case reply of
   R.Array [R.Text tag, x] | tag == Text.pack "Player" -> playerOf x
   _ -> Nothing
 
--- | The object a recipient names, if it is not a player.
+-- | The object a recipient names, if it is neither a player nor a tracker.
 recipientObject :: R.Reply -> Maybe ObjectId.ObjectId
 recipientObject reply = case reply of
-  R.Array [R.Text tag, x] | tag /= Text.pack "Player" -> objectOf x
+  R.Array [R.Text tag, x] | Foldable.notElem tag (fmap Text.pack ["Player", "Designation", "CitysBlessing", "DayAndNight"]) -> objectOf x
   _ -> Nothing
 
 -- | The object an option names, bare or as a recipient.

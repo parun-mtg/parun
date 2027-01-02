@@ -6,6 +6,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
@@ -23,9 +24,16 @@ data Printing = MkPrinting
     circled :: Set.Set Color.Color,
     -- | The options chosen for this copy as its deck was built (Parun.Types.DeckOption.name).
     --
-    -- No rule reads it: `card` already has what they add. It is what a deck
-    -- list writes back.
+    -- `card` already has what they add, all but a colour identity
+    -- (Parun.Engine.Commander.colorIdentity). It is what a deck list writes
+    -- back.
     options :: Set.Set Text.Text,
+    -- | The name its card is printed with, where a choice made in deck building gave it another.
+    --
+    -- A deck holds it under that name
+    -- (docs/decisions/which-name-a-deck-holds-a-renamed-card-under.md); in a
+    -- game only `card` has a name.
+    filedAs :: Maybe CardName.CardName,
     -- | CR 903.4b: the colour chosen for this copy as its deck's commander, Nothing for all others.
     --
     -- Not copiable (CR 607.5a), so Parun.Engine.Commander.chosenColorOf reads
@@ -44,4 +52,4 @@ data Printing = MkPrinting
 
 -- | A card made by name alone.
 ofCard :: Card.Card -> Printing
-ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, options = Set.empty, chosenColor = Nothing, identity = Nothing, facts = Nothing}
+ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, options = Set.empty, filedAs = Nothing, chosenColor = Nothing, identity = Nothing, facts = Nothing}

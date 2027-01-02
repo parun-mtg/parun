@@ -53,9 +53,9 @@ data Builder = MkBuilder
     -- its name on each (its printing and annotations other than a choice)
     -- and how many that line names; absent for a card on one bare line.
     suffixes :: Map.Map (DeckList.Section, CardName.CardName) [(Text.Text, Natural.Natural)],
-    -- | The choice a card in a section makes as its deck is built, and what
-    -- is chosen (CR 207.5, 903.4b).
-    chosen :: Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set DeckList.Value),
+    -- | What is chosen for a card in a section as its deck is built, by the
+    -- choice it makes (CR 207.5, 903.4b); only the choices made.
+    chosen :: Map.Map (DeckList.Section, CardName.CardName) (Map.Map DeckList.Choice (Set.Set DeckList.Value)),
     -- | Every line of a list opened in a section the builder does not edit,
     -- kept as written.
     rest :: [Text.Text],
@@ -125,7 +125,7 @@ data Builder = MkBuilder
   deriving (Eq, Show)
 
 -- | What a save keeps of a deck: its zones, choices, format and pool.
-type Snapshot = ([Map.Map CardName.CardName Natural.Natural], Map.Map (DeckList.Section, CardName.CardName) (DeckList.Choice, Set.Set DeckList.Value), Text.Text, Maybe (Map.Map CardName.CardName Natural.Natural))
+type Snapshot = ([Map.Map CardName.CardName Natural.Natural], Map.Map (DeckList.Section, CardName.CardName) (Map.Map DeckList.Choice (Set.Set DeckList.Value)), Text.Text, Maybe (Map.Map CardName.CardName Natural.Natural))
 
 -- | The deck as a save keeps it.
 snapshot :: Builder -> Snapshot
@@ -178,8 +178,12 @@ data Event
   | MkRemove DeckList.Section CardName.CardName
   | -- | Sends the search's cards to this zone.
     MkTarget DeckList.Section
-  | -- | Toggles a value of the choice a card in a zone makes.
+  | -- | Toggles a value of a choice a card in a zone makes.
     MkChoose DeckList.Section CardName.CardName DeckList.Value
+  | -- | Toggles the option typed, one of those a card in a zone lists in a menu.
+    MkOption DeckList.Section CardName.CardName
+  | -- | Gives a card in a zone the name typed.
+    MkCall DeckList.Section CardName.CardName
   | MkRead CardName.CardName
   | MkCloseCard
   | MkFormat
@@ -314,18 +318,30 @@ update what typed builder =
           | otherwise -> withZone section (Map.insertWith (+) card 1 (zoneOf section builder)) builder {saveProblems = [], recent = take recentShown ((section, card) : List.delete (section, card) (recent builder))}
         MkRemove section card -> withZone section (Map.update (\n -> if n <= 1 then Nothing else Just (n - 1)) card (zoneOf section builder)) builder
         MkTarget section -> builder {target = section}
-        MkChoose section card value -> case choiceOf builder section card of
-          Just (choice, offer) ->
-            let before = chosenFor section card builder
-                toggled
-                  | Set.member value before = Set.delete value before
-                  -- CR 903.4b: one colour, which another replaces.
-                  | DeckList.atMost offer == 1 = Set.singleton value
-                  -- CR 207.5: two colours, and no more.
-                  | Set.size before >= DeckList.atMost offer = before
-                  | otherwise = Set.insert value before
-             in builder {chosen = if Set.null toggled then Map.delete (section, card) (chosen builder) else Map.insert (section, card) (choice, toggled) (chosen builder)}
-          Nothing -> builder
+        MkChoose section card value ->
+          let offering' = do
+                (choice, offers) <- choicesOf builder section card
+                offer <- offers
+                Monad.guard (not (Set.null (DeckList.chosenAmong offer (Set.singleton value))))
+                pure (choice, offer)
+           in case offering' of
+                (choice, offer) : _ ->
+                  let before = chosenFor section card choice builder
+                      among = DeckList.chosenAmong offer before
+                      toggled
+                        | Set.member value before = Set.delete value before
+                        -- CR 903.4b: one colour, which another replaces.
+                        | DeckList.atMost offer == 1 = Set.insert value (Set.difference before among)
+                        -- CR 207.5: two colours, and no more.
+                        | Set.size among >= DeckList.atMost offer = before
+                        | otherwise = Set.insert value before
+                   in withChoice section card choice toggled builder
+                [] -> builder
+        MkOption section card -> if Text.null typed then builder else update (MkChoose section card (DeckList.Option typed)) Text.empty builder
+        MkCall section card ->
+          -- A brace would end the deck list's annotation.
+          let name = Text.filter (\c -> not (Foldable.elem c "{}")) typed
+           in withChoice section card DeckList.NewName (if Text.null (Text.strip name) then Set.empty else Set.singleton (DeckList.Written name)) builder
         MkRead card -> builder {reading = Just card}
         MkCloseCard -> builder {reading = Nothing}
         MkFormat ->
@@ -398,7 +414,7 @@ listText builder =
           (card, n) <- List.sortOn (CardName.unwrap . fst) cards
           (suffix, k) <- fitted n (Map.findWithDefault [(Text.empty, n)] (section, card) (suffixes builder))
           Monad.guard (k > 0)
-          pure (Text.pack (show k) <> Text.singleton ' ' <> CardName.unwrap card <> suffix <> foldMap ((Text.singleton ' ' <>) . uncurry DeckList.annotationOf) (Map.lookup (section, card) (chosen builder)))
+          pure (Text.pack (show k) <> Text.singleton ' ' <> CardName.unwrap card <> suffix <> foldMap ((Text.singleton ' ' <>) . uncurry DeckList.annotationOf) (foldMap Map.toList (Map.lookup (section, card) (chosen builder))))
       sideboard = linesIn DeckList.Side (if pooledSide builder then unused builder else Map.toList (zoneOf DeckList.Side builder))
       commanders = linesIn DeckList.Commander (Map.toList (zoneOf DeckList.Commander builder))
       block section lines' = if Foldable.null lines' then [] else Text.empty : DeckList.heading section : lines'
@@ -508,29 +524,55 @@ view builder =
           [Element.el "span" ["sr-only"] [] [Element.text (Text.pack "Add " <> named card)]]
       removing section card = Element.el "button" ["remove"] [Element.attr "type" (Text.pack "button"), Element.on "click" (MkRemove section card)] [Element.el "span" ["sr-only"] [] [Element.text (Text.pack "Remove " <> named card)]]
       -- What a card in a zone chooses among as its deck is built, to toggle.
-      choosing section card = case choiceOf builder section card of
-        Nothing -> []
-        Just (choice, offer) ->
-          let picked = chosenFor section card builder
-              prompt = case choice of
-                DeckList.CircledColors -> if DeckList.atMost offer == 1 then "Circle a colour" else "Circle two colours"
-                DeckList.CommanderColor -> "Choose a colour"
-                DeckList.DeckOptions -> if DeckList.atMost offer == 1 then "Choose one" else "Choose any (points)"
-              value' (value, points) =
-                let on = Set.member value picked
-                    event' = MkChoose section card value
-                 in case value of
-                      DeckList.Color c -> DeckBrowser.colourToggle on event' c
-                      DeckList.Option name ->
-                        Element.el
-                          "button"
-                          ("option" : CardSearch.toggled on)
-                          [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" event']
-                          [Element.text (name <> (if points == 0 then Text.empty else Text.pack (" (" <> show points <> ")")))]
-           in [ Element.el "div" ["choice"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack prompt <> Text.pack " for " <> named card)] $
-                  Element.el "span" ["choice-prompt"] [] [Element.string prompt]
-                    : fmap value' (DeckList.offering offer)
-              ]
+      choosing section card = do
+        (choice, offers) <- choicesOf builder section card
+        offer <- offers
+        let picked = DeckList.chosenAmong offer (chosenFor section card choice builder)
+            (fewest, most) = (DeckList.fewest offer, DeckList.atMost offer)
+            prompt = case choice of
+              DeckList.CircledColors -> if DeckList.atMost offer == 1 then "Circle a colour" else "Circle two colours"
+              DeckList.CommanderColor -> "Choose a colour"
+              DeckList.DeckOptions
+                | fewest == 1 && most == 1 -> "Choose one"
+                | fewest == most -> "Choose " <> show most
+                | most < Foldable.length (DeckList.offering offer) -> "Choose up to " <> show most
+                | otherwise -> "Choose any (points)"
+              DeckList.NewName -> "Name it"
+            value' (value, points) =
+              let on = Set.member value picked
+                  event' = MkChoose section card value
+               in case value of
+                    DeckList.Color c -> DeckBrowser.colourToggle on event' c
+                    DeckList.Option name ->
+                      Element.el
+                        "button"
+                        ("option" : CardSearch.toggled on)
+                        [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" event']
+                        [Element.text (name <> (if points == 0 then Text.empty else Text.pack (" (" <> show points <> ")")))]
+                    DeckList.Written name -> Element.text name
+            menuLabel = Text.pack prompt <> Text.pack " for " <> named card
+            -- Every creature type is a menu, with a button for each picked.
+            (shown, menued) = if Foldable.length (DeckList.offering offer) > 20 then List.partition (\(value, _) -> Set.member value picked) (DeckList.offering offer) else (DeckList.offering offer, [])
+            menu :: [Html.Html Event]
+            menu = do
+              Monad.guard (not (Foldable.null menued) && Set.size picked < most)
+              pure
+                ( Element.el
+                    "select"
+                    ["deck-menu", "option-menu"]
+                    [Element.attr "aria-label" menuLabel, Element.on "change" (MkOption section card)]
+                    ( Element.el "option" [] [Element.attr "value" Text.empty, Element.attr "selected" Text.empty] [Element.string "Add\x2026"]
+                        : fmap (\(value, _) -> Element.el "option" [] [Element.attr "value" (DeckList.valueWord value)] [Element.text (DeckList.valueWord value)]) menued
+                    )
+                )
+            field :: [Html.Html Event]
+            field = do
+              Monad.guard (choice == DeckList.NewName)
+              pure (Element.el "input" ["new-name"] [Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "aria-label" menuLabel, Element.attr "value" (foldMap DeckList.valueWord picked), Element.on "input" (MkCall section card)] [])
+         in [ Element.el "div" ["choice"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack prompt <> Text.pack " for " <> named card)] $
+                Element.el "span" ["choice-prompt"] [] [Element.string prompt]
+                  : fmap value' shown <> menu <> field
+            ]
       deckLine section card n cost' =
         Element.el
           "div"
@@ -550,6 +592,7 @@ view builder =
                     Element.el "h3" [] [] [Element.string (title <> " \x00b7 " <> show (Foldable.sum (fmap snd cards)))]
                       : fmap (\(card, n) -> deckLine section card n (Map.lookup (canonical builder card) (byName builder) >>= CardIndex.cost)) cards
                 )
+      keyedBy key = fmap ((,) (Text.pack key))
       pooledBlock =
         do
           Monad.guard (pooledSide builder)
@@ -740,30 +783,36 @@ view builder =
                            [Element.el "div" ["basics"] [] (fmap (\land -> Element.button ["basic"] (MkAdd (target builder) land) [Element.text (named land)]) basics)]
                        )
                     <> CardSearch.results searchEvents inDeck (showing builder) (searchQuery builder) (index builder),
-                Element.el "section" ["builder-deck", "panel"] [Element.attr "aria-label" (Text.pack "Deck")] $
-                  [Element.el "div" ["deck-head"] [] [Element.el "h2" [] [] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (Mana.symbol . Text.pack . Web.Card.letterUpper) (Set.toList (deckColours builder)))]]
-                    <> ( do
-                           let spread = DeckBrowser.curveOf lines'
-                           Monad.guard (Foldable.any (> 0) spread)
-                           [DeckBrowser.curve ["builder-curve"] spread]
-                       )
-                    <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (loadProblem builder))
-                    <> ( do
-                           Monad.guard (not (Foldable.null (notices builder)))
-                           [Element.el "ul" ["notices"] [] (fmap (\n -> Element.el "li" [] [] [Element.text n]) (notices builder))]
-                       )
-                    <> keptNote
+                -- Keyed, so a problem answered by typing in a section below it
+                -- leaves the section where the typing is.
+                Element.keyed "section" ["builder-deck", "panel"] [Element.attr "aria-label" (Text.pack "Deck")] $
+                  keyedBy "head" [Element.el "div" ["deck-head"] [] [Element.el "h2" [] [] [Element.string counted], Element.el "span" ["pips"] [Element.attr "aria-label" (Text.pack "Colours")] (fmap (Mana.symbol . Text.pack . Web.Card.letterUpper) (Set.toList (deckColours builder)))]]
+                    <> keyedBy
+                      "curve"
+                      ( do
+                          let spread = DeckBrowser.curveOf lines'
+                          Monad.guard (Foldable.any (> 0) spread)
+                          [DeckBrowser.curve ["builder-curve"] spread]
+                      )
+                    <> keyedBy "load" (fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (loadProblem builder)))
+                    <> keyedBy
+                      "notices"
+                      ( do
+                          Monad.guard (not (Foldable.null (notices builder)))
+                          [Element.el "ul" ["notices"] [] (fmap (\n -> Element.el "li" [] [] [Element.text n]) (notices builder))]
+                      )
+                    <> keyedBy "kept" keptNote
                     -- An event's stand under Enter.
-                    <> (if Maybe.isJust (event builder) then [] else listed (problems builder))
-                    <> zoneBlock DeckList.Commander "Commander"
-                    <> kindBlock "Creatures" DeckBrowser.MkCreature
-                    <> kindBlock "Spells" DeckBrowser.MkSpell
-                    <> kindBlock "Lands" DeckBrowser.MkLand
-                    <> (if pooledSide builder then [] else zoneBlock DeckList.Side "Sideboard")
-                    <> pooledBlock
-                    <> zoneBlock DeckList.Conspiracies "Conspiracies"
-                    <> zoneBlock planar "Planar deck"
-                    <> (Monad.guard (Foldable.null lines' && Map.null (zoned builder)) *> [Element.el "p" ["empty"] [] [Element.string "Add cards from the search."]])
+                    <> keyedBy "problems" (if Maybe.isJust (event builder) then [] else listed (problems builder))
+                    <> keyedBy "commander" (zoneBlock DeckList.Commander "Commander")
+                    <> keyedBy "creatures" (kindBlock "Creatures" DeckBrowser.MkCreature)
+                    <> keyedBy "spells" (kindBlock "Spells" DeckBrowser.MkSpell)
+                    <> keyedBy "lands" (kindBlock "Lands" DeckBrowser.MkLand)
+                    <> keyedBy "side" (if pooledSide builder then [] else zoneBlock DeckList.Side "Sideboard")
+                    <> keyedBy "pool" pooledBlock
+                    <> keyedBy "conspiracies" (zoneBlock DeckList.Conspiracies "Conspiracies")
+                    <> keyedBy "planar" (zoneBlock planar "Planar deck")
+                    <> keyedBy "empty" (Monad.guard (Foldable.null lines' && Map.null (zoned builder)) *> [Element.el "p" ["empty"] [] [Element.string "Add cards from the search."]])
               ]
           )
         ]
@@ -799,7 +848,8 @@ open savedName offered text builder =
                       if n == 0
                         then (current, fmt, counts, after, picked, others, unreadable)
                         else
-                          let made = Either.rights (fmap (DeckList.choiceOf 0) notes)
+                          let made :: Map.Map DeckList.Choice [Set.Set DeckList.Value]
+                              made = Map.fromListWith (<>) (fmap (fmap pure) (Either.rights (fmap (DeckList.choiceOf 0) notes)))
                               plain = filter (Either.isLeft . DeckList.choiceOf 0) notes
                            in ( current,
                                 fmt,
@@ -812,13 +862,14 @@ open savedName offered text builder =
                   | otherwise -> (current, fmt, counts, after, picked, others, line : unreadable)
       suffixOf at notes = foldMap (\(set, number) -> Text.pack " (" <> set <> Text.pack ") " <> number) at <> foldMap (\note -> Text.pack " {" <> note <> Text.singleton '}') notes
       (_, fmt', counts', lined, picks, others', unreadable') = Foldable.foldl' step (Just DeckList.Main, Nothing, Map.empty, Map.empty, Map.empty, [], []) (Text.lines text)
-      -- CR 207.5: a card's copies whose lines make one choice share it; lines
-      -- choosing differently keep each its own, as written.
+      -- CR 207.5: a card's copies whose lines make the same choices, each once,
+      -- share them; lines choosing differently keep each its own, as written.
+      agreed :: (DeckList.Section, CardName.CardName) -> Maybe (Map.Map DeckList.Choice (Set.Set DeckList.Value))
       agreed key = case Map.findWithDefault [] key picks of
-        made : more | Foldable.all (== made) more, Foldable.length made <= 1 -> Just (Maybe.listToMaybe made)
+        made : more | Foldable.all (== made) more -> traverse (\values -> case values of [value] -> Just value; _ -> Nothing) made
         _ -> Nothing
       suffixes' = Map.mapWithKey (\key parts -> fmap (\(plain, full, n) -> (if Maybe.isJust (agreed key) then plain else full, n)) parts) lined
-      picked' = Map.mapMaybe id (Map.mapMaybeWithKey (\key _ -> agreed key) lined)
+      picked' = Map.filter (not . Map.null) (Map.mapMaybeWithKey (\key _ -> agreed key) lined)
       split' = do
         key@(_, card) <- Map.keys lined
         Monad.guard (Maybe.isNothing (agreed key))
@@ -896,8 +947,9 @@ withIndex indexed builder =
       merged = Map.filter (\parts -> Foldable.length parts > 1 || not (Foldable.all (Text.null . fst) parts)) (renamePair lined (flip (<>)))
       renamedChoices = renamePair (chosen builder) const
       -- A choice the index says the card does not make is dropped.
-      makes (section, card) (choice, _) = Map.notMember card (byName known) || fmap fst (choiceOf known section card) == Just choice
-      (keptChoices, dropped) = Map.partitionWithKey makes renamedChoices
+      makes (section, card) choice _ = Map.notMember card (byName known) || Foldable.elem choice (fmap fst (choicesOf known section card))
+      keptChoices = Map.filter (not . Map.null) (Map.mapWithKey (Map.filterWithKey . makes) renamedChoices)
+      dropped = Map.filterWithKey (\key made -> not (Foldable.all (\choice -> makes key choice ()) (Map.keys made))) renamedChoices
    in known
         { deck = rename (deck builder),
           zoned = fmap rename (zoned builder),
@@ -913,19 +965,23 @@ withIndex indexed builder =
 canonical :: Builder -> CardName.CardName -> CardName.CardName
 canonical builder card = Map.findWithDefault card (foldName card) (aliases builder)
 
--- | The choice a card makes as its deck is built, in a zone, if any.
-choiceOf :: Builder -> DeckList.Section -> CardName.CardName -> Maybe (DeckList.Choice, DeckList.Offer)
-choiceOf builder section card =
-  Maybe.listToMaybe
-    ( do
-        ((within, choice), offer) <- foldMap (Map.toList . CardIndex.choices) (Map.lookup (canonical builder card) (byName builder))
-        Monad.guard (within == section)
-        pure (choice, offer)
-    )
+-- | The choices a card makes as its deck is built, in a zone, with what each
+-- offers.
+choicesOf :: Builder -> DeckList.Section -> CardName.CardName -> [(DeckList.Choice, [DeckList.Offer])]
+choicesOf builder section card = do
+  ((within, choice), offers) <- foldMap (Map.toList . CardIndex.choices) (Map.lookup (canonical builder card) (byName builder))
+  Monad.guard (within == section)
+  pure (choice, offers)
 
--- | What a card in a zone has chosen.
-chosenFor :: DeckList.Section -> CardName.CardName -> Builder -> Set.Set DeckList.Value
-chosenFor section card builder = maybe Set.empty snd (Map.lookup (section, card) (chosen builder))
+-- | What a card in a zone has chosen for a choice.
+chosenFor :: DeckList.Section -> CardName.CardName -> DeckList.Choice -> Builder -> Set.Set DeckList.Value
+chosenFor section card choice builder = Foldable.fold (Map.lookup (section, card) (chosen builder) >>= Map.lookup choice)
+
+-- | The builder with these values chosen for a card's choice, and no others.
+withChoice :: DeckList.Section -> CardName.CardName -> DeckList.Choice -> Set.Set DeckList.Value -> Builder -> Builder
+withChoice section card choice values builder =
+  let made = (if Set.null values then Map.delete choice else Map.insert choice values) (Map.findWithDefault Map.empty (section, card) (chosen builder))
+   in builder {chosen = if Map.null made then Map.delete (section, card) (chosen builder) else Map.insert (section, card) made (chosen builder)}
 
 -- | The search as the scope narrows it.
 searchQuery :: Builder -> CardIndex.Query

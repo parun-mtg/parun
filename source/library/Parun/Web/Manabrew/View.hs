@@ -272,6 +272,7 @@ playerCounter kind = case kind of
   PlayerCounterKind.Contract -> Nothing
   PlayerCounterKind.Merch -> Nothing
   PlayerCounterKind.Spark -> Nothing
+  PlayerCounterKind.Token -> Nothing
 
 -- | The protocol's name for an object's counter.
 counter :: CounterKind.CounterKind Keyword.Keyword -> Text.Text
@@ -426,7 +427,8 @@ attackTarget t = case t of
   AttackTarget.OfBattle oid -> Wire.card oid
 
 -- | The id of what a recipient names; empty for a pile (CR 406.4), which has
--- none and is never attached to or a target on the stack.
+-- none and is never attached to or a target on the stack, and for a tracker,
+-- which has none either.
 recipient :: Recipient.Recipient -> Text.Text
 recipient r = Foldable.fold (Foldable.asum [fmap Wire.card (Recipient.objectOf r), fmap Wire.player (Recipient.playerOf r)])
 

@@ -184,6 +184,19 @@
                                   }
                                 }
                               }
+                            },
+                            {
+                              "kind": "Token",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Token",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
                             }
                           ],
                           "kind": "Energy",

@@ -12,6 +12,7 @@ import qualified Parun.Types.PileDraw as PileDraw
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.Tracker as Tracker
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Recipient" $ do
@@ -48,10 +49,16 @@ spec s = Spec.describe s "Parun.Codec.Recipient" $ do
       Recipient.codec
       (Recipient.ToObject (ObjectId.MkObjectId 4))
       " {\"type\":\"ToObject\",\"value\":4} "
-  -- CR 406.4's pile, the one arm naming neither an object nor a player.
+  -- CR 406.4's pile, naming neither an object nor a player.
   Spec.it s "ToPile" $
     CommonSpec.assertCodec
       s
       Recipient.codec
       (Recipient.ToPile (PileDraw.MkPileDraw {PileDraw.pile = Pile.OfFaceDown (Timestamp.MkTimestamp 6), PileDraw.ordinal = 1}))
       " {\"type\":\"ToPile\",\"value\":{\"ordinal\":1,\"pile\":{\"type\":\"OfFaceDown\",\"value\":6}}} "
+  Spec.it s "ToTracker" $
+    CommonSpec.assertCodec
+      s
+      Recipient.codec
+      (Recipient.ToTracker Tracker.DayAndNight)
+      " {\"type\":\"ToTracker\",\"value\":{\"type\":\"DayAndNight\"}} "

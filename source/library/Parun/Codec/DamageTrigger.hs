@@ -33,3 +33,5 @@ codec =
       <*> Fields.defaulted "perRecipient" False Common.boolean DamageTrigger.perRecipient
       <*> Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec DamageTrigger.frequency
       <*> Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec DamageTrigger.batching
+      <*> Fields.defaulted "fightOrBite" False Common.boolean DamageTrigger.fightOrBite
+      <*> Fields.defaulted "lethal" False Common.boolean DamageTrigger.lethal

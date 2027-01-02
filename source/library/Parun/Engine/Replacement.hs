@@ -472,8 +472,12 @@ collect affecting damages keeps sources floating =
       -- read one context (candidateContext's).
       --
       -- CR 611.2a: a row under a window waits for that window first.
+      --
+      -- CR 702.133a: jump-start's exile is off while its caster has an effect
+      -- saying so, asked now rather than at the cast
+      -- (jiffy-removed-in-response-has-the-jump-started-vehicle-exiled).
       lives active =
-        Expiry.Engine.begun sources (ActiveReplacement.expiry active) && case ActiveReplacement.condition active of
+        Expiry.Engine.begun sources (ActiveReplacement.expiry active) && not (ActiveReplacement.spellExile active == Just SpellExile.JumpStart && PlayerEffect.keepsJumpStartSpells (ActiveReplacement.controller active) sources) && case ActiveReplacement.condition active of
           Nothing -> True
           Just condition ->
             Condition.holds
@@ -3565,8 +3569,9 @@ affectedChooserOf gs event = case event of
     Recipient.ToBattle oid -> Projection.controllerOf oid gs
     Recipient.ToObject oid -> Projection.controllerOf oid gs
     -- Unreachable: CR 406.4's pile is a candidate at CR 601.2c and never a
-    -- target, so nothing deals damage to one.
+    -- target, so nothing deals damage to one; nor to a tracker (CR 120.1).
     Recipient.ToPile _ -> Nothing
+    Recipient.ToTracker _ -> Nothing
   ProposedEvent.WouldBeDestroyed oid _ _ -> Projection.controllerOf oid gs
   ProposedEvent.WouldPutCounters oid _ -> Projection.controllerOf oid gs
   ProposedEvent.WouldLoseCountersToDamage oid _ _ -> Projection.controllerOf oid gs
@@ -4142,11 +4147,12 @@ oneEventPerRecipient = fmap fst . oneThreadPerRecipient (\_ _ -> Set.empty) . fm
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md.
 oneThreadPerRecipient :: (Bool -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId) -> [DamageThread] -> [DamageThread]
 oneThreadPerRecipient perPlayer threads =
-  let key event = event {DamageEvent.amount = 0, DamageEvent.target = Recipient.referent (DamageEvent.target event)}
+  let -- One event however many of its parts are a bite, which makes it one.
+      key event = event {DamageEvent.amount = 0, DamageEvent.fightOrBite = False, DamageEvent.target = Recipient.referent (DamageEvent.target event)}
       sharing event = filter (\(other, _) -> key other == key event) threads
       join thread = case sharing (fst thread) of
         parts@(_ : _ : _) ->
-          let joined = (fst thread) {DamageEvent.amount = Foldable.sum (fmap (DamageEvent.amount . fst) parts)}
+          let joined = (fst thread) {DamageEvent.amount = Foldable.sum (fmap (DamageEvent.amount . fst) parts), DamageEvent.fightOrBite = Foldable.any (DamageEvent.fightOrBite . fst) parts}
            in (joined, Set.difference (Set.unions (fmap snd parts)) (perPlayer True joined))
         _ -> (fst thread, Set.difference (snd thread) (perPlayer False (fst thread)))
    in fmap join (ListUtils.nubOrdOn (key . fst) threads)
