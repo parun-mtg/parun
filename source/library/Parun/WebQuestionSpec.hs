@@ -565,6 +565,15 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "typing picks nothing" (Question.Web.step Wording.unnamed (requestFor gs (prompt Nothing)) Set.empty Question.Web.MkFilter (Text.pack "zom")) (Question.Web.MkPicking Set.empty)
     Spec.assertBool s (not (boxed (Just (Subtype.Listed ListedSubtype.Treefolk :| [Subtype.Listed ListedSubtype.Kithkin]))) && Maybe.isJust (found (Just (Subtype.Listed ListedSubtype.Treefolk :| [Subtype.Listed ListedSubtype.Kithkin])) "" "Kithkin")) "a short list a button each"
 
+  Spec.it s "a word is chosen by itself, an artist's capitals and all" $ do
+    horn <- S.printingOf s registry "Herald's Horn"
+    let (source, gs) = S.addPermanent horn S.alice (Setup.emptyGame S.bothPlayers)
+        prompt = Prompt.ChooseWord (Decider.MkDecider S.alice) S.alice source (fmap Text.pack ("AKAGI" :| ["DiTerlizzi"]))
+        view = Question.Web.view Wording.unnamed (requestFor gs prompt) Question.Web.blank
+        tap label = Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
+    Spec.assertEqWith s "all capitals" (tap "AKAGI") (Just (Question.Web.MkAnswer (R.Text (Text.pack "AKAGI"))))
+    Spec.assertEqWith s "one within" (tap "DiTerlizzi") (Just (Question.Web.MkAnswer (R.Text (Text.pack "DiTerlizzi"))))
+
   Spec.it s "CR 701.20e a card chosen from among those looked at shows them all, alike candidates sharing a button" $ do
     bridge <- S.printingOf s registry "Mosswort Bridge"
     bears <- S.printingOf s registry "Grizzly Bears"

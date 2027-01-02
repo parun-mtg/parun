@@ -886,7 +886,7 @@ options :: Context -> Maybe Ask
 options context =
   let shown = shownOf context
       naming = View.naming (View.table (board context))
-      named = Foldable.asum [fmap (fmap (\o -> (o, Offer.optionName naming shown o))) (listAt "options" context), fmap (fmap (\o -> (o, Offer.playerName naming o))) (listAt "players" context)]
+      named = Foldable.asum [fmap (fmap (\o -> (o, Offer.optionNameOf (Text.pack (kindOf context)) naming shown o))) (listAt "options" context), fmap (fmap (\o -> (o, Offer.playerName naming o))) (listAt "players" context)]
       entries = foldMap (fmap Just) (listAt "entries" context) <> repeat Nothing
       -- CR 706.4: what each result carries.
       carries = foldMap (fmap Just) (listAt "carries" context) <> repeat Nothing
