@@ -58,7 +58,7 @@ data Duration
     UntilEndOfCombat
   | -- | CR 500.5a / 611.2a: "until end of combat on your next turn".
     UntilEndOfCombatOnYourNextTurn
-  | -- | CR 611.2a: until a player pays this cost, by CR 116.2c's special action.
+  | -- | CR 611.2a: until a player pays, by CR 116.2c's special action, or an event stated beside it.
     --
     -- On a delayed trigger this is no stated duration (CR 603.7b), so the
     -- ability still fires once (Parun.Engine.Expiry.usesLeft).

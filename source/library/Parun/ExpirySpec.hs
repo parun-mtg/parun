@@ -926,7 +926,7 @@ whenPaidSpec s = Spec.describe s "WhenPaid" $ do
     Spec.assertEqWith
       s
       "armed"
-      (Expiry.arm Nothing Map.empty S.alice S.noSource (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) blueCost)) armGs)
+      (Expiry.arm Nothing Map.empty S.alice S.noSource (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) (Just blueCost) Nothing)) armGs)
       (Just (Expiry.Type.WhenPaid (blueOfferTo S.alice)))
     -- The seat comes from the CONTROLLER argument for "you": the same
     -- duration off the same source arms to a different offer for a different
@@ -934,7 +934,7 @@ whenPaidSpec s = Spec.describe s "WhenPaid" $ do
     Spec.assertEqWith
       s
       "armed for the other seat"
-      (Expiry.arm Nothing Map.empty S.bob S.noSource (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) blueCost)) armGs)
+      (Expiry.arm Nothing Map.empty S.bob S.noSource (Duration.UntilPaid (UntilPaid.MkUntilPaid (PlayerRef.Relative PlayerRelation.You) (Just blueCost) Nothing)) armGs)
       (Just (Expiry.Type.WhenPaid (blueOfferTo S.bob)))
   -- All four time sweeps, on one board. Never answers True in all four too, so
   -- this case does not distinguish the two arms -- what does is that a WhenPaid
@@ -962,7 +962,7 @@ blueCost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.OfType (ManaT
 
 -- That price, offered to one seat -- CR 109.5's "you" as Expiry.arm bakes it.
 blueOfferTo :: PlayerId.PlayerId -> PaidExpiry.PaidExpiry
-blueOfferTo pid = PaidExpiry.MkPaidExpiry pid blueCost S.noSource
+blueOfferTo pid = PaidExpiry.MkPaidExpiry pid (Just blueCost) S.noSource Nothing
 
 -- Alchemy's "perpetually", which no rule of the CR names --
 -- the printed sentence is the authority. What the rules DO settle is the default

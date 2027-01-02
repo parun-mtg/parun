@@ -729,6 +729,7 @@ objectWith before entry between closed =
         castCostChanges <- field Object.castCostChanges
         detainedUntil <- field Object.detainedUntil
         goadedBy <- field Object.goadedBy
+        motivatedBy <- field Object.motivatedBy
         doesNotUntapFor <- field Object.doesNotUntapFor
         exertedBy <- field Object.exertedBy
         returnsDuringUntap <- field Object.returnsDuringUntap
@@ -821,6 +822,7 @@ objectWith before entry between closed =
               Object.castCostChanges = castCostChanges,
               Object.detainedUntil = detainedUntil,
               Object.goadedBy = goadedBy,
+              Object.motivatedBy = motivatedBy,
               Object.doesNotUntapFor = doesNotUntapFor,
               Object.exertedBy = exertedBy,
               Object.returnsDuringUntap = returnsDuringUntap,

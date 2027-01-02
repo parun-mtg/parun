@@ -235,6 +235,7 @@ actions =
     Action.EndEffect o1 o2,
     Action.MakeLaterPayment o1 (Timestamp.MkTimestamp 9),
     Action.PerformAsASorcery o1,
+    Action.Motivate o1,
     Action.RerollShownDie o1 o2
   ]
 
@@ -256,7 +257,7 @@ expiries =
     Expiry.AtStepOfControllerOf (StepOfControllerOf.MkStepOfControllerOf (Phase.Beginning BeginningStep.Upkeep) o1),
     Expiry.DuringTurnOfControllerOf (AfterObjectTurn.MkAfterObjectTurn o1 9),
     Expiry.DuringCombatPhaseOfControllerOf o1,
-    Expiry.WhenPaid (PaidExpiry.MkPaidExpiry S.alice (Cost.MkCost Nothing [sacrifice 1]) o3),
+    Expiry.WhenPaid (PaidExpiry.MkPaidExpiry S.alice (Just (Cost.MkCost Nothing [sacrifice 1])) o3 Nothing),
     Expiry.OnEvent (EventExpiry.MkEventExpiry S.alice (DurationEvent.CardCast o1) WhileLimit.Unlimited),
     Expiry.OnEvent (EventExpiry.MkEventExpiry S.alice (DurationEvent.SpellCast (criterion 1)) WhileLimit.Unlimited)
   ]

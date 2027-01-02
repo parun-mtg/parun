@@ -65,6 +65,8 @@ data Action
     MakeLaterPayment ObjectId.ObjectId Timestamp.Timestamp
   | -- | CR 307.5: take the sorcery-timed special action this object grants; no printing grants two.
     PerformAsASorcery ObjectId.ObjectId
+  | -- | Keyword.Motivate: pay this creature's motivate cost, once for each player.
+    Motivate ObjectId.ObjectId
   | -- | CR 116.2c / 605.3a: at priority, pay this much life to add one mana of this type.
     PayLifeForMana Natural.Natural ManaType.ManaType
   | -- | CR 116.2i / 901.9: roll the planar die, for {1} per time you have done so this turn.
