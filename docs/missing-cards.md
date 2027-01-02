@@ -26,7 +26,6 @@ section 6 says what is out of scope and why.
 | "Ach! Hans, Run!" | UNH | Impossible | What a player says, does, knows or is |  |
 | Acornelia, Fashionable Filcher | ULST, UND | Impossible | Its art |  |
 | Advanced Tactics | UNK | Impossible | A 5x5 grid of creatures, moved a space at a time, and blocks only between neighbours |  |
-| Adventurer Beguiler | UNK | Not yet | A target card on an adventure, which is then on an adventure for another player instead | #16705 |
 | Aesthetic Consultation | UNH | Not yet | A card's artist | #16625 |
 | Aggressive Detective | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Agoraphobic Phyrexian | UNK | Impossible | The plane effects of one 2023 event, which no game has |  |
@@ -414,7 +413,6 @@ section 6 says what is out of scope and why.
 | New Player's Journey | OUNK | Impossible | What a player says, does, knows or is |  |
 | Nightmare Moon // Princess Luna | PTG | Impossible | Its art |  |
 | Ninja | UST | Not yet | Augment: a card combined with a host | #16624 |
-| Niv-Mizzet's Diary | UNK | Not yet | A copy whose effects can't cause you to take extra turns | #16727 |
 | No Way Out (Plane) | OUNK | Not yet | A name another card has, which `Parun.Registry` refuses |  |
 | Nocturno of Myra's Marvels | UNF | Impossible | Whether letters spell a word, which the players settle |  |
 | Now THIS Is Aether Racing | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
@@ -672,7 +670,6 @@ section 6 says what is out of scope and why.
 | The Meld Hound | UNK | Not yet | A spell melded with an exiled card, whatever the two are | #16731 |
 | The Mox Painter | UNK | Impossible | A Mox Lotus token, whose mana is infinite; every amount is a finite whole number |  |
 | The Multiplayer Nitpickers | UNK | Not yet | One more player or opponent wherever an effect counts them | #16731 |
-| The Mysterious Sphere | UNK | Not yet | Copies of every nonland card of a pile offered, with haste and a sacrifice for a creature spell | #16731 |
 | The Mystery Booster | UNK | Not yet | A deck rule and an offered cast, both by set | #16727 |
 | The Mystery Raceway | UNK | Impossible | Which team won a race at one 2023 event |  |
 | The No Mana Bard | UNK | Not yet | A token's creation replaced by something else than tokens | #16731 |

@@ -1762,7 +1762,7 @@ effectChildren c effect = case effect of
   Effect.OfferNotedCopy offer -> fmap Effect.OfferNotedCopy (castOfferChildren c offer)
   Effect.GrantCopyCast (GrantCopyCast.MkGrantCopyCast duration who spending recopy) ->
     fmap Effect.GrantCopyCast (GrantCopyCast.MkGrantCopyCast <$> onDuration c duration <*> onPlayer c who <*> pure spending <*> traverse (onCondition c) recopy)
-  Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile duration who ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching) ->
+  Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile duration who ref spending alternativeCost condition verb increase increaseUnless landEnters spellEnters upTo keywords zone matching origin) ->
     fmap
       Effect.GrantPlayFromExile
       ( GrantPlayFromExile.MkGrantPlayFromExile
@@ -1781,6 +1781,7 @@ effectChildren c effect = case effect of
           <*> traverse (onKeyword c) keywords
           <*> pure zone
           <*> onFilter c matching
+          <*> pure origin
       )
   Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled cards who followsExiler) ->
     fmap Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled <$> onObjectRef c cards <*> onPlayer c who <*> pure followsExiler)
@@ -1959,7 +1960,7 @@ voteChoicesChildren c choices = case choices of
 -- and the keyword it is offered by.
 castOfferChildren :: (Applicative f) => EffectChildren card ability f -> CastOffer.CastOffer -> f CastOffer.CastOffer
 castOfferChildren c offer = case offer of
-  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana x ->
+  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana x withoutExtraTurns ->
     CastOffer.MkCastOffer transformed withoutPaying
       <$> traverse
         ( \instead -> case instead of
@@ -1977,6 +1978,7 @@ castOfferChildren c offer = case offer of
       <*> pure reduction
       <*> pure additionalMana
       <*> pure x
+      <*> pure withoutExtraTurns
 
 loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
 loopOrderChildren c order = case order of

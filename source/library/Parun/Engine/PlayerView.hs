@@ -67,7 +67,7 @@ import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.EndedGame as EndedGame
-import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
@@ -100,7 +100,6 @@ import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PhasedOut as PhasedOut
-import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -522,7 +521,7 @@ objectView viewpoint gs oid = do
         ObjectView.classLevel = Object.classLevel object,
         ObjectView.unlockedHalves = Object.unlockedHalves object,
         ObjectView.designations = Object.designations object,
-        ObjectView.onAdventure = Foldable.any ((== PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin) (Object.playPermissions object),
+        ObjectView.onAdventure = Set.member ExileMark.OnAdventure (Projection.View.exileMarksOf object),
         ObjectView.ventureRoom = Object.ventureRoom object,
         ObjectView.chosen =
           ObjectChoices.MkObjectChoices
