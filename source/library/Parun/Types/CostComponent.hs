@@ -135,6 +135,8 @@ data CostComponent keyword
     DrawCard
   | -- | Reveal the payer's own secret choice for this object; unpayable where there is none.
     RevealSecretChoice
+  | -- | CR 305.2a / Boulder Jockey: {D}, give up one of the payer's remaining land plays this turn.
+    GiveUpLandPlay
   | -- | CR 119.3 / 111.2 / 121.1: players other than the payer gain life, create a token or draw.
     PlayersAct PlayersActCost.PlayersActCost
   | -- | CR 106.3: the paying player adds one mana of this type; no mana ability (CR 605.5a).

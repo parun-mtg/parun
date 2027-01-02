@@ -344,6 +344,7 @@ blankGame match order active =
       GameState.loopInvolvement = Map.empty,
       GameState.drewFromEmpty = mempty,
       GameState.landsPlayed = mempty,
+      GameState.landPlaysGivenUp = mempty,
       GameState.revealedTops = mempty,
       GameState.departedThisTurn = mempty,
       GameState.pendingControl = Map.empty,

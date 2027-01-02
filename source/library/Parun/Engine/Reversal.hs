@@ -304,6 +304,7 @@ withoutAnnouncement before entry between closed =
         loopGroups <- mapOf (Bookkeeping.loopGroups . GameState.bookkeeping)
         turnOrderReversedByStatic <- one (Bookkeeping.turnOrderReversedByStatic . GameState.bookkeeping)
         landsPlayed <- mapOf GameState.landsPlayed
+        landPlaysGivenUp <- mapOf GameState.landPlaysGivenUp
         cardsPlayed <- mapOf (Links.cardsPlayed . GameState.links)
         drawsThisTurn <- mapOf (TurnRegisters.drawsThisTurn . GameState.turn)
         keptFaceDown <- one (Scratch.keptFaceDown . GameState.scratch)
@@ -567,6 +568,7 @@ withoutAnnouncement before entry between closed =
               GameState.loopInvolvement = loopInvolvement,
               GameState.drewFromEmpty = drewFromEmpty,
               GameState.landsPlayed = landsPlayed,
+              GameState.landPlaysGivenUp = landPlaysGivenUp,
               GameState.revealedTops = revealedTops,
               GameState.departedThisTurn = departedThisTurn,
               GameState.history =
