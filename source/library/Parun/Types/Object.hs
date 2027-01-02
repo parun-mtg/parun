@@ -247,6 +247,10 @@ data Object = MkObject
     castFromPileOf :: Maybe PlayerId.PlayerId,
     -- | CR 400.7d / 601.2a: who cast the spell this permanent was; for a spell, `enteredUnder`.
     castBy :: Maybe PlayerId.PlayerId,
+    -- | CR 601.2: how each player's cards changed in number as this spell was cast, less the 0s.
+    --
+    -- Counted by Parun.Engine.CardAdvantage.
+    cardsOverCast :: Map.Map PlayerId.PlayerId Integer,
     -- | CR 116.2a / 305.1: who played this permanent as a land.
     landPlayedBy :: Maybe PlayerId.PlayerId,
     -- | CR 601.2b: the keyword ability whose cost this spell was cast for, if a keyword's.
@@ -366,6 +370,7 @@ new o s z t =
       castFrom = Nothing,
       castFromPileOf = Nothing,
       castBy = Nothing,
+      cardsOverCast = Map.empty,
       landPlayedBy = Nothing,
       castUsing = Nothing,
       castInstance = Nothing,

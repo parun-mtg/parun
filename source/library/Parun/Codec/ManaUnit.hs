@@ -22,7 +22,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 -- Every key required, unlike Parun.Codec.ManaAddition's: this is game state,
 -- written and read back by the replay transcript, so a defaulted key would let
 -- a dropped field round trip silently. The exceptions are `moreRestrictions`,
--- `sourceLastExiled`, `sourceWatermark`, `spendTrigger`, `producer` and
+-- `sourceLastExiled`, `sourceWatermarks`, `spendTrigger`, `producer` and
 -- `undecided`, written only when set, which keeps the pools every scenario renders unchanged; their round
 -- trip is still exact.
 --
@@ -31,7 +31,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 codec :: Codec.Codec ManaUnit.ManaUnit
 codec =
   Fields.object $
-    ( \manaType tags retention restriction moreRestrictions rider sourceChoices spendTrigger sourceLastExiled sourceWatermark producer undecided ->
+    ( \manaType tags retention restriction moreRestrictions rider sourceChoices spendTrigger sourceLastExiled sourceWatermarks producer undecided ->
         ManaUnit.MkManaUnit
           { ManaUnit.manaType = manaType,
             ManaUnit.tags = tags,
@@ -41,7 +41,7 @@ codec =
             ManaUnit.spendTrigger = spendTrigger,
             ManaUnit.sourceChoices = sourceChoices,
             ManaUnit.sourceLastExiled = sourceLastExiled,
-            ManaUnit.sourceWatermark = sourceWatermark,
+            ManaUnit.sourceWatermarks = sourceWatermarks,
             ManaUnit.producer = producer,
             ManaUnit.undecided = undecided
           }
@@ -55,6 +55,6 @@ codec =
       <*> Fields.required "sourceChoices" (Common.maybe SourceChoices.codec) ManaUnit.sourceChoices
       <*> Fields.defaulted "spendTrigger" Nothing (Common.maybe SpendTrigger.codec) ManaUnit.spendTrigger
       <*> Fields.defaulted "sourceLastExiled" Nothing (Common.maybe ObjectId.codec) ManaUnit.sourceLastExiled
-      <*> Fields.defaulted "sourceWatermark" Nothing (Common.maybe Common.text) ManaUnit.sourceWatermark
+      <*> Fields.defaulted "sourceWatermarks" Set.empty (Common.set Common.text) ManaUnit.sourceWatermarks
       <*> Fields.defaulted "producer" Nothing (Common.maybe ObjectId.codec) ManaUnit.producer
       <*> Fields.defaulted "undecided" False Common.boolean ManaUnit.undecided

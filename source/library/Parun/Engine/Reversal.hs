@@ -382,6 +382,7 @@ withoutAnnouncement before entry between closed =
         subgameLife <- one (Scratch.subgameLife . GameState.scratch)
         pendingShuffles <- one (Scratch.pendingShuffles . GameState.scratch)
         openSearches <- one (Scratch.openSearches . GameState.scratch)
+        offeredTargets <- one (Scratch.offeredTargets . GameState.scratch)
         replacementAcquisitions <- mapOf (Scratch.replacementAcquisitions . GameState.scratch)
         substituting <- mapOf (Scratch.substituting . GameState.scratch)
         spentReplacements <- one (Scratch.spentReplacements . GameState.scratch)
@@ -494,6 +495,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.subgameLife = subgameLife,
                     Scratch.pendingShuffles = pendingShuffles,
                     Scratch.openSearches = openSearches,
+                    Scratch.offeredTargets = offeredTargets,
                     Scratch.activating = activating,
                     Scratch.casting = casting,
                     Scratch.mustCast = mustCast,
@@ -732,6 +734,7 @@ objectWith before entry between closed =
         castFrom <- field Object.castFrom
         castFromPileOf <- field Object.castFromPileOf
         castBy <- field Object.castBy
+        cardsOverCast <- field Object.cardsOverCast
         landPlayedBy <- field Object.landPlayedBy
         castUsing <- field Object.castUsing
         castInstance <- field Object.castInstance
@@ -826,6 +829,7 @@ objectWith before entry between closed =
               Object.castFrom = castFrom,
               Object.castFromPileOf = castFromPileOf,
               Object.castBy = castBy,
+              Object.cardsOverCast = cardsOverCast,
               Object.landPlayedBy = landPlayedBy,
               Object.castUsing = castUsing,
               Object.castInstance = castInstance,

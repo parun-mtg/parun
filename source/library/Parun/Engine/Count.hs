@@ -2339,6 +2339,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.combined = False,
       -- Likewise.
       Filter.printing = Nothing,
+      Filter.textBoxPrint = Nothing,
       -- CR 122.1: a ProjectedCharacteristics records no counters -- CR 613.4c
       -- has already folded them into the power and toughness above -- so this
       -- comes from the caller, off CR 608.2h's record for a move and empty for

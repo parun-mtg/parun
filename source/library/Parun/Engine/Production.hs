@@ -818,7 +818,7 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
               spendTriggerOf Nothing Map.empty reader controller oid gs whenSpent,
             ManaUnit.sourceChoices = sourceChoicesOf (ManaAddition.restriction addition) (Game.acquisitionFor reader oid gs) oid gs,
             ManaUnit.sourceLastExiled = lastExiledWith (ManaAddition.restriction addition) reader (Game.acquisitionFor reader oid gs) oid gs,
-            ManaUnit.sourceWatermark = sourceWatermarkOf (ManaAddition.restriction addition) oid gs,
+            ManaUnit.sourceWatermarks = sourceWatermarksOf (ManaAddition.restriction addition) oid gs,
             ManaUnit.producer = producerOf here oid gs,
             ManaUnit.undecided = False
           }
@@ -1180,13 +1180,13 @@ lastExiledWith restriction reader acquisition oid gs = do
   Monad.guard (Foldable.all (< card) departed)
   pure card
 
--- CR 106.6: the watermark of the mana's source, for a restriction asking what
--- spell shares it (Secret Base). Nothing where none asks, sourceChoicesOf's
+-- CR 106.6: the watermarks of the mana's source, for a restriction asking what
+-- spell shares one (Secret Base). Empty where none asks, sourceChoicesOf's
 -- reason.
-sourceWatermarkOf :: Maybe ManaRestriction.ManaRestriction -> ObjectId.ObjectId -> GameState.GameState -> Maybe Text.Text
-sourceWatermarkOf restriction oid gs = do
-  Monad.guard (Foldable.any (restrictionReads (Filter.carries (Filter.Type.Shares Trait.Watermark Anchor.Source))) restriction)
-  Set.lookupMin . Filter.watermarks =<< Projection.viewWithLastKnownAnywhere gs oid
+sourceWatermarksOf :: Maybe ManaRestriction.ManaRestriction -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Text.Text
+sourceWatermarksOf restriction oid gs
+  | Foldable.any (restrictionReads (Filter.carries (Filter.Type.Shares Trait.Watermark Anchor.Source))) restriction = foldMap Filter.watermarks (Projection.viewWithLastKnownAnywhere gs oid)
+  | otherwise = Set.empty
 
 -- The production-time tags (Parun.Types.ProductionTag) every mana this object
 -- adds will carry. The one place they are decided, for the payment path and a

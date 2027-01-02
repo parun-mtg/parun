@@ -181,6 +181,7 @@ response f answer = case answer of
   Response.ChoseSearchZones _ -> pure answer
   Response.Searched x -> fmap Response.Searched (traverse f x)
   Response.CastWhileSearched x -> fmap Response.CastWhileSearched (traverse (offer f) x)
+  Response.ActivatedWhileSearching x -> fmap Response.ActivatedWhileSearching (traverse f x)
   Response.ChoseX _ -> pure answer
   Response.ChoseModes _ -> pure answer
   Response.ChoseCopyTarget x -> fmap Response.ChoseCopyTarget (traverse f x)
@@ -387,8 +388,8 @@ mana :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> Mana.Ma
 mana f (Mana.MkMana units) = Mana.MkMana <$> traverse (manaUnit f) units
 
 manaUnit :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> ManaUnit.ManaUnit -> f ManaUnit.ManaUnit
-manaUnit f (ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger sourceChoices sourceLastExiled sourceWatermark producer undecided) =
-  (\spendTrigger' sourceChoices' sourceLastExiled' producer' -> ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger' sourceChoices' sourceLastExiled' sourceWatermark producer' undecided)
+manaUnit f (ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger sourceChoices sourceLastExiled sourceWatermarks producer undecided) =
+  (\spendTrigger' sourceChoices' sourceLastExiled' producer' -> ManaUnit.MkManaUnit manaType tags retention restrictions rider spendTrigger' sourceChoices' sourceLastExiled' sourceWatermarks producer' undecided)
     <$> traverse (spendTriggered f) spendTrigger
     <*> traverse (chosenBySource f) sourceChoices
     <*> traverse f sourceLastExiled

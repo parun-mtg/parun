@@ -2063,6 +2063,7 @@ stubView table oid =
                 Filter.doubleFaced = False,
                 Filter.combined = False,
                 Filter.printing = Nothing,
+                Filter.textBoxPrint = Nothing,
                 Filter.counters = Map.empty,
                 Filter.stickers = Seq.empty,
                 Filter.ringBearerFor = Nothing,

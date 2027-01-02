@@ -531,7 +531,8 @@ mayBearStateTrigger gs =
       brings m = case m of
         Modification.GainCardAbilities lend -> CardAbilities.triggered lend
         Modification.HasFullText _ -> True
-        Modification.ExchangeTextBoxes -> True
+        Modification.MoveTextBoxes _ -> True
+        Modification.HasExiledTextBoxes -> True
         _ -> Projection.grantsAbilityWhere (\g -> case g of GrantedAbility.Triggered ability -> states ability; _ -> False) m
       granted = Projection.grantInForce brings gs
    in \oid -> granted || merged oid || Foldable.any (Foldable.any states . Face.triggeredAbilities) (Projection.abilityFaceOfId oid gs)

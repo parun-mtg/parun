@@ -1056,7 +1056,8 @@ objectRefPositions =
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (PlayerRef.Relative PlayerRelation.You) (plantedRef "so")), [plantedRef "so"]),
         ("exchange-ownership", Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership (plantedRef "eo") (plantedRef "ep")), [plantedRef "eo", plantedRef "ep"]),
         ("exchange-card-zones", Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (plantedRef "ec") (ObjectRef.ChosenCardInHand handChoice)), [plantedRef "ec", ObjectRef.ChosenCardInHand handChoice]),
-        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc")) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedRef "oc"]),
+        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc")) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing Nothing), [plantedRef "oc"]),
+        ("offer-cast-targeting", Effect.OfferCast (OfferCast.MkOfferCast (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "oct")))) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False (Just (plantedRef "oct-aim")) Nothing), [plantedRef "oct", plantedRef "oct-aim"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
@@ -1163,7 +1164,7 @@ playerRefPositions =
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
         ("choose-counter-kind", Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (Just (NonEmpty.singleton CounterKind.Shield)) (plantedPlayer "ck-chooser")), [plantedPlayer "ck-chooser"]),
-        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) (Just (OutsideOffer.Sideboard (plantedPlayer "oc-sideboard") Nothing)) (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedPlayer "oc-caster", plantedPlayer "oc-sideboard"]),
+        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) (Just (OutsideOffer.Sideboard (plantedPlayer "oc-sideboard") Nothing)) (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing Nothing), [plantedPlayer "oc-caster", plantedPlayer "oc-sideboard"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (plantedPlayer "gp-player") (plantedRef "gp-ref") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedPlayer "gp-player"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl-ref") (plantedPlayer "gl-player") False), [plantedPlayer "gl-player"]),
         -- CR 611.2a's reference nested in the DURATION rather than in a field of
@@ -3556,6 +3557,8 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.170a: the plot cost, whose components may hold a Filter exactly as
   -- flashback's and entwine's may.
   Keyword.Plot cost -> costFilters cost
+  Keyword.ReverseMiracle cost -> costFilters cost
+  Keyword.Scrycast cost -> costFilters cost
   -- CR 702.168a: the disguise cost, reached the same way as morph's below.
   Keyword.Disguise cost -> costFilters cost
   -- CR 702.143a: the foretell cost, reached the same way. A cost read off the
@@ -3998,7 +4001,7 @@ costComponentFilters component = case component of
   -- you control".
   CostComponent.TapPermanents (TapPermanents.MkTapPermanents _ f _ _) -> [f]
   -- CR 118.1 as a cost: Meloku the Clouded Mirror's "a land you control".
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents _ f) -> [f]
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents _ f _) -> [f]
   -- CR 406.2 as a cost: Food Chain's "a creature you control".
   CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents _ f _) -> [f]
   CostComponent.Unattach f -> [f]
@@ -4627,7 +4630,8 @@ modificationFilters amounts modification = case modification of
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
   Modification.FixPowerToughness {} -> []
-  Modification.ExchangeTextBoxes -> []
+  Modification.MoveTextBoxes _ -> []
+  Modification.HasExiledTextBoxes -> []
   -- CR 612.7's filter is card text like GainEnchant's slot, and is swept.
   Modification.AddNamesMatching f -> unframed [f]
   Modification.SetName _ -> []
@@ -6472,7 +6476,7 @@ effectFilters effect = case effect of
   -- Resolve.Slots.effectContext against the spell each named card's half would
   -- be (Projection.viewOfSpell).
   Effect.OfferCast offer ->
-    frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer))
+    frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer) <> foldMap objectRefFilters (OfferCast.targeting offer))
       <> outsideTheGameFramed (foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard _ until_ -> Maybe.maybeToList until_) (OfferCast.outsideTheGame offer))
       <> slotlessCost (foldMap insteadFilters (CastOffer.payingInstead (OfferCast.offer offer)))
       <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))

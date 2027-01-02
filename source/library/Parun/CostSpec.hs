@@ -913,7 +913,7 @@ hatredSpec s registry =
     Spec.it s "a return cost's and a mana-amount cost's announced counts are slots the Children walk visits" $ do
       let slot = SlotName.MkSlotName (Text.pack "N")
           visit = Functor.getConst . Children.costComponentChildren Children.costLeaves {Children.costSlot = \named -> Functor.Const [named]}
-      Spec.assertEqWith s "the walk visits a return's announced count" (visit (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced slot) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp))))) [slot]
+      Spec.assertEqWith s "the walk visits a return's announced count" (visit (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced slot) (Filter.Type.HasSubtype (Subtype.Listed ListedSubtype.Swamp)) Zone.Hand))) [slot]
       Spec.assertEqWith s "the walk visits a mana amount's announced count" (visit (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot)))) [slot]
 
 -- Champion of the Weird, "As an additional cost to cast this spell, behold a
@@ -1990,7 +1990,7 @@ manaPaymentWithdrawalSpec s registry = Spec.describe s "Mana payment withdrawal"
 
 groupedActivationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 groupedActivationSpec s = Spec.describe s "Grouped mana activations" $ do
-  let unit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermark = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
+  let unit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
       green = unit (ManaType.Colored Color.Green)
       red = unit (ManaType.Colored Color.Red)
       blue = unit (ManaType.Colored Color.Blue)

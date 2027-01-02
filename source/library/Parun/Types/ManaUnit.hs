@@ -49,8 +49,8 @@ data ManaUnit = MkManaUnit
     -- A cast from exile renames it to the spell the card becomes
     -- (Parun.Engine.Cast.followIntoPools, CR 601.2a).
     sourceLastExiled :: Maybe ObjectId.ObjectId,
-    -- | CR 106.6: its source's watermark at production, if a restriction asks and it had one.
-    sourceWatermark :: Maybe Text.Text,
+    -- | CR 106.6: its source's watermarks at production, if a restriction asks.
+    sourceWatermarks :: Set.Set Text.Text,
     -- | CR 106.3: the object that produced this mana, which may be gone (CR 400.7).
     --
     -- Nothing unless some ability asks: a plain unit must stay equal to every
@@ -73,7 +73,7 @@ plain t =
       spendTrigger = Nothing,
       sourceChoices = Nothing,
       sourceLastExiled = Nothing,
-      sourceWatermark = Nothing,
+      sourceWatermarks = Set.empty,
       producer = Nothing,
       undecided = False
     }

@@ -44,7 +44,7 @@ greenUnit =
       ManaUnit.spendTrigger = Nothing,
       ManaUnit.sourceChoices = Nothing,
       ManaUnit.sourceLastExiled = Nothing,
-      ManaUnit.sourceWatermark = Nothing,
+      ManaUnit.sourceWatermarks = Set.empty,
       ManaUnit.producer = Nothing,
       ManaUnit.undecided = False
     }

@@ -65,7 +65,7 @@ ruinousPowersSpec s = Spec.describe s "The Ruinous Powers" $ do
   -- Powers grants on its exiled card: a colorless unit pays {U}, and a red one
   -- still cannot pay {C}, where ManaSpending.AnyType would let it.
   Spec.it s "CR 609.4b mana spent as though it were of any color pays {U} with {C} but not {C} with {R}" $ do
-    let unitOf t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermark = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
+    let unitOf t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
         costOf t = ManaCost.MkManaCost [ManaSymbol.OfType t]
         pool t = Mana.Type.MkMana [unitOf t]
         spentUnder spending demand supply = fmap fst (Mana.spend [] spending 0 (costOf demand) (pool supply))
@@ -99,7 +99,7 @@ basicRed =
       ManaUnit.spendTrigger = Nothing,
       ManaUnit.sourceChoices = Nothing,
       ManaUnit.sourceLastExiled = Nothing,
-      ManaUnit.sourceWatermark = Nothing,
+      ManaUnit.sourceWatermarks = Set.empty,
       ManaUnit.producer = Nothing,
       ManaUnit.undecided = False
     }
@@ -132,7 +132,7 @@ snowSpec s = Spec.describe s "Snow" $ do
 -- {S}" into when the source is not snow, and the unit every assertion below
 -- compares against.
 plainColorless :: ManaUnit.ManaUnit
-plainColorless = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colorless, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermark = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
+plainColorless = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colorless, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
 
 -- CR 106.11: adding {S} adds one colorless mana per symbol. Whether that mana
 -- is SNOW is a fact about the source (CR 107.4h, 106.3).
@@ -254,8 +254,8 @@ monocoloredHybridSpec s = Spec.describe s "MonocoloredHybrid" $ do
   -- settle every {2/X} through `announce` first -- so this calls `spend`
   -- directly, as a fence under the rule Mana.resolutions still states.
   Spec.it s "CR 601.2b with nothing announced, spend takes a {2/R}'s one-mana half" $
-    let red = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermark = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
-        colorless = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colorless, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermark = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
+    let red = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
+        colorless = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colorless, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
      in Spec.assertEqWith
           s
           "the {R} is spent and both {C} remain -- the other half would spend both {C} and leave the {R}"

@@ -155,7 +155,7 @@ oneMana :: Color.Color -> ManaOption.ManaOption
 oneMana color =
   let -- CR 109.5's "you", which is what a basic land's intrinsic ability means
       -- by "add" (Parun.Codec.ManaAddition.defaultPlayer).
-      yield = Map.singleton (PlayerRef.Relative PlayerRelation.You) (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored color, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermark = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}])
+      yield = Map.singleton (PlayerRef.Relative PlayerRelation.You) (Mana.Type.MkMana [ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored color, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}])
    in ManaOption.MkManaOption
         { ManaOption.cost = Mint.intrinsicManaCost,
           ManaOption.restrictions = [],
@@ -1225,6 +1225,12 @@ combatReplaySpec s =
           -- response constructor, which would let a transcript answer the wrong
           -- window.
           Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseManaSource (Just a))) Nothing
+        Spec.it s "ActivateWhileSearching round-trips, and a short transcript declines it" $ do
+          let a = ObjectId.MkObjectId 7
+              p = Prompt.ActivateWhileSearching decider S.alice (a :| [ObjectId.MkObjectId 9])
+          Spec.assertEqWith s "the card round trips" (Replay.decode p (Replay.encode p (Just a))) (Just (Just a))
+          Spec.assertEqWith s "and so does declining" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
+          Spec.assertEqWith s "declines" (Replay.defaultAnswer p) Nothing
         Spec.it s "a short transcript floats nothing once the cost is covered" $
           Spec.assertEqWith
             s
@@ -1251,7 +1257,7 @@ combatReplaySpec s =
         -- transcript like any other. The pair differs in one field, so a decode
         -- returning the head would pass one leg by accident.
         Spec.it s "ChooseManaToSpend round-trips through the transcript" $ do
-          let plain = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermark = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
+          let plain = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
               snow = plain {ManaUnit.tags = Set.singleton (ProductionTag.Supertype (Supertype.Listed ListedSupertype.Snow))}
               p = Prompt.ChooseManaToSpend decider S.alice (plain :| [snow])
           Spec.assertEqWith s "the plain one round trips" (Replay.decode p (Replay.encode p plain)) (Just plain)
@@ -1261,7 +1267,7 @@ combatReplaySpec s =
         -- transcript like any other. Two pools, so a decode returning the head
         -- would pass one leg by accident.
         Spec.it s "ChooseManaSpentOnX round-trips through the transcript" $ do
-          let unit color = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored color, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermark = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
+          let unit color = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored color, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.sourceWatermarks = Set.empty, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
               black = Mana.Type.MkMana [unit Color.Black]
               red = Mana.Type.MkMana [unit Color.Red]
               p = Prompt.ChooseManaSpentOnX decider S.alice (ObjectId.MkObjectId 7) (black :| [red])

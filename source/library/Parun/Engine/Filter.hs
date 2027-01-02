@@ -126,6 +126,7 @@ import qualified Parun.Types.PrintedFact as PrintedFact
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
+import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -151,6 +152,7 @@ import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TextBoxPrint as TextBoxPrint
 import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -660,6 +662,9 @@ data View = MkView
     -- characteristic (CR 109.3) and not copiable (CR 707.2). Nothing for a
     -- candidate with no card of its own, or face down.
     printing :: Maybe Printing.Printing,
+    -- What its text box bears beside rules text (CR 207.2, 207.3) where an
+    -- effect moved one (CR 612.5), else Nothing, for `printing`'s own.
+    textBoxPrint :: Maybe TextBoxPrint.TextBoxPrint,
     -- | CR 122.1: the counters on the candidate, counted per kind. Not a
     -- characteristic (CR 109.3).
     --
@@ -1030,6 +1035,7 @@ nobodyView =
       doubleFaced = False,
       combined = False,
       printing = Nothing,
+      textBoxPrint = Nothing,
       -- CR 122.1: a player's counters are Player.counters, read by
       -- Quantity.PlayerCounters. This field is the OBJECT half.
       counters = Map.empty,
@@ -1116,9 +1122,9 @@ data Context = MkContext
     -- Source. Filled with sourceMeasures; empty where unfilled and for a source
     -- in no sector alike.
     sourceSectors :: Set.Set Designation.Designation,
-    -- The SOURCE's watermark, for Shares Watermark Source. Filled with
+    -- The SOURCE's watermarks, for Shares Watermark Source. Filled with
     -- sourceMeasures, and by Parun.Engine.Mana.admitsUnder off the MANA UNIT
-    -- (Parun.Types.ManaUnit.sourceWatermark) for sourceChosenSubtype's reason.
+    -- (Parun.Types.ManaUnit.sourceWatermarks) for sourceChosenSubtype's reason.
     sourceWatermarks :: Set.Set Text.Text,
     -- CR 201.1 / 709.4a: the NAMES of the SOURCE, for Shares Name Source.
     -- Filled with sourceMeasures, and inside the layer fold by
@@ -2480,14 +2486,31 @@ reachesTapping reach tapping = case reach of
   ProhibitedCost.WithoutTapSymbol -> not tapping
 
 -- Filter.Printed's question of the printing a card is: False of a card made by
--- name alone, which has neither an identity nor facts.
-printedAs :: PrintedFact.PrintedFact -> Printing.Printing -> Bool
-printedAs fact held = case fact of
-  PrintedFact.InSet code -> fmap PrintingIdentity.set (Printing.identity held) == Just code
-  PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity (Printing.facts held) == Just rarity
-  PrintedFact.Bordered border -> fmap PrintingFacts.border (Printing.facts held) == Just border
-  PrintedFact.Marked mark -> Foldable.any (Set.member mark . PrintingFacts.marks) (Printing.facts held)
-  PrintedFact.Watermarked wanted -> Foldable.any (\held' -> Foldable.all (== held') wanted) (PrintingFacts.watermark =<< Printing.facts held)
+-- name alone, which has neither an identity nor facts. A mark of the text box
+-- or a watermark is asked of the one the candidate has now.
+printedAs :: PrintedFact.PrintedFact -> View -> Bool
+printedAs fact view =
+  let identified = printing view >>= Printing.identity
+      facts = printing view >>= Printing.facts
+   in case fact of
+        PrintedFact.InSet code -> fmap PrintingIdentity.set identified == Just code
+        PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity facts == Just rarity
+        PrintedFact.Bordered border -> fmap PrintingFacts.border facts == Just border
+        PrintedFact.Marked mark
+          | Just box <- textBoxPrint view, inTextBox mark -> Set.member mark (TextBoxPrint.marks box)
+          | otherwise -> Foldable.any (Set.member mark . PrintingFacts.marks) facts
+        PrintedFact.Watermarked wanted -> maybe (not . Set.null) Set.member wanted (watermarks view)
+
+-- CR 207.2: is this mark something the text box holds?
+inTextBox :: PrintingMark.PrintingMark -> Bool
+inTextBox mark = case mark of
+  PrintingMark.FlavorText -> True
+  PrintingMark.ReminderText -> True
+  PrintingMark.RetroFrame -> False
+  PrintingMark.BoosterFun -> False
+  PrintingMark.Playtest -> False
+  PrintingMark.ForeignLanguage -> False
+  PrintingMark.Acorn -> False
 
 -- A pure fold over the Filter tree that never inspects which effect produced
 -- it. Exhaustive, not over Parun.Engine.Children: an interpreter, every atom
@@ -3195,7 +3218,7 @@ matches context view predicate = case predicate of
   Filter.Transformed -> transformed view
   Filter.IsDoubleFaced -> doubleFaced view
   Filter.IsCombined -> combined view
-  Filter.Printed fact -> Foldable.any (printedAs fact) (printing view)
+  Filter.Printed fact -> printedAs fact view
   -- CR 602.1 with CR 605.1a's classification, applied by the builder that holds
   -- the abilities. A live read: a land Humility has stripped stops matching at
   -- once, and CR 702.29b's and CR 702.77b's abilities are in the list.
@@ -4275,10 +4298,11 @@ traitValues trait view = case trait of
   Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
   Trait.Watermark -> Set.map DifferingValue.MkWord (watermarks view)
 
--- The watermark of the card the candidate is, at most one, and none for a
--- candidate with no printing (docs/decisions/what-has-no-printing-for-a-card-that-asks.md).
+-- The watermarks of the text box the candidate has, its printing's own unless an
+-- effect moved one. None for a candidate with no printing
+-- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md).
 watermarks :: View -> Set.Set Text.Text
-watermarks view = foldMap Set.singleton (printing view >>= Printing.facts >>= PrintingFacts.watermark)
+watermarks view = maybe (foldMap Set.singleton (printing view >>= Printing.facts >>= PrintingFacts.watermark)) TextBoxPrint.watermarks (textBoxPrint view)
 
 -- CR 508.1b: the player or planeswalker the candidate is attacking, at most one,
 -- and never a battle.

@@ -29,6 +29,7 @@ import qualified Parun.Codec.TargetStanceSpec
 import qualified Parun.Codec.TargetedSubjectSpec
 import qualified Parun.Codec.TeamIdSpec
 import qualified Parun.Codec.TeamsSpec
+import qualified Parun.Codec.TextBoxMoveSpec
 import qualified Parun.Codec.TextWordSpec
 import qualified Parun.Codec.TheseDiscardSpec
 import qualified Parun.Codec.TimedSpec
@@ -127,6 +128,7 @@ spec s = do
   Parun.Codec.VisitRollSpec.spec s
   Parun.Codec.WhichTurnSpec.spec s
   Parun.Codec.TurnedUpOffDeckSpec.spec s
+  Parun.Codec.TextBoxMoveSpec.spec s
   Parun.Codec.TextWordSpec.spec s
   Parun.Codec.WordFamilySpec.spec s
   Parun.Codec.TakeExtraTurnSpec.spec s
