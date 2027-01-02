@@ -316,12 +316,6 @@
       "turn": 3
     },
     {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 3
-    },
-    {
       "check": {
         "Count": {
           "card": "Island",
