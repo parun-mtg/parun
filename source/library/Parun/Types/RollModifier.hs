@@ -4,6 +4,7 @@ module Parun.Types.RollModifier where
 
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollShift as RollShift
+import qualified Parun.Types.SwapSource as SwapSource
 
 -- | CR 706.2b: HOW a modifier reaching a die roll from outside the roll's own
 -- instruction changes the natural result, sorted into the two steps that rule
@@ -16,4 +17,7 @@ data RollModifier
     Reroll RerollReach.RerollReach
   | -- | CR 706.2b's SECOND step: move one die's result, the way chosen as applied.
     Shift RollShift.RollShift
+  | -- | CR 706.2: put another number in place of one die's result, among the second step's
+    -- (docs/decisions/when-a-result-is-exchanged-or-replaced-by-a-stored-one.md).
+    Swap SwapSource.SwapSource
   deriving (Eq, Ord, Show)

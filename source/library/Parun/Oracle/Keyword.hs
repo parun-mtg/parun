@@ -81,6 +81,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.Zone as Zone
@@ -201,6 +202,7 @@ printed self keyword = case keyword of
   Keyword.Landwalk f -> landwalk self f
   Keyword.Lifelink -> [Text.pack "Lifelink"]
   Keyword.Tantrum -> [Text.pack "Tantrum"]
+  Keyword.Deworded -> [Text.pack "Deworded"]
   Keyword.Nimble -> [Text.pack "Nimble"]
   Keyword.Thoughtweft -> [Text.pack "Thoughtweft"]
   Keyword.LivingMetal -> [Text.pack "Living metal"]
@@ -271,7 +273,8 @@ printed self keyword = case keyword of
      in Cost.keyworded self (keywordWord self) (Text.pack name) (Ninjutsu.cost n)
   Keyword.Epic -> [Text.pack "Epic"]
   Keyword.Paradigm -> [Text.pack "Paradigm"]
-  Keyword.Convoke -> [Text.pack "Convoke"]
+  Keyword.Convoke TapState.Tapped -> [Text.pack "Convoke"]
+  Keyword.Convoke TapState.Untapped -> [Text.pack "Untap Convoke"]
   Keyword.Dredge n -> [numbered "Dredge" n]
   Keyword.Bloodthirst n -> case n of
     Just m -> [numbered "Bloodthirst" m]
@@ -324,6 +327,9 @@ printed self keyword = case keyword of
   Keyword.Annihilator n -> counted "Annihilator" n
   Keyword.LevelUp c -> Cost.keyworded self (keywordWord self) (Text.pack "Level up") c
   Keyword.Infect -> [Text.pack "Infect"]
+  Keyword.Squirrellink -> [Text.pack "Squirrellink"]
+  Keyword.Proliferatelink -> [Text.pack "Proliferatelink"]
+  Keyword.Onionfect -> [Text.pack "Onionfect"]
   Keyword.BattleCry -> [Text.pack "Battle cry"]
   Keyword.LivingWeapon -> [Text.pack "Living weapon"]
   Keyword.Undying -> [Text.pack "Undying"]
@@ -661,6 +667,7 @@ standalone =
     Keyword.Intimidate,
     Keyword.Lifelink,
     Keyword.Tantrum,
+    Keyword.Deworded,
     Keyword.Nimble,
     Keyword.Thoughtweft,
     Keyword.LivingMetal,
@@ -681,7 +688,7 @@ standalone =
     Keyword.Sunburst,
     Keyword.Epic,
     Keyword.Paradigm,
-    Keyword.Convoke,
+    Keyword.Convoke TapState.Tapped,
     Keyword.Haunt,
     Keyword.SplitSecond,
     Keyword.Vanishing Nothing,
@@ -694,6 +701,9 @@ standalone =
     Keyword.Exalted,
     Keyword.Cascade,
     Keyword.Infect,
+    Keyword.Squirrellink,
+    Keyword.Proliferatelink,
+    Keyword.Onionfect,
     Keyword.BattleCry,
     Keyword.LivingWeapon,
     Keyword.Undying,
@@ -765,6 +775,7 @@ landwalks = fmap (Keyword.Landwalk . Filter.Type.HasSubtype) [Subtype.Listed Lis
 worded :: [Keyword.Keyword]
 worded =
   Keyword.Hexproof (Just Filter.Type.IsAbility)
+    : Keyword.Convoke TapState.Untapped
     : fmap Keyword.PartnerText [minBound .. maxBound]
       <> fmap Keyword.Gift [Gift.Card, Gift.Food, Gift.TappedFish (Subtype.Listed ListedSubtype.Fish), Gift.Octopus (Subtype.Listed ListedSubtype.Octopus), Gift.Treasure, Gift.ExtraTurn, Gift.Conjured (CardName.MkCardName (Text.pack "Rhystic Study"))]
 

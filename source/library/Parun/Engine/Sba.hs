@@ -101,7 +101,8 @@ import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 704.5a, CR 704.5b, CR 704.5c and CR 704.6c / CR 903.10a.
+-- CR 704.5a, CR 704.5b, CR 704.5c and CR 704.6c / CR 903.10a, and The Countering
+-- Runner's psychic damage.
 --
 -- CR 704.6a / 810.8c: Game.adjustLife keeps a team's shared total on each
 -- member, so CR 704.5a takes the whole team at once. Poison is shared only in
@@ -128,6 +129,7 @@ lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
           LossCause.EmptyLibrary -> exempt
           LossCause.Poison -> teamExempt
           LossCause.CommanderDamage -> exempt
+          LossCause.PsychicDamage -> exempt
      in filter applies $
           (Monad.guard (Player.life player <= 0 && not (PlayerEffect.precludes GameOutcome.LoseForZeroLife pid gs)) *> [LossCause.NoLife])
             <> ( do
@@ -139,6 +141,8 @@ lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
                    [LossCause.Poison]
                )
             <> (Monad.guard (Commander.lethalDamage pid gs) *> [LossCause.CommanderDamage])
+            -- "A player who's been dealt 20 psychic damage loses the game."
+            <> (Monad.guard (Player.psychicDamage player >= 20) *> [LossCause.PsychicDamage])
 
 -- A player still in the game who meets any of lossCauses' state-based actions.
 -- A departed player keeps the state they left with, drewFromEmpty included

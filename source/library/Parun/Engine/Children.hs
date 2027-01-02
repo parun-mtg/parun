@@ -407,6 +407,7 @@ import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
@@ -457,6 +458,7 @@ import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PairedAction as PairedAction
@@ -900,6 +902,7 @@ filterChildren children predicate = case predicate of
   Filter.IsPrototyped -> pure predicate
   Filter.IsPreparedSpell -> pure predicate
   Filter.IsModal -> pure predicate
+  Filter.WouldCounterSpell -> pure predicate
   Filter.HasInsetFrame _ -> pure predicate
   Filter.And fs -> fmap Filter.And (traverse (connective children) fs)
   Filter.Or fs -> fmap Filter.Or (traverse (connective children) fs)
@@ -1364,8 +1367,8 @@ effectDesignator c designator = case designator of
 effectChildren :: (Applicative f) => EffectChildren card ability f -> Effect.Effect card ability -> f (Effect.Effect card ability)
 {-# SPECIALIZE effectChildren :: EffectChildren card ability (Const.Const [a]) -> Effect.Effect card ability -> Const.Const [a] (Effect.Effect card ability) #-}
 effectChildren c effect = case effect of
-  Effect.DealDamage (DealDamage.MkDealDamage parts dealer dealers excess tally damaged excessTally unpreventable) ->
-    fmap Effect.DealDamage (DealDamage.MkDealDamage <$> traverse (damagePartChildren c) parts <*> traverse (onSlot c) dealer <*> traverse (onObjectRef c) dealers <*> pure excess <*> traverse (onSlot c) tally <*> traverse (onSlot c) damaged <*> traverse (onSlot c) excessTally <*> pure unpreventable)
+  Effect.DealDamage (DealDamage.MkDealDamage parts dealer dealers excess tally damaged excessTally unpreventable psychic) ->
+    fmap Effect.DealDamage (DealDamage.MkDealDamage <$> traverse (damagePartChildren c) parts <*> traverse (onSlot c) dealer <*> traverse (onObjectRef c) dealers <*> pure excess <*> traverse (onSlot c) tally <*> traverse (onSlot c) damaged <*> traverse (onSlot c) excessTally <*> pure unpreventable <*> pure psychic)
   Effect.Fight (Fight.MkFight first second hop excessTally paired) -> fmap Effect.Fight (Fight.MkFight <$> onSlot c first <*> onSlot c second <*> pure hop <*> traverse (onSlot c) excessTally <*> pure paired)
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification ref each) ->
     fmap Effect.ModifyTarget (ModifyTarget.MkModifyTarget <$> onDuration c duration <*> onModification c modification <*> onObjectRef c ref <*> traverse (onSlot c) each)
@@ -1420,8 +1423,8 @@ effectChildren c effect = case effect of
   Effect.Draw (Draw.MkDraw who quantity named drawers counted among fromBottom) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted <*> traverse (onSlot c) among <*> pure fromBottom)
   Effect.Mill (Mill.MkMill who quantity tally named) -> fmap Effect.Mill (Mill.MkMill <$> onPlayer c who <*> onQuantity c quantity <*> traverse (millTallyChildren c) tally <*> traverse (onSlot c) named)
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
-  Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick) ->
-    fmap (\rewritten -> Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick)) (onFilter c filter_)
+  Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown) ->
+    fmap (\rewritten -> Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown)) (onFilter c filter_)
   Effect.ExileThisSpell -> pure effect
   Effect.LookAt (LookAt.MkLookAt ref named looker) -> fmap Effect.LookAt (LookAt.MkLookAt <$> onObjectRef c ref <*> onSlot c named <*> onPlayer c looker)
   Effect.Arrange (Arrange.MkArrange ref chooser end named selection shuffler) -> fmap Effect.Arrange (Arrange.MkArrange <$> onObjectRef c ref <*> onPlayer c chooser <*> pure end <*> traverse (onSlot c) named <*> pure selection <*> traverse (onPlayer c) shuffler)
@@ -1643,7 +1646,7 @@ effectChildren c effect = case effect of
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act secret) ->
     fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked <*> traverse (pickedActChildren c) act <*> pure secret)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
-  Effect.RollDie (RollDie.MkRollDie sides count keep modifier reading named other roller extreme store) ->
+  Effect.RollDie (RollDie.MkRollDie sides count keep modifier reading named other roller extreme store emptying natural) ->
     fmap
       Effect.RollDie
       ( RollDie.MkRollDie sides
@@ -1656,6 +1659,8 @@ effectChildren c effect = case effect of
           <*> onPlayer c roller
           <*> traverse (\(RollExtreme.MkRollExtreme end players) -> RollExtreme.MkRollExtreme end <$> onSlot c players) extreme
           <*> traverse (onSlot c) store
+          <*> pure emptying
+          <*> traverse (onSlot c) natural
       )
   Effect.Rethrow -> pure effect
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
@@ -1747,7 +1752,7 @@ effectChildren c effect = case effect of
       Effect.OfferCast
       ( OfferCast.MkOfferCast
           <$> traverse (onObjectRef c) ref
-          <*> pure outside
+          <*> traverse (outsideOfferChildren c) outside
           <*> onPlayer c caster
           <*> pure optionality
           <*> pure verb
@@ -1872,6 +1877,7 @@ conjureDestinationChildren c destination = case destination of
   ConjureDestination.Library _ -> pure destination
   ConjureDestination.Graveyard -> pure destination
   ConjureDestination.Exile _ -> pure destination
+  ConjureDestination.Command -> pure destination
   ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host counters) ->
     ConjureDestination.Battlefield
       <$> ( ConjureEntry.MkConjureEntry tapped attacking
@@ -1956,6 +1962,13 @@ voteChoicesChildren c choices = case choices of
   VoteChoices.Objects (VoteObjects.MkVoteObjects filter_ named anyVotes others graveyards) -> fmap VoteChoices.Objects (VoteObjects.MkVoteObjects <$> onFilter c filter_ <*> onSlot c named <*> pure anyVotes <*> traverse (onSlot c) others <*> pure graveyards)
   VoteChoices.Words slots -> fmap VoteChoices.Words (traverse (onSlot c) slots)
   VoteChoices.Players (VotePlayers.MkVotePlayers another named) -> fmap (VoteChoices.Players . VotePlayers.MkVotePlayers another) (onSlot c named)
+
+-- | What an offer of cards outside the game names: whose, and the filter a
+-- random reveal stops at.
+outsideOfferChildren :: (Applicative f) => EffectChildren card ability f -> OutsideOffer.OutsideOffer -> f OutsideOffer.OutsideOffer
+outsideOfferChildren c outside = case outside of
+  OutsideOffer.Owned -> pure outside
+  OutsideOffer.Sideboard owner until_ -> OutsideOffer.Sideboard <$> onPlayer c owner <*> traverse (onFilter c) until_
 
 -- | An offered cast's children: its stated cost (CR 118.9), its restriction
 -- and the keyword it is offered by.
@@ -2362,6 +2375,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Landwalk filter_ -> fmap Keyword.Landwalk (keywordFilter c filter_)
   Keyword.Lifelink -> pure keyword_
   Keyword.Tantrum -> pure keyword_
+  Keyword.Deworded -> pure keyword_
   Keyword.Nimble -> pure keyword_
   Keyword.Thoughtweft -> pure keyword_
   Keyword.LivingMetal -> pure keyword_
@@ -2406,7 +2420,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Ninjutsu (Ninjutsu.MkNinjutsu cost variant) -> fmap (\paid -> Keyword.Ninjutsu (Ninjutsu.MkNinjutsu paid variant)) (keywordCost c cost)
   Keyword.Epic -> pure keyword_
   Keyword.Paradigm -> pure keyword_
-  Keyword.Convoke -> pure keyword_
+  Keyword.Convoke _ -> pure keyword_
   Keyword.Dredge _natural -> pure keyword_
   Keyword.Bloodthirst _natural -> keyword_ <$ keywordLooksBack c HistoryRead.Damage
   Keyword.Haunt -> pure keyword_
@@ -2440,6 +2454,9 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Annihilator n -> fmap Keyword.Annihilator (keywordCountChildren c n)
   Keyword.LevelUp cost -> fmap Keyword.LevelUp (keywordCost c cost)
   Keyword.Infect -> pure keyword_
+  Keyword.Squirrellink -> pure keyword_
+  Keyword.Proliferatelink -> pure keyword_
+  Keyword.Onionfect -> pure keyword_
   Keyword.BattleCry -> pure keyword_
   Keyword.LivingWeapon -> pure keyword_
   Keyword.Undying -> pure keyword_
@@ -2680,6 +2697,7 @@ costComponentChildren c component = case component of
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
+  CostComponent.UnstoreResult _ -> pure component
   CostComponent.GiveUpLandPlay -> pure component
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, left as written rather than through
@@ -2687,7 +2705,8 @@ costComponentChildren c component = case component of
   CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costColor c) (costFilter c) quality
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> costAmountChildren c amount
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
-  CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
+  CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent criterion) -> CostComponent.InsteadOfMana . ManaSubstitute.TapPermanent <$> costFilter c criterion
+  CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty criterion) -> CostComponent.InsteadOfMana . ManaSubstitute.SpendLoyalty <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
   CostComponent.VariableIs _ -> pure component
   CostComponent.OneInstruction _ -> pure component
@@ -3187,8 +3206,8 @@ damageRewriteChildren c rewrite = case rewrite of
 drawRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> DrawRewrite.DrawRewrite effect -> f (DrawRewrite.DrawRewrite effect)
 drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.GainLife _ -> pure rewrite
-  DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick) ->
-    fmap (\rewritten -> DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick)) (replacementFilter c filter_)
+  DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown) ->
+    fmap (\rewritten -> DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown)) (replacementFilter c filter_)
   DrawRewrite.Dredge _ -> pure rewrite
   DrawRewrite.YouDraw -> pure rewrite
   DrawRewrite.OthersMayPayLife _ -> pure rewrite
@@ -4467,6 +4486,7 @@ modificationChildren c modification = case modification of
     fmap Modification.GainLentKeyword ((\k -> LentKeyword.MkLentKeyword k instances lender triggered) <$> modificationKeyword c held <*> traverse (modificationRestriction c) restrictions)
   Modification.GainAbilitiesOfStickers stickered -> Modification.GainAbilitiesOfStickers <$> modificationFilter c stickered
   Modification.LoseAllAbilities _ -> pure modification
+  Modification.CantHaveAbilities _ -> pure modification
   Modification.LoseNamedAbility name -> Modification.LoseNamedAbility <$> modificationAbilityName c name
   Modification.LoseKeyword lost -> Modification.LoseKeyword <$> modificationKeyword c lost
   Modification.LoseKeywordFamily _ -> pure modification

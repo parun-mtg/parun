@@ -382,6 +382,7 @@ expansionOf keyword = case keyword of
   Keyword.Landwalk _ -> mempty
   Keyword.Lifelink -> mempty
   Keyword.Tantrum -> mempty
+  Keyword.Deworded -> mempty
   Keyword.Nimble -> mempty
   Keyword.Thoughtweft -> mempty
   Keyword.LivingMetal -> mempty
@@ -637,7 +638,7 @@ expansionOf keyword = case keyword of
       }
   Keyword.Epic -> mempty
   Keyword.Paradigm -> mempty
-  Keyword.Convoke ->
+  Keyword.Convoke _ ->
     mempty
       { -- CR 702.51a mints no ability and grants no permission:
         -- Parun.Engine.Cost.manaSubstitutions has the offer.
@@ -852,6 +853,9 @@ expansionOf keyword = case keyword of
   Keyword.Annihilator n -> mempty {KeywordExpansion.triggered = perInstance [annihilator n]}
   Keyword.LevelUp cost -> mempty {KeywordExpansion.onBattlefield = perInstance [levelUp cost]}
   Keyword.Infect -> mempty
+  Keyword.Squirrellink -> mempty
+  Keyword.Proliferatelink -> mempty
+  Keyword.Onionfect -> mempty
   Keyword.BattleCry -> mempty {KeywordExpansion.triggered = perInstance [battleCry]}
   Keyword.LivingWeapon ->
     mempty
@@ -2415,6 +2419,7 @@ numberOf keyword = case keyword of
   Keyword.Indestructible -> Nothing
   Keyword.Lifelink -> Nothing
   Keyword.Tantrum -> Nothing
+  Keyword.Deworded -> Nothing
   Keyword.Nimble -> Nothing
   Keyword.Thoughtweft -> Nothing
   Keyword.LivingMetal -> Nothing
@@ -2436,6 +2441,9 @@ numberOf keyword = case keyword of
   Keyword.Fear -> Nothing
   Keyword.Intimidate -> Nothing
   Keyword.Infect -> Nothing
+  Keyword.Squirrellink -> Nothing
+  Keyword.Proliferatelink -> Nothing
+  Keyword.Onionfect -> Nothing
   Keyword.Wither -> Nothing
   Keyword.Exalted -> Nothing
   Keyword.LivingWeapon -> Nothing
@@ -2522,7 +2530,7 @@ numberOf keyword = case keyword of
   Keyword.Epic -> Nothing
   Keyword.Paradigm -> Nothing
   Keyword.Cipher -> Nothing
-  Keyword.Convoke -> Nothing
+  Keyword.Convoke _ -> Nothing
   Keyword.Improvise -> Nothing
   Keyword.Delve -> Nothing
   Keyword.Affinity _ -> Nothing
@@ -2781,6 +2789,12 @@ station =
 -- Quantity.ObjectCounters, all on one Object.counters key.
 chargeCounter :: CounterName.CounterName
 chargeCounter = CounterName.UnsafeMkCounterName (Text.pack "charge")
+
+-- Muraganda Eldrazi's primeval counter, which means what its reminder text says
+-- with no Eldrazi left to say it (Projection.counterGathered). Not reserved by
+-- Parun.Codec.CounterName, chargeCounter's reason: a card writes it by name.
+primevalCounter :: CounterName.CounterName
+primevalCounter = CounterName.UnsafeMkCounterName (Text.pack "primeval")
 
 -- CR 702.87a's whole ability.
 --
@@ -3754,8 +3768,10 @@ foretellCosts keywords =
 data Substitute
   = -- | CR 702.126a / 701.67a / 602.1e: tap one untapped permanent the Filter admits.
     TapUntapped (Filter.Filter Keyword.Keyword)
-  | -- | CR 702.51a / 702.51c: tap one untapped creature the Filter admits, which convokes the spell.
-    TapToConvoke (Filter.Filter Keyword.Keyword)
+  | -- | CR 702.51a / 702.51c: put one creature the Filter admits in this state, convoking the spell.
+    TurnToConvoke TapState.TapState (Filter.Filter Keyword.Keyword)
+  | -- | CR 609.4b: remove one loyalty counter from a permanent the Filter admits.
+    SpendLoyalty (Filter.Filter Keyword.Keyword)
   | -- | CR 702.66a: exile one card the Filter admits from your own graveyard.
     ExileFromGraveyard (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)
@@ -3785,10 +3801,11 @@ data Substitute
 -- arm here, and -Werror will not ask for it.
 manaSubstitutesFor :: ManaSymbol.ManaSymbol -> Set.Set Keyword.Keyword -> [Substitute]
 manaSubstitutesFor symbol keywords =
-  let untapped cardType narrower =
+  let untapped cardType = controlled cardType (Filter.Not Filter.IsTapped)
+      controlled cardType status narrower =
         Filter.And
           ( [ Filter.HasCardType cardType,
-              Filter.Not Filter.IsTapped,
+              status,
               Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
             ]
               <> narrower
@@ -3797,11 +3814,15 @@ manaSubstitutesFor symbol keywords =
         -- A confined X is generic mana in the total cost, and paying it this
         -- way spends no mana for its confinement to refuse (CR 107.4b,
         -- 702.51a). docs/decisions/whether-convoke-pays-a-spend-only-on-x-restriction.md.
-        Keyword.Convoke -> case symbol of
-          ManaSymbol.Generic _ -> Just (TapToConvoke (untapped CardType.Creature []))
-          ManaSymbol.ConfinedX _ -> Just (TapToConvoke (untapped CardType.Creature []))
-          ManaSymbol.OfType (ManaType.Colored color) -> Just (TapToConvoke (untapped CardType.Creature [Filter.HasColor color]))
-          _ -> Nothing
+        Keyword.Convoke becoming ->
+          let turned narrower = TurnToConvoke becoming $ case becoming of
+                TapState.Tapped -> untapped CardType.Creature narrower
+                TapState.Untapped -> controlled CardType.Creature Filter.IsTapped narrower
+           in case symbol of
+                ManaSymbol.Generic _ -> Just (turned [])
+                ManaSymbol.ConfinedX _ -> Just (turned [])
+                ManaSymbol.OfType (ManaType.Colored color) -> Just (turned [Filter.HasColor color])
+                _ -> Nothing
         Keyword.Improvise -> case symbol of
           ManaSymbol.Generic _ -> Just (TapUntapped (untapped CardType.Artifact []))
           ManaSymbol.ConfinedX _ -> Just (TapUntapped (untapped CardType.Artifact []))
@@ -4586,6 +4607,9 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Increment -> True
   Keyword.Indestructible -> True
   Keyword.Infect -> True
+  Keyword.Squirrellink -> True
+  Keyword.Proliferatelink -> True
+  Keyword.Onionfect -> True
   Keyword.Ingest -> True
   Keyword.Intimidate -> True
   Keyword.JobSelect -> True
@@ -4593,6 +4617,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.LevelUp _ -> True
   Keyword.Lifelink -> True
   Keyword.Tantrum -> True
+  Keyword.Deworded -> True
   Keyword.Nimble -> True
   Keyword.Thoughtweft -> True
   Keyword.LivingMetal -> True
@@ -4664,7 +4689,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Cipher -> False
   Keyword.Cleave _ -> False
   Keyword.Conspire -> False
-  Keyword.Convoke -> False
+  Keyword.Convoke _ -> False
   Keyword.Delve -> False
   Keyword.Demonstrate -> False
   Keyword.Emerge _ -> False
@@ -5040,6 +5065,7 @@ familyOf keyword = case keyword of
   Keyword.Indestructible -> Nothing
   Keyword.Lifelink -> Nothing
   Keyword.Tantrum -> Nothing
+  Keyword.Deworded -> Nothing
   Keyword.Nimble -> Nothing
   Keyword.Thoughtweft -> Nothing
   Keyword.LivingMetal -> Nothing
@@ -5061,6 +5087,9 @@ familyOf keyword = case keyword of
   Keyword.Fear -> Nothing
   Keyword.Intimidate -> Nothing
   Keyword.Infect -> Nothing
+  Keyword.Squirrellink -> Nothing
+  Keyword.Proliferatelink -> Nothing
+  Keyword.Onionfect -> Nothing
   Keyword.Wither -> Nothing
   Keyword.Devour _ -> Just KeywordFamily.Devour
   Keyword.Amplify _ -> Just KeywordFamily.Amplify
@@ -5154,7 +5183,7 @@ familyOf keyword = case keyword of
   Keyword.Epic -> Nothing
   Keyword.Paradigm -> Nothing
   Keyword.Cipher -> Nothing
-  Keyword.Convoke -> Nothing
+  Keyword.Convoke _ -> Just KeywordFamily.Convoke
   Keyword.Improvise -> Nothing
   Keyword.Delve -> Nothing
   Keyword.Affinity _ -> Just KeywordFamily.Affinity
@@ -6627,6 +6656,10 @@ rebelToken = creatureToken (Text.pack "Rebel Token") [Subtype.Listed ListedSubty
 heroToken :: Card.Card
 heroToken = creatureToken (Text.pack "Hero Token") [Subtype.Listed ListedSubtype.Hero] Set.empty 1 1
 
+-- | Squirrellink's token, by Earl of Squirrel's reminder text: 1/1 green Squirrel creature.
+squirrelToken :: Card.Card
+squirrelToken = creatureToken (Text.pack "Squirrel Token") [Subtype.Listed ListedSubtype.Squirrel] (Set.singleton Color.Green) 1 1
+
 -- A vanilla creature token: CR 111.3's characteristics and nothing else, for the
 -- rules whose token has no ability of its own.
 creatureToken :: Text.Text -> [Subtype.Subtype] -> Set.Set Color.Color -> Integer -> Integer -> Card.Card
@@ -7003,7 +7036,7 @@ miracle cost =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7330,7 +7363,7 @@ cascade =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong cascadeExiled match)),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer =
@@ -7407,7 +7440,7 @@ ripple n =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong rippleRevealed (Filter.Shares Trait.Name Anchor.Source))),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer =
@@ -7505,7 +7538,7 @@ suspendLastCounter keyword =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just keyword, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7568,7 +7601,7 @@ reboundUpkeep =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot reboundSlot),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just Keyword.Rebound, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7611,7 +7644,7 @@ cipherTrigger card =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.EachCardEncodedOnSource (Just (Filter.IsObject card))),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7702,7 +7735,7 @@ paradigmCopy =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot paradigmSlot),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing, CastOffer.x = Nothing, CastOffer.withoutExtraTurns = False},
@@ -7740,7 +7773,7 @@ madnessCast payload =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               -- Rule 702.35a's "ITS OWNER may cast it": a card in exile has no
               -- controller (CR 108.4), so CR 108.4a makes the owner this
               -- trigger's controller and the two seats coincide.

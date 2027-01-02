@@ -492,6 +492,10 @@ seatHead naming marks board own s =
                  Monad.guard (SeatView.completedDungeons s > 0)
                  [iconChip "dungeons" Icon.MkDungeon "Dungeons" (show (SeatView.completedDungeons s)) "Dungeons completed (CR 309.7)"]
              )
+          <> ( do
+                 Monad.guard (SeatView.psychicDamage s > 0)
+                 [chip "player-counter" "Psychic" (show (SeatView.psychicDamage s)) "Psychic damage dealt to this player, who loses the game at 20"]
+             )
           <> fmap (\(kind, n) -> counterChip kind (capitalized (counterWord kind)) (show n) (counterWord kind <> " counters")) (filter (\(_, n) -> n > 0) (Map.toList (SeatView.counters s)))
       -- Poison counters (CR 122.1f) by a droplet, as the monarch by a crown.
       counterChip kind word = case kind of

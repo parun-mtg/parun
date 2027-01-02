@@ -190,13 +190,14 @@ import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.ThrownBeside as ThrownBeside
+import qualified Parun.Types.ThrownDie as ThrownDie
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Zone as Zone
 
 dealDamage :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> Resolution.Resolution -> DealDamage.DealDamage -> Game.Type.Game ()
-dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep stated mTally mDamaged mExcessTally unpreventable) = do
+dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep stated mTally mDamaged mExcessTally unpreventable psychic) = do
   -- CR 101.4 / 608.2h: judged on the board the event it is part of began on,
   -- where a payment is part of it too
   -- (osseous-sticktwister-s-damage-counts-a-weakness-sacrificed-beside-it)
@@ -253,7 +254,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
             Just n <- [amountFor context (DamagePart.quantity part) recipient]
             Monad.guard (n > 0)
             -- CR 615.12: rides each event, so it outlives none of them.
-            pure (Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable}
+            pure (Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable, DamageEvent.psychic = psychic}
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a: BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state the amounts were read against.
@@ -1561,8 +1562,16 @@ chooseGroup resolution (ChooseGroup.MkChooseGroup among slot about chooser selec
 -- ONE ENTRY PER INSTRUCTION, however many dice, since "whenever you roll one or
 -- more dice" is scoped to the instruction (FlipCoin records one per coin). No
 -- dice records nothing.
-rollDieArm :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])))) -> Game.Type.Game Result.Result -> Resolution.Resolution -> RollDie.RollDie -> Game.Type.Game ()
+rollDieArm :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])))) -> Game.Type.Game Result.Result -> Resolution.Resolution -> RollDie.RollDie -> Game.Type.Game ()
 rollDieArm proposeDice runSubgame resolution rollDie = do
+  -- CR 706.8a: the permanent the results are stored on, and for which abilities.
+  let storing = RollDie.store rollDie >>= \slot -> Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf
+      storedFor target gs = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs target
+  -- Before the dice are thrown, so no result stored so far is used for them
+  -- (socketed-sprocketer-uninstalls-its-result-before-it-rolls).
+  Monad.when (RollDie.emptying rollDie) . Foldable.for_ storing $ \target -> do
+    acquisition <- State.gets (storedFor target)
+    State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> Game.unstoring acquisition (Game.storedResultsUnder acquisition o) o) target (GameState.objects g)})
   before <- State.get
   let sides = RollDie.sides rollDie
       -- How many dice the instruction NAMES, not necessarily how many are
@@ -1604,6 +1613,11 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
             ( LandedThrow.finishing
                 ( \(results, throwers, thrown) -> do
                     Monad.unless (Foldable.null thrown) (Common.recordRoll roller sides throwers thrown)
+                    -- CR 706.2: the one die's own face, whatever its result became
+                    -- (kharis-and-the-beholder-copies-for-a-natural-20-shifted-past-it).
+                    Foldable.for_ (RollDie.natural rollDie) $ \slot -> case (rollers, fmap ThrownDie.natural throwers) of
+                      ([_], [Just face]) -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot face)
+                      _ -> pure ()
                     pure (roller, results)
                 )
             )
@@ -1703,8 +1717,8 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
     Source.OfTrigger _ -> fileTotals rolling
     _ -> pure ()
   -- CR 706.8a.
-  Foldable.for_ (RollDie.store rollDie >>= \slot -> Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf) $ \target -> do
-    acquisition <- State.gets (\g -> Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) g target)
+  Foldable.for_ storing $ \target -> do
+    acquisition <- State.gets (storedFor target)
     State.modify' (Common.storeOn acquisition target sides (foldMap (\(_, _, results) -> results) rolled))
 
 -- CR 706.2b's reroll or a coin's reflip, asked for by an ability activated
@@ -1729,7 +1743,7 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
 --
 -- Not implemented: choosing a die or coin another player threw at the same time
 -- as a throw further out (#16700).
-rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
+rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 rethrow throwDice runSubgame resolving controller = do
   gs <- State.get
   let scratch = GameState.scratch gs
@@ -1769,7 +1783,7 @@ rethrow throwDice runSubgame resolving controller = do
 --
 -- Recorded with its final result, as an original roll: it modifies no roll
 -- under way.
-rerollShownDie :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+rerollShownDie :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 rerollShownDie throwDice runSubgame roller oid = do
   gs <- State.get
   Foldable.for_ (Game.lookupObject oid gs >>= Object.die) $ \shown -> do
@@ -1787,7 +1801,7 @@ rerollShownDie throwDice runSubgame roller oid = do
 -- modifiers and CR 614.1a's replacements reach it.
 --
 -- CR 607.5 / 706.8c: only the results the resolving ability's own pair stored.
-rerollStoredResults :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> Resolution.Resolution -> SlotName.SlotName -> Game.Type.Game ()
+rerollStoredResults :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> Resolution.Resolution -> SlotName.SlotName -> Game.Type.Game ()
 rerollStoredResults throwDice runSubgame resolution slot = Foldable.for_ (Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf) $ \target -> do
   gs <- State.get
   let acquisition = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs target
@@ -1802,8 +1816,7 @@ rerollStoredResults throwDice runSubgame resolution slot = Foldable.for_ (Slots.
       Monad.unless (Foldable.null rolled) (Common.recordRoll (Resolution.controller resolution) dieSides throwers rolled)
       pure (dieSides, results)
     -- Swapped only once every die is up.
-    let unstore o = o {Object.storedResults = Map.filter (not . Map.null) (Map.adjust (\held -> Map.differenceWith (\have gone -> if have > gone then Just (have - gone) else Nothing) held rerolled) acquisition (Object.storedResults o))}
-    State.modify' (\g -> g {GameState.objects = Map.adjust unstore target (GameState.objects g)})
+    State.modify' (\g -> g {GameState.objects = Map.adjust (Game.unstoring acquisition rerolled) target (GameState.objects g)})
     Foldable.for_ thrown $ \(dieSides, results) -> State.modify' (Common.storeOn acquisition target dieSides results)
 
 -- CR 705.1's flip.

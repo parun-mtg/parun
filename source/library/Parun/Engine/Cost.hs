@@ -46,6 +46,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
@@ -234,6 +235,7 @@ import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaSegment as ManaSegment
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -310,6 +312,7 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TallyShare as TallyShare
@@ -2037,7 +2040,7 @@ manaSubstitutions spell components slots pid oid supposed =
    in substitutionsOffering (\symbol -> fmap (\substitute -> (substitute, Nothing)) (Keyword.manaSubstitutesFor symbol keywords) <> statedOffers components symbol) components slots pid oid supposed
 
 -- The COST's half of the offer alone (CR 701.67a's waterbend, CR 602.1e's
--- CostComponent.TapInsteadOfMana), which is what every payment but a cast gets:
+-- CostComponent.InsteadOfMana), which is what every payment but a cast gets:
 -- CR 702.51a, CR 702.66a and CR 702.126a all function while a SPELL is on the
 -- stack.
 statedSubstitutions :: [CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]
@@ -2047,10 +2050,14 @@ statedSubstitutions components slots pid oid gs = substitutionsOffering (statedO
 -- cost's generic mana, not the total cost's. SUMMED over the components, which
 -- no printed card exercises.
 --
--- CR 602.1e's offer beside it (CostComponent.TapInsteadOfMana) reaches every
+-- CR 602.1e's offer beside it (CostComponent.InsteadOfMana) reaches every
 -- symbol of the TOTAL cost, so it has no ceiling but the symbol's own count
 -- (data/scenarios' "CR 602.1e Heirloom Epic taxed by Suppression Field is paid
 -- by tapping six creatures").
+--
+-- CR 609.4b's loyalty spent as mana rides the cost likewise, as a cost of a cast
+-- made under the permission stating it (CastFromZone.additionalCosts).
+-- docs/decisions/whether-a-card-cast-by-spending-loyalty-takes-mana.md.
 statedOffers :: [CostComponent.CostComponent Keyword.Type.Keyword] -> ManaSymbol.ManaSymbol -> [(Keyword.Substitute, Maybe Natural.Type.Natural)]
 statedOffers components symbol =
   let allowance =
@@ -2065,13 +2072,23 @@ statedOffers components symbol =
                 CostAmount.Fixed n <- amounts
                 pure n
             )
+      -- CR 609.4b, 107.4c, 107.4h: loyalty as mana of any color pays no {C} and no
+      -- {S}. A confined X is generic mana, as for convoke
+      -- (Keyword.manaSubstitutesFor).
+      anyColor = case symbol of
+        ManaSymbol.Generic _ -> True
+        ManaSymbol.ConfinedX _ -> True
+        ManaSymbol.OfType (ManaType.Colored _) -> True
+        _ -> False
       waterbent = case symbol of
         ManaSymbol.Generic _ | allowance > 0 -> [(Keyword.TapUntapped waterbendCriterion, Just allowance)]
         ManaSymbol.ConfinedX _ | allowance > 0 -> [(Keyword.TapUntapped waterbendCriterion, Just allowance)]
         _ -> []
    in waterbent <> do
-        CostComponent.TapInsteadOfMana criterion <- components
-        pure (Keyword.TapUntapped criterion, Nothing)
+        CostComponent.InsteadOfMana substitute <- components
+        case substitute of
+          ManaSubstitute.TapPermanent criterion -> pure (Keyword.TapUntapped criterion, Nothing)
+          ManaSubstitute.SpendLoyalty criterion -> (Keyword.SpendLoyalty criterion, Nothing) <$ Monad.guard anyColor
 
 -- Rule 701.67a's "an untapped artifact or creature you control", MINTED here:
 -- the rule's own words say what is eligible, so CR 612.2 has no word of a
@@ -2103,7 +2120,7 @@ substitutionsOffering offersFor components slots pid oid supposed manaCost =
       reachOf substitute =
         let spent = substituteComponent substitute 1
             boards = supposed : fmap fst (selfFed slots pid oid (spent : components) supposed)
-         in Foldable.maximum (0 : fmap (\board -> Natural.length (substituteCandidates slots pid oid substitute (Snapshot.state (board spent)))) boards)
+         in Foldable.maximum (0 : fmap (\board -> substituteReach slots pid oid substitute (Snapshot.state (board spent))) boards)
       -- No substitute comes in any number (ManaSymbol.Endless). A fence: no cost
       -- offering one for every symbol (Heirloom Epic) has an {X}.
       ending symbol = case symbol of
@@ -2130,38 +2147,59 @@ substitutionsOffering offersFor components slots pid oid supposed manaCost =
         )
    in fmap entry vectors
 
--- The objects a Keyword.Substitute may be paid with, out of the battlefield (CR
--- 702.51a, 702.126a) or the payer's own graveyard (CR 702.66a).
-substituteCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Keyword.Substitute -> GameState.GameState -> [ObjectId.ObjectId]
-substituteCandidates slots pid oid substitute gs = case substitute of
-  Keyword.TapUntapped criterion -> tapCandidates (Snapshot.each gs) slots pid oid criterion
-  Keyword.TapToConvoke criterion -> tapCandidates (Snapshot.each gs) slots pid oid criterion
-  Keyword.ExileFromGraveyard criterion -> exileCandidates (Snapshot.each gs) slots pid oid yourGraveyard criterion
+-- How many of a Keyword.Substitute there are to spend: objects out of the
+-- battlefield (CR 702.51a, 702.126a) or the payer's own graveyard (CR 702.66a),
+-- or loyalty counters.
+substituteReach :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Keyword.Substitute -> GameState.GameState -> Natural.Type.Natural
+substituteReach slots pid oid substitute gs = case substitute of
+  Keyword.TapUntapped criterion -> Natural.length (tapCandidates (Snapshot.each gs) slots pid oid criterion)
+  Keyword.TurnToConvoke becoming criterion -> Natural.length (turnCandidatesGiven (Snapshot.each gs) slots pid oid (turning becoming criterion 1))
+  Keyword.ExileFromGraveyard criterion -> Natural.length (exileCandidates (Snapshot.each gs) slots pid oid yourGraveyard criterion)
+  Keyword.SpendLoyalty criterion -> Foldable.sum (spreadRemovalCandidates slots pid oid (WhichCounters.OfKind CounterKind.Loyalty) Nothing criterion gs)
+
+-- Turn this many permanents, as a cost.
+turning :: TapState.TapState -> Filter.Type.Filter Keyword.Type.Keyword -> Natural.Type.Natural -> TapPermanents.TapPermanents Keyword.Type.Keyword
+turning becoming criterion n = TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing becoming
 
 -- The component that SPENDS this many of a Keyword.Substitute's objects: as a
 -- component it sits on the same ClaimAxis as every other claim on those objects
 -- (`claimOf`), and `payComponent` asks WHICH ones.
 substituteComponent :: Keyword.Substitute -> Natural.Type.Natural -> CostComponent.CostComponent Keyword.Type.Keyword
 substituteComponent substitute n = case substitute of
-  Keyword.TapUntapped criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
-  Keyword.TapToConvoke criterion -> CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) criterion Nothing TapState.Tapped)
+  Keyword.TapUntapped criterion -> CostComponent.TapPermanents (turning TapState.Tapped criterion n)
+  Keyword.TurnToConvoke becoming criterion -> CostComponent.TapPermanents (turning becoming criterion n)
+  Keyword.SpendLoyalty criterion -> CostComponent.RemoveCounters (CountersFromPermanents.MkCountersFromPermanents (ObjectCount.Exactly (CostAmount.Fixed n)) (WhichCounters.OfKind CounterKind.Loyalty) criterion CounterSpread.FromAmong Nothing)
   Keyword.ExileFromGraveyard criterion -> CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) criterion CostDestination.Exile yourGraveyard Nothing)
 
 substituteComponents :: [(Keyword.Substitute, Natural.Type.Natural)] -> [CostComponent.CostComponent Keyword.Type.Keyword]
-substituteComponents = fmap (uncurry substituteComponent)
+substituteComponents = fmap (uncurry substituteComponent) . loyaltyTogether
+
+-- The loyalty spent on every kind of symbol as one payment: one pool of counters
+-- pays them all, so the whole is weighed, and divided by the payer, at once.
+loyaltyTogether :: [(Keyword.Substitute, Natural.Type.Natural)] -> [(Keyword.Substitute, Natural.Type.Natural)]
+loyaltyTogether substitutes =
+  let spendsLoyalty substitute = case substitute of
+        Keyword.SpendLoyalty _ -> True
+        Keyword.TapUntapped _ -> False
+        Keyword.TurnToConvoke _ _ -> False
+        Keyword.ExileFromGraveyard _ -> False
+      (loyalty, others) = List.partition (spendsLoyalty . fst) substitutes
+   in others <> Map.toAscList (Map.fromListWith (+) loyalty)
 
 -- CR 702.66a: is this substitute spent by exiling it?
 exiles :: Keyword.Substitute -> Bool
 exiles substitute = case substitute of
   Keyword.ExileFromGraveyard _ -> True
-  Keyword.TapToConvoke _ -> False
+  Keyword.TurnToConvoke _ _ -> False
   Keyword.TapUntapped _ -> False
+  Keyword.SpendLoyalty _ -> False
 
 -- CR 702.51c: does spending this substitute convoke the spell?
 convokes :: Keyword.Substitute -> Bool
 convokes substitute = case substitute of
-  Keyword.TapToConvoke _ -> True
+  Keyword.TurnToConvoke _ _ -> True
   Keyword.TapUntapped _ -> False
+  Keyword.SpendLoyalty _ -> False
   Keyword.ExileFromGraveyard _ -> False
 
 -- A SUBSTITUTION's mana halves folded into a TOTALLING, the shape
@@ -2612,7 +2650,7 @@ componentDemandGrowsWith slot component =
         -- cost's own mana part, which `manaHasVariable` answers for.
         CostComponent.Waterbend _ -> False
         CostComponent.WaterbendInstead _ -> False
-        CostComponent.TapInsteadOfMana _ -> False
+        CostComponent.InsteadOfMana _ -> False
         CostComponent.VariableAtLeast _ -> False
         CostComponent.VariableIs _ -> False
         CostComponent.OneInstruction _ -> False
@@ -2639,6 +2677,7 @@ componentDemandGrowsWith slot component =
         CostComponent.RevealTopOfLibrary _ -> False
         CostComponent.DrawCard -> False
         CostComponent.RevealSecretChoice -> False
+        CostComponent.UnstoreResult _ -> False
         CostComponent.GiveUpLandPlay -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X,
@@ -3025,6 +3064,7 @@ causedActOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -3033,7 +3073,7 @@ causedActOf component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
@@ -3120,7 +3160,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.InsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
@@ -3130,6 +3170,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
@@ -3280,6 +3321,10 @@ revealPaying paidFor pid card = do
   case paidFor of
     Just sid -> Event.stampReveal (RevealWindow.WhileOnStack sid) card
     Nothing -> pure ()
+
+-- | CR 706.8a: a result of this value stored on the permanent.
+storedAt :: Natural.Type.Natural -> ObjectId.ObjectId -> GameState.GameState -> Maybe StoredResult.StoredResult
+storedAt value oid gs = Foldable.find ((== value) . StoredResult.value) (foldMap (Map.keys . Game.storedResultsUnder (Game.acquisitionOf oid gs)) (Game.lookupObject oid gs))
 
 -- A Killer Among Us's ruling: what `pid` secretly chose for `oid`,
 -- through its last known information (CR 608.2h) for a source the same cost
@@ -4138,6 +4183,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
         -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
@@ -4238,7 +4284,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- payer takes the offer (`manaSubstitutions`), and that one claims them.
         CostComponent.Waterbend _ -> Nothing
         CostComponent.WaterbendInstead _ -> Nothing
-        CostComponent.TapInsteadOfMana _ -> Nothing
+        CostComponent.InsteadOfMana _ -> Nothing
         CostComponent.VariableAtLeast _ -> Nothing
         CostComponent.VariableIs _ -> Nothing
         CostComponent.OneInstruction _ -> Nothing
@@ -4570,8 +4616,8 @@ lifeMoved pid oid effect =
             let you part = DamagePart.ref part == ObjectRef.InSlot Binding.you
                 n = Foldable.sum (fmap (\part -> amountOf (DamagePart.quantity part) gs) (filter you (Foldable.toList (DealDamage.parts damage))))
             Monad.when (n > 0) $ do
-              (dealt, _) <- Event.resolveDamageBatch [Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n]
-              let suffered = Foldable.sum (fmap DamageEvent.amount (filter (\event -> DamageEvent.target event == Recipient.ToPlayer pid && not (DamageEvent.dealtByInfect event)) dealt))
+              (dealt, _) <- Event.resolveDamageBatch [(Event.damageEvent gs DamageKind.Noncombat Nothing oid (Recipient.ToPlayer pid) n) {DamageEvent.psychic = DealDamage.psychic damage}]
+              let suffered = Foldable.sum (fmap DamageEvent.amount (filter (\event -> DamageEvent.target event == Recipient.ToPlayer pid && Count.costsLife event) dealt))
               Event.resolveLifeLoss Settle.none LifeLossCause.ByDamage pid suffered >>= Event.loseLifeTotal LifeLossCause.ByDamage pid
         _ -> Nothing
 
@@ -5601,6 +5647,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
         -- Counted by `lifeCeiling`, CR 119.4.
         CostComponent.PayLife _ -> Nothing
@@ -5702,7 +5749,7 @@ uncountedCeiling pid oid claims gs component =
         -- pool to divide.
         CostComponent.Waterbend _ -> Just 1
         CostComponent.WaterbendInstead _ -> Just 1
-        CostComponent.TapInsteadOfMana _ -> Just 1
+        CostComponent.InsteadOfMana _ -> Just 1
         -- Nothing: a limit on the announcement spends nothing that runs out.
         CostComponent.VariableAtLeast _ -> Nothing
         CostComponent.VariableIs _ -> Nothing
@@ -5912,6 +5959,7 @@ drawsOnCards component = case component of
   CostComponent.RevealTopOfLibrary _ -> True
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
@@ -5920,7 +5968,7 @@ drawsOnCards component = case component of
   CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.InsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
@@ -6095,6 +6143,7 @@ costReads component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.TapThis -> Nothing
@@ -6121,7 +6170,7 @@ costReads component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
@@ -6307,6 +6356,7 @@ targetComputed component = case component of
   CostComponent.RevealTopOfLibrary _ -> False
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
@@ -6315,7 +6365,7 @@ targetComputed component = case component of
   CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.InsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
@@ -6375,6 +6425,7 @@ announcedRecord component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -6383,7 +6434,7 @@ announcedRecord component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Just Binding.waterbendCost
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
@@ -6443,7 +6494,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.ChooseQuality _ -> 0
   CostComponent.Waterbend _ -> 0
   CostComponent.WaterbendInstead _ -> 0
-  CostComponent.TapInsteadOfMana _ -> 0
+  CostComponent.InsteadOfMana _ -> 0
   CostComponent.VariableAtLeast _ -> 0
   CostComponent.VariableIs _ -> 0
   CostComponent.OneInstruction _ -> 0
@@ -6464,6 +6515,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
+  CostComponent.UnstoreResult _ -> 0
   CostComponent.GiveUpLandPlay -> 0
 
 -- CR 107.14's payments a cost owes outside its mana part, added up. Total for
@@ -6510,7 +6562,7 @@ energyOwedByComponent component = case component of
   CostComponent.ChooseQuality _ -> 0
   CostComponent.Waterbend _ -> 0
   CostComponent.WaterbendInstead _ -> 0
-  CostComponent.TapInsteadOfMana _ -> 0
+  CostComponent.InsteadOfMana _ -> 0
   CostComponent.VariableAtLeast _ -> 0
   CostComponent.VariableIs _ -> 0
   CostComponent.OneInstruction _ -> 0
@@ -6531,6 +6583,7 @@ energyOwedByComponent component = case component of
   CostComponent.RevealTopOfLibrary _ -> 0
   CostComponent.DrawCard -> 0
   CostComponent.RevealSecretChoice -> 0
+  CostComponent.UnstoreResult _ -> 0
   CostComponent.GiveUpLandPlay -> 0
 
 -- The counters a cost removes (CR 118.3, 122.1): what the mana paying the cost
@@ -6602,7 +6655,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.ChooseQuality _ -> Nothing
         CostComponent.Waterbend _ -> Nothing
         CostComponent.WaterbendInstead _ -> Nothing
-        CostComponent.TapInsteadOfMana _ -> Nothing
+        CostComponent.InsteadOfMana _ -> Nothing
         CostComponent.VariableAtLeast _ -> Nothing
         CostComponent.VariableIs _ -> Nothing
         CostComponent.OneInstruction _ -> Nothing
@@ -6623,6 +6676,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.RevealTopOfLibrary _ -> Nothing
         CostComponent.DrawCard -> Nothing
         CostComponent.RevealSecretChoice -> Nothing
+        CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
 
 -- CR 118.3 for ONE component. `slots` is what CR 601.2c has bound, or would bind
@@ -6936,7 +6990,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- half gates.
   CostComponent.Waterbend amount -> payableAnnounced amount (const True)
   CostComponent.WaterbendInstead _ -> True
-  CostComponent.TapInsteadOfMana _ -> True
+  CostComponent.InsteadOfMana _ -> True
   CostComponent.VariableAtLeast _ -> True
   CostComponent.VariableIs _ -> True
   CostComponent.OneInstruction _ -> True
@@ -6960,6 +7014,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- The card's ruling: only the player who secretly chose can reveal the
   -- choice, so a new controller can't pay, nor anyone where none was made.
   CostComponent.RevealSecretChoice -> Maybe.isJust (secretChoiceOf pid oid gs)
+  CostComponent.UnstoreResult value -> Maybe.isJust (storedAt value oid gs)
   -- Boulder Jockey's rulings: only on the payer's own turn, and only a land play
   -- they still have.
   --
@@ -7226,7 +7281,8 @@ criteriaOf component = case component of
   CostComponent.Waterbend _ -> []
   CostComponent.WaterbendInstead _ -> []
   -- PRINTED, unlike the two above, so CR 612.2 has a word to swap in it.
-  CostComponent.TapInsteadOfMana criterion -> [criterion]
+  CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent criterion) -> [criterion]
+  CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty criterion) -> [criterion]
   CostComponent.VariableAtLeast _ -> []
   CostComponent.VariableIs _ -> []
   CostComponent.OneInstruction _ -> []
@@ -7236,6 +7292,7 @@ criteriaOf component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
 
 -- CR 734.1: put back what an action the player could not legally complete did.
@@ -7842,10 +7899,18 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
           -- a substitute makes.
           paySubstitutes substitutes = do
             before <- State.gets GameState.exile
-            paid <- payComponents perform moment Nothing slots pid oid (substituteComponents substitutes)
+            narrowed <- State.gets (\gs -> fmap (Bifunctor.first (turnedOnce gs)) substitutes)
+            paid <- payComponents perform moment Nothing slots pid oid (substituteComponents narrowed)
             arrived <- State.gets (Set.toAscList . (\x -> Set.difference x before) . GameState.exile)
             linkSubstitutedExiles pid announced oid (fmap fst substitutes) arrived
             pure paid
+          -- What may be untapped to convoke is what was tapped before the
+          -- convoking began
+          -- (docs/decisions/whether-one-creature-both-taps-and-untaps-to-convoke.md).
+          turnedOnce gs substitute = case substitute of
+            Keyword.TurnToConvoke TapState.Untapped criterion ->
+              Keyword.TurnToConvoke TapState.Untapped (Filter.Type.And [Filter.Type.Or (fmap Filter.Type.IsObject (turnCandidatesGiven (Snapshot.each gs) slots pid oid (turning TapState.Untapped criterion 1))), criterion])
+            _ -> substitute
       -- CR 601.2g / 605.3a: no window where the total cost holds no mana
       -- payment (`requiresNoMana`).
       entry <- State.get
@@ -8295,6 +8360,7 @@ paidInSecondPass slots pid oid gs component = case component of
   -- CR 121.1: into the hand, a hidden zone (CR 400.2).
   CostComponent.DrawCard -> False
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.RevealThis -> False
   -- Only at random. Proved by the scenario
@@ -8353,7 +8419,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.InsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
@@ -8609,7 +8675,7 @@ sourceOnly component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
@@ -8618,6 +8684,7 @@ sourceOnly component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
+  CostComponent.UnstoreResult _ -> Just False
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
@@ -8716,7 +8783,7 @@ orderSensitive component = case component of
   -- CR 701.67a: the licence spends nothing another part could have.
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.InsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
@@ -8732,6 +8799,7 @@ orderSensitive component = case component of
   -- could spend.
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
+  CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
@@ -10013,6 +10081,17 @@ payPayable perform moment paidFor slots pid oid component = case component of
     gs <- State.get
     Foldable.traverse_ (revealPaying paidFor pid) (List.genericTake n (Game.cardsIn Zone.Library pid gs))
     pure bindsNothing
+  -- CR 706.8c: one the abilities linked to this one stored.
+  --
+  -- Unprinted: a card storing results of two kinds of die, two of which could be
+  -- this value and the payer's to choose between.
+  CostComponent.UnstoreResult value -> do
+    gs <- State.get
+    case storedAt value oid gs of
+      Nothing -> pure Payment.Unpaid
+      Just stored -> do
+        State.modify' (\g -> g {GameState.objects = Map.adjust (Game.unstoring (Game.acquisitionOf oid g) (Map.singleton stored 1)) oid (GameState.objects g)})
+        pure bindsNothing
   -- A Killer Among Us's ruling: the secret choice, shown to every player.
   -- Binds no slot: the reading ability asks ObjectChoices.subtype itself.
   CostComponent.RevealSecretChoice -> do
@@ -10629,7 +10708,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     pure bindsNothing
   -- NOTHING TO PAY: a licence `announceSubstitutions` has already cashed into a
   -- TapPermanents component. No rule gives it an event.
-  CostComponent.TapInsteadOfMana _ -> pure bindsNothing
+  CostComponent.InsteadOfMana _ -> pure bindsNothing
   CostComponent.VariableAtLeast _ -> pure bindsNothing
   CostComponent.VariableIs _ -> pure bindsNothing
   CostComponent.OneInstruction _ -> pure bindsNothing

@@ -6,17 +6,18 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 608.2g: offer a player the cast of the objects a reference names, or of
--- the cards they own outside the game.
+-- cards outside the game.
 data OfferCast = MkOfferCast
   { -- | Which cards are on offer (CR 601.3), Nothing for none in the game.
     ref :: Maybe ObjectRef.ObjectRef,
-    -- | CR 400.11: whether the cards the caster owns outside the game are on offer too.
-    outsideTheGame :: Bool,
+    -- | CR 400.11: which cards outside the game are on offer too, if any.
+    outsideTheGame :: Maybe OutsideOffer.OutsideOffer,
     -- | CR 608.2g: who casts, and so makes CR 601.2's announcements.
     caster :: PlayerRef.PlayerRef,
     -- | Whether CR 608.2g's effect instructs the cast or allows it.

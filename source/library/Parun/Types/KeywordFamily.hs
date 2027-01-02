@@ -49,6 +49,8 @@ data KeywordFamily
     Amplify
   | -- | CR 702.41a: affinity for [text].
     Affinity
+  | -- | CR 702.51a: convoke, by tapping or by untapping.
+    Convoke
   | -- | CR 702.42a: entwine [cost].
     Entwine
   | -- | CR 702.43a: modular N.

@@ -79,7 +79,7 @@ afterWalk discoverer n =
         [ Effect.OfferCast
             OfferCast.MkOfferCast
               { OfferCast.ref = Just discovered,
-                OfferCast.outsideTheGame = False,
+                OfferCast.outsideTheGame = Nothing,
                 OfferCast.caster = discoverer,
                 OfferCast.optionality = CastObligation.Optional,
                 OfferCast.verb = PermissionVerb.Cast,

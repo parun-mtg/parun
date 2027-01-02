@@ -231,7 +231,7 @@ placed context p
 offeredCopy :: OfferCast.OfferCast -> [Predicate.Predicate]
 offeredCopy o
   | OfferCast.ref o == Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False)),
-    not (OfferCast.outsideTheGame o),
+    Maybe.isNothing (OfferCast.outsideTheGame o),
     OfferCast.caster o == PlayerRef.Relative PlayerRelation.You,
     OfferCast.verb o == PermissionVerb.Cast,
     -- CR 607.3: "the" exiled card is each card of the pile.

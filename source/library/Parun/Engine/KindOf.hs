@@ -45,6 +45,7 @@ promptKindOf prompt = case prompt of
   Prompt.Rethrow {} -> PromptKind.Rethrow
   Prompt.RerollDice {} -> PromptKind.RerollDice
   Prompt.AdjustDieRoll {} -> PromptKind.AdjustDieRoll
+  Prompt.SwapDieRoll {} -> PromptKind.SwapDieRoll
   Prompt.ChooseRollModifier {} -> PromptKind.ChooseRollModifier
   Prompt.ChooseDefender {} -> PromptKind.ChooseDefender
   Prompt.ChooseManaSource {} -> PromptKind.ChooseManaSource
