@@ -309,6 +309,7 @@ import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.Pair as Pair.Type
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -581,6 +582,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn {} -> False
   Quantity.Type.LettersOnNameStickers _ -> False
   Quantity.Type.LettersInName _ -> False
+  Quantity.Type.ComponentsNamed _ -> False
   Quantity.Type.NameStickers _ -> False
   Quantity.Type.PowerOfStickers -> False
   Quantity.Type.ToughnessOfStickers -> False
@@ -599,6 +601,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.ChosenSubtypes -> False
   Quantity.Type.ChosenNumber {} -> False
   Quantity.Type.NotedNumber _ -> False
+  Quantity.Type.Tracked _ -> False
   Quantity.Type.ManaSpent _ -> False
   Quantity.Type.WasToken -> False
   Quantity.Type.WasAttacking _ -> False
@@ -1930,6 +1933,7 @@ effectObjectRefs effect =
         Effect.Venture {} -> []
         Effect.ExileHandThenDraw -> []
         Effect.Note {} -> []
+        Effect.MarkTracker {} -> []
         Effect.PlayerSacrifices {} -> []
         Effect.Vote {} -> []
         Effect.Bid {} -> []
@@ -2000,6 +2004,8 @@ effectObjectRefs effect =
         Effect.LoseGame {} -> []
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
+        Effect.AddCompanions {} -> []
+        Effect.GiveFromOutsideTheGame {} -> []
         Effect.BecomeStartingPlayer {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.RemoveFromGame x -> case x of
@@ -2007,6 +2013,7 @@ effectObjectRefs effect =
           RemoveFromGame.ChosenName -> []
           RemoveFromGame.FromSideboard {} -> []
         Effect.DrawGame {} -> []
+        Effect.WinnerWinsMatch {} -> []
         Effect.ReverseTurnOrder {} -> []
         Effect.RedistributeLifeTotals -> []
         Effect.IncreaseSpeed {} -> []
@@ -2064,6 +2071,7 @@ effectObjectRefs effect =
         Effect.SwitchBlockers {} -> []
         Effect.ExchangeBlocks {} -> []
         Effect.Counter (Counter.MkCounter ref _ _ _) -> read_ [ref]
+        Effect.ResolveSpell ref -> read_ [ref]
         -- Only the one permanent Phylactery Lich chooses: no test reaches "up to".
         Effect.PutCounters put -> fmap (\part -> ([OnePermanent], PutCountersPart.ref part)) (Foldable.toList (PutCounters.parts put))
         -- A READ: which of the swept objects get a part is asked of the
@@ -2109,7 +2117,7 @@ effectObjectRefs effect =
         Effect.TriggerAbilityOf payload -> read_ [TriggerAbilityOf.ref payload]
         Effect.ChooseSides ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
-        Effect.Pair ref -> [([OnePermanent], ref)]
+        Effect.Pair x -> [([OnePermanent], Pair.Type.partner x)]
         Effect.GrantLookAtExiled grant -> read_ [GrantLookAtExiled.cards grant]
         Effect.MakePlotted ref -> read_ [ref]
         Effect.ChangeCommander x -> read_ [ChangeCommander.objects x]
@@ -2156,7 +2164,7 @@ effectObjectRefs effect =
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
         Effect.Specialize into -> read_ [SpecializeInto.ref into]
-        Effect.Combine (Combine.MkCombine card host _) -> read_ [card, host]
+        Effect.Combine (Combine.MkCombine card host _ _) -> read_ [card, host]
         Effect.BecomeProtector {} -> []
         Effect.Mentor {} -> []
         Effect.Exploit -> []
@@ -2463,20 +2471,23 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "control belongs on a static ability, never in a stored effect" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Unprinted: an effect making a permanent a copy of a random reference card
-  -- (CopyOriginal.AtRandom under Effect.BecomeCopy); CreateCopy's tokens (Momir
+  -- Unprinted: an effect making a permanent a copy of a random or chosen
+  -- reference card (CopyOriginal.AtRandom and Choosing under Effect.BecomeCopy); CreateCopy's tokens (Momir
   -- Vig, Simic Visionary Avatar) and a card played under PlayAsCopy (Dakkon
   -- Blackblade Avatar) copy one.
-  Spec.it s "no effect makes a permanent a copy of a random reference card" $ do
-    let becomesRandom effect = case effect of
+  Spec.it s "no effect makes a permanent a copy of a picked reference card" $ do
+    let becomesPicked effect = case effect of
           Effect.BecomeCopy x -> case BecomeCopy.original x of
             CopyOriginal.AtRandom {} -> True
+            CopyOriginal.Choosing _ -> True
             _ -> False
           _ -> False
-        offenders = fmap fst (filter (Foldable.any (Foldable.any becomesRandom . CardSpec.surveyedAuthoredEffects) . snd) pool)
-    Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
+        offenders = fmap fst (filter (Foldable.any (Foldable.any becomesPicked . CardSpec.surveyedAuthoredEffects) . snd) pool)
+    Spec.assertEqWith s "BecomeCopy's original is never a reference pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
-    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom CopyPart.Whole (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False))) "a random BecomeCopy offends"
+    let doctored original = Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False)
+        any_ = FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing
+    Spec.assertBool s (Foldable.all (becomesPicked . doctored) [CopyOriginal.AtRandom CopyPart.Whole any_, CopyOriginal.Choosing any_]) "a picked BecomeCopy offends"
   -- Unprinted: half of a card that is no Room (CopyPart.OneHalf,
   -- Parun.Engine.Resolve.Arms.Objects.chosenHalf); Blu, Mansion Prince copies
   -- half a Room.
@@ -2544,7 +2555,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             NamedCopySource.AtRandom from -> [from]
             NamedCopySource.SameManaCostAs _ from -> [from]
           Effect.CreateCopy x | CopyOriginal.AtRandom _ from <- CreateCopy.original x -> [from]
+          Effect.CreateCopy x | CopyOriginal.Choosing from <- CreateCopy.original x -> [from]
           Effect.BecomeCopy x | CopyOriginal.AtRandom _ from <- BecomeCopy.original x -> [from]
+          Effect.BecomeCopy x | CopyOriginal.Choosing from <- BecomeCopy.original x -> [from]
           _ -> []
         table = PrintingTable.printings (Registry.printings registry)
         sets = Maybe.mapMaybe FromReference.set . picks
@@ -3483,6 +3496,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         sought = ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) anyCard (Quantity.Type.Literal 1))
         anyNumber = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         onePermanent = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
+        pairing ref = Effect.Pair (Pair.Type.MkPair ref CardType.Creature)
         sourceAndOne = ObjectRef.AllOf (onePermanent :| [ObjectRef.EachMatching Filter.Type.IsSource])
         moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
         reveals ref = Effect.Reveal (Reveal.MkReveal ref Nothing Nothing)
@@ -3527,9 +3541,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "one chosen permanent is allowed by transform, move and pair and by neither other site"
-      (inert [Effect.Transform onePermanent, moves onePermanent, Effect.Pair onePermanent, reveals onePermanent, Effect.Tap (Tap.plain onePermanent)])
+      (inert [Effect.Transform onePermanent, moves onePermanent, pairing onePermanent, reveals onePermanent, Effect.Tap (Tap.plain onePermanent)])
       [False, False, False, True, True]
-    Spec.assertBool s (not (Foldable.null (inertChoosers (Effect.Pair anyNumber)))) "a pair allows no plural choice"
+    Spec.assertBool s (not (Foldable.null (inertChoosers (pairing anyNumber)))) "a pair allows no plural choice"
     -- "Any number from among them" is tested under a reveal and a move.
     let anyFromAmong = ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong group anyCard (HowMany.UpTo Nothing) Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice False)
     Spec.assertEqWith s "any number from among them is allowed by a reveal and a move alone" (inert [reveals anyFromAmong, moves anyFromAmong, discardsThese anyFromAmong]) [False, False, True]
@@ -3549,7 +3563,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "an exile choice is allowed by a move alone"
-      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (Untap.plain (exiled (HowMany.UpTo Nothing))), Effect.Pair (exiled HowMany.one)])
+      (inert [moves (exiled (HowMany.UpTo Nothing)), Effect.Transform (exiled (HowMany.UpTo Nothing)), Effect.Untap (Untap.plain (exiled (HowMany.UpTo Nothing))), pairing (exiled HowMany.one)])
       [False, True, True, True]
     -- Hanweir Battlements' "exile them": the source beside one chosen
     -- permanent, fenced by its member's question, and refused outside a move, a
@@ -4087,6 +4101,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Just (EntryHost.Specified {}), _) -> False
             (_, CopyOriginal.OfObject _) -> True
             (_, CopyOriginal.AtRandom {}) -> True
+            (_, CopyOriginal.Choosing _) -> True
             (Just (EntryHost.Chosen CardSelection.AtRandom Nothing _), _) -> False
             (Just _, _) -> True
           _ -> False

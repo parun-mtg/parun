@@ -25,6 +25,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
@@ -36,9 +37,11 @@ import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Meld as Event (becomeBackFace)
 import qualified Parun.Engine.Event.Merge as Event
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Specialize as Event
 import qualified Parun.Engine.Event.Status as Event
@@ -96,6 +99,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
@@ -103,6 +107,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CombineAs as CombineAs
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
@@ -152,6 +157,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -176,6 +182,7 @@ import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
@@ -563,6 +570,7 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
     CopyOriginal.ChosenName -> pure []
     CopyOriginal.Defined _ -> pure []
     CopyOriginal.AtRandom {} -> pure []
+    CopyOriginal.Choosing _ -> pure []
   gs <- State.get
   -- CR 707.2 / 111.3: this many tokens per named permanent, carrying its
   -- COPIABLE values rather than its projection, all read off ONE `gs`
@@ -661,8 +669,8 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
   Common.bindObjects (Resolution.resolving resolution) mSlot minted
 
 -- | CR 108.1: the cards a copy's original names outside the game, interned:
--- none for an object in the game, one for each name chosen, and as many as
--- `counted` of a random pick's, or all there are (CR 609.3). A reference admitting nothing copies nothing (CR
+-- none for an object in the game, one for each name chosen, the one a
+-- reference pick's chooser takes, and as many as `counted` of a random pick's, or all there are (CR 609.3). A reference admitting nothing copies nothing (CR
 -- 111.12).
 referenceOriginals :: (GameState.GameState -> Natural.Type.Natural) -> Resolution.Resolution -> CopyOriginal.CopyOriginal Card.Type.Card -> Game.Type.Game [PrintingId.PrintingId]
 referenceOriginals counted resolution original = case original of
@@ -678,6 +686,7 @@ referenceOriginals counted resolution original = case original of
     case part of
       CopyPart.Whole -> pure drawn
       CopyPart.OneHalf -> Maybe.catMaybes <$> traverse (chosenHalf resolution) drawn
+  CopyOriginal.Choosing from -> Common.chooseReferenceCard resolution from
 
 -- | CR 608.2d / 709.5b: the half of this card the resolving controller chooses,
 -- alone, interned.
@@ -693,13 +702,17 @@ chosenHalf resolution printingId = do
   traverse (State.state . Game.intern . Printing.ofCard) (picked >>= \name -> Card.halfAlone name =<< found)
 
 -- CR 707.8a: a reference card outside the game, on its counterfactual board,
--- with its back face up where that face is what a random pick admitted.
+-- with its back face up where that face is what a reference pick admitted.
 shownAsAdmitted :: Resolution.Resolution -> CopyOriginal.CopyOriginal Card.Type.Card -> PrintingId.PrintingId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState) -> (ObjectId.ObjectId, GameState.GameState)
-shownAsAdmitted resolution original printingId gs (subject, board) = case original of
-  CopyOriginal.AtRandom _ from
-    | Foldable.any (Projection.referenceAdmitsByBack (Game.teams gs) (Common.referenceAmount resolution from gs) (FromReference.filter from)) (Game.cardOfPrinting printingId gs) ->
-        (subject, Game.withFaceTurned subject board)
-  _ -> (subject, board)
+shownAsAdmitted resolution original printingId gs (subject, board) =
+  let admitting from
+        | Foldable.any (Projection.referenceAdmitsByBack (Game.teams gs) (Common.referenceAmount resolution from gs) (FromReference.filter from)) (Game.cardOfPrinting printingId gs) =
+            (subject, Game.withFaceTurned subject board)
+        | otherwise = (subject, board)
+   in case original of
+        CopyOriginal.AtRandom _ from -> admitting from
+        CopyOriginal.Choosing from -> admitting from
+        _ -> (subject, board)
 
 becomeCopy :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> BecomeCopy.BecomeCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef duration exceptions newTargets exchange) = do
@@ -713,6 +726,7 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
     CopyOriginal.ChosenName -> pure []
     CopyOriginal.Defined _ -> pure []
     CopyOriginal.AtRandom {} -> pure []
+    CopyOriginal.Choosing _ -> pure []
   let onStackIn g oid = Foldable.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)
       -- The copiable values, and the original's stack incarnation whose choices
       -- CR 707.2 hands on. An original outside the game is on no stack, so it
@@ -728,10 +742,11 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
         CopyOriginal.Named _ -> outside gs
         CopyOriginal.ChosenName -> outside gs
         CopyOriginal.Defined _ -> outside gs
-        -- Unprinted: an effect making a permanent a copy of a random reference
-        -- card, where a played card becomes one (Dakkon Blackblade Avatar,
+        -- Unprinted: an effect making a permanent a copy of a random or chosen
+        -- reference card, where a played card becomes one (Dakkon Blackblade Avatar,
         -- Cast.playedAsCopy); Parun.EffectLintSpec keeps it out of card data.
         CopyOriginal.AtRandom {} -> outside gs
+        CopyOriginal.Choosing _ -> outside gs
   before <- State.get
   State.modify' $ \gs ->
     -- CR 707.1: each named subject becomes a copy of the ONE named original
@@ -968,6 +983,7 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- zeroed with it.
                           Object.designationValues = Map.empty,
                           Object.storedResults = Map.empty,
+                          Object.tracker = Map.empty,
                           Object.acquisition = Acquisition.Own,
                           -- CR 707.10 copies the alternative cost, but a copy
                           -- isn't CAST, so it keeps evoke's record and not
@@ -2156,21 +2172,29 @@ specialize resolution into = do
 -- combine.
 -- (data/scenarios/augment/cr-731-2b-zombified-leaves-the-graveyard-without-anything-entering.json)
 combine :: Resolution.Resolution -> Combine.Combine -> Game.Type.Game ()
-combine resolution (Combine.MkCombine card host _) = do
+combine resolution (Combine.MkCombine card host _ as) = do
   gs <- State.get
   let named ref = Maybe.listToMaybe (Slots.objectRefObjects resolution gs ref)
   Foldable.for_ ((,) <$> named card <*> named host) $ \(joining, onto) ->
     Monad.unless (Set.member joining (GameState.battlefield gs)) $ do
-      -- Two hosts combined into one creature have an ability each, and the
-      -- player augmenting it says which the card covers (Grusilda, Monster
-      -- Masher's rulings, 2018-01-19).
-      let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
-      place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
-      let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
-      merged <- Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over
+      merged <- case as of
+        CombineAs.Augmenting -> augmentOnto resolution joining onto
+        CombineAs.NightboundBack -> Event.becomeBackFace (Resolution.controller resolution) joining onto
       -- Seen by all: it is now a face-up part of a permanent (CR 400.2).
       Monad.when merged . Foldable.for_ (Game.lookupObject joining gs) $ \left ->
         State.modify' (Event.recordEvent (GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame joining (Object.zone left) GameExit.IntoPermanent True)))
+
+-- Augment's half of `combine`: the card goes over the host.
+augmentOnto :: Resolution.Resolution -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
+augmentOnto resolution joining onto = do
+  gs <- State.get
+  -- Two hosts combined into one creature have an ability each, and the
+  -- player augmenting it says which the card covers (Grusilda, Monster
+  -- Masher's rulings, 2018-01-19).
+  let hosted = Projection.hostAbilities (Projection.copiableCharacteristics onto gs)
+  place <- Game.chooseAmong (\decider who -> Prompt.ChooseHostAbility decider who onto) (Resolution.controller resolution) (if Foldable.null hosted then [] else [1 .. Natural.length hosted])
+  let covered = maybe 0 (subtract 1 . Natural.toIntSaturating) place
+  Event.merge (Projection.withAugment covered) Nothing joining onto MutateSide.Over
 
 -- CR 702.134a's counter and CR 702.134c's marker: CR 702.134c fires on the
 -- mentor ability RESOLVING, so the event is recorded however many counters
@@ -2205,6 +2229,25 @@ exploit settle resolution = do
 -- triggered ability.
 giveGift :: PlayerId.PlayerId -> Game.Type.Game ()
 giveGift controller = State.modify' (Event.recordAct PlayerAction.GiveGift controller)
+
+-- CR 108.3b: `Event.giveFromOutside`, binding the opponent and an object that
+-- stands for the card, which is theirs and still outside the game, for a later
+-- clause to offer them (CR 608.2c).
+-- docs/decisions/where-the-charitable-kids-gift-is-cast-from.md
+giveFromOutsideTheGame :: Resolution.Resolution -> GiveFromOutsideTheGame.GiveFromOutsideTheGame -> Game.Type.Game ()
+giveFromOutsideTheGame resolution payload = do
+  given <- Event.giveFromOutside (GiveFromOutsideTheGame.filter payload) (Resolution.source resolution) (Resolution.controller resolution)
+  Foldable.for_ given $ \(recipient, printings) -> do
+    State.modify' (Common.bindPlayerSlot (Resolution.resolving resolution) (GiveFromOutsideTheGame.player payload) (Set.singleton recipient))
+    held <- traverse (State.state . Event.standInLone recipient . OutsideCard.InPool) printings
+    Common.bindObjects (Resolution.resolving resolution) (Just (GiveFromOutsideTheGame.slot payload)) (Maybe.catMaybes held)
+
+-- CR 702.139a: the controller gains a companion of each name, each looked up in
+-- the card reference (CR 108.1). One the reference lacks adds none.
+addCompanions :: Resolution.Resolution -> NonEmpty.NonEmpty CardName.CardName -> Game.Type.Game ()
+addCompanions resolution names = do
+  found <- traverse Game.lookUpCard names
+  State.modify' (Companion.add (Resolution.controller resolution) (Maybe.catMaybes (NonEmpty.toList found)))
 
 -- CR 732.1: the GAME gains the designation; Parun.Engine.Daytime has what that
 -- entails.

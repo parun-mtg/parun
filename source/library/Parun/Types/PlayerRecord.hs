@@ -15,6 +15,10 @@ data PlayerRecord
     CommanderTax
   | -- | CR 701.54c: times the Ring has tempted that player (Player.ringTemptations).
     RingTemptations
+  | -- | Companions an effect has added for that player this game (Companion.made).
+    CompanionsAdded
   | -- | That player's percentage of coolness (Player.coolness).
     Coolness
+  | -- | CR 100.6a: games of this match that player has lost (MatchScope.losses).
+    GamesLost
   deriving (Bounded, Enum, Eq, Ord, Show)

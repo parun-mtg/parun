@@ -44,7 +44,6 @@ import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Draft as Draft
 import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Limited as Limited
-import qualified Parun.Play.Removed as Removed
 import qualified Parun.Play.Sealed as Sealed
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Sideboarding as Sideboarding
@@ -1275,10 +1274,7 @@ play shell dealt invited watching resuming = do
           -- came to, whose deck is the one the seat had.
           final <- seatingNow guests
           down <- downSeats guests
-          -- What the game removed from the match, where it counted.
-          let removed = fmap Removed.fromGame (Monad.guard (Ending.outcomeOf ending /= Series.MkStopped) *> last')
-              less game = maybe game (\x -> Intermission.without (namesIn reg game) x game) removed
-              after = less dealt
+          let after = maybe dealt (\gs -> Intermission.following (namesIn reg dealt) (Ending.outcomeOf ending) gs dealt) last'
               match = Series.after picked (Ending.outcomeOf ending) <$> Link.series after
               -- The guests the match goes on with, by seat: those it began
               -- with who still play.

@@ -470,7 +470,7 @@ goOn kept at = do
 -- each entry after, and marks them (keptMarks).
 fresh :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural.Type.Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
 fresh registry kept stop scenario =
-  let dealt matchup gs = snd <$> leaving answerPrompt (State.runStateT (Setup.newGame (Resolve.performHandAction Engine.playSubgame) matchup) gs)
+  let dealt matchup gs = snd <$> leaving answerPrompt (State.runStateT (Setup.newGame (Resolve.performHandAction Engine.runner) matchup) gs)
    in do
         staging <- case Scenario.start scenario of
           Start.FromBoard board -> fmap (fmap (\placed' -> (placed', pure (Staged.state placed')))) (stage registry board)
@@ -571,7 +571,7 @@ branch catchLeaving registry at halting onward scenario =
           Left failure -> pure (Left failure)
           Right (board, matchup) ->
             let first = (rehearsalOf (Scenario.timeline scenario) board) {reference = Just Map.empty, printingTable = Registry.printings registry, replaying = Maybe.isJust matchup, stopAt = Just at}
-                dealt = maybe (pure (Staged.state board)) (\seated -> fmap snd (folded (answerBranch registry onward) (State.runStateT (Setup.newGame (Resolve.performHandAction Engine.playSubgame) seated) (Staged.state board)))) matchup
+                dealt = maybe (pure (Staged.state board)) (\seated -> fmap snd (folded (answerBranch registry onward) (State.runStateT (Setup.newGame (Resolve.performHandAction Engine.runner) seated) (Staged.state board)))) matchup
              in Bifunctor.first (Either.fromRight strayLeaving) <$> Except.runExceptT (State.evalStateT (dealt >>= Driver.drive folded [] (Answerer.MkAnswerer (answerBranch registry onward)) replayBudget stopping) (MkScripted first))
 
 -- | A branch's question: answered from the timeline until the stop, then by
@@ -737,6 +737,7 @@ stage registry board =
                     GameSettings.ante = Board.ante board,
                     GameSettings.singlePlanarDeck = False,
                     GameSettings.format = Nothing,
+                    GameSettings.losses = Map.filter (> 0) (Map.fromList (fmap (\(seat, pid) -> (pid, Seat.gamesLost seat)) (NonEmpty.toList seated))),
                     GameSettings.grandMelee = False,
                     GameSettings.teams =
                       Teams.MkTeams
@@ -1114,7 +1115,7 @@ printedThere :: Registry.Registry m -> Card.Card -> PrintingIdentity.PrintingIde
 printedThere registry card identity = do
   entry <- Registry.printingAt registry identity
   Monad.guard (PrintingEntry.card entry == Engine.Card.cardKey card)
-  pure (Registry.printedAs card identity entry)
+  pure (Registry.printedAs (Registry.printings registry) card identity entry)
 
 -- | CR 708.2: a placed face-down permanent's status, listing what the rules
 -- that allowed it list -- CR 702.168b's and CR 701.58a's ward {2}, else CR
@@ -1200,7 +1201,7 @@ recorded prompt = case prompt of
   Prompt.Type.LookUpCard {} -> False
   Prompt.Type.ReferenceCards {} -> False
   Prompt.Type.ReferenceNames {} -> False
-  Prompt.Type.ReferenceWatermarks -> False
+  Prompt.Type.ReferencePrinted _ -> False
   _ -> True
 
 answerScheduled :: Asked.Asked GameState.GameState r -> Run r
@@ -1335,7 +1336,7 @@ answerDedicated decider asked =
           table <- State.gets printingTable
           fmap (Interpreter.referenceCards table gs predicate amount set) (referenceWhole Whole)
         Prompt.Type.ReferenceNames reading predicate -> fmap (Interpreter.referenceNames gs reading predicate) (referenceWhole (if Engine.Filter.readsCharacteristicsOnly predicate then Characteristics else Whole))
-        Prompt.Type.ReferenceWatermarks -> State.gets (PrintingTable.watermarks . printingTable)
+        Prompt.Type.ReferencePrinted quality -> State.gets (PrintingTable.choosable quality . printingTable)
         -- CR 724.6: keyed on the conceding player, whom no one decides for.
         -- Taken at the question asked where the player would act at
         -- priority, as theirs or as Grand Melee's player without it (CR

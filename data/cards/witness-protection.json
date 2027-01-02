@@ -68,8 +68,11 @@
             {
               "type": "SetName",
               "value": {
-                "type": "Printed",
-                "value": "Legitimate Businessperson"
+                "mode": "Replace",
+                "name": {
+                  "type": "Printed",
+                  "value": "Legitimate Businessperson"
+                }
               }
             }
           ]

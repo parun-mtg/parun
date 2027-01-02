@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityAddsMana as AbilityAddsMana
 import qualified Parun.Types.AbilityWatch as AbilityWatch
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.AttachDirection as AttachDirection
 import qualified Parun.Types.AttachmentEnd as AttachmentEnd
@@ -40,6 +41,7 @@ import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
+import qualified Parun.Types.CostAnsweredTrigger as CostAnsweredTrigger
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
@@ -444,7 +446,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]])) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False))
+      (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]])) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False False))
       " {\"type\":\"SpellCast\",\"value\":{\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},{\"type\":\"Or\",\"value\":[{\"type\":\"HasCardType\",\"value\":\"Instant\"},{\"type\":\"HasCardType\",\"value\":\"Sorcery\"}]}]}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}}} "
   -- The other half moved on its own, over the plainest Filter there is: Brineborn
   -- Cutthroat's "during an opponent's turn", which no Filter could have said.
@@ -452,7 +454,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False))
+      (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You))) (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent)) Nothing Nothing Comparison.Exactly Nothing Copies.NoCopies Nothing False False))
       " {\"type\":\"SpellCast\",\"value\":{\"spell\":{\"type\":\"Matching\",\"value\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}}},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}}} "
   -- CR 702.21a's ward: a Self subject, the relation on the TARGETING side.
   -- Parun.Codec.BecomesTargetedTriggerSpec has the fields.
@@ -720,12 +722,12 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You ()) TriggerFrequency.EveryTime False))
+      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You ()) TriggerFrequency.EveryTime ActedCards.Any))
       " {\"type\":\"PlayerActs\",\"value\":{\"action\":\"Scry\",\"player\":\"You\"}} "
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Firebend PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime False))
+      (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Firebend PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime ActedCards.Any))
       " {\"type\":\"PlayerActs\",\"value\":{\"action\":\"Firebend\",\"player\":\"AnyPlayer\"}} "
   -- CR 305.1: Urianger Augurelt's "whenever you play a land from exile".
   Spec.it s "PlayerPlaysLand" $
@@ -774,6 +776,13 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       (TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends PlayerRelation.You 4))
       " {\"type\":\"PlayerExpends\",\"value\":{\"player\":\"You\",\"amount\":4}} "
+  -- Tax Taker's "whenever an opponent pays a tax".
+  Spec.it s "CostAnswered" $
+    CommonSpec.assertCodec
+      s
+      TriggerCondition.codec
+      (TriggerCondition.CostAnswered (CostAnsweredTrigger.MkCostAnsweredTrigger PlayerRelation.Opponent PlayerRelation.You Nothing))
+      " {\"type\":\"CostAnswered\",\"value\":{\"payer\":\"Opponent\",\"controller\":\"You\"}} "
   -- CR 706.2: Night Shift of the Living Dead's "whenever you roll a 6".
   Spec.it s "PlayerRollsResult" $
     CommonSpec.assertCodec

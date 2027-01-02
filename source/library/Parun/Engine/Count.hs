@@ -863,6 +863,9 @@ aggregate quantityOf evaluated aggregation members =
         -- adds two (CR 709.5), a nameless one none.
         Aggregation.Distinct DistinctOf.Names -> toInteger (Set.size (Set.unions (fmap (Filter.names . snd) members)))
         Aggregation.Distinct DistinctOf.NameLetters -> toInteger (Set.size (Set.unions (fmap (foldMap NameWords.englishLetters . Filter.names . snd) members)))
+        -- CR 109.3: a token or a card made by name alone has no printing.
+        Aggregation.Distinct DistinctOf.ExpansionSymbols -> toInteger (Set.size (Set.unions (fmap (Filter.expansionSymbols . snd) members)))
+        Aggregation.Distinct DistinctOf.ReleaseYears -> toInteger (Set.size (Set.fromList (Maybe.mapMaybe (Filter.releaseYear . snd) members)))
         -- The size of the largest group of members holding one value in common,
         -- not "pairwise sharing", which is not transitive. A member joins a
         -- group per value (CR 205.2b, 105.2b, 702.73a); one with no value joins
@@ -1177,7 +1180,7 @@ snapshotView viewOf context gs shape event = case event of
   -- cast rather than off the stack, which it has usually left by the time a
   -- look-back count folds the log. What the snapshot cannot carry, the
   -- Game.*WithLastKnown readers supply.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _ spent faceDown _) ->
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _ spent faceDown _ _) ->
     let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
         -- data/cards/ asks a cast whether it had an activated ability.
         --
@@ -1425,6 +1428,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing

@@ -52,6 +52,7 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
+import qualified Parun.Types.ActedCards as ActedCards
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Announced as Announced
@@ -95,6 +96,7 @@ import qualified Parun.Types.ControlDirection as ControlDirection
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.Convoking as Convoking
+import qualified Parun.Types.CostAnswered as CostAnswered
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -164,6 +166,7 @@ import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
 import qualified Parun.Types.PlayerId as PlayerId
@@ -617,6 +620,7 @@ movedOf event = case event of
   GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
+  GameEvent.CostAnswered {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
   GameEvent.RolledToVisit _ -> Nothing
   GameEvent.PlanarDieRolled _ -> Nothing
@@ -786,6 +790,7 @@ participants event =
         GameEvent.Instructed d -> ([Instructed.object d], Maybe.maybeToList (Instructed.player d))
         GameEvent.CommittedCrime c -> ([CommittedCrime.object c], [CommittedCrime.player c])
         GameEvent.Expended e -> player (Expended.player e)
+        GameEvent.CostAnswered a -> ([], [CostAnswered.payer a, CostAnswered.controller a])
         GameEvent.DieResultSettled r -> player (DieResult.roller r)
         GameEvent.RolledToVisit r -> (Foldable.toList (VisitRoll.visited r), [DieResult.roller (VisitRoll.rolled r)])
         GameEvent.PlanarDieRolled r -> player (PlanarDieRolled.roller r)
@@ -818,13 +823,16 @@ looksBack :: TriggerCondition.TriggerCondition -> Bool
 looksBack condition = case condition of
   -- A dungeon card leaves the command zone only with the game (CR 309.2c).
   TriggerCondition.RoomEntered _ -> False
-  -- The event is a player ACTING, whatever cards the act moved.
-  TriggerCondition.PlayerActs _ -> False
+  -- The event is a player ACTING, whatever cards the act moved, but for a card
+  -- watching for itself: its act is the event that takes it out of the graveyard
+  -- (CR 603.10a).
+  TriggerCondition.PlayerActs t -> PlayerActsTrigger.cards t == ActedCards.Itself
   TriggerCondition.PlayerPlaysLand _ -> False
   TriggerCondition.PlayerManifestsDread _ -> False
   TriggerCondition.PlayerFacesDilemma _ -> False
   TriggerCondition.PlayerCommitsCrime _ -> False
   TriggerCondition.PlayerExpends _ -> False
+  TriggerCondition.CostAnswered _ -> False
   TriggerCondition.SelfBecomesPlotted -> False
   -- A permanent acts where it stands, whatever cards the act moved; only
   -- phasing out looks back (CR 603.10b).
@@ -998,6 +1006,7 @@ batchScoped matches condition = case condition of
   TriggerCondition.PlayerFacesDilemma _ -> False
   TriggerCondition.PlayerCommitsCrime _ -> False
   TriggerCondition.PlayerExpends _ -> False
+  TriggerCondition.CostAnswered _ -> False
   TriggerCondition.SelfBecomesPlotted -> False
   TriggerCondition.PlayerRollsResult _ -> False
   TriggerCondition.Visit -> False
@@ -1394,6 +1403,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Instructed {} -> Map.empty
         GameEvent.CommittedCrime {} -> Map.empty
         GameEvent.Expended {} -> Map.empty
+        GameEvent.CostAnswered {} -> Map.empty
         GameEvent.DieResultSettled _ -> Map.empty
         GameEvent.RolledToVisit _ -> Map.empty
         GameEvent.PlanarDieRolled _ -> Map.empty
@@ -1750,7 +1760,7 @@ eventTriggersGiven scope standing events gs =
       -- (data/scenarios/keyword-trigger/cr-613-1f-imoti-grants-a-six-drop-spell-cascade.json).
       -- The face only gates a spell with a card behind it.
       spellCast event = case event of
-        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
+        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
           Nothing -> Map.empty
           Just _ ->
             let pc = Projection.project spell gs
@@ -1823,6 +1833,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Instructed {} -> Map.empty
         GameEvent.CommittedCrime {} -> Map.empty
         GameEvent.Expended {} -> Map.empty
+        GameEvent.CostAnswered {} -> Map.empty
         GameEvent.DieResultSettled _ -> Map.empty
         GameEvent.RolledToVisit _ -> Map.empty
         GameEvent.PlanarDieRolled _ -> Map.empty
@@ -1936,6 +1947,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.Instructed {} -> Map.empty
         GameEvent.CommittedCrime {} -> Map.empty
         GameEvent.Expended {} -> Map.empty
+        GameEvent.CostAnswered {} -> Map.empty
         GameEvent.DieResultSettled _ -> Map.empty
         GameEvent.RolledToVisit _ -> Map.empty
         GameEvent.PlanarDieRolled _ -> Map.empty
@@ -2352,12 +2364,16 @@ zonesTriggeredFrom cond =
         -- 113.6m puts it there, read off its effect by `zonesFunctionedIn`.
         -- (data/scenarios/dungeon's "completing a dungeon triggers Dungeon
         -- Crawler out of the graveyard")
-        TriggerCondition.PlayerActs _ -> battlefield
+        --
+        -- CR 113.6k: a card collected as evidence is in the graveyard (CR 701.59a);
+        -- eventTriggersGiven's `leftSame` serves it.
+        TriggerCondition.PlayerActs t -> if PlayerActsTrigger.cards t == ActedCards.Itself then Set.singleton Zone.Graveyard else battlefield
         TriggerCondition.PlayerPlaysLand _ -> battlefield
         TriggerCondition.PlayerManifestsDread _ -> battlefield
         TriggerCondition.PlayerFacesDilemma _ -> battlefield
         TriggerCondition.PlayerCommitsCrime _ -> battlefield
         TriggerCondition.PlayerExpends _ -> battlefield
+        TriggerCondition.CostAnswered _ -> battlefield
         TriggerCondition.PlayerLosesGame _ -> battlefield
         -- An exerted Self bearer is on the battlefield (CR 701.43c).
         TriggerCondition.PermanentActs _ -> battlefield
@@ -2573,6 +2589,7 @@ stateTriggersOn board =
               TriggerCondition.PlayerFacesDilemma _ -> []
               TriggerCondition.PlayerCommitsCrime _ -> []
               TriggerCondition.PlayerExpends _ -> []
+              TriggerCondition.CostAnswered _ -> []
               TriggerCondition.SelfBecomesPlotted -> []
               TriggerCondition.PermanentActs _ -> []
               TriggerCondition.PlacesSticker _ -> []
@@ -3282,6 +3299,7 @@ resnapshot gs without event =
         GameEvent.Instructed {} -> Just event
         GameEvent.CommittedCrime {} -> Just event
         GameEvent.Expended {} -> Just event
+        GameEvent.CostAnswered {} -> Just event
         GameEvent.DieResultSettled {} -> Just event
         GameEvent.RolledToVisit {} -> Just event
         GameEvent.PlanarDieRolled {} -> Just event

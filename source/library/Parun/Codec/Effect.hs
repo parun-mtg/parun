@@ -35,6 +35,7 @@ import qualified Parun.Codec.BindObjects as BindObjects
 import qualified Parun.Codec.BindPlayers as BindPlayers
 import qualified Parun.Codec.Blight as Blight
 import qualified Parun.Codec.Bolster as Bolster
+import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.ChangeCommander as ChangeCommander
 import qualified Parun.Codec.ChangeTargets as ChangeTargets
@@ -89,6 +90,7 @@ import qualified Parun.Codec.ForbidAttack as ForbidAttack
 import qualified Parun.Codec.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Codec.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Codec.GainControl as GainControl
+import qualified Parun.Codec.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Codec.GrantCopyCast as GrantCopyCast
 import qualified Parun.Codec.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Codec.GrantPlayFromExile as GrantPlayFromExile
@@ -102,6 +104,7 @@ import qualified Parun.Codec.LookAt as LookAt
 import qualified Parun.Codec.MakeForetold as MakeForetold
 import qualified Parun.Codec.ManaAddition as ManaAddition
 import qualified Parun.Codec.ManifestDread as ManifestDread
+import qualified Parun.Codec.MarkTracker as MarkTracker
 import qualified Parun.Codec.Meld as Meld
 import qualified Parun.Codec.Mill as Mill
 import qualified Parun.Codec.ModifyTarget as ModifyTarget
@@ -114,6 +117,7 @@ import qualified Parun.Codec.NoteKind as NoteKind
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.Codec.OfferCast as OfferCast
 import qualified Parun.Codec.OfferNamedCopy as OfferNamedCopy
+import qualified Parun.Codec.Pair as Pair
 import qualified Parun.Codec.PayAny as PayAny
 import qualified Parun.Codec.PermanentActed as PermanentActed
 import qualified Parun.Codec.Phase as Phase
@@ -243,6 +247,7 @@ codec cardCodec abilityCodec =
           Arm.optionalPayload "Venture" Subtype.codec Effect.Venture (\x -> case x of Effect.Venture y -> Just y; _ -> Nothing),
           Arm.nullary "ExileHandThenDraw" Effect.ExileHandThenDraw,
           Arm.payload "Note" NoteKind.codec Effect.Note (\x -> case x of Effect.Note y -> Just y; _ -> Nothing),
+          Arm.payload "MarkTracker" MarkTracker.codec Effect.MarkTracker (\x -> case x of Effect.MarkTracker y -> Just y; _ -> Nothing),
           Arm.payload "PlayerSacrifices" PlayerSacrifices.codec Effect.PlayerSacrifices (\x -> case x of Effect.PlayerSacrifices y -> Just y; _ -> Nothing),
           Arm.payload "Vote" Vote.codec Effect.Vote (\x -> case x of Effect.Vote y -> Just y; _ -> Nothing),
           Arm.payload "Bid" Bid.codec Effect.Bid (\x -> case x of Effect.Bid y -> Just y; _ -> Nothing),
@@ -291,6 +296,7 @@ codec cardCodec abilityCodec =
           Arm.payload "RemoveCommanderDamage" RemoveCommanderDamage.codec Effect.RemoveCommanderDamage (\x -> case x of Effect.RemoveCommanderDamage y -> Just y; _ -> Nothing),
           Arm.payload "RemoveFromGame" RemoveFromGame.codec Effect.RemoveFromGame (\x -> case x of Effect.RemoveFromGame y -> Just y; _ -> Nothing),
           Arm.nullary "DrawGame" Effect.DrawGame,
+          Arm.nullary "WinnerWinsMatch" Effect.WinnerWinsMatch,
           Arm.nullary "ReverseTurnOrder" Effect.ReverseTurnOrder,
           Arm.nullary "RedistributeLifeTotals" Effect.RedistributeLifeTotals,
           Arm.payload "IncreaseSpeed" PlayerQuantity.codec Effect.IncreaseSpeed (\x -> case x of Effect.IncreaseSpeed y -> Just y; _ -> Nothing),
@@ -333,10 +339,11 @@ codec cardCodec abilityCodec =
           Arm.payload "Earthbend" Earthbend.codec Effect.Earthbend (\x -> case x of Effect.Earthbend y -> Just y; _ -> Nothing),
           Arm.payload "Airbend" ObjectRef.codec Effect.Airbend (\x -> case x of Effect.Airbend y -> Just y; _ -> Nothing),
           Arm.payload "Assimilate" ObjectRef.codec Effect.Assimilate (\x -> case x of Effect.Assimilate y -> Just y; _ -> Nothing),
+          Arm.payload "ResolveSpell" ObjectRef.codec Effect.ResolveSpell (\x -> case x of Effect.ResolveSpell y -> Just y; _ -> Nothing),
           Arm.payload "Goad" goad (uncurry Effect.Goad) (\x -> case x of Effect.Goad y z -> Just (y, z); _ -> Nothing),
           Arm.payload "TriggerAbilityOf" TriggerAbilityOf.codec Effect.TriggerAbilityOf (\x -> case x of Effect.TriggerAbilityOf y -> Just y; _ -> Nothing),
           Arm.payload "ChooseSides" ObjectRef.codec Effect.ChooseSides (\x -> case x of Effect.ChooseSides y -> Just y; _ -> Nothing),
-          Arm.payload "Pair" ObjectRef.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
+          Arm.payload "Pair" Pair.codec Effect.Pair (\x -> case x of Effect.Pair y -> Just y; _ -> Nothing),
           Arm.payload "DoesNotUntapNext" DoesNotUntapNext.codec Effect.DoesNotUntapNext (\x -> case x of Effect.DoesNotUntapNext y -> Just y; _ -> Nothing),
           Arm.payload "ReturnDuringNextUntap" ObjectRef.codec Effect.ReturnDuringNextUntap (\x -> case x of Effect.ReturnDuringNextUntap y -> Just y; _ -> Nothing),
           Arm.payload "Transform" ObjectRef.codec Effect.Transform (\x -> case x of Effect.Transform y -> Just y; _ -> Nothing),
@@ -396,6 +403,8 @@ codec cardCodec abilityCodec =
           Arm.payload "ShuffleIntoLibrary" ShuffleIntoLibrary.codec Effect.ShuffleIntoLibrary (\x -> case x of Effect.ShuffleIntoLibrary y -> Just y; _ -> Nothing),
           Arm.payload "Ante" Ante.codec Effect.Ante (\x -> case x of Effect.Ante y -> Just y; _ -> Nothing),
           Arm.payload "PutSticker" PutSticker.codec Effect.PutSticker (\x -> case x of Effect.PutSticker y -> Just y; _ -> Nothing),
+          Arm.payload "GiveFromOutsideTheGame" GiveFromOutsideTheGame.codec Effect.GiveFromOutsideTheGame (\x -> case x of Effect.GiveFromOutsideTheGame y -> Just y; _ -> Nothing),
+          Arm.payload "AddCompanions" (Common.nonEmpty CardName.codec) Effect.AddCompanions (\x -> case x of Effect.AddCompanions y -> Just y; _ -> Nothing),
           Arm.payload "SetOwner" SetOwner.codec Effect.SetOwner (\x -> case x of Effect.SetOwner y -> Just y; _ -> Nothing),
           Arm.payload "ExchangeOwnership" ExchangeOwnership.codec Effect.ExchangeOwnership (\x -> case x of Effect.ExchangeOwnership y -> Just y; _ -> Nothing),
           Arm.payload "Shuffle" PlayerRef.codec Effect.Shuffle (\x -> case x of Effect.Shuffle y -> Just y; _ -> Nothing),
@@ -466,6 +475,7 @@ tagOf x = case x of
   Effect.Venture {} -> "Venture"
   Effect.ExileHandThenDraw {} -> "ExileHandThenDraw"
   Effect.Note {} -> "Note"
+  Effect.MarkTracker {} -> "MarkTracker"
   Effect.PlayerSacrifices {} -> "PlayerSacrifices"
   Effect.Vote {} -> "Vote"
   Effect.Bid {} -> "Bid"
@@ -510,10 +520,13 @@ tagOf x = case x of
   Effect.LoseGame {} -> "LoseGame"
   Effect.WinGame {} -> "WinGame"
   Effect.ResetCommanderTax {} -> "ResetCommanderTax"
+  Effect.AddCompanions {} -> "AddCompanions"
+  Effect.GiveFromOutsideTheGame {} -> "GiveFromOutsideTheGame"
   Effect.BecomeStartingPlayer {} -> "BecomeStartingPlayer"
   Effect.RemoveCommanderDamage {} -> "RemoveCommanderDamage"
   Effect.RemoveFromGame {} -> "RemoveFromGame"
   Effect.DrawGame {} -> "DrawGame"
+  Effect.WinnerWinsMatch {} -> "WinnerWinsMatch"
   Effect.RedistributeLifeTotals {} -> "RedistributeLifeTotals"
   Effect.IncreaseSpeed {} -> "IncreaseSpeed"
   Effect.SetCoolness {} -> "SetCoolness"
@@ -555,6 +568,7 @@ tagOf x = case x of
   Effect.Earthbend {} -> "Earthbend"
   Effect.Airbend {} -> "Airbend"
   Effect.Assimilate {} -> "Assimilate"
+  Effect.ResolveSpell {} -> "ResolveSpell"
   Effect.Goad {} -> "Goad"
   Effect.TriggerAbilityOf {} -> "TriggerAbilityOf"
   Effect.ChooseSides {} -> "ChooseSides"

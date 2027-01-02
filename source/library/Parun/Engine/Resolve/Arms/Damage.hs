@@ -145,6 +145,7 @@ import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.MarkTracker as MarkTracker
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveMana as MoveMana
@@ -161,6 +162,7 @@ import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
+import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlaySubgame as PlaySubgame
@@ -184,6 +186,7 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollEnd as RollEnd
 import qualified Parun.Types.RollExtreme as RollExtreme
+import qualified Parun.Types.Runner as Runner
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Search as Search
@@ -205,7 +208,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Zone as Zone
 
-dealDamage :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> Resolution.Resolution -> DealDamage.DealDamage -> Game.Type.Game ()
+dealDamage :: (Runner.Runner -> Game.Type.Game ()) -> (Runner.Runner -> Settle.Settle) -> Runner.Runner -> Resolution.Resolution -> DealDamage.DealDamage -> Game.Type.Game ()
 dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDealDamage parts dealer sweep stated mTally mDamaged mExcessTally unpreventable psychic) = do
   -- CR 101.4 / 608.2h: judged on the board the event it is part of began on,
   -- where a payment is part of it too
@@ -310,7 +313,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
 -- resolution. What a run-effects rewrite put in a replaced event's place comes
 -- first (CR 614.1a), then the additional effect of a shield this damage spent
 -- (CR 615.5).
-dealBatch :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> [DamageEvent.DamageEvent] -> Game.Type.Game [DamageEvent.DamageEvent]
+dealBatch :: (Runner.Runner -> Game.Type.Game ()) -> (Runner.Runner -> Settle.Settle) -> Runner.Runner -> [DamageEvent.DamageEvent] -> Game.Type.Game [DamageEvent.DamageEvent]
 dealBatch runPreventionRiders settleWith runSubgame events = do
   settled <- Damage.applyDamage (settleWith runSubgame) events
   Settle.queued (settleWith runSubgame)
@@ -318,7 +321,7 @@ dealBatch runPreventionRiders settleWith runSubgame events = do
   pure settled
 
 -- CR 701.14.
-fight :: (Game.Type.Game Result.Result -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Fight.Fight -> Game.Type.Game ()
+fight :: (Runner.Runner -> Game.Type.Game ()) -> (Runner.Runner -> Settle.Settle) -> Runner.Runner -> Resolution.Resolution -> Fight.Fight -> Game.Type.Game ()
 fight runPreventionRiders settleWith runSubgame resolution payload = do
   gs <- State.get
   let (firsts, seconds) = Common.fightSides (Resolution.resolving resolution) (Resolution.legal resolution) payload gs
@@ -653,7 +656,7 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
 -- land's mana pays for another's ability (data/scenarios/mana's "the order the
 -- batch is activated in"). Asked at two or more, ON THE COUNT ALONE: whether
 -- two orders are distinguishable turns on choices this actor has not made yet.
-activateManaAbilities :: (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> Resolution.Resolution -> ActivateManaAbilities.ActivateManaAbilities -> Game.Type.Game ()
+activateManaAbilities :: (Runner.Runner -> ManaAbilityPerformer.ManaAbilityPerformer) -> Runner.Runner -> Resolution.Resolution -> ActivateManaAbilities.ActivateManaAbilities -> Game.Type.Game ()
 activateManaAbilities performManaAbility runSubgame resolution (ActivateManaAbilities.MkActivateManaAbilities ref filter_ tapping) = do
   gs0 <- State.get
   let matching = Slots.battlefieldMatching resolution gs0 filter_
@@ -698,7 +701,7 @@ activateManaAbilities performManaAbility runSubgame resolution (ActivateManaAbil
 --
 -- The order is the controller's, asked at two or more, and so is which ability
 -- of one match, where several have that cost; two identical ones are one.
-activateWithoutPaying :: (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> Resolution.Resolution -> ActivateWithoutPaying.ActivateWithoutPaying -> Game.Type.Game ()
+activateWithoutPaying :: (Runner.Runner -> ManaAbilityPerformer.ManaAbilityPerformer) -> Runner.Runner -> Resolution.Resolution -> ActivateWithoutPaying.ActivateWithoutPaying -> Game.Type.Game ()
 activateWithoutPaying performManaAbility runSubgame resolution (ActivateWithoutPaying.MkActivateWithoutPaying named filter_) = do
   gs0 <- State.get
   let pid = Resolution.controller resolution
@@ -912,7 +915,16 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                       SearchPlace.InZone zone <- Set.toList chosenPlaces
                       pure zone
                   )
-              searchedZones = if prohibited then Set.delete Zone.Library chosenZones else chosenZones
+          -- A price on the search, asked as it would begin; paying it moves no
+          -- library card (CR 605.1a). Unpaid, it is no search, as under a
+          -- prohibition. An instruction continuing a search begins none (CR
+          -- 701.23h):
+          -- docs/decisions/what-an-action-with-no-cost-costing-more-asks.md.
+          prices <- State.gets (PlayerEffect.searchPrices searcher owner (Resolution.controller resolution))
+          let begins = Set.member Zone.Library chosenZones && not prohibited && Maybe.isNothing continuing
+              asked = if begins then fmap (Bifunctor.first (Maybe.fromMaybe (Resolution.source resolution))) prices else []
+          unpaid <- not <$> Settle.payMana settle PayOffer.ToSearch searcher asked
+          let searchedZones = if prohibited || unpaid then Set.delete Zone.Library chosenZones else chosenZones
               -- CR 701.23h: a card the search already found answers for no
               -- later instruction of it, though it stays where it was
               -- (doubling-chant-finds-a-same-named-creature-card-for-each-creature)
@@ -1318,6 +1330,25 @@ noteFor resolution kind = do
     NoteKind.InGame card note -> Nothing <$ noteInGame resolution card note
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union (Resolution.source resolution) (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
 
+-- Marks a place on the source's tracker, under the acquisition the marking
+-- ability came with (CR 607.5), so a copy marks its own and not the original's
+-- (bucket-list-copied-by-mirage-mirror-starts-with-an-empty-list-each-time).
+-- Every ruling says the mark is on no object, so nothing that puts or removes
+-- counters is asked. A source that has left has no tracker to mark (CR 400.7),
+-- and an undetermined number marks nothing.
+markTracker :: Resolution.Resolution -> MarkTracker.MarkTracker Quantity.Type.Quantity -> Game.Type.Game ()
+markTracker resolution mark = do
+  gs <- State.get
+  let source = Resolution.source resolution
+      acquisition = Game.readingAcquisition (Resolution.resolving resolution) source gs source
+      viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
+      number = fmap Integer.toNaturalSaturating . Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) source
+      marked (MarkTracker.MkMarkTracker place value) o =
+        o {Object.tracker = Map.alter (Just . Map.filter (> 0) . Map.insert place value . Maybe.fromMaybe Map.empty) acquisition (Object.tracker o)}
+  Foldable.for_ (traverse number mark) $ \read_ ->
+    State.modify' (\g -> g {GameState.objects = Map.adjust (marked read_) source (GameState.objects g)})
+
 -- One more note on the controller's list (Player.gameNotes), or two colours in
 -- its place. Whatever writes the list does not take it along as it leaves
 -- (Champion of the Hareish's 2024-11-08 ruling). An undetermined number, a
@@ -1364,7 +1395,7 @@ noteInGame resolution card note = do
 -- GameState.restartSignal is how those frames unwind. CR 728.5: the exempted
 -- cards are swept BEFORE the rebuild, the only state in which the exemption can
 -- be read; putting them back is a separate effect of the same ability.
-restartGame :: (Game.Type.Game Result.Result -> HandActionPerformer.HandActionPerformer) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Maybe ObjectRef.ObjectRef -> Game.Type.Game ()
+restartGame :: (Runner.Runner -> HandActionPerformer.HandActionPerformer) -> Runner.Runner -> Resolution.Resolution -> Maybe ObjectRef.ObjectRef -> Game.Type.Game ()
 restartGame performHandAction runSubgame resolution exempt = do
   gs <- State.get
   let exempted = case exempt of
@@ -1392,11 +1423,11 @@ becomeStartingPlayer resolution ref = do
 --
 -- A stated starting life total crosses to the runner in Scratch.subgameLife,
 -- closed again for a subgame the next effect plays.
-playSubgame :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlaySubgame.PlaySubgame -> Game.Type.Game ()
+playSubgame :: Runner.Runner -> ObjectId.ObjectId -> PlaySubgame.PlaySubgame -> Game.Type.Game ()
 playSubgame runSubgame resolving (PlaySubgame.MkPlaySubgame slot life) = do
   let startingAt stated g = g {GameState.scratch = (GameState.scratch g) {Scratch.subgameLife = stated}}
   State.modify' (startingAt life)
-  result <- runSubgame
+  result <- Runner.subgame runSubgame
   State.modify' (startingAt Nothing)
   case result of
     Result.Won winners -> State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList (Foldable.toList winners)))
@@ -1647,7 +1678,7 @@ chooseGroup resolution (ChooseGroup.MkChooseGroup among slot about chooser selec
 -- ONE ENTRY PER INSTRUCTION, however many dice, since "whenever you roll one or
 -- more dice" is scoped to the instruction (FlipCoin records one per coin). No
 -- dice records nothing.
-rollDieArm :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])))) -> Game.Type.Game Result.Result -> Resolution.Resolution -> RollDie.RollDie -> Game.Type.Game ()
+rollDieArm :: (Runner.Runner -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])))) -> Runner.Runner -> Resolution.Resolution -> RollDie.RollDie -> Game.Type.Game ()
 rollDieArm proposeDice runSubgame resolution rollDie = do
   -- CR 706.8a: the permanent the results are stored on, and for which abilities.
   let storing = RollDie.store rollDie >>= \slot -> Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf
@@ -1828,7 +1859,7 @@ rollDieArm proposeDice runSubgame resolution rollDie = do
 --
 -- Not implemented: choosing a die or coin another player threw at the same time
 -- as a throw further out (#16700).
-rethrow :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
+rethrow :: (Runner.Runner -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Runner.Runner -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 rethrow throwDice runSubgame resolving controller = do
   gs <- State.get
   let scratch = GameState.scratch gs
@@ -1868,7 +1899,7 @@ rethrow throwDice runSubgame resolving controller = do
 --
 -- Recorded with its final result, as an original roll: it modifies no roll
 -- under way.
-rerollShownDie :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+rerollShownDie :: (Runner.Runner -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Runner.Runner -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 rerollShownDie throwDice runSubgame roller oid = do
   gs <- State.get
   Foldable.for_ (Game.lookupObject oid gs >>= Object.die) $ \shown -> do
@@ -1886,7 +1917,7 @@ rerollShownDie throwDice runSubgame roller oid = do
 -- modifiers and CR 614.1a's replacements reach it.
 --
 -- CR 607.5 / 706.8c: only the results the resolving ability's own pair stored.
-rerollStoredResults :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> Resolution.Resolution -> SlotName.SlotName -> Game.Type.Game ()
+rerollStoredResults :: (Runner.Runner -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [ThrownDie.ThrownDie], [Natural.Type.Natural])) -> Runner.Runner -> Resolution.Resolution -> SlotName.SlotName -> Game.Type.Game ()
 rerollStoredResults throwDice runSubgame resolution slot = Foldable.for_ (Slots.legalOne slot (Resolution.legal resolution) >>= Recipient.objectOf) $ \target -> do
   gs <- State.get
   let acquisition = Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs target
@@ -1919,7 +1950,7 @@ rerollStoredResults throwDice runSubgame resolution slot = Foldable.for_ (Slots.
 -- CR 705.3's `stated` win ignores both the call and the face. A stated FACE is
 -- applied inside Parun.Engine.Event.Flip.flipSettled, before the comparison, so
 -- a statement of heads alone still loses this flip against a call of tails.
-flipCoinArm :: (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> FlipCoin.FlipCoin -> Game.Type.Game ()
+flipCoinArm :: (Runner.Runner -> Settle.Settle) -> Runner.Runner -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> FlipCoin.FlipCoin -> Game.Type.Game ()
 flipCoinArm settleWith runSubgame resolution chosen flipCoin = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolution gs

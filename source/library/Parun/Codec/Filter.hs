@@ -59,6 +59,7 @@ import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.PlayerRole as PlayerRole
 import qualified Parun.Codec.PrintedFact as PrintedFact
+import qualified Parun.Codec.PrintedQuality as PrintedQuality
 import qualified Parun.Codec.ProducedType as ProducedType
 import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.ProhibitedCost as ProhibitedCost
@@ -169,6 +170,7 @@ codec keywordCodec =
       Arm.payload "WouldDestroy" (codec keywordCodec) Filter.WouldDestroy (\x -> case x of Filter.WouldDestroy y -> Just y; _ -> Nothing),
       Arm.payload "TargetsPlayer" PlayerRelation.codec Filter.TargetsPlayer (\x -> case x of Filter.TargetsPlayer y -> Just y; _ -> Nothing),
       Arm.payload "IsBound" SlotName.codec Filter.IsBound (\x -> case x of Filter.IsBound y -> Just y; _ -> Nothing),
+      Arm.payload "AmountBound" SlotName.codec Filter.AmountBound (\x -> case x of Filter.AmountBound y -> Just y; _ -> Nothing),
       Arm.nullary "IsTarget" Filter.IsTarget,
       Arm.payload "CouldBeTargetedBy" SlotName.codec Filter.CouldBeTargetedBy (\x -> case x of Filter.CouldBeTargetedBy y -> Just y; _ -> Nothing),
       Arm.payload "ControllerRelatesToBound" relatesToBound (\(r, h, y) -> Filter.ControllerRelatesToBound r h y) (\x -> case x of Filter.ControllerRelatesToBound r h y -> Just (r, h, y); _ -> Nothing),
@@ -178,7 +180,7 @@ codec keywordCodec =
       Arm.payload "Noted" NoteList.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
       -- A bare tag is the first choice, a card's only one.
       Arm.optionalPayload "HasChosenSubtype" ChoiceReading.codec (Filter.HasChosenSubtype . Maybe.fromMaybe (ChoiceReading.Type.At ChoiceOrdinal.First)) (\x -> case x of Filter.HasChosenSubtype (ChoiceReading.Type.At ChoiceOrdinal.First) -> Just Nothing; Filter.HasChosenSubtype reading -> Just (Just reading); _ -> Nothing),
-      Arm.nullary "HasChosenWatermark" Filter.HasChosenWatermark,
+      Arm.payload "HasChosenPrinted" PrintedQuality.codec Filter.HasChosenPrinted (\x -> case x of Filter.HasChosenPrinted y -> Just y; _ -> Nothing),
       Arm.optionalPayload "HasChosenCardType" ChoiceOrdinal.codec (Filter.HasChosenCardType . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenCardType ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenCardType ordinal -> Just (Just ordinal); _ -> Nothing),
       Arm.payload "IsExiledWithSource" ExiledPile.codec Filter.IsExiledWithSource (\x -> case x of Filter.IsExiledWithSource y -> Just y; _ -> Nothing),
       Arm.nullary "IsLastExiledWithSource" Filter.IsLastExiledWithSource,
@@ -363,10 +365,11 @@ hasCounters keywordCodec =
       <*> Fields.required "kind" (CounterKind.codec keywordCodec) (\(_, _, k) -> k)
 
 -- | Which way the counters moved, a put's putter related to the perspective,
--- and their kind.
+-- and their kind. Refuses CounterMotion.TakenOff, whose damage no tally holds
+-- (Parun.Engine.Filter.countersMoved).
 countersMovedThisTurn :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (CounterMotion.CounterMotion, Maybe (CounterKind.CounterKind keyword))
 countersMovedThisTurn keywordCodec =
-  Fields.object $
+  Fields.objectWith (\moved -> case fst moved of CounterMotion.TakenOff _ -> Left (Text.pack "CountersMovedThisTurn: no tally holds what damage took off"); _ -> Right moved) $
     (,)
       <$> Fields.required "motion" CounterMotion.codec fst
       <*> Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec keywordCodec)) snd
@@ -508,6 +511,7 @@ tagOf x = case x of
   Filter.TargetsPlayer {} -> "TargetsPlayer"
   Filter.WouldDestroy {} -> "WouldDestroy"
   Filter.IsBound {} -> "IsBound"
+  Filter.AmountBound {} -> "AmountBound"
   Filter.IsTarget {} -> "IsTarget"
   Filter.CouldBeTargetedBy {} -> "CouldBeTargetedBy"
   Filter.ControllerRelatesToBound {} -> "ControllerRelatesToBound"
@@ -516,7 +520,7 @@ tagOf x = case x of
   Filter.Noted {} -> "Noted"
   Filter.HasChosenSubtype {} -> "HasChosenSubtype"
   Filter.HasChosenCardType {} -> "HasChosenCardType"
-  Filter.HasChosenWatermark -> "HasChosenWatermark"
+  Filter.HasChosenPrinted {} -> "HasChosenPrinted"
   Filter.IsExiledWithSource {} -> "IsExiledWithSource"
   Filter.IsLastExiledWithSource -> "IsLastExiledWithSource"
   Filter.IsChosenObject -> "IsChosenObject"

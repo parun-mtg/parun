@@ -224,6 +224,7 @@ costMovesLibraryCard component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
   CostComponent.DiscardCards {} -> False
@@ -328,6 +329,7 @@ costFills component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Nothing
@@ -430,6 +432,7 @@ manaProduced effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -452,6 +455,7 @@ manaProduced effect = case effect of
   Effect.Venture {} -> Nothing
   Effect.ExileHandThenDraw -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.PlayerSacrifices {} -> Nothing
   Effect.Vote {} -> Nothing
   Effect.Bid {} -> Nothing
@@ -496,10 +500,13 @@ manaProduced effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
+  Effect.WinnerWinsMatch {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
@@ -665,6 +672,7 @@ playerChoice effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -687,6 +695,7 @@ playerChoice effect = case effect of
   Effect.Venture {} -> Nothing
   Effect.ExileHandThenDraw -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.PlayerSacrifices {} -> Nothing
   Effect.Vote {} -> Nothing
   Effect.Bid {} -> Nothing
@@ -731,10 +740,13 @@ playerChoice effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
+  Effect.WinnerWinsMatch {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
@@ -899,7 +911,7 @@ settles effect = case effect of
     ChosenQuality.ExiledCard {} -> Nothing
     ChosenQuality.CardName {} -> Nothing
     ChosenQuality.Keyword {} -> Nothing
-    ChosenQuality.Watermark -> Nothing
+    ChosenQuality.Printed _ -> Nothing
   Effect.FromOutsideTheGame _ -> Nothing
   Effect.ExileThisSpell -> Nothing
   Effect.Bolster _ -> Nothing
@@ -909,6 +921,7 @@ settles effect = case effect of
   Effect.Earthbend _ -> Nothing
   Effect.Airbend _ -> Nothing
   Effect.Assimilate _ -> Nothing
+  Effect.ResolveSpell _ -> Nothing
   Effect.TemptWithTheRing -> Nothing
   Effect.OpenAttraction -> Nothing
   Effect.RollToVisit -> Nothing
@@ -931,6 +944,7 @@ settles effect = case effect of
   Effect.Venture {} -> Nothing
   Effect.ExileHandThenDraw -> Nothing
   Effect.Note {} -> Nothing
+  Effect.MarkTracker {} -> Nothing
   Effect.PlayerSacrifices {} -> Nothing
   Effect.Vote {} -> Nothing
   Effect.Bid {} -> Nothing
@@ -980,10 +994,13 @@ settles effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
+  Effect.WinnerWinsMatch {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
   Effect.IncreaseSpeed {} -> Nothing
@@ -1174,6 +1191,7 @@ movesLibraryCard effect = case effect of
   -- The draw half.
   Effect.ExileHandThenDraw -> True
   Effect.Note {} -> False
+  Effect.MarkTracker {} -> False
   -- CR 728.2 / 103.3: the restarted game shuffles each player's deck into their
   -- library.
   Effect.RestartGame _ -> True
@@ -1212,6 +1230,7 @@ movesLibraryCard effect = case effect of
   Effect.Earthbend _ -> False
   Effect.Airbend _ -> False
   Effect.Assimilate _ -> False
+  Effect.ResolveSpell _ -> False
   Effect.TemptWithTheRing -> False
   Effect.OpenAttraction -> False
   Effect.RollToVisit -> False
@@ -1275,10 +1294,13 @@ movesLibraryCard effect = case effect of
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
+  Effect.AddCompanions {} -> False
+  Effect.GiveFromOutsideTheGame {} -> False
   Effect.BecomeStartingPlayer {} -> False
   Effect.RemoveCommanderDamage {} -> False
   Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False
+  Effect.WinnerWinsMatch {} -> False
   Effect.ReverseTurnOrder {} -> False
   Effect.RedistributeLifeTotals -> False
   Effect.IncreaseSpeed {} -> False

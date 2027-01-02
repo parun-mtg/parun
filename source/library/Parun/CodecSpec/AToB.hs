@@ -15,6 +15,7 @@ import qualified Parun.Codec.AbilityWasActivatedSpec
 import qualified Parun.Codec.AbilityWatchSpec
 import qualified Parun.Codec.AcquisitionSpec
 import qualified Parun.Codec.ActOnPermanentsSpec
+import qualified Parun.Codec.ActedCardsSpec
 import qualified Parun.Codec.ActedOnSpec
 import qualified Parun.Codec.ActingPermanentSpec
 import qualified Parun.Codec.ActivateManaAbilitiesSpec
@@ -148,6 +149,7 @@ spec s = do
   Parun.Codec.ActOnPermanentsSpec.spec s
   Parun.Codec.ActivationProhibitionSpec.spec s
   Parun.Codec.ActivationRestrictionSpec.spec s
+  Parun.Codec.ActedCardsSpec.spec s
   Parun.Codec.ActivationSpec.spec s
   Parun.Codec.ActivationsThisTurnSpec.spec s
   Parun.Codec.ActivatorSpec.spec s

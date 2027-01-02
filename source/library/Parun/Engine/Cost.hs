@@ -64,6 +64,7 @@ import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
+import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
@@ -121,6 +122,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateCost as CandidateCost
+import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
@@ -161,6 +163,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostStep as CostStep
+import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterClaim as CounterClaim
@@ -260,6 +263,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.Payment as Payment
 import qualified Parun.Types.PaymentMoment as PaymentMoment
 import qualified Parun.Types.PaymentSubject as PaymentSubject
@@ -621,7 +625,8 @@ withOffering onStack pid oid gs candidate =
             Nothing
             candidate
               { CandidateCost.cost = (CandidateCost.cost candidate) {Cost.components = Cost.components (CandidateCost.cost candidate) <> [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.IsObject vid) Set.empty)]},
-                CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (Maybe.fromMaybe (ManaCost.MkManaCost []) (Filter.manaCost (Projection.viewOfObject vid gs))) 0 Nothing]
+                CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (Maybe.fromMaybe (ManaCost.MkManaCost []) (Filter.manaCost (Projection.viewOfObject vid gs))) 0 Nothing],
+                CandidateCost.additional = True
               }
         )
 
@@ -660,7 +665,8 @@ withOptionalAdditions pid oid gs candidate =
           { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) [] KeywordCostChange.none) (CandidateCost.cost sofar),
             CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
             CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition),
-            CandidateCost.additionArms = CandidateCost.additionArms sofar <> Maybe.maybeToList ((,,) <$> RowSource.object source <*> pure (Maybe.fromMaybe pid (RowSource.controller source)) <*> CostAddition.arms addition)
+            CandidateCost.additionArms = CandidateCost.additionArms sofar <> Maybe.maybeToList ((,,) <$> RowSource.object source <*> pure (Maybe.fromMaybe pid (RowSource.controller source)) <*> CostAddition.arms addition),
+            CandidateCost.additional = True
           }
       variants candidates offer = Foldable.concatMap (\sofar -> [sofar, paying sofar offer]) candidates
    in Foldable.foldl' variants [candidate] (PlayerEffect.spellOptionalAdditions pid oid board)
@@ -696,7 +702,10 @@ flashConditionHolds :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -
 flashConditionHolds aiming pid oid face gs =
   let atZero o = o {Object.bindings = Map.union (Object.bindings o) (Binding.fromChoices Map.empty (Just 0) Seq.empty)}
       board = Game.withoutBeingCast gs
-   in ActivationRestriction.onlyIfHolds aiming pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
+      -- A mana cost an effect set has lost the {X} it printed, and X is still 0
+      -- (thought-partition-leaves-silver-scrutiny-x-0-and-its-flash).
+      reset = Maybe.isJust (PC.setManaCost (Projection.project oid gs))
+   in ActivationRestriction.onlyIfHolds aiming pid oid (if manaHasVariable (Cost.MkCost (Face.manaCost face) []) || reset then board {GameState.objects = Map.adjust atZero oid (GameState.objects board)} else board)
 
 -- | CR 601.3c / 601.3d: the card's own permissions to be cast as though it had
 -- flash whose condition holds as the cast begins, with the caster as CR 109.5's
@@ -744,13 +753,14 @@ withFlashPermission projected onStack pid oid face gs =
           : do
             (route, condition) <- permitted
             Monad.guard (route /= FlashPermission.plain)
-            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted paid face candidate)) (FlashPermission.alternativeCost route)
+            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted (asSpellProjected pid oid gs) paid face candidate)) (FlashPermission.alternativeCost route)
             pure
               ( CandidateCost.widened
                   condition
                   candidate
                     { CandidateCost.cost = addition route priced,
-                      CandidateCost.arms = FlashPermission.outsideSorceryTiming route
+                      CandidateCost.arms = FlashPermission.outsideSorceryTiming route,
+                      CandidateCost.additional = CandidateCost.additional candidate || Maybe.isJust (FlashPermission.additionalMana route) || not (Foldable.null (FlashPermission.additionalCosts route))
                     }
               )
 
@@ -760,10 +770,10 @@ withFlashPermission projected onStack pid oid face gs =
 -- `plus` appended) or a prototyped cast's own (CR 719.3b). Nothing where it is
 -- already an alternative cost, a keyword's or an effect's grant, since only one
 -- applies to a spell (CR 118.9a).
-overPrinted :: PermissionCost.PermissionCost -> Face.Face card -> CandidateCost.CandidateCost -> Maybe (Cost.Cost Keyword.Type.Keyword)
-overPrinted alternative printedFace candidate = do
+overPrinted :: PC.ProjectedCharacteristics -> PermissionCost.PermissionCost -> Face.Face card -> CandidateCost.CandidateCost -> Maybe (Cost.Cost Keyword.Type.Keyword)
+overPrinted spell alternative printedFace candidate = do
   let cost = CandidateCost.cost candidate
-      face = maybe id prototypedFace (CandidateCost.prototyped candidate) printedFace
+      face = candidateFace spell candidate printedFace
   Monad.guard (CandidateCost.keyword candidate == fmap Keyword.Type.Prototype (CandidateCost.prototyped candidate) && Maybe.isNothing (CandidateCost.granted candidate))
   added <- case (Face.manaCost face, Cost.mana cost) of
     (Nothing, Nothing) -> Just []
@@ -835,6 +845,12 @@ prototypedBoards projected oid gs = zip (Keyword.prototypes (Map.keysSet (PC.key
 -- | CR 719.3b: the face with its inset frame's mana cost.
 prototypedFace :: Prototype.Prototype -> Face.Face card -> Face.Face card
 prototypedFace prototype face = face {Face.manaCost = Just (Prototype.cost prototype)}
+
+-- | CR 601.2f: the face with the mana cost a cast for `candidate` reads: its own or
+-- the inset frame's it is cast with, under any set on the card
+-- (Projection.statedCost). `spell` is the object's projection.
+candidateFace :: PC.ProjectedCharacteristics -> CandidateCost.CandidateCost -> Face.Face card -> Face.Face card
+candidateFace spell candidate = Projection.statedCost spell . maybe id prototypedFace (CandidateCost.prototyped candidate)
 
 -- | CR 719.3: the candidate cast prototyped, tagged Prototype (CR 702.160a)
 -- where no other keyword ability offered its cost.
@@ -938,7 +954,8 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                in candidate
                     { CandidateCost.keyword = Just (Maybe.fromMaybe keyword (CandidateCost.keyword candidate)),
                       CandidateCost.cost = cost {Cost.components = Cost.components cost <> components},
-                      CandidateCost.permittedBy = Just keyword
+                      CandidateCost.permittedBy = Just keyword,
+                      CandidateCost.additional = CandidateCost.additional candidate || not (Foldable.null components)
                     }
             offered applies keyword components = if applies then fmap (permitting keyword components) candidates else []
          in if not permitted && Game.zoneOf oid gs == Just Zone.Graveyard
@@ -957,7 +974,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- the values it copied (Game.castingFaceOf; `obj` is
               -- Game.lookupLayerOne's), and as the spell states them on the
               -- stack (Projection.faceAsCast).
-              face = framed (Projection.faceAsCast spell (Game.castingFaceNamed obj card name))
+              face = Projection.statedCost spell (framed (Projection.faceAsCast spell (Game.castingFaceNamed obj card name)))
               printed = Cost.MkCost {Cost.mana = Face.manaCost face, Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)}
               -- CR 118.9d: an alternative replaces only the MANA cost; every
               -- additional cost still applies, flashback's too (CR 702.34a).
@@ -1075,6 +1092,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         Nothing
                         []
                         []
+                        False
                         False
                  in Foldable.concatMap
                       (\emerge -> fmap (offer emerge) (victims (Maybe.fromMaybe (Filter.Type.HasCardType CardType.Creature) (Emerge.quality emerge))))
@@ -1298,6 +1316,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 Nothing
                                 []
                                 []
+                                False
                                 False
                             tappingNone cost = CandidateCost.plain (Just (Keyword.Type.Harmonize cost)) (withAdditional cost)
                          in Foldable.concatMap
@@ -1634,7 +1653,21 @@ castPermission zones pid oid gs = case Game.lookupObject oid gs of
 --
 -- `spell` is asSpellProjected's answer on `gs`.
 selfReductions :: PC.ProjectedCharacteristics -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostDirection.CostDirection, ManaCost.ManaCost, [CostComponent.CostComponent Keyword.Type.Keyword])]
-selfReductions spell announced aiming pid oid gs =
+selfReductions spell announced aiming pid oid gs = sentencesApplied (selfSentences spell pid oid gs) announced aiming pid oid gs
+
+-- | The mana the CR 601.3 permission a spell was cast under added to its cost,
+-- by who controls what gave the permission (Elite Spellbinder), last known
+-- where that has left.
+permissionTaxes :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+permissionTaxes source aiming pid oid gs =
+  let added = do
+        (CostDirection.More, amount, _) <- sentencesApplied (foldMap Object.castCostChanges (Game.lookupObject oid gs)) Set.empty aiming pid oid gs
+        pure (Integer.toNaturalSaturating (Quantity.manaCostValue amount))
+   in foldMap (\who -> Map.singleton who (Foldable.sum added)) (Projection.controllerWithLastKnown source gs)
+
+-- selfReductions for the sentences given.
+sentencesApplied :: [CostReduction.CostReduction] -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostDirection.CostDirection, ManaCost.ManaCost, [CostComponent.CostComponent Keyword.Type.Keyword])]
+sentencesApplied sentences announced aiming pid oid gs =
   let -- CR 601.2a: the counts and conditions are read with the spell on the
       -- stack; its sentences off `gs`, where the permission it is cast under is.
       onStack = Game.asSpell pid oid gs
@@ -1658,7 +1691,7 @@ selfReductions spell announced aiming pid oid gs =
             -- sums a fixed one.
             added n = Cost.components (lifeSummed Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = times n (CostReduction.components reduction)})
          in fmap (\n -> (CostReduction.direction reduction, ManaCost.MkManaCost (times n (ManaCost.unwrap (CostReduction.amount reduction))), added n)) copies
-   in Maybe.mapMaybe scaled (filter applies (selfSentences spell pid oid gs))
+   in Maybe.mapMaybe scaled (filter applies sentences)
 
 -- The sentences selfReductions reads, printed, granted, keyword and
 -- Modification.IncreaseCost alike. All but the printed ones are read off
@@ -2718,6 +2751,7 @@ componentDemandGrowsWith slot component =
         CostComponent.RevealSecretChoice -> False
         CostComponent.UnstoreResult _ -> False
         CostComponent.GiveUpLandPlay -> False
+        CostComponent.GiveFromOutsideTheGame _ -> False
 
 -- CR 101.1: the ceiling this face's own words put on CR 601.2b's announced X,
 -- or Nothing. Less a layer-6 wipe reaching the spell (CR 113.6e,
@@ -3105,6 +3139,7 @@ causedActOf component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
@@ -3211,6 +3246,7 @@ componentStatesHiddenQuality component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
 
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
 -- Binding.discardedCard off what ARRIVED in a public zone (CR 400.7j):
@@ -3798,14 +3834,18 @@ plainCounterPool board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots oid cho
 -- Implementation-defined: no rule makes a cost of creating a token
 -- unpayable, so every offered player may create one; CR 111.5 refuses the
 -- token, not the payment.
-costActors :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PlayersActCost.PlayersActCost -> GameState.GameState -> Maybe [PlayerId.PlayerId]
-costActors slots pid cost gs =
+costActors :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayersActCost.PlayersActCost -> GameState.GameState -> Maybe [PlayerId.PlayerId]
+costActors slots pid oid cost gs =
   let reads' = Players.resolution (\x -> Projection.controllerOf x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (\x -> Game.acquisitionOf x gs) slots (Just pid) pid gs
       offered = Maybe.fromMaybe [] (Players.named reads' gs (PlayersActCost.players cost))
       able = case PlayersActCost.action cost of
         PlayerCostAction.GainLife _ -> filter (\player -> not (PlayerEffect.prohibitsGainingLife player gs)) offered
         PlayerCostAction.CreateToken _ -> offered
-        PlayerCostAction.DrawCards n -> filter (\player -> not (PlayerEffect.prohibitsMore LimitedAct.Draw n player gs)) offered
+        PlayerCostAction.DrawCards n -> filter (\player -> not (PlayerEffect.prohibitsMore LimitedAct.Draw n player gs) && affordsDraws n player) offered
+      -- Each drawer's own price for the draws (payPayable).
+      affordsDraws n player =
+        let prices = Replacement.drawPrices oid player n gs
+         in Foldable.null prices || canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) player oid (pricesCost prices) gs
       payable = case PlayersActCost.quantifier cost of
         GroupQuantifier.EachMember -> Foldable.length able == Foldable.length offered
         _ -> True
@@ -4230,6 +4270,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         CostComponent.RevealSecretChoice -> Nothing
         CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
+        CostComponent.GiveFromOutsideTheGame _ -> Nothing
         -- CR 107.5: the untapped-ness the TapPermanents arm below claims.
         CostComponent.TapThis -> claim ClaimAxis.Tapping itself 1
         -- CR 107.6's {Q} spends TAPPED-ness, a third axis. Two such claims take
@@ -4365,7 +4406,7 @@ jointlyPayable beside supposed slots pid oid components gs =
         CostComponent.DrawCard -> Map.singleton pid 1
         CostComponent.PlayersAct cost
           | PlayerCostAction.DrawCards n <- PlayersActCost.action cost ->
-              Map.fromList (fmap (\player -> (player, n)) (Foldable.fold (costActors slots pid cost gs)))
+              Map.fromList (fmap (\player -> (player, n)) (Foldable.fold (costActors slots pid oid cost gs)))
         _ -> Map.empty
       draws = Map.filter (> 0) (Map.unionsWith (+) (fmap drawnFor components))
    in Claim.satisfiable (beside <> claimsUnder supposed slots pid oid components)
@@ -5308,14 +5349,44 @@ canPayToll pid oid cost gs =
           && canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost {Cost.components = rest} (Foldable.foldl' (movedToGraveyard pid) gs milled)
    in canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost gs || millsFirst
 
+-- What drawing costs the payer, added to a cost that has them draw: they can't
+-- pay the one without the other
+-- (docs/decisions/what-an-action-with-no-cost-costing-more-asks.md).
+--
+-- Unprinted: an activation or casting cost with CostComponent.DrawCard, whose
+-- total this is not added to.
+withDrawPrices :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+withDrawPrices pid oid gs cost = plus cost (pricesCost (ownDrawPrices pid oid gs cost))
+
+ownDrawPrices :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)]
+ownDrawPrices pid oid gs cost = Replacement.drawPrices oid pid (Natural.length (filter (== CostComponent.DrawCard) (Cost.components cost))) gs
+
+askedBy :: [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)] -> [(ObjectId.ObjectId, ManaCost.ManaCost)]
+askedBy = fmap (Bifunctor.first ReplacementCandidate.source)
+
+-- What these objects' prices come to, by who controls each (CR 109.5).
+pricedBy :: GameState.GameState -> [(ObjectId.ObjectId, ManaCost.ManaCost)] -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+pricedBy gs prices = Map.fromListWith (+) $ do
+  (source, price) <- prices
+  Just who <- [Projection.controllerWithLastKnown source gs]
+  pure (who, Integer.toNaturalSaturating (Quantity.manaCostValue price))
+
+pricesCost :: [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)] -> Cost.Cost Keyword.Type.Keyword
+pricesCost prices = Cost.MkCost (Just (ManaCost.MkManaCost (foldMap (ManaCost.unwrap . snd) prices))) []
+
+-- The rows that price a draw made to pay a cost, already paid for (CR 614.5).
+pricedRows :: [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)] -> Set.Set CandidateId.CandidateId
+pricedRows = Set.fromList . fmap (ReplacementCandidate.identity . fst)
+
 -- `canPay` with the slot map its components' criteria read, for CR 118.12's
 -- resolution-time payment: the resolving object's slots, so Calim, Djinn
 -- Emperor's "two OTHER cards named Calim" can exclude the card its own discard
 -- cost moved (Binding.discardedCard). `payReadingThen` is the payment it
 -- measures.
 canPayReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPayReading slots subject pid oid stated gs =
-  let swept = midPaymentSources pid gs
+canPayReading slots subject pid oid untaxed gs =
+  let stated = withDrawPrices pid oid gs untaxed
+      swept = midPaymentSources pid gs
       -- CR 601.2f.
       fixed = fixComputedLife pid oid gs stated
       components = Cost.components stated
@@ -5694,6 +5765,7 @@ uncountedCeiling pid oid claims gs component =
         CostComponent.RevealSecretChoice -> Nothing
         CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
+        CostComponent.GiveFromOutsideTheGame _ -> Just 1
         -- Counted by `lifeCeiling`, CR 119.4.
         CostComponent.PayLife _ -> Nothing
         CostComponent.PayComputedLife _ -> Nothing
@@ -6015,6 +6087,7 @@ drawsOnCards component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -6199,6 +6272,7 @@ costReads component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
@@ -6412,6 +6486,7 @@ targetComputed component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
   CostComponent.AddMana _ -> False
@@ -6481,6 +6556,7 @@ announcedRecord component = case component of
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
   CostComponent.AddMana _ -> Nothing
@@ -6571,6 +6647,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.RevealSecretChoice -> 0
   CostComponent.UnstoreResult _ -> 0
   CostComponent.GiveUpLandPlay -> 0
+  CostComponent.GiveFromOutsideTheGame _ -> 0
 
 -- CR 107.14's payments a cost owes outside its mana part, added up. Total for
 -- lifeOwedBy's reason.
@@ -6639,6 +6716,7 @@ energyOwedByComponent component = case component of
   CostComponent.RevealSecretChoice -> 0
   CostComponent.UnstoreResult _ -> 0
   CostComponent.GiveUpLandPlay -> 0
+  CostComponent.GiveFromOutsideTheGame _ -> 0
 
 -- The counters a cost removes (CR 118.3, 122.1): what the mana paying the cost
 -- cannot also spend. Total, so a new component removing counters must answer
@@ -6732,6 +6810,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.RevealSecretChoice -> Nothing
         CostComponent.UnstoreResult _ -> Nothing
         CostComponent.GiveUpLandPlay -> Nothing
+        CostComponent.GiveFromOutsideTheGame _ -> Nothing
 
 -- CR 118.3 for ONE component. `slots` is what CR 601.2c has bound, or would bind
 -- under the announcement the caller is measuring; every criterion below is read
@@ -7016,7 +7095,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
     Just chosen -> not (Foldable.null (plainCounterPool board slots oid chosen pid))
   -- CR 119.7: a cost that has a player gain life can't be paid toward one who
   -- can't gain life, and CR 121.2b likewise of a draw (`costActors`).
-  CostComponent.PlayersAct cost -> Maybe.isJust (costActors slots pid cost gs)
+  CostComponent.PlayersAct cost -> Maybe.isJust (costActors slots pid oid cost gs)
   -- Nothing to run short of: the payment adds mana rather than spending it.
   CostComponent.AddMana _ -> True
   -- CR 118.3: payable only while the criterion admits a permanent; a cost
@@ -7075,6 +7154,8 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   -- Unprinted: two of this component in one cost, which this offers on one play
   -- left and the payment then reverses (CR 734.1).
   CostComponent.GiveUpLandPlay -> PlayerEffect.landDropOpen (PlayerEffect.applying pid gs) pid gs
+  -- CR 118.3: a card to give and an opponent to give it to.
+  CostComponent.GiveFromOutsideTheGame criterion -> not (Map.null (Event.givable criterion oid pid gs)) && not (Foldable.null (Players.offer pid gs PlayerRelation.Opponent))
 
 -- CR 601.2b: a component BEFORE X is announced names no amount to measure, so
 -- it is unpayable (CR 601.2). Unreachable from every cast and activation path,
@@ -7348,6 +7429,7 @@ criteriaOf component = case component of
   CostComponent.RevealSecretChoice -> []
   CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
+  CostComponent.GiveFromOutsideTheGame criterion -> [criterion]
 
 -- CR 734.1: put back what an action the player could not legally complete did.
 --
@@ -7879,7 +7961,17 @@ actionPayableAt subject x pid oid cost = canPay (announcingFor cost subject) pid
 -- Split at its mana window (`paySubstitutingReadingThen`), the rest handed what
 -- other players did in between.
 payReadingThen :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game ([ManaWindow.ManaWindow] -> Game.Type.Game Payment.Payment)
-payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana (foldMap ManaPayment.units spent)) bound); Payment.Unpaid -> Payment.Unpaid))) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) Set.empty [] cost)
+payReadingThen slots perform began moment subject spending pid oid untaxed = do
+  before <- State.get
+  let prices = pricedBy before (askedBy (ownDrawPrices pid oid before untaxed))
+      cost = withDrawPrices pid oid before untaxed
+      settling (payment, _, spent) = case payment of
+        Payment.Paid bound -> do
+          let units = foldMap ManaPayment.units spent
+          State.modify' (Event.recordTaxes pid (Natural.length units) prices)
+          pure (Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana units) bound))
+        Payment.Unpaid -> pure Payment.Unpaid
+  fmap (fmap (Monad.>>= settling)) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) Set.empty [] cost)
 
 -- `pay` with CR 702.51a's, CR 702.66a's and CR 702.126a's substitution offered
 -- INSIDE the mana window, and the components it adds kept APART from the cost's
@@ -8070,7 +8162,8 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- -- and a Just hands it back with this payer's appended, so that a later
 -- payer's refusal reverses the WHOLE declaration with each of them asked
 -- (data/scenarios/team's "a card one teammate milled to attack stays milled
--- when the other's toll fails").
+-- when the other's toll fails"). Beside it, the charges as the payer announced
+-- them, a {W/P} paid with life no mana.
 --
 -- The ORDER is the payer's across every charge's parts at once (`payTagged`).
 -- The pooled MANA is paid first by parun's choice, CR 508.1j and 509.1f taking
@@ -8081,7 +8174,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
 -- window that takes one off the battlefield leaves that cost unpayable (CR
 -- 118.3), so the toll is refused (data/scenarios/combat-cost's "the enlisted
 -- creature sacrificed for the toll reverses the attack").
-payToll :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> Set.Set ObjectId.ObjectId -> [ManaWindow.ManaWindow] -> PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Cost Keyword.Type.Keyword)] -> Game.Type.Game (Maybe [ManaWindow.ManaWindow])
+payToll :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> Set.Set ObjectId.ObjectId -> [ManaWindow.ManaWindow] -> PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Cost Keyword.Type.Keyword)] -> Game.Type.Game (Maybe ([ManaWindow.ManaWindow], [(ObjectId.ObjectId, Cost.Cost Keyword.Type.Keyword)]))
 payToll perform began held earlier pid charges =
   let refused windows = Nothing <$ reverseIllegal windows began
    in -- CR 118.6: a toll one of whose parts is unpayable is unpayable whole.
@@ -8114,7 +8207,7 @@ payToll perform began held earlier pid charges =
             else do
               (outcome, stretches) <- payTagged perform pid (fmap (fmap Cost.components) announced)
               case outcome of
-                Payment.Paid _ -> pure (Just (earlier <> windows <> stretches))
+                Payment.Paid _ -> pure (Just (earlier <> windows <> stretches, announced))
                 Payment.Unpaid -> refused (earlier <> windows <> stretches)
 
 -- Which way each of the toll's symbols payable in more than one way will be
@@ -8416,6 +8509,7 @@ paidInSecondPass slots pid oid gs component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.RevealThis -> False
   -- Only at random. Proved by the scenario
   -- cr-601-2h-sonic-burst-under-dream-halls-discards-the-chosen-card-before-the-random-one
@@ -8740,6 +8834,7 @@ sourceOnly component = case component of
   CostComponent.RevealSecretChoice -> Just False -- the source alone, left where it is
   CostComponent.UnstoreResult _ -> Just False
   CostComponent.GiveUpLandPlay -> Nothing
+  CostComponent.GiveFromOutsideTheGame _ -> Nothing
   CostComponent.PayLife _ -> Nothing
   CostComponent.PayComputedLife _ -> Nothing
   CostComponent.PayPlayerCounters _ _ -> Nothing
@@ -8855,6 +8950,7 @@ orderSensitive component = case component of
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
+  CostComponent.GiveFromOutsideTheGame _ -> False
   CostComponent.PayLife _ -> False
   CostComponent.PayComputedLife _ -> False
   CostComponent.PayPlayerCounters _ _ -> False
@@ -9666,6 +9762,8 @@ tapForManaWith perform window singled inFlight refused instructed activator oid 
                   State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen)))))
                   -- CR 106.6: the delayed abilities on the mana spent to activate it.
                   State.modify' (armSpentOnAbility controller nestedSpent Nothing)
+                  -- CR 601.2f: what others' effects added to the cost.
+                  State.modify' (Event.recordTaxes controller (Natural.length nestedSpent) (PlayerEffect.activationTaxes Set.empty (Game.abilityFacts AbilityKind.ManaAbility (ManaOption.ability chosen)) controller oid gs))
                   -- CR 107.3a / 608.2h: the other effects read the amounts the
                   -- cost paid, as the yield does (data/scenarios/mana's
                   -- "Springjack Pasture gains the X life its cost paid"). CR
@@ -10152,8 +10250,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- (docs/decisions/each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md).
   -- Paid even where a replacement takes the draw (Psychic Vortex's ruling of
   -- 2008-04-01).
+  --
+  -- The draw's price was part of the cost (withDrawPrices), so no row asks it.
   CostComponent.DrawCard -> do
-    Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other Set.empty pid 1
+    prices <- State.gets (Replacement.drawPrices oid pid 2)
+    Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other (pricedRows prices) pid 1
     pure bindsNothing
   -- CR 701.20a: one Revealed per card, top first. Binds no slot: no card that
   -- prints this reads back what it showed.
@@ -10715,21 +10816,32 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- payable since the gate.
   CostComponent.PlayersAct cost -> do
     gs <- State.get
-    chosen <- case (costActors slots pid cost gs, PlayersActCost.quantifier cost) of
+    chosen <- case (costActors slots pid oid cost gs, PlayersActCost.quantifier cost) of
       (Nothing, _) -> pure Nothing
       (Just able, GroupQuantifier.EachMember) -> pure (Just able)
       (Just able, _) -> fmap (fmap pure) (Players.chooseOne pid oid Nothing able)
     case chosen of
       Nothing -> pure Payment.Unpaid
       Just players -> do
-        Foldable.for_ players $ \player -> case PlayersActCost.action cost of
-          PlayerCostAction.GainLife amount -> do
-            settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) player amount
-            Event.gainLifeTotal player settled
-          PlayerCostAction.DrawCards n -> Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other Set.empty player n
-          PlayerCostAction.CreateToken token ->
-            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty [] Nothing Set.empty False))
-        pure bindsNothing
+        -- Every drawer pays their draws' price, or the cost isn't paid
+        -- (docs/decisions/what-an-action-with-no-cost-costing-more-asks.md).
+        let pricesOf player = case PlayersActCost.action cost of
+              PlayerCostAction.DrawCards n -> Replacement.drawPrices oid player n gs
+              PlayerCostAction.GainLife _ -> []
+              PlayerCostAction.CreateToken _ -> []
+            charge player = Settle.payMana (ManaAbilityPerformer.settle perform) PayOffer.InsteadOfDraw player (askedBy (pricesOf player))
+        charged <- Foldable.foldlM (\sofar player -> if sofar then charge player else pure False) True players
+        if not charged
+          then pure Payment.Unpaid
+          else do
+            Foldable.for_ players $ \player -> case PlayersActCost.action cost of
+              PlayerCostAction.GainLife amount -> do
+                settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) player amount
+                Event.gainLifeTotal player settled
+              PlayerCostAction.DrawCards n -> Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other (pricedRows (pricesOf player)) player n
+              PlayerCostAction.CreateToken token ->
+                Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty [] Nothing Set.empty False))
+            pure bindsNothing
   -- CR 106.3 / 106.4: one mana of the type into the payer's pool. CR 605.5a:
   -- paid while a triggered ability resolves, which is no mana ability, so the
   -- record's cause is Resolution (data/scenarios/braid-of-fire's "each age
@@ -10742,6 +10854,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
           unit = Replacement.resolutionUnit g pid oid (stamped printed)
        in addingMana ManaAddedCause.Resolution oid (Replacement.manaAdders g (Just pid) oid pid [unit]) g
     pure bindsNothing
+  -- CR 118.3: unpaid only where the cost stopped being payable since the gate.
+  CostComponent.GiveFromOutsideTheGame criterion -> maybe Payment.Unpaid (const bindsNothing) <$> Event.giveFromOutside criterion oid pid
   -- CR 613.1b: the payer chooses among `criterionPool` and gains control of it
   -- indefinitely, a layer-2 effect from the object the cost is on (CR 611.2c).
   -- One permanent per component, so a cost `repeated` for each age counter asks
@@ -10900,12 +11014,18 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- evidence its spell collected"). LINKS what arrived to `oid`
   -- (linkPaidExiles).
   CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> do
-    exiled <- exileTotalling perform slots pid oid (evidenceExile n)
+    -- The act and the exile are ONE event, so a card among them looks back to
+    -- the graveyard it was collected from (CR 603.10a; the
+    -- irrefutable-evidence-collected-as-evidence-* scenarios).
+    exiled <- Event.simultaneously $ do
+      moved <- exileTotalling perform slots pid oid (evidenceExile n)
+      Foldable.for_ moved $ \(chosen, _) ->
+        State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.CollectEvidence pid (Natural.length chosen) Nothing (Seq.fromList (Set.toAscList chosen)))))
+      pure moved
     case exiled of
       Nothing -> pure Payment.Unpaid
       Just (chosen, arrived) -> do
         linkPaidExiles pid paidFor oid component arrived
-        State.modify' (Event.recordAct PlayerAction.CollectEvidence pid)
         pure (Payment.Paid (Binding.paidObjects Binding.collectedEvidence (Set.map Recipient.ToObject chosen)))
   -- An unannounced amount is unpaid, payableAnnounced's fence.
   CostComponent.CollectEvidence {} -> pure Payment.Unpaid

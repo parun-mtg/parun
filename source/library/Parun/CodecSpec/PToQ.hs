@@ -6,6 +6,7 @@ module Parun.CodecSpec.PToQ where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.PaidCopiesSpec
 import qualified Parun.Codec.PaidExpirySpec
+import qualified Parun.Codec.PairSpec
 import qualified Parun.Codec.PairedActionSpec
 import qualified Parun.Codec.PairwiseFrameSpec
 import qualified Parun.Codec.ParityOperandSpec
@@ -96,6 +97,7 @@ import qualified Parun.Codec.PregameExileSpec
 import qualified Parun.Codec.PreventAllDamageSpec
 import qualified Parun.Codec.PreventNextDamageSpec
 import qualified Parun.Codec.PrintedCardSpec
+import qualified Parun.Codec.PrintedQualitySpec
 import qualified Parun.Codec.PrintedReplacementSpec
 import qualified Parun.Codec.PrintedTextsSpec
 import qualified Parun.Codec.PrintingIdSpec
@@ -140,6 +142,7 @@ spec s = do
   Parun.Codec.ParityOperandSpec.spec s
   Parun.Codec.ParitySpec.spec s
   Parun.Codec.PaidExpirySpec.spec s
+  Parun.Codec.PairSpec.spec s
   Parun.Codec.PairedActionSpec.spec s
   Parun.Codec.PairwiseFrameSpec.spec s
   Parun.Codec.PartnerTextSpec.spec s
@@ -215,6 +218,7 @@ spec s = do
   Parun.Codec.PreventAllDamageSpec.spec s
   Parun.Codec.PreventNextDamageSpec.spec s
   Parun.Codec.PrintedCardSpec.spec s
+  Parun.Codec.PrintedQualitySpec.spec s
   Parun.Codec.PrintedReplacementSpec.spec s
   Parun.Codec.PrintedTextsSpec.spec s
   Parun.Codec.PrintingIdSpec.spec s

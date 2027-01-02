@@ -109,7 +109,7 @@ encode p answer = case p of
   Prompt.LookUpCard _ -> Response.LookedUpCard answer
   Prompt.ReferenceCards {} -> Response.ReferenceCardNames answer
   Prompt.ReferenceNames _ _ -> Response.ReferenceCardNames answer
-  Prompt.ReferenceWatermarks -> Response.WatermarksInTable answer
+  Prompt.ReferencePrinted _ -> Response.PrintedInTable answer
   Prompt.ChooseDieResult {} -> Response.ChoseDieResult answer
   Prompt.Rethrow {} -> Response.ChoseRethrow answer
   Prompt.RerollDice {} -> Response.ChoseRerolledDice answer
@@ -355,8 +355,8 @@ decode p response = case p of
   Prompt.ReferenceNames _ _ -> case response of
     Response.ReferenceCardNames names -> Just names
     _ -> Nothing
-  Prompt.ReferenceWatermarks -> case response of
-    Response.WatermarksInTable watermarks -> Just watermarks
+  Prompt.ReferencePrinted _ -> case response of
+    Response.PrintedInTable known -> Just known
     _ -> Nothing
   Prompt.ChooseDieResult {} -> case response of
     Response.ChoseDieResult n -> Just n
@@ -971,8 +971,8 @@ defaultAnswer p = case p of
   -- A reference holding no such face: the name grant then reaches only the
   -- faces the game holds (Parun.Engine.Game.referenceFaces).
   Prompt.ReferenceNames _ _ -> []
-  -- A table with no watermark: none is chosen.
-  Prompt.ReferenceWatermarks -> []
+  -- A table that knows none: none is chosen.
+  Prompt.ReferencePrinted _ -> Map.empty
   -- CR 706.4: the first die rolled.
   Prompt.ChooseDieResult {} -> 0
   -- CR 706.2a's "may".

@@ -143,9 +143,9 @@ cardIn raw = do
   (n, written) <- DeckList.countOf line
   pure (written, n)
 
--- | How many commanders the list designates (CR 903.3).
-commanders :: Sideboarding -> Natural.Natural
-commanders state = Foldable.sum (Maybe.mapMaybe (\(section, raw, _) -> Monad.guard (section == DeckList.Commander) *> fmap snd (cardIn raw)) (linesOf (basis state)))
+-- | How many cards the list holds in this section.
+countIn :: DeckList.Section -> Sideboarding -> Natural.Natural
+countIn wanted state = Foldable.sum (Maybe.mapMaybe (\(section, raw, _) -> Monad.guard (section == wanted) *> fmap snd (cardIn raw)) (linesOf (basis state)))
 
 -- | Whether a line is a section's header.
 headed :: Text.Text -> Bool

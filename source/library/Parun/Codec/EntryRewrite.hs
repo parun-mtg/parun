@@ -84,6 +84,7 @@ codec abilityCodec effectCodec =
       Arm.payload "ActOnPermanents" ActOnPermanents.codec EntryRewrite.ActOnPermanents (\x -> case x of EntryRewrite.ActOnPermanents y -> Just y; _ -> Nothing),
       Arm.payload "PayToEnter" PayToEnter.codec EntryRewrite.PayToEnter (\x -> case x of EntryRewrite.PayToEnter y -> Just y; _ -> Nothing),
       Arm.payload "ExileFromGraveyard" ExileFromGraveyard.codec EntryRewrite.ExileFromGraveyard (\x -> case x of EntryRewrite.ExileFromGraveyard y -> Just y; _ -> Nothing),
+      Arm.payload "MergeInto" (Filter.codec Keyword.codec) EntryRewrite.MergeInto (\x -> case x of EntryRewrite.MergeInto y -> Just y; _ -> Nothing),
       Arm.payload "EntersAttachedTo" (Filter.codec Keyword.codec) EntryRewrite.EntersAttachedTo (\x -> case x of EntryRewrite.EntersAttachedTo y -> Just y; _ -> Nothing),
       Arm.payload "RunEffects" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.AsEnters) (\x -> case x of EntryRewrite.RunEffects EntryRun.AsEnters y -> Just y; _ -> Nothing),
       Arm.payload "RunAlongside" (Common.seq effectCodec) (EntryRewrite.RunEffects EntryRun.Alongside) (\x -> case x of EntryRewrite.RunEffects EntryRun.Alongside y -> Just y; _ -> Nothing),
@@ -145,6 +146,7 @@ tagOf x = case x of
   EntryRewrite.PayToEnter {} -> "PayToEnter"
   EntryRewrite.ExileFromGraveyard {} -> "ExileFromGraveyard"
   EntryRewrite.EntersAttachedTo {} -> "EntersAttachedTo"
+  EntryRewrite.MergeInto {} -> "MergeInto"
   EntryRewrite.RunEffects EntryRun.AsEnters _ -> "RunEffects"
   EntryRewrite.RunEffects EntryRun.Alongside _ -> "RunAlongside"
   EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> "ThenPutterRuns"

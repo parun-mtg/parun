@@ -31,6 +31,7 @@ import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.NoteList as NoteList
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.Acquisition as Acquisition
@@ -55,6 +56,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CommanderColors as CommanderColors
+import qualified Parun.Types.Companion as Companion
 import qualified Parun.Types.CompletedDungeon as CompletedDungeon
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControlClock as ControlClock
@@ -649,6 +651,13 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.LettersInName written -> do
           letters <- written Applicative.<|> fmap Text.singleton (NameWords.letterAt =<< Filter.sourceChosenNumber context)
           fmap (toInteger . Foldable.sum . fmap (NameWords.letterCount letters . CardName.unwrap) . Set.toList . Filter.names) mView
+        -- Read by printed name, so a Clone among them that copied one is not
+        -- counted
+        -- (docs/decisions/what-creatures-stuck-together-are.md).
+        Quantity.ComponentsNamed name ->
+          let components = foldMap Game.componentsOf (mOid >>= \oid -> Game.sourceOfWithLastKnown oid gs)
+              named component = Foldable.any (Foldable.any ((== name) . Face.name) . Card.faces) (Game.cardOfPrinting (Game.printingOfComponent component) gs)
+           in Just (if Seq.null components then 1 else toInteger (Seq.length (Seq.filter named components)))
         Quantity.NameStickers test ->
           fmap
             ( \v ->
@@ -751,6 +760,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           let acquisition = Count.readerAcquisition context src gs
           noted <- Map.lookup src (Turn.keyedThisTurn Set.union TurnRegisters.notedThisTurn gs)
           Set.lookupMax (Set.map snd (Set.filter ((== acquisition) . fst) noted))
+        -- What is on the tracker is no characteristic of its permanent (Bucket
+        -- List's rulings), so it is read by id, under the reader's own
+        -- acquisition (CR 607.5), and as it left for a source that is gone (CR
+        -- 608.2h; a-second-instant-finds-bucket-list-already-full-and-draws-one-more).
+        Quantity.Tracked place -> do
+          src <- Filter.source context
+          at <- traverse (fmap Integer.toNaturalSaturating . recur) place
+          pure (toInteger (Map.findWithDefault 0 at (Game.trackerUnder (Count.readerAcquisition context src gs) src gs)))
         -- CR 702.191a's amount: zero for a spell cast for no mana.
         Quantity.ManaSpent part -> case part of
           ManaSpent.Total -> fmap (toInteger . Foldable.length . Mana.unwrap . Filter.manaSpent) mView
@@ -1554,7 +1571,9 @@ recordOf record pid gs p = toInteger $ case record of
   PlayerRecord.CommanderCasts -> Foldable.sum (Player.commanderCasts p)
   PlayerRecord.CommanderTax -> 2 * Foldable.foldr max 0 (Player.commanderCasts p)
   PlayerRecord.RingTemptations -> Player.ringTemptations p
+  PlayerRecord.CompanionsAdded -> Natural.length (filter Companion.made (Foldable.toList (Player.companions p)))
   PlayerRecord.Coolness -> Player.coolness p
+  PlayerRecord.GamesLost -> Map.findWithDefault 0 pid (MatchScope.losses (GameState.match gs))
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
 -- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX.
@@ -1671,6 +1690,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.CountersMovedThisTurn {} -> False
   Quantity.LettersOnNameStickers _ -> False
   Quantity.LettersInName _ -> False
+  Quantity.ComponentsNamed _ -> False
   Quantity.NameStickers _ -> False
   Quantity.PowerOfStickers -> False
   Quantity.ToughnessOfStickers -> False
@@ -1689,6 +1709,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.ChosenSubtypes -> False
   Quantity.ChosenNumber {} -> False
   Quantity.NotedNumber _ -> False
+  Quantity.Tracked place -> Foldable.any talliesWhatHappened place
   Quantity.ManaSpent _ -> False
   Quantity.WasToken -> False
   Quantity.WasAttacking _ -> False

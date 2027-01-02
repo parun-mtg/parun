@@ -4,6 +4,7 @@ module Parun.Types.Modification where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.CardAbilities as CardAbilities
@@ -161,8 +162,8 @@ data Modification ability
     AddNamesMatching (Filter.Filter Keyword.Keyword)
   | -- | Layer 3, CR 613.1c / 612.6: has the full text of the top card of a graveyard.
     HasFullText (FullText.FullText ability)
-  | -- | Layer 3, CR 612.8: has only this name.
-    SetName NameSource.NameSource
+  | -- | Layer 3, CR 613.1c / 612.8: has only this name, or has it beside its others.
+    SetName ChangeMode.ChangeMode NameSource.NameSource
   | -- | Layer 3, CR 123.6 / 612.9: a name sticker's word in its names; no card authors it.
     InsertNameWords NameInsertion.NameInsertion
   | -- | Layer 2, CR 613.1b: sets its controller, baked at effect creation (CR 608.2h).
@@ -203,6 +204,13 @@ data Modification ability
     Intensify Quantity.Quantity
   | -- | CR 601.2f / 113.12: costs this much more to cast, by no ability of its own.
     IncreaseCost ManaCost.ManaCost
+  | -- | Its mana cost becomes this, its mana value and its cost's colours following (CR 202.2, 202.3).
+    --
+    -- Unprinted: a cost with an {X}; Parun.FilterPositionLintSpec's "CR 107.3 no
+    -- card sets a mana cost with an X" keeps it out of card data.
+    SetManaCost ManaCost.ManaCost
+  | -- | Its mana value is treated as this, whatever its mana cost (Irrefutable Evidence).
+    SetManaValue Natural.Natural
   | -- | Its toughness becomes its loyalty, in no CR rule
     -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
     LoyaltyIsToughness

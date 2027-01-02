@@ -85,6 +85,7 @@ import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CombineAs as CombineAs
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -242,6 +243,7 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OwnPrice as OwnPrice
 import qualified Parun.Types.PaidCopies as PaidCopies
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -908,7 +910,8 @@ expansionOf keyword = case keyword of
         -- Parun.Engine.Event's draw funnel asks miracleCosts directly (CR 121.9).
         KeywordExpansion.replacements = const []
       }
-  Keyword.Soulbond -> mempty {KeywordExpansion.triggered = perInstance soulbond}
+  Keyword.Soulbond -> mempty {KeywordExpansion.triggered = perInstance (bonding CardType.Creature)}
+  Keyword.Battlebond -> mempty {KeywordExpansion.triggered = perInstance (bonding CardType.Battle)}
   Keyword.Overload _ ->
     mempty
       { -- CR 702.96a's two static abilities are an alternative cost and a CR
@@ -1407,6 +1410,10 @@ expansionOf keyword = case keyword of
         -- reach: `handReplacementsOf` mints it.
         KeywordExpansion.replacements = const []
       }
+  -- Its exile is minted at the move, as rebound's is
+  -- (Parun.Engine.Replacement.installBankExile), and its permission as the next
+  -- game begins (Parun.Engine.Bank).
+  Keyword.Bank -> mempty
   Keyword.Rebound ->
     mempty
       { -- CR 702.88a grants no standing permission: the free cast from exile is the
@@ -1780,7 +1787,7 @@ specialize spec =
 augment :: Augment.Augment Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 augment (Augment.MkAugment cost instantSpeed) =
   let slot = TargetSlot.required Pool.Creatures (Just (Filter.HasSupertype (Supertype.Unlisted UnlistedSupertype.Host)))
-      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget, Combine.origin = Nothing}
+      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget, Combine.origin = Nothing, Combine.as = CombineAs.Augmenting}
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.RevealThis]},
@@ -2623,6 +2630,7 @@ numberOf keyword = case keyword of
   Keyword.Persist -> Nothing
   Keyword.Undying -> Nothing
   Keyword.Soulbond -> Nothing
+  Keyword.Battlebond -> Nothing
   Keyword.Station -> Nothing
   Keyword.UmbraArmor -> Nothing
   Keyword.Epic -> Nothing
@@ -2637,6 +2645,7 @@ numberOf keyword = case keyword of
   Keyword.Mayhem _ -> Nothing
   Keyword.Madness _ -> Nothing
   Keyword.Rebound -> Nothing
+  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Nothing
   Keyword.Encore _ -> Nothing
 
@@ -4059,7 +4068,7 @@ handReplacementsOf keywords = Monad.guard (not (Foldable.null (madnessCosts keyw
 -- has no controller, and CR 108.4a substitutes its owner.
 graveyardReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 graveyardReplacementsOf =
-  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
+  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
 
 -- CR 702.35a's FIRST ability. `whenDestination = Just Graveyard`, because rule
 -- 702.35a redirects the graveyard alone, so a discard some other effect has
@@ -4822,6 +4831,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Shroud -> True
   Keyword.Skulk -> True
   Keyword.Soulbond -> True
+  Keyword.Battlebond -> True
   Keyword.Soulshift _ -> True
   Keyword.SpaceSculptor -> True
   Keyword.Squad _ -> True
@@ -4880,6 +4890,7 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Prototype _ -> False
   Keyword.Prowl _ -> False
   Keyword.Rebound -> False
+  Keyword.Bank -> False
   Keyword.Replicate _ -> False
   Keyword.Ripple _ -> False
   Keyword.Sneak _ -> False
@@ -5357,6 +5368,7 @@ familyOf keyword = case keyword of
   Keyword.Persist -> Nothing
   Keyword.Undying -> Nothing
   Keyword.Soulbond -> Nothing
+  Keyword.Battlebond -> Nothing
   Keyword.Station -> Nothing
   Keyword.UmbraArmor -> Nothing
   Keyword.Epic -> Nothing
@@ -5371,6 +5383,7 @@ familyOf keyword = case keyword of
   Keyword.Mayhem _ -> Just KeywordFamily.Mayhem
   Keyword.Madness _ -> Just KeywordFamily.Madness
   Keyword.Rebound -> Nothing
+  Keyword.Bank -> Nothing
   Keyword.Scavenge _ -> Just KeywordFamily.Scavenge
   Keyword.Encore _ -> Just KeywordFamily.Encore
 
@@ -5701,18 +5714,20 @@ graft =
         )
         (Mint.oneModeOf Map.empty (Seq.singleton (Mint.youMay (Seq.singleton effect))))
 
--- CR 702.95a: soulbond, two triggered abilities. They differ only in WHICH
--- creature is the new one: on this creature's own entry the partner is chosen
--- (CR 608.2d), and on another creature's entry it is the entrant the trigger
+-- CR 702.95a: soulbond, two triggered abilities, and battlebond, the same with a
+-- battle for the partner (Azra Matchthrower's reminder text). They differ only
+-- in WHICH permanent is the new one: on this creature's own entry the partner is
+-- chosen (CR 608.2d), and on the partner's entry it is the entrant the trigger
 -- bound. Both pair the SOURCE with it.
-soulbond :: [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-soulbond = [soulbondSelfEnters, soulbondOtherEnters]
+bonding :: CardType.CardType -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+bonding partnerType = [bondingSelfEnters partnerType, bondingOtherEnters partnerType]
 
--- CR 702.95a's "another unpaired creature you control" (CR 109.5, 702.95b).
-unpairedOther :: Filter.Filter Keyword.Keyword
-unpairedOther =
+-- CR 702.95a's "another unpaired creature you control" (CR 109.5, 702.95b), or
+-- battlebond's "an unpaired battle you control".
+unpairedOther :: CardType.CardType -> Filter.Filter Keyword.Keyword
+unpairedOther partnerType =
   Filter.And
-    [ Filter.HasCardType CardType.Creature,
+    [ Filter.HasCardType partnerType,
       Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You),
       Filter.Not Filter.IsSource,
       Filter.Not Filter.IsPaired
@@ -5720,8 +5735,8 @@ unpairedOther =
 
 -- CR 702.95a's "you control this creature and it is unpaired", asked of the
 -- battlefield so that a source already gone answers False.
-soulbondSelfEligible :: Condition.Condition
-soulbondSelfEligible =
+bondingSelfEligible :: Condition.Condition
+bondingSelfEligible =
   atLeastOneMatching
     (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
     (Filter.And [Filter.IsSource, Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsPaired])
@@ -5738,17 +5753,17 @@ atLeastOneMatching scope quality =
 
 -- CR 702.95a's FIRST ability. The partner is CR 608.2d's choice rather than a
 -- target.
-soulbondSelfEnters :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-soulbondSelfEnters =
+bondingSelfEnters :: CardType.CardType -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+bondingSelfEnters partnerType =
   let clause =
         Mint.youMay
-          (Seq.singleton (Effect.Pair (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents unpairedOther (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty))))
+          (Seq.singleton (Effect.Pair (Pair.MkPair (ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (unpairedOther partnerType) (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)) partnerType)))
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
         ( Just
             ( Condition.All
-                [ soulbondSelfEligible,
-                  atLeastOneMatching (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) unpairedOther
+                [ bondingSelfEligible,
+                  atLeastOneMatching (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) (unpairedOther partnerType)
                 ]
             )
         )
@@ -5758,20 +5773,20 @@ soulbondSelfEnters =
 -- and the entrant's, asked over CR 400.7j's bound slot rather than the
 -- battlefield, since the rule names THAT creature.
 --
--- BOTH HALVES ASK THE SAME THREE THINGS -- a creature, under this ability's
+-- BOTH HALVES ASK THE SAME THREE THINGS -- its card type, under this ability's
 -- controller, unpaired -- because CR 603.4 checks the condition again as the
 -- ability resolves (data/scenarios/keyword-trigger's "CR 603.4 an entrant alice
 -- no longer controls is not asked about").
-soulbondOtherEnters :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-soulbondOtherEnters =
+bondingOtherEnters :: CardType.CardType -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+bondingOtherEnters partnerType =
   let clause =
         Mint.youMay
-          (Seq.singleton (Effect.Pair (ObjectRef.InSlot Binding.became)))
+          (Seq.singleton (Effect.Pair (Pair.MkPair (ObjectRef.InSlot Binding.became) partnerType)))
    in Mint.triggerOf
         ( TriggerCondition.Enters
             ( EntersTrigger.matching
                 ( Filter.And
-                    [ Filter.HasCardType CardType.Creature,
+                    [ Filter.HasCardType partnerType,
                       Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You),
                       Filter.Not Filter.IsSource
                     ]
@@ -5780,10 +5795,10 @@ soulbondOtherEnters =
         )
         ( Just
             ( Condition.All
-                [ soulbondSelfEligible,
+                [ bondingSelfEligible,
                   atLeastOneMatching
                     (Scope.OverBound BoundReading.AsBound Binding.became)
-                    (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsPaired])
+                    (Filter.And [Filter.HasCardType partnerType, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsPaired])
                 ]
             )
         )
@@ -7289,6 +7304,7 @@ miracle cost =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7632,6 +7648,7 @@ cascade =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7710,6 +7727,7 @@ ripple n =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7793,6 +7811,7 @@ suspendLastCounter keyword =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7856,6 +7875,7 @@ reboundUpkeep =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7872,6 +7892,10 @@ reboundSlot = SlotName.MkSlotName (Text.pack "rebounded")
 -- printed face.
 hasRebound :: Set.Set Keyword.Keyword -> Bool
 hasRebound = Set.member Keyword.Rebound
+
+-- Memory Bank: does this object have bank? Read where 'hasRebound' is.
+hasBank :: Set.Set Keyword.Keyword -> Bool
+hasBank = Set.member Keyword.Bank
 
 -- CR 702.50a: does this object have epic? Read by Parun.Engine.Resolve.applyEpic
 -- off Projection.keywordsOf and never off the printed face (CR 613.1f).
@@ -7899,6 +7923,7 @@ cipherTrigger card =
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7990,6 +8015,7 @@ paradigmCopy =
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -8033,6 +8059,7 @@ madnessCast payload =
               -- which Parun.Engine.Resolve.Effect's land offers confine to it.
               OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }

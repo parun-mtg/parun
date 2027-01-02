@@ -824,7 +824,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- `transformed` below is CR 701.27h's three conjuncts. Game.isFrontFaceUp
       -- reads Object.face, never the Object.turnedOverAt beside it: a permanent
       -- front face up is untransformed however it got there. Game.componentsOf
-      -- excludes a melded and a merged permanent.
+      -- excludes a melded and a merged permanent, and Game.sourceIsBacked lets in
+      -- one whose back face a card became.
       --
       -- That conjunct is LOAD-BEARING: EntryRewrite.EntersTransformed writes
       -- Object.face on a melded permanent too, so a combined face printing
@@ -1650,10 +1651,20 @@ wipedFace spell face
 -- text-change/cr-601-2a-*-under-swirl-the-mists-*).
 faceAsCast :: PC.ProjectedCharacteristics -> Face.Face card -> Face.Face card
 faceAsCast spell face =
-  let wiped = wipedFace spell face
+  let wiped = statedCost spell (wipedFace spell face)
    in case PC.wordChanges spell of
         [] -> wiped
         swaps -> Rewrite.rewriteCasting (Rewrite.composeWordChanges (fmap (\swap -> (ChangeWord.from swap, ChangeWord.to swap)) swaps)) wiped
+
+-- CR 202.1: a face with the mana cost its object has been given
+-- (Modification.SetManaCost), which every face of the object then has, a
+-- prototype's inset frame included. Every price read off a face goes through
+-- this; a land face with no mana cost gains none.
+-- (docs/decisions/what-a-mana-cost-set-on-a-card-with-several-faces-does.md)
+statedCost :: PC.ProjectedCharacteristics -> Face.Face card -> Face.Face card
+statedCost pc face = case PC.setManaCost pc of
+  Just cost | Maybe.isJust (Face.manaCost face) || Set.notMember CardType.Land (TypeLine.types (Face.typeLine face)) -> face {Face.manaCost = Just cost}
+  _ -> face
 
 -- CR 707.2 / 608.2: the face a spell on the stack announces against and
 -- resolves, its spell abilities and type line read off its COPIABLE values --
@@ -2135,6 +2146,7 @@ noCharacteristics =
       PC.actsBeforeGame = False,
       PC.grantedCostReductions = [],
       PC.costIncreases = [],
+      PC.setManaCost = Nothing,
       PC.grantedAlternativeCosts = [],
       PC.grantedSpendManaAsThough = [],
       PC.halves = Nothing,
@@ -2181,6 +2193,14 @@ withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
             -- CR 107.3i: a printed loyalty of X is the spell's X.
             PC.loyalty = fmap (\loyalty -> case loyalty of Loyalty.Variable -> Loyalty.Literal x; Loyalty.Literal n -> Loyalty.Literal n) (PC.loyalty pc)
           }
+  _ -> pc
+
+-- CR 702.47c: the keywords the cards spliced onto a spell print are the spell's
+-- too. Applied where withAnnouncedX is, ahead of every layer, so a text change
+-- and an ability loss reach them; a copy has its own Object.spliced (CR 707.10).
+withSplicedKeywords :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withSplicedKeywords oid gs pc = case fmap (\object -> Game.splicedKeywords object gs) (Game.lookupObject oid gs) of
+  Just keywords | not (Map.null keywords) -> pc {PC.keywords = Map.unionWith (+) (PC.keywords pc) keywords}
   _ -> pc
 
 -- CR 406.3a / 121.8: is this a card exiled face down, or one kept face down in
@@ -2337,6 +2357,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.actsBeforeGame = Card.actsBeforeGame face,
               PC.grantedCostReductions = [],
               PC.costIncreases = [],
+              PC.setManaCost = Nothing,
               PC.grantedAlternativeCosts = [],
               PC.grantedSpendManaAsThough = [],
               -- CR 709.5 / 709.5b: the halves this object has, which `face`
@@ -2415,22 +2436,37 @@ withPrototype oid gs face pc = case Game.lookupObject oid gs of
 -- and with that cost's colours in place of its own cost's.
 inPrototypeFrame :: Prototype.Prototype -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 inPrototypeFrame frame pc =
-  let recolored colors = Set.union (Set.difference colors (manaCostColors (PC.manaCost pc))) (manaCostColors (Just (Prototype.cost frame)))
+  (withManaCost (Prototype.cost frame) pc)
+    { PC.power = Just (Prototype.power frame),
+      PC.toughness = Just (Prototype.toughness frame),
+      PC.basePower = Just (Prototype.power frame),
+      PC.baseToughness = Just (Prototype.toughness frame),
+      PC.printedPower = Just (Prototype.power frame),
+      PC.printedToughness = Just (Prototype.toughness frame),
+      PC.prototyped = True
+    }
+
+-- CR 202.1 / 202.2 / 202.3: a record with this mana cost in place of its own,
+-- and that cost's mana value and colours.
+withManaCost :: ManaCost.ManaCost -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withManaCost cost pc =
+  let recolored colors = Set.union (Set.difference colors (manaCostColors (PC.manaCost pc))) (manaCostColors (Just cost))
    in pc
-        { PC.manaCost = Just (Prototype.cost frame),
-          -- CR 202.3 off the inset cost.
-          PC.manaValue = Just (Quantity.manaCostValue (Prototype.cost frame)),
-          PC.power = Just (Prototype.power frame),
-          PC.toughness = Just (Prototype.toughness frame),
-          PC.basePower = Just (Prototype.power frame),
-          PC.baseToughness = Just (Prototype.toughness frame),
-          PC.printedPower = Just (Prototype.power frame),
-          PC.printedToughness = Just (Prototype.toughness frame),
+        { PC.manaCost = Just cost,
+          PC.manaValue = Just (Quantity.manaCostValue cost),
           PC.colors = recolored (PC.colors pc),
           PC.underlyingColors = recolored (PC.underlyingColors pc),
-          PC.strippedColors = recolored (PC.strippedColors pc),
-          PC.prototyped = True
+          PC.strippedColors = recolored (PC.strippedColors pc)
         }
+
+-- Modification.SetManaCost over the accumulator: withManaCost, recorded for
+-- statedCost. A land with no mana cost gains none, so only a mana value it takes
+-- from another face's cost (CR 202.3b) moves.
+withManaCostSet :: ManaCost.ManaCost -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withManaCostSet cost oid gs pc
+  | Maybe.isJust (PC.manaCost pc) || Set.notMember CardType.Land (PC.cardTypes pc) = (withManaCost cost pc) {PC.setManaCost = Just cost}
+  | Foldable.any (Maybe.isJust . Face.manaCost) (Game.manaCostFacesOf oid gs) = pc {PC.manaValue = Just (Quantity.manaCostValue cost), PC.setManaCost = Just cost}
+  | otherwise = pc {PC.setManaCost = Just cost}
 
 -- CR 719.3: record that this card is cast as a prototyped spell, which
 -- withPrototype reads. A card that carries copiable values other than its

@@ -439,7 +439,7 @@ canonicalStamps gs =
       -- CR 612.5: a regression fence, as copiedAt is.
       reboxed box = box {TextBox.acquisition = reacquire (TextBox.acquisition box)}
    in ( fmap (\row -> row {ContinuousEffect.timestamp = restamp (ContinuousEffect.timestamp row), ContinuousEffect.textBoxes = fmap (fmap reboxed) (ContinuousEffect.textBoxes row)}) kept,
-        fmap (\obj -> obj {Object.counterTimestamps = fmap restamp (Object.counterTimestamps obj), Object.acquisition = reacquire (Object.acquisition obj), Object.storedResults = Map.mapKeysWith (Map.unionWith (+)) reacquire (Object.storedResults obj), Object.chosen = Game.everyChoice rekey (Object.chosen obj)}) objects,
+        fmap (\obj -> obj {Object.counterTimestamps = fmap restamp (Object.counterTimestamps obj), Object.acquisition = reacquire (Object.acquisition obj), Object.storedResults = Map.mapKeysWith (Map.unionWith (+)) reacquire (Object.storedResults obj), Object.tracker = Map.mapKeys reacquire (Object.tracker obj), Object.chosen = Game.everyChoice rekey (Object.chosen obj)}) objects,
         reacquire
       )
 

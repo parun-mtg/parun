@@ -2,15 +2,17 @@
 
 -- | CR 310, battles: the defense a battle enters with (CR 310.4b), the protector
 -- designated as it enters (CR 310.9a / 310.12a) and the state-based actions that
--- repair that designation (CR 704.5x / 704.5y), the intrinsic ability CR 310.12b
--- gives a Siege, and the state-based actions performed on a battle at defense 0
--- (CR 310.7 / 704.5v, 310.8 / 704.5w).
+-- repair that designation (CR 704.5x / 704.5y), the intrinsic abilities CR 310.12b
+-- gives a Siege and a Control Point's text gives it, and the state-based
+-- actions performed on a battle at defense 0 (CR 310.7 / 704.5v, 310.8 /
+-- 704.5w).
 --
 -- Kept apart from Parun.Engine.Sba, which owns WHEN a state-based action is
 -- checked, not what any one of them means.
 --
--- Casing on ListedSubtype.Siege here is casing on the RULEBOOK (CR 310.12),
--- never on an EFFECT.
+-- Casing on a battle type here is casing on the RULEBOOK (CR 310.12), never on
+-- an EFFECT. Control Point, the playtest type no rule covers, is read off its
+-- cards' reminder text.
 --
 -- Imports no Parun.Engine.Projection: Projection imports THIS module, for
 -- `protectorOf` (CR 310.9, CR 506.4e), so every function here takes the
@@ -27,6 +29,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Game as Game
@@ -40,6 +43,7 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CheckAnswer as CheckAnswer
+import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterHolder as CounterHolder
@@ -47,7 +51,9 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -64,8 +70,10 @@ import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Teams as Teams
@@ -75,6 +83,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.UnlistedSubtype as UnlistedSubtype
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 
@@ -112,12 +121,24 @@ isBeingAttacked oid gs =
 
 -- CR 205.3q: the battle types this battle has, NOT all its subtypes: a
 -- permanent that is a battle and a creature has creature types too, and CR
--- 310.9a asks only about the battle ones. A second battle type lands here.
+-- 310.9a asks only about the battle ones.
 battleTypes :: PC.ProjectedCharacteristics -> Set.Set Subtype.Subtype
-battleTypes = Set.intersection (Set.singleton (Subtype.Listed ListedSubtype.Siege)) . PC.subtypes
+battleTypes = Set.intersection (Set.fromList [siege, controlPoint]) . PC.subtypes
+
+-- CR 310.12.
+siege :: Subtype.Subtype
+siege = Subtype.Listed ListedSubtype.Siege
+
+-- Occupation of Kulrath's battle type.
+controlPoint :: Subtype.Subtype
+controlPoint = Subtype.Unlisted UnlistedSubtype.ControlPoint
 
 -- CR 310.9a / 310.12a. `playing` is Game.stillPlaying, a departed protector
 -- being no candidate (CR 704.5x); the controller is filtered against it too.
+--
+-- A Control Point is protected as a battle of no type is, by its controller
+-- alone: "any opponent may attack this battle" (Occupation of Llanowar; CR
+-- 310.9b).
 --
 -- Order is the caller's seating order, and the head is what an interpreter that
 -- declines to answer gets (Replay.defaultAnswer). An empty list means the rules
@@ -129,8 +150,8 @@ protectorCandidates ::
   [PlayerId.PlayerId] ->
   [PlayerId.PlayerId]
 protectorCandidates teams pc controller playing
-  | Set.null (battleTypes pc) = filter (== controller) playing
-  | otherwise = filter (Teams.areOpponents teams controller) playing
+  | Set.member siege (battleTypes pc) = filter (Teams.areOpponents teams controller) playing
+  | otherwise = filter (== controller) playing
 
 -- CR 704.5x / CR 704.5y: does this battle's protector designation need
 -- repairing?
@@ -198,20 +219,10 @@ designateProtector pc controller oid earlier = do
 -- ability's target map is fixed before its effect fold begins.
 siegeDefeat :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 siegeDefeat =
-  let -- "Exile it": the permanent the ability triggered from, which CR 113.7 binds
-      -- under Binding.triggerSource.
-      exile =
-        Effect.MoveToZone
-          ( MoveToZone.MkMoveToZone
-              (ObjectRef.InSlot Binding.triggerSource)
-              Zone.Exile
-              EntryRiders.defaultValue
-              (Just Binding.became)
-              Nothing
-              LibraryPlacement.defaultValue
-              Nothing
-              Piling.Unpiled
-          )
+  let -- The choices made for the battle go with the cast, the two faces being
+      -- one card
+      -- (docs/decisions/whether-a-siege-cast-transformed-keeps-its-choices.md).
+      --
       -- CR 608.2g's cast during a resolution, with CR 712.8a's face rider and CR
       -- 118.9's alternative cost. Both riders come from the OFFER, so nothing
       -- downstream learns that CR 310.12b is what wrote them.
@@ -227,16 +238,78 @@ siegeDefeat =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = True,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
-   in Mint.trigger (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) (CounterMotion.Removed Nothing) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))) (Seq.fromList [exile, offer])
+   in Mint.trigger (lastDefenseCounter (CounterMotion.Removed Nothing)) (Seq.fromList [exileDefeated, offer])
+
+-- A Control Point's "when an opponent defeats it, exile it, then return it to
+-- the battlefield under their control". Who defeated it, and which of several
+-- its controller picks:
+-- docs/decisions/which-opponent-defeats-a-control-point.md.
+--
+-- It is a new object (CR 400.7), so CR 310.4b gives it its printed defense: the
+-- 4 counters Occupation of Llanowar names.
+controlPointDefeat :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+controlPointDefeat =
+  let chosen = SlotName.MkSlotName (Text.pack "defeater")
+      choose =
+        Effect.ChoosePlayer
+          ChoosePlayer.MkChoosePlayer
+            { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.AnyPlayer,
+              ChoosePlayer.who = Just (Filter.IsBound Binding.counterTakers),
+              ChoosePlayer.slot = chosen,
+              ChoosePlayer.excluding = Nothing,
+              ChoosePlayer.attaching = Nothing,
+              ChoosePlayer.linked = False,
+              ChoosePlayer.secret = False,
+              ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
+              ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
+            }
+      returnIt =
+        Effect.MoveToZone
+          ( MoveToZone.MkMoveToZone
+              (ObjectRef.InSlot Binding.became)
+              Zone.Battlefield
+              EntryRiders.defaultValue {EntryRiders.under = EntryController.Stated (Just (PlayerRef.InSlot chosen))}
+              Nothing
+              Nothing
+              LibraryPlacement.defaultValue
+              Nothing
+              Piling.Unpiled
+          )
+   in Mint.trigger (lastDefenseCounter (CounterMotion.TakenOff PlayerRelation.Opponent)) (Seq.fromList [exileDefeated, choose, returnIt])
+
+-- CR 310.12b's event: the last defense counter moving off this permanent.
+lastDefenseCounter :: CounterMotion.CounterMotion -> TriggerCondition.TriggerCondition
+lastDefenseCounter motion = TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) motion CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+
+-- "Exile it": the permanent the ability triggered from, which CR 113.7 binds
+-- under Binding.triggerSource. CR 400.7 makes the card in exile another object,
+-- found under Binding.became.
+exileDefeated :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+exileDefeated =
+  Effect.MoveToZone
+    ( MoveToZone.MkMoveToZone
+        (ObjectRef.InSlot Binding.triggerSource)
+        Zone.Exile
+        EntryRiders.defaultValue
+        (Just Binding.became)
+        Nothing
+        LibraryPlacement.defaultValue
+        Nothing
+        Piling.Unpiled
+    )
 
 -- The intrinsic triggered abilities CR 310 gives a permanent, off the
 -- projection (CR 613.1d). A CR 613.1f wipe takes them (PC.lostAbilities;
 -- data/scenarios/battle/cr-613-1f-a-stripped-siege-at-defense-0-is-buried-with-no-offer.json).
 triggeredAbilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-triggeredAbilitiesOf pc = if Set.member (Subtype.Listed ListedSubtype.Siege) (battleTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc)) then [siegeDefeat] else []
+triggeredAbilitiesOf pc =
+  if Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc)
+    then []
+    else Maybe.mapMaybe (\(battleType, ability) -> if Set.member battleType (battleTypes pc) then Just ability else Nothing) [(siege, siegeDefeat), (controlPoint, controlPointDefeat)]
 
 -- CR 122.1g / 310.4c. Zero for an object the game does not hold.
 defenseOn :: ObjectId.ObjectId -> GameState.GameState -> Natural.Natural
@@ -245,8 +318,9 @@ defenseOn oid gs = case Game.lookupObject oid gs of
   Just obj -> Map.findWithDefault 0 CounterKind.Defense (Object.counters obj)
 
 -- CR 704.5v's exemption: is this battle "the source of an ability that has
--- triggered but not yet left the stack"? Asked by `defeated` of a Siege only,
--- since CR 704.5w carries no such clause.
+-- triggered but not yet left the stack"? Asked by `defeated` of a Siege,
+-- and of a Control Point, whose own ability exiles it; CR 704.5w carries no
+-- such clause.
 --
 -- Two halves, because Engine.performSettle runs the CR 704.5 pass before
 -- placePendingTriggers: a battle taken to defense 0 by combat damage meets this
@@ -290,7 +364,7 @@ defeated pcs pending gs =
         Just pc
           | isBattle pc,
             defenseOn oid gs == 0,
-            not (Set.member (Subtype.Listed ListedSubtype.Siege) (battleTypes pc) && awaitingAbility pending gs oid) ->
+            Set.null (battleTypes pc) || not (awaitingAbility pending gs oid) ->
               Just oid
           | otherwise -> Nothing
    in Maybe.mapMaybe gone (Set.toAscList (GameState.battlefield gs))

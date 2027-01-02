@@ -11,6 +11,7 @@ import qualified Parun.Codec.ChosenSubtype as ChosenSubtype
 import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerId as PlayerId
+import qualified Parun.Codec.PrintedQuality as PrintedQuality
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -26,6 +27,6 @@ codec =
       <*> Fields.defaulted "subtype" Nothing (Common.maybe (Common.nonEmpty ChosenSubtype.codec)) SourceChoices.subtype
       <*> Fields.defaulted "cardType" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) SourceChoices.cardType
       <*> Fields.defaulted "number" Nothing (Common.maybe (Common.nonEmpty Common.natural)) SourceChoices.number
-      <*> Fields.defaulted "watermark" Nothing (Common.maybe Common.text) SourceChoices.watermark
+      <*> Fields.defaulted "printed" Map.empty (Common.keyedList (Common.keyValue PrintedQuality.codec Common.text)) SourceChoices.printed
       <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec SourceChoices.acquisition
       <*> Fields.defaulted "resolution" Nothing (Common.maybe ObjectId.codec) SourceChoices.resolution

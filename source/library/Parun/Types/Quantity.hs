@@ -57,6 +57,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
@@ -99,6 +100,8 @@ data Quantity
     LettersOnNameStickers Text.Text
   | -- | CR 201.1: how many of these letters, either case, or of the source's chosen one, are in its names.
     LettersInName (Maybe Text.Text)
+  | -- | How many cards and tokens of that printed name the object is made of (CR 731.2); made of one, 1.
+    ComponentsNamed CardName.CardName
   | -- | CR 123.6: how many name stickers passing the test are on the object.
     NameStickers NameStickerTest.NameStickerTest
   | -- | CR 123.8a: the printed power on the object's P/T stickers, summed.
@@ -191,6 +194,8 @@ data Quantity
     ChosenSubtypes
   | -- | CR 607.2e: a number noted for the source; see Parun.Types.NoteReading.
     NotedNumber NoteReading.NoteReading
+  | -- | The number at that place of the source's own tracker; an unmarked place reads 0.
+    Tracked (TrackerPlace.TrackerPlace Quantity)
   | -- | CR 601.2h \/ 702.191a: how many mana were spent on the object, or on its X alone.
     ManaSpent ManaSpent.ManaSpent
   | -- | CR 111.6 / 608.2h: 1 if the object was a token, else 0.
@@ -277,7 +282,7 @@ data Quantity
     PhasesBegunThisTurn PhaseSelector.PhaseSelector
   | -- | CR 100.6a \/ 730.1a: how many subgames have begun this match, one in progress included.
     SubgamesThisMatch
-  | -- | CR 309.7 / 903.3 / 903.8 / 701.54c: the number of that player's the record names.
+  | -- | CR 309.7 / 903.3 / 903.8 / 701.54c / 702.139a: the number of that player's the record names.
     Recorded PlayerRecord.PlayerRecord PlayerRef.PlayerRef
   | -- | CR 903.4 / 702.124c: how many of those colours are in their commanders' combined identity.
     CommanderColors CommanderColors.CommanderColors

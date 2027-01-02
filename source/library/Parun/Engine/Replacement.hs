@@ -161,6 +161,7 @@ import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaProducer as ManaProducer
@@ -568,6 +569,18 @@ applicable affecting asOf gs event =
         ProposedEvent.WouldDealDamage _ -> True
         _ -> False
    in collect affecting damages matching sources (StoredEffects.replacements (GameState.stored gs))
+
+-- The prices `pid` owes for `n` cards drawn as a cost, and the rows asking them:
+-- the first draw's on this board, and each later one's as though `pid` had
+-- drawn already (DrawR.exceptFirstEachTurn), `drawn` standing for the card.
+drawPrices :: ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)]
+drawPrices drawn pid n gs =
+  let later = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.drawsThisTurn = Map.insertWith (flip (<>)) pid (Seq.singleton drawn) (TurnRegisters.drawsThisTurn (GameState.turn gs))}}
+      pricing board = do
+        candidate <- applicable (Projection.replacementsAffecting board) Nothing board (ProposedEvent.WouldDraw pid DrawKind.Other Nothing)
+        ReplacementEffect.DrawR DrawR.MkDrawR {DrawR.rewrite = DrawRewrite.UnlessPays price} <- [ReplacementCandidate.effect candidate]
+        pure (candidate, price)
+   in if n == 0 then [] else pricing gs <> Foldable.concat (List.genericReplicate (Natural.minusSaturating n 1) (pricing later))
 
 -- CR 120.4c / 120.4d: would a LifeLossR row change this loss, judged on the
 -- live board even where `asOf` freezes the candidates. A damage batch's results
@@ -1139,6 +1152,9 @@ matchesPrinted viewOf gs event candidate =
                 -- excepts not being one; see
                 -- docs/decisions/whether-a-draw-that-is-not-made-spends-reed-richards-first-time.md.
                 && (not (DrawR.firstEachTurn pat) || Foldable.all excepted (Game.wouldDrawThisTurn pid gs))
+                -- CR 121.1: cards drawn, so a draw a replacement took leaves the
+                -- next one the turn's first.
+                && not (DrawR.exceptFirstEachTurn pat && Foldable.null (Map.lookup pid (Turn.drawsThisTurn gs) >>= Seq.lookup 0))
                 -- CR 609.1: which spell or ability causes the draw, read live
                 -- (Game.gainOrDrawCause), so a draw another replacement
                 -- substituted keeps its cause: the keyword representing it and
@@ -1268,6 +1284,7 @@ stocked gs rewrite pid = case rewrite of
   DrawRewrite.FromOutsideTheGame _ -> True
   DrawRewrite.YouDraw -> True
   DrawRewrite.OthersMayPayLife _ -> True
+  DrawRewrite.UnlessPays _ -> True
   -- CR 614.6: replaced even where nothing can be returned; the loss is the rewrite's.
   DrawRewrite.FromGraveyardOrLose _ _ -> True
   DrawRewrite.RevealUntilChosenKind _ -> True
@@ -1400,6 +1417,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.RevealAnyNumber _ -> True
   EntryRewrite.ExileFromGraveyard _ -> True
   EntryRewrite.EntersAttachedTo _ -> True
+  EntryRewrite.MergeInto _ -> True
   -- CR 702.155a's turn-scoped narrowing is not a condition on the ENTRY: it
   -- gates the chapter TRIGGERS, in Parun.Engine.Saga.
   EntryRewrite.ReadAhead -> True
@@ -1457,9 +1475,15 @@ admitsEntry gs oid rewrite = case rewrite of
   -- The layout half is Card.backFace, Nothing for the cards CR 712.1 does not
   -- count as double-faced, a meld card among them (CR 713.1). It is asked
   -- because daybound can be granted to a permanent with no second face.
+  --
+  -- An instant or sorcery card that became the back face leaves the permanent
+  -- on its front one (Werewhat's ruling), where CR 701.27j would refuse a
+  -- card printed so.
   EntryRewrite.EntersTransformed ->
-    GameState.daytime gs == Just Daytime.Night
-      && Maybe.isJust (Game.cardOf oid gs >>= Card.backFace)
+    let backed = Foldable.any (Game.sourceIsBacked . Object.source) (Game.lookupObject oid gs)
+        turnable face = not (backed && (Card.isInstant face || Card.isSorcery face))
+     in GameState.daytime gs == Just Daytime.Night
+          && Foldable.any turnable (Game.cardOf oid gs >>= Card.backFace)
   -- One ability, so one applicability: every member's rule condition. The
   -- conditional arms above are keyword-minted, and no printed sequence holds one.
   EntryRewrite.InOrder _ rewrites -> Foldable.all (admitsEntry gs oid) rewrites
@@ -1486,6 +1510,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ActOnPermanents _ -> Nothing
   EntryRewrite.ExileFromGraveyard _ -> Nothing
   EntryRewrite.EntersAttachedTo _ -> Nothing
+  EntryRewrite.MergeInto _ -> Nothing
   EntryRewrite.Riot -> Nothing
   EntryRewrite.ReadAhead -> Nothing
   EntryRewrite.Unleash -> Nothing
@@ -2209,6 +2234,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RevealAnyNumber _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.EntersAttachedTo _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.MergeInto _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ReadAhead) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Riot) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Unleash) -> ReplacementBucket.Other
@@ -2313,6 +2339,7 @@ readsApplier re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.RevealAnyNumber _)) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ExileFromGraveyard _)) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.EntersAttachedTo _)) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.MergeInto _)) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ReadAhead) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Riot) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Unleash) -> False
@@ -2423,30 +2450,31 @@ readsApplier re = case re of
   --
   -- The inner sum is cased, so a rewrite that does read the applier has to be
   -- decided here.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.GainLife _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.GainLife _)) -> False
   -- This rewrite reads `source` off the CANDIDATE, for nothing but the
   -- Filter.Context Event.eligible scans the pool under -- `readsSource`'s
   -- question, not this one.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromOutsideTheGame _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.FromOutsideTheGame _)) -> False
   -- The card returned rides the CANDIDATE rather than the effect, which is
   -- `readsSource`'s question and not this one.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.Dredge _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.Dredge _)) -> False
   -- CR 109.5: "you draw a card" -- the drawer is the row's own controller.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ DrawRewrite.YouDraw) -> True
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromGraveyardOrLose _ _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.DrawInstead _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ DrawRewrite.YouDraw) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.UnlessPays _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.FromGraveyardOrLose _ _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.DrawInstead _)) -> False
   -- CR 609.1: the discard is the row's controller's effect (Event.causedBy), so
   -- two rows under different controllers make different players its cause.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ DrawRewrite.DiscardThenDrawOrMill) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ DrawRewrite.DiscardThenDrawOrMill) -> True
   -- A baked count reads nothing of the row; any other is read against its
   -- Context.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers (Quantity.Type.Literal _)))) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers _))) -> True
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw KeepOneOfTop.GraveyardOther)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers (Quantity.Type.Literal _)))) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers _))) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw KeepOneOfTop.GraveyardOther)) -> False
   -- CR 109.5: the effects run under the row's controller.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ _)) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RunEffects _ _)) -> True
   -- CR 121.2a: "you and that player each draw a card" -- the "you" is the row's
   -- own controller (data/scenarios/life-replacement's "CR 616.1 two collectors
   -- under different controllers are told apart, and the drawer chooses").
@@ -2605,26 +2633,28 @@ computedScaling scaling = case scaling of
 -- Every constructor has an arm, with no wildcard over them all.
 readsSource :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 readsSource effect = case effect of
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.Dredge _)) -> True
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.GainLife _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ DrawRewrite.YouDraw) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.Dredge _)) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.GainLife _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ DrawRewrite.YouDraw) -> False
   -- The source only names the offer; what is paid and where the card goes do not
   -- depend on it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.OthersMayPayLife _)) -> False
+  -- The source only names the offer.
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.UnlessPays _)) -> False
   -- The source names the prompt and the queued loss, and frames the filter, so
   -- only a filter reading the source's values makes two sources differ.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromGraveyardOrLose filter_ _)) -> Filter.readsSourceValues filter_
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.FromGraveyardOrLose filter_ _)) -> Filter.readsSourceValues filter_
   -- The source only names the prompt.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.DrawInstead _)) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ DrawRewrite.DiscardThenDrawOrMill) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RevealUntilChosenKind _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.DrawInstead _)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ DrawRewrite.DiscardThenDrawOrMill) -> False
   -- The source only names the prompt once the count is baked; any other count
   -- is read against it.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers (Quantity.Type.Literal _)))) -> False
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers _))) -> True
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw KeepOneOfTop.GraveyardOther)) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers (Quantity.Type.Literal _)))) -> False
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw (KeepOneOfTop.BottomOthers _))) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.KeepOneOfTopThenDraw KeepOneOfTop.GraveyardOther)) -> False
   -- The effects run from the row's source.
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ _)) -> True
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RunEffects _ _)) -> True
   -- CR 616.1: Event.eligible scans the pool under Projection.sourceContext
   -- framed by this candidate's source, so a filter naming any of the source's
   -- characteristics or choices (Filter.readsSourceValues) can offer different
@@ -2632,7 +2662,7 @@ readsSource effect = case effect of
   -- that a card outside the game lacks (Parun.OutsideTheGameSpec's "CR 616.1
   -- two Djinns of different power are a choice, and the answer decides what
   -- arrives"; cr-616-1-two-rings-wishes-are-not-a-choice).
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.FromOutsideTheGame payload)) -> Filter.readsSourceValues (FromOutsideTheGame.filter payload)
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.FromOutsideTheGame payload)) -> Filter.readsSourceValues (FromOutsideTheGame.filter payload)
   -- CR 616.1: a rider acting on its own card
   -- (two-ravenous-slimes-ask-which-one-grows). What a later ability reads of the
   -- exile is `linkedSource`'s.
@@ -2768,7 +2798,7 @@ choose gs event candidates = case candidates of
 -- Nothing for any other replacement.
 dredgeOf :: ReplacementEntry.ReplacementEntry -> Maybe (ObjectId.ObjectId, Natural.Type.Natural)
 dredgeOf entry = case ReplacementEntry.effect entry of
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.Dredge n)) -> Just (ReplacementEntry.source entry, n)
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.Dredge n)) -> Just (ReplacementEntry.source entry, n)
   _ -> Nothing
 
 -- CR 702.52a: the drawer and the dredges, where nothing else can replace the
@@ -2857,7 +2887,7 @@ performedSlots c = Map.restrictKeys (ReplacementCandidate.slots c) (slotsNamed (
 performedEffects :: ReplacementCandidate.ReplacementCandidate -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 performedEffects c = case ReplacementCandidate.effect c of
   ReplacementEffect.ZoneChangeR r -> ZoneChangeR.riders r
-  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> effects
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> effects
   ReplacementEffect.TokenR r | Just (TokenPlus.RunEffects _ effects) <- TokenR.plus r -> effects
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> effects <> ifCant
   _ -> foldMap runInstead (damageRewriteOf c)
@@ -3059,6 +3089,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ _ PayToEnterBy.MayDiscarding) -> (spending [InHands] [InGraveyards]) {shared = Set.empty}
         EntryRewrite.ExileFromGraveyard _ -> spending [InGraveyards] [InExile]
         EntryRewrite.EntersAttachedTo _ -> reading [OnBattlefield]
+        EntryRewrite.MergeInto _ -> reading [OnBattlefield]
         EntryRewrite.Riot -> mempty
         EntryRewrite.ReadAhead -> mempty
         EntryRewrite.Unleash -> mempty
@@ -3444,6 +3475,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.PayToEnter {} -> False
     EntryRewrite.ExileFromGraveyard _ -> False
     EntryRewrite.EntersAttachedTo _ -> False
+    EntryRewrite.MergeInto _ -> False
     EntryRewrite.Riot -> False
     EntryRewrite.ReadAhead -> False
     EntryRewrite.Unleash -> False
@@ -3870,6 +3902,15 @@ countersOnEntry pid entering filter_ gs =
       matching = matchesPermanent (Projection.viewsOf board) gs (Just pid) Map.empty (Just entering) filter_
       carried = Map.filter (not . Map.null) (Map.fromSet (CounterRestriction.removable gs) (GameState.battlefield board))
    in Map.filterWithKey (\oid _ -> matching oid) carried
+
+-- CR 614.12: the permanents an entry rewrite may merge `entering` into
+-- (EntryRewrite.MergeInto), whoever controls them, on countersOnEntry's board,
+-- which holds nothing still entering.
+hostsOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+hostsOnEntry pid entering filter_ gs =
+  let board = Projection.boardAsEntering gs
+      matching = matchesPermanent (Projection.viewsOf board) gs (Just pid) Map.empty (Just entering) filter_
+   in filter matching (Set.toAscList (GameState.battlefield board))
 
 -- CR 614.3: a floating replacement whose `uses` is Once is spent by being
 -- applied; a permanent's static ability has no use count
@@ -5774,6 +5815,11 @@ installReboundExile = installSpellMoveRow (Just SpellExile.Rebound) Zone.Exile F
 -- finishSpell's, armed off `rowApplied`.
 installAdventureExile :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
 installAdventureExile = installSpellMoveRow (Just SpellExile.Adventure) Zone.Exile False
+
+-- Memory Bank: "exile it until the end of the match". finishSpell records it
+-- (Parun.Engine.Bank.record), off `rowApplied`.
+installBankExile :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Timestamp.Timestamp, GameState.GameState)
+installBankExile = installSpellMoveRow (Just SpellExile.Bank) Zone.Exile False
 
 -- CR 721.3d. CR 701.24a's randomisation is the row's own `shuffling` rider,
 -- which keeps the shuffle from happening on an order that sent the card

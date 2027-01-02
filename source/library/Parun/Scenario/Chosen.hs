@@ -93,7 +93,7 @@ chosen namer thing response =
         Response.PickedRandomNumber {} -> Nothing
         Response.LookedUpCard {} -> Nothing
         Response.ReferenceCardNames {} -> Nothing
-        Response.WatermarksInTable {} -> Nothing
+        Response.PrintedInTable {} -> Nothing
         Response.FlippedCoin {} -> Nothing
         Response.CalledCoin x -> word Codec.CoinFace.codec x
         Response.ChoseCoinResult x -> word Codec.CoinFace.codec x

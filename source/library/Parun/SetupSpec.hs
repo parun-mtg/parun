@@ -37,6 +37,7 @@ import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Turn as Turn
@@ -146,6 +147,7 @@ import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TrackerPlace as TrackerPlace
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
@@ -227,7 +229,7 @@ setupSpec s registry = Spec.describe s "Setup" $ do
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
     let build commander =
           S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) $
-            Setup.createDeck S.alice Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = commander, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
+            Setup.createDeck S.alice Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = commander, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty, Deck.banked = Map.empty}
     Spec.assertEqWith s "forty with a commander" (S.lifeOf S.alice (build (Map.singleton shimatsu 1))) (Just 40)
     Spec.assertEqWith s "twenty without" (S.lifeOf S.alice (build Map.empty)) (Just 20)
     Spec.assertEqWith s "and bob, whose deck was never built, keeps CR 103.4's twenty" (S.lifeOf S.bob (build (Map.singleton shimatsu 1))) (Just 20)
@@ -308,7 +310,7 @@ setupSpec s registry = Spec.describe s "Setup" $ do
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
     let build seats brawl =
           S.runPure S.identityAnswer (Setup.gameWith (settingsOf brawl) seats) $
-            Setup.createDeck S.alice Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton shimatsu 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
+            Setup.createDeck S.alice Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton shimatsu 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty, Deck.banked = Map.empty}
     Spec.assertEqWith s "two-player Brawl: 25" (S.lifeOf S.alice (build S.bothPlayers True)) (Just 25)
     Spec.assertEqWith s "multiplayer Brawl: 30" (S.lifeOf S.alice (build S.threePlayers True)) (Just 30)
     Spec.assertEqWith s "the same deck outside Brawl: CR 903.7's forty" (S.lifeOf S.alice (build S.bothPlayers False)) (Just 40)
@@ -320,7 +322,7 @@ setupSpec s registry = Spec.describe s "Setup" $ do
   Spec.it s "CR 810.4 a team sharing a life total starts at 30, and CR 810.11 at 45 with three members" $ do
     let build teams shared =
           S.runPure S.identityAnswer (S.inTeams teams (Setup.gameWith GameSettings.plain {GameSettings.sharedTeamLife = shared} S.fourPlayers)) $
-            Setup.createDeck S.alice Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.empty, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
+            Setup.createDeck S.alice Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.empty, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty, Deck.banked = Map.empty}
     Spec.assertEqWith s "CR 810.4 two heads: 30" (S.lifeOf S.alice (build [[S.alice, S.bob], [S.carol, S.dave]] True)) (Just 30)
     Spec.assertEqWith s "CR 810.11 three heads: 45" (S.lifeOf S.alice (build [[S.alice, S.bob, S.carol], [S.dave]] True)) (Just 45)
     Spec.assertEqWith s "the same teams without the option: CR 103.4's twenty" (S.lifeOf S.alice (build [[S.alice, S.bob], [S.carol, S.dave]] False)) (Just 20)
@@ -334,7 +336,7 @@ setupSpec s registry = Spec.describe s "Setup" $ do
   Spec.it s "CR 728.1 / 730.2 a rebuilt Brawl game is still a Brawl game" $ do
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
     mountain <- S.printingOf s registry "Mountain"
-    let deck = Deck.MkDeck {Deck.cards = Map.singleton mountain 10, Deck.commander = Map.singleton shimatsu 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
+    let deck = Deck.MkDeck {Deck.cards = Map.singleton mountain 10, Deck.commander = Map.singleton shimatsu 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty, Deck.banked = Map.empty}
         built brawl =
           S.runPure S.identityAnswer (Setup.gameWith (settingsOf brawl) S.bothPlayers) $
             Setup.createDeck S.alice deck
@@ -351,7 +353,7 @@ setupSpec s registry = Spec.describe s "Setup" $ do
   Spec.it s "CR 103.4 the starting life total is recorded by setup, a restart and a subgame" $ do
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
     mountain <- S.printingOf s registry "Mountain"
-    let deck = Deck.MkDeck {Deck.cards = Map.singleton mountain 10, Deck.commander = Map.singleton shimatsu 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
+    let deck = Deck.MkDeck {Deck.cards = Map.singleton mountain 10, Deck.commander = Map.singleton shimatsu 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty, Deck.banked = Map.empty}
         built = S.runPure S.identityAnswer (Setup.gameWith (settingsOf True) S.bothPlayers) (Setup.createDeck S.alice deck)
         knocked = built {GameState.players = Map.adjust (\p -> p {Player.life = 7, Player.startingLife = 99}) S.alice (GameState.players built)}
         restarted = S.runPure S.identityAnswer knocked (Setup.restartGame S.performer Set.empty S.alice)
@@ -409,7 +411,7 @@ everyCarrier source gs0 =
   let (ts, gs1) = Game.freshTimestamp (S.withEffect source (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 0) (Quantity.Literal 0))) gs0)
       gs2 = S.addPlayerEffect Expiry.AtCleanup (AffectedPlayers.Named S.bob) PlayerEffect.CantCastSpells S.alice gs1
       creature = RestrictedCreatures.Named source
-      choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Nothing Acquisition.Own Nothing
+      choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Map.empty Acquisition.Own Nothing
       replacement = ActiveReplacement.MkActiveReplacement exileInstead source S.alice ts Expiry.AtCleanup Uses.Unlimited ReplacementOrigin.Other Nothing Nothing Nothing Map.empty choices
       exileInstead =
         ReplacementEffect.ZoneChangeR
@@ -512,6 +514,7 @@ dirtied pid object =
       Object.designations = Set.singleton Designation.Renowned,
       Object.designationValues = Map.empty,
       Object.storedResults = Map.singleton Acquisition.Own (Map.singleton StoredResult.MkStoredResult {StoredResult.sides = 6, StoredResult.value = 5} 1),
+      Object.tracker = Map.singleton Acquisition.Own (Map.singleton (TrackerPlace.Numbered 4) 1),
       Object.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),
       Object.detainedUntil = Set.singleton pid,
       Object.goadedBy = Set.empty,
@@ -1105,6 +1108,22 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "CR 400.11b: bob left, so the card he wished in is outside the game again" (poolOf S.bob after) (Just (Map.singleton printingId 2))
     Spec.assertEqWith s "alice, who is still playing, keeps her spend" (poolOf S.alice after) (Just (Map.singleton printingId 1))
     Spec.assertEqWith s "carol, who wished for nothing, is unchanged" (poolOf S.carol after) (Just (Map.singleton printingId 2))
+
+  -- CR 108.3b: a card given away out there is the recipient's for good, whoever
+  -- departs the subgame: one copy each time, neither doubled nor lost.
+  Spec.it s "CR 108.3b/800.4a a card given outside the subgame stays given when either player departs it" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let (printingId, g1) = Game.intern mountain (Setup.emptyGame S.threePlayers)
+        stocked p = p {Player.outsideTheGame = Map.singleton printingId 2}
+        parent = g1 {GameState.players = Map.map stocked (GameState.players g1)}
+        given = snd (Event.giveOutside S.alice S.bob (OutsideCard.InPool printingId) (Setup.subgameStateFrom S.alice parent))
+        pools gs = fmap (\pid -> maybe 0 (Map.findWithDefault 0 printingId . Player.outsideTheGame) (Map.lookup pid (GameState.players gs))) [S.alice, S.bob, S.carol]
+        afterLeaving pid = pools (Setup.funnelBack (S.departs Departure.Type.Lost pid given) parent)
+    Spec.assertEqWith s "alice, who gave it, departs" (afterLeaving S.alice) [1, 3, 2]
+    Spec.assertEqWith s "bob, who was given it, departs" (afterLeaving S.bob) [1, 3, 2]
+    -- All three taken out of the match, alice's gift among them.
+    let removed = Foldable.foldl' (\gs _ -> Removal.takeFromSideboard S.bob printingId gs) given [1 :: Int, 2, 3]
+    Spec.assertEqWith s "bob departs with all three removed from the match" (pools (Setup.funnelBack (S.departs Departure.Type.Lost S.bob removed) parent)) [1, 0, 2]
 
   -- The road the pool arm above does NOT restore, pinned so that nobody reads its
   -- silence as an oversight: bob wished a MAIN-GAME card of his own into the
