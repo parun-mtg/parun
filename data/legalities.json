@@ -1,9 +1,6 @@
 {
   "date": "2026-12-30",
   "cards": {
-    "Marchesa's Surprise Party": {},
-    "Syx, Robot Overlord": {},
-    "The Good Time Sleuth": {},
     "\"Lifetime\" Pass Holder": {"commander":"Legal","duel":"Banned","legacy":"Banned","oathbreaker":"Banned","vintage":"Banned"},
     "\"Name Sticker\" Goblin": {"commander":"Legal","legacy":"Banned","pauper":"Banned","vintage":"Banned"},
     "\"Rumors of My Death . . .\"": {},
@@ -17935,6 +17932,7 @@
     "Marchesa's Emissary": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","vintage":"Legal"},
     "Marchesa's Infiltrator": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","vintage":"Legal"},
     "Marchesa's Smuggler": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","vintage":"Legal"},
+    "Marchesa's Surprise Party": {},
     "Marchesa, Dealer of Death": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","pioneer":"Legal","standard":"Legal","standardbrawl":"Legal","timeless":"Legal","vintage":"Legal"},
     "Marchesa, the Black Rose": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","penny":"Legal","vintage":"Legal"},
     "Marching Duodrone": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","pauper":"Legal","paupercommander":"Legal","vintage":"Legal"},
@@ -29251,6 +29249,7 @@
     "Syrix, Carrier of the Flame": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","vintage":"Legal"},
     "Systems Override": {"alchemy":"Legal","brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","future":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pioneer":"Legal","standard":"Legal","standardbrawl":"Legal","timeless":"Legal","vintage":"Legal"},
     "Sythis, Harvest's Hand": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","timeless":"Legal","vintage":"Legal"},
+    "Syx, Robot Overlord": {},
     "Szadek, Lord of Secrets": {"commander":"Legal","duel":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","predh":"Legal","vintage":"Legal"},
     "Szarekh, the Silent King": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","vintage":"Legal"},
     "Szarel, Genesis Shepherd": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","oathbreaker":"Legal","timeless":"Legal","vintage":"Legal"},
@@ -30136,6 +30135,7 @@
     "The Gold Saucer": {"alchemy":"Legal","brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","future":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","pioneer":"Legal","standard":"Legal","standardbrawl":"Legal","timeless":"Legal","vintage":"Legal"},
     "The Golden City of Orazca": {},
     "The Golden Throne": {"commander":"Legal","duel":"Legal","legacy":"Legal","oathbreaker":"Legal","vintage":"Legal"},
+    "The Good Time Sleuth": {},
     "The Goose Mother": {"brawl":"Legal","commander":"Legal","competitivebrawl":"Legal","duel":"Legal","gladiator":"Legal","historic":"Legal","legacy":"Legal","modern":"Legal","oathbreaker":"Legal","penny":"Legal","pioneer":"Legal","standard":"Legal","standardbrawl":"Legal","timeless":"Legal","vintage":"Legal"},
     "The Grand Goatnapper": {"alchemy":"Legal","brawl":"Legal","competitivebrawl":"Legal","gladiator":"Legal","historic":"Legal","timeless":"Legal"},
     "The Grand Tour": {},
