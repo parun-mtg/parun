@@ -431,7 +431,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.SpellsYouCast (Filter.And []) [Keyword.Convoke])
+      (PlayerEffect.SpellsYouCast (Filter.And []) [Keyword.Convoke TapState.Tapped])
       " {\"type\":\"SpellsYouCast\",\"value\":{\"keywords\":[{\"type\":\"Convoke\"}],\"matching\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 701.46a / 609.4 / Biomancer's Familiar: the bound target, as a Filter.
   Spec.it s "AdaptIgnoringCounters" $
@@ -755,14 +755,14 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False))
+      (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing))
       " {\"type\":\"CastFrom\",\"value\":{\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 601.3: Garruk's Horde's "creature spells".
   Spec.it s "CastFrom, a filter that names qualities" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Library (PlayerRef.Relative PlayerRelation.You))) (Filter.HasCardType CardType.Creature) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False))
+      (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Library (PlayerRef.Relative PlayerRelation.You))) (Filter.HasCardType CardType.Creature) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing))
       " {\"type\":\"CastFrom\",\"value\":{\"from\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 601.3 / Sen Triplets: the zone belongs to the player a slot names, which
   -- is the whole of what the reference buys.
@@ -770,7 +770,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "opponent"))))) (Filter.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False))
+      (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Hand (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "opponent"))))) (Filter.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing))
       " {\"type\":\"CastFrom\",\"value\":{\"from\":{\"zone\":\"Hand\",\"player\":{\"type\":\"InSlot\",\"value\":\"opponent\"}},\"matching\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 305.1 / Crucible of Worlds, whose sentence narrows no land.
   Spec.it s "PlayLandsFrom" $

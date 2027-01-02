@@ -1407,6 +1407,8 @@ library
     Parun.Codec.ManaSpendingSpec
     Parun.Codec.ManaSpent
     Parun.Codec.ManaSpentSpec
+    Parun.Codec.ManaSubstitute
+    Parun.Codec.ManaSubstituteSpec
     Parun.Codec.ManaSymbol
     Parun.Codec.ManaSymbolKind
     Parun.Codec.ManaSymbolKindSpec
@@ -1578,6 +1580,8 @@ library
     Parun.Codec.OutsideCardSpec
     Parun.Codec.OutsideDestination
     Parun.Codec.OutsideDestinationSpec
+    Parun.Codec.OutsideOffer
+    Parun.Codec.OutsideOfferSpec
     Parun.Codec.OutsidePick
     Parun.Codec.OutsidePickSpec
     Parun.Codec.OwnedZone
@@ -2578,6 +2582,7 @@ library
     Parun.Engine.Mint
     Parun.Engine.Modal
     Parun.Engine.Monarch
+    Parun.Engine.Motivate
     Parun.Engine.MoveDuration
     Parun.Engine.Mulligan
     Parun.Engine.NamesApart
@@ -2657,6 +2662,7 @@ library
     Parun.Engine.TextWord
     Parun.Engine.Throwing
     Parun.Engine.TimeTravel
+    Parun.Engine.TokenMaking
     Parun.Engine.Turn
     Parun.Engine.TurnEffect
     Parun.Engine.UntapRestriction
@@ -3060,6 +3066,7 @@ library
     Parun.Test.FlagSpec
     Parun.Test.Runner
     Parun.Test.RunnerSpec
+    Parun.TokenMakingSpec
     Parun.TransformSpec
     Parun.TriggerSpec
     Parun.Trustworthy.Directory
@@ -3860,6 +3867,7 @@ library
     Parun.Types.ManaCostSource
     Parun.Types.ManaCount
     Parun.Types.ManaFilter
+    Parun.Types.ManaFrame
     Parun.Types.ManaInstead
     Parun.Types.ManaNarrowing
     Parun.Types.ManaOption
@@ -3877,6 +3885,7 @@ library
     Parun.Types.ManaSpecification
     Parun.Types.ManaSpending
     Parun.Types.ManaSpent
+    Parun.Types.ManaSubstitute
     Parun.Types.ManaSymbol
     Parun.Types.ManaSymbolKind
     Parun.Types.ManaType
@@ -3993,6 +4002,7 @@ library
     Parun.Types.OutsideCard
     Parun.Types.OutsideDestination
     Parun.Types.OutsideObject
+    Parun.Types.OutsideOffer
     Parun.Types.OutsidePick
     Parun.Types.OwedDraw
     Parun.Types.OwnedZone

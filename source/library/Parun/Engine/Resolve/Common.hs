@@ -4241,7 +4241,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Reassemble {} -> False
         -- The 2018-01-19 rulings: the CRANK! counter moves, Contraption or none.
         Effect.Crank -> False
-        -- CR 701.31a: only the planar controller of a Planechase game planeswalks.
+        -- CR 701.31a: only the planar controller planeswalks.
         Effect.Planeswalk _ -> not (Planechase.canPlaneswalk (Resolution.controller resolution) gs)
         Effect.ChaosEnsues {} -> False
         Effect.RollPlanarDie -> False
@@ -4426,6 +4426,18 @@ logBallot secret chooser ballot = do
           then Set.unions (fmap (\pid -> Decide.privyTo pid gs) [Ballot.voter ballot, chooser])
           else Set.fromList (Game.stillPlaying gs)
   State.modify' (Event.recordEvent (GameEvent.Voted (Voted.MkVoted ballot audience secret)))
+
+-- CR 701.34a: proliferate, an instruction to `controller` by an ability of
+-- `source`, answering the permanents that got a counter, once each.
+--
+-- CR 614.1a: it is first proposed as WouldPerform, so a row can make it several
+-- proliferates, each its own choice, read off the board the previous one left.
+proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
+proliferate source controller = do
+  outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
+  given <- Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
+    inTurn (List.genericReplicate times (proliferateOnce source controller))
+  pure (ListUtils.nubOrd (foldMap Foldable.concat given))
 
 -- CR 701.34a: one proliferate by `controller`, for an ability of `source`,
 -- answering the permanents that got a counter.
@@ -5960,8 +5972,8 @@ gateCostOf resolution gate gs =
 -- Unprinted: a choice of costs only some of which contain {X}, which this
 -- reads as all containing it. Parun.CardSpec's "CR 118.12 no card writes a
 -- choice of costs only some of which contain {X}" keeps it out of card data.
-gateSubject :: ObjectId.ObjectId -> PayGate.PayGate -> GameState.GameState -> PaymentSubject.PaymentSubject
-gateSubject resolving gate gs = Foldable.foldr Cost.announcingFor (PaymentSubject.ForNeither (resolvingKeyword resolving gs) ManaNarrowing.none) (CostChoice.unwrap (PayGate.cost gate))
+gateSubject :: Resolution.Resolution -> PayGate.PayGate -> GameState.GameState -> PaymentSubject.PaymentSubject
+gateSubject resolution gate gs = Foldable.foldr Cost.announcingFor (PaymentSubject.ForNeither (resolvingKeyword (Resolution.resolving resolution) gs) (ManaNarrowing.resolvingFrom (Resolution.source resolution))) (CostChoice.unwrap (PayGate.cost gate))
 
 -- CR 118.3 / 800.4f: could this payer pay any of this gate's options against
 -- the board as it stands?
@@ -5969,7 +5981,7 @@ gateAffordable :: Resolution.Resolution -> PlayerId.PlayerId -> PayGate.PayGate 
 gateAffordable resolution payer gate gs =
   let (slots, options) = gateCostOf resolution gate gs
       causing = asCausedBy resolution gs
-   in Foldable.elem payer (Game.stillPlaying gs) && Foldable.any (\cost -> Cost.canPayReading slots (gateSubject (Resolution.resolving resolution) gate gs) payer (Resolution.source resolution) cost causing) (gateOptionsFor (Resolution.resolving resolution) (Resolution.source resolution) payer options gs)
+   in Foldable.elem payer (Game.stillPlaying gs) && Foldable.any (\cost -> Cost.canPayReading slots (gateSubject resolution gate gs) payer (Resolution.source resolution) cost causing) (gateOptionsFor (Resolution.resolving resolution) (Resolution.source resolution) payer options gs)
 
 -- CR 107.3f / 118.3: a gate's chosen X, named by its one payer as the offer is
 -- made and bound under its slot for gateCostOf and the clause to read: from
@@ -6017,7 +6029,7 @@ chooseGateX resolution gate = case PayGate.x gate of
 -- stands; Nothing where they can pay any number of them (ManaSymbol.Endless).
 mostManaPayable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
 mostManaPayable legal payer source unit gs =
-  let payable cost = Cost.canPayReading legal (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer source cost gs
+  let payable cost = Cost.canPayReading legal (PaymentSubject.ForNeither Nothing (ManaNarrowing.resolvingFrom source)) payer source cost gs
       unending = manaUnitsCost (ManaCost.MkManaCost (fmap ManaSymbol.Endless (ManaCost.unwrap unit))) 1
    in if payable unending then Nothing else Just (List.genericLength (takeWhile (payable . manaUnitsCost unit) [1 ..]))
 
@@ -6056,7 +6068,7 @@ payGateAgreed resolution offer earlier payer gate slots owed options = do
       unsettled = case PayGate.obligation gate of
         PayObligation.Optional -> PaymentDecision.Declines
         PayObligation.Mandatory -> PaymentDecision.Pays
-      payable = filter (\cost -> Cost.canPayReading slots (gateSubject (Resolution.resolving resolution) gate gs) payer (Resolution.source resolution) (total cost) causing) (gateOptionsFor (Resolution.resolving resolution) (Resolution.source resolution) payer options gs)
+      payable = filter (\cost -> Cost.canPayReading slots (gateSubject resolution gate gs) payer (Resolution.source resolution) (total cost) causing) (gateOptionsFor (Resolution.resolving resolution) (Resolution.source resolution) payer options gs)
   if Foldable.notElem payer (Game.stillPlaying gs)
     then pure Nothing
     else do

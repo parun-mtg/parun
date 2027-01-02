@@ -186,8 +186,8 @@ combatReplaySpec s =
       -- CR 615.7: two simultaneous combat damage events one shield could cover
       -- part of, which is the batch that prompt is asked over.
       allocatedDamageEvents =
-        [ DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) 5 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False,
-          DamageEvent.MkDamageEvent (ObjectId.MkObjectId 8) (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False
+        [ DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) 5 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False,
+          DamageEvent.MkDamageEvent (ObjectId.MkObjectId 8) (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False False False False False
         ]
       -- CR 601.2h: Jarad, Golgari Lich Lord's two halves, the printed cost whose
       -- payment order is the payer's.
@@ -379,7 +379,7 @@ combatReplaySpec s =
         -- included, has to survive a transcript; the enlist answer is the foil
         -- of the same Maybe-ObjectId head.
         Spec.it s "ChoosePlayPermission records and replays a permission, and rejects an enlist answer" $ do
-          let grant limit = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.Type.HasCardType CardType.Creature) limit PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False
+          let grant limit = CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.Type.HasCardType CardType.Creature) limit PermissionVerb.Play PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False Nothing
               paragon = Just (ObjectId.MkObjectId 8, grant PermissionLimit.OnceEachOfYourTurns)
               will = Just (ObjectId.MkObjectId 9, grant PermissionLimit.Unlimited)
               p = Prompt.ChoosePlayPermission decider S.alice oid (will :| [paragon, Nothing])

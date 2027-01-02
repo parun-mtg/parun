@@ -109,7 +109,7 @@ traverseAmount f component = case component of
   CostComponent.GainControl _ -> pure component
   CostComponent.ChooseQuality _ -> pure component
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse f amounts
-  CostComponent.TapInsteadOfMana _ -> pure component
+  CostComponent.InsteadOfMana _ -> pure component
   CostComponent.VariableAtLeast _ -> pure component
   CostComponent.VariableIs _ -> pure component
   CostComponent.OneInstruction _ -> pure component

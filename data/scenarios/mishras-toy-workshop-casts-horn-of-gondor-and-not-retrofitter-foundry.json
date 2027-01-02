@@ -1,0 +1,108 @@
+{
+  "description": "CR 106.6 Mishra's Toy Workshop casts Horn of Gondor and not Retrofitter Foundry",
+  "note": "Both are artifacts the three colorless could pay for. The Horn makes a token as it enters; the Foundry only by abilities activated later (docs/decisions/which-spells-and-abilities-put-tokens-onto-the-battlefield.md).",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Mishra's Toy Workshop",
+            "label": "shop",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Retrofitter Foundry",
+            "label": "foundry"
+          },
+          {
+            "card": "Horn of Gondor",
+            "label": "horn"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$foundry",
+          "mana": [
+            "$shop"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$horn",
+          "mana": [
+            "$shop"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Human Soldier Token",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    }
+  ]
+}

@@ -237,6 +237,7 @@ codec keywordCodec =
       Arm.nullary "CanEnterBattlefield" Filter.CanEnterBattlefield,
       Arm.payload "HostOfSubjectHasCardType" CardType.codec Filter.HostOfSubjectHasCardType (\x -> case x of Filter.HostOfSubjectHasCardType y -> Just y; _ -> Nothing),
       Arm.nullary "IsCommander" Filter.IsCommander,
+      Arm.nullary "IsUnCard" Filter.IsUnCard,
       Arm.nullary "IsToken" Filter.IsToken,
       Arm.nullary "IsCard" Filter.IsCard,
       -- No payload is every activated ability, the criteria all Nothing, which
@@ -284,6 +285,7 @@ codec keywordCodec =
       Arm.nullary "IsPrototyped" Filter.IsPrototyped,
       Arm.nullary "IsPreparedSpell" Filter.IsPreparedSpell,
       Arm.nullary "IsModal" Filter.IsModal,
+      Arm.nullary "WouldCounterSpell" Filter.WouldCounterSpell,
       Arm.payload "HasInsetFrame" Layout.codec Filter.HasInsetFrame (\x -> case x of Filter.HasInsetFrame y -> Just y; _ -> Nothing),
       Arm.payload "And" (Common.list (codec keywordCodec)) Filter.And (\x -> case x of Filter.And y -> Just y; _ -> Nothing),
       Arm.payload "Or" (Common.list (codec keywordCodec)) Filter.Or (\x -> case x of Filter.Or y -> Just y; _ -> Nothing),
@@ -565,6 +567,7 @@ tagOf x = case x of
   Filter.CanEnterBattlefield {} -> "CanEnterBattlefield"
   Filter.HostOfSubjectHasCardType {} -> "HostOfSubjectHasCardType"
   Filter.IsCommander {} -> "IsCommander"
+  Filter.IsUnCard {} -> "IsUnCard"
   Filter.IsToken {} -> "IsToken"
   Filter.IsCard {} -> "IsCard"
   Filter.IsActivatedAbility {} -> "IsActivatedAbility"
@@ -604,6 +607,7 @@ tagOf x = case x of
   Filter.IsPrototyped {} -> "IsPrototyped"
   Filter.IsPreparedSpell {} -> "IsPreparedSpell"
   Filter.IsModal {} -> "IsModal"
+  Filter.WouldCounterSpell {} -> "WouldCounterSpell"
   Filter.HasInsetFrame {} -> "HasInsetFrame"
   Filter.And {} -> "And"
   Filter.Or {} -> "Or"

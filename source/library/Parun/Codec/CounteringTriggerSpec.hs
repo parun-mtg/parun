@@ -19,5 +19,5 @@ spec s = Spec.describe s "Parun.Codec.CounteringTrigger" $ do
     CommonSpec.assertCodec
       s
       CounteringTrigger.codec
-      (CounteringTrigger.MkCounteringTrigger CounteredKind.Ability PlayerRelation.You PlayerRelation.Opponent)
-      " {\"countered\":\"Ability\",\"counterer\":\"You\",\"caster\":\"Opponent\"} "
+      (CounteringTrigger.MkCounteringTrigger CounteredKind.Ability PlayerRelation.You PlayerRelation.Opponent PlayerRelation.YourTeam)
+      " {\"countered\":\"Ability\",\"counterer\":\"You\",\"caster\":\"Opponent\",\"holder\":\"YourTeam\"} "

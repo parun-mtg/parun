@@ -9,4 +9,6 @@ data PermanentPartner
     Players
   | -- | CR 115.2 clause (a)'s other zone, CR 406.1's exile (ToObject).
     ExiledCards
+  | -- | CR 115.2 clause (a)'s other zone, CR 408.1's command zone: the commanders in it (ToObject).
+    Commanders
   deriving (Bounded, Enum, Eq, Ord, Show)

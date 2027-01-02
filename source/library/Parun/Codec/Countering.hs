@@ -19,3 +19,4 @@ codec =
       <*> Fields.required "source" ObjectId.codec Countering.source
       <*> Fields.required "controller" PlayerId.codec Countering.controller
       <*> Fields.defaulted "caster" Nothing (Common.maybe PlayerId.codec) Countering.caster
+      <*> Fields.required "holder" PlayerId.codec Countering.holder

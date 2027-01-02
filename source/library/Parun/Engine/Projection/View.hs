@@ -267,6 +267,8 @@ viewOfCardLapsed lapsed face =
           -- CR 108.2: a printed face is a card's.
           Filter.isCard = True,
           Filter.commander = False,
+          -- The card the face is of says it, not the face.
+          Filter.unCard = False,
           Filter.startingDeckOf = Nothing,
           Filter.activatedAbility = Nothing,
           Filter.activationCost = Nothing,
@@ -313,6 +315,7 @@ viewOfCardLapsed lapsed face =
           Filter.prototyped = False,
           Filter.preparedSpell = False,
           Filter.modesChosen = Nothing,
+          Filter.countersSpell = Modal.countersSpell Seq.empty (Face.spell face),
           Filter.castOrdinal = Nothing,
           -- The inset frame is the card's and not the face's; no printed card
           -- asks for one outside the game.
@@ -364,10 +367,12 @@ printedHasNamedAbility name face =
 
 printedHasAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
 printedHasAnyAbility activated face =
-  not (Foldable.null activated)
-    || not (Map.null (Face.keywords face))
-    || not (Foldable.null (Face.enchant face))
-    || printedHasNonkeywordAbility face
+  not (Map.member Keyword.Type.Deworded (Face.keywords face))
+    && ( not (Foldable.null activated)
+           || not (Map.null (Face.keywords face))
+           || not (Foldable.null (Face.enchant face))
+           || printedHasNonkeywordAbility face
+       )
 
 -- Count.characteristicsHaveNonkeywordAbility off the face's own lists.
 printedHasNonkeywordAbility :: Face.Face Card.Type.Card -> Bool
@@ -738,6 +743,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.isCard = Game.isCardObject oid gs,
       -- CR 903.3.
       Filter.commander = Commander.isCommander oid gs,
+      Filter.unCard = Game.isUnCard oid gs,
       -- CR 103.2a.
       Filter.startingDeckOf = Game.lookupObject oid gs >>= \obj -> Ante.startingDeckOf obj gs,
       -- CR 113.3b.
@@ -840,6 +846,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.preparedSpell = Foldable.any Object.castPrepared (Game.lookupObject oid gs),
       -- CR 700.2 / 700.2d.
       Filter.modesChosen = modesChosenOf oid pc controller gs,
+      -- CR 701.6a, of the modes announced so far (CR 601.2b).
+      Filter.countersSpell = Modal.countersSpell (foldMap (Binding.modesOf . Object.bindings) (Game.lookupObject oid gs)) (PC.spell pc),
       Filter.castOrdinal = Game.castOrdinalOf oid gs,
       -- CR 716.2b / 721.2b / 723.2b: copiable values.
       Filter.insetFrames = Count.insetFramesOf pc,
@@ -1879,6 +1887,7 @@ noCharacteristics =
       PC.lostAbilities = Set.empty,
       PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
+      PC.barredAbilities = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,
       PC.wordChanges = [],
@@ -2071,6 +2080,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.lostAbilities = Set.empty,
               PC.lostRulesText = False,
               PC.barredKeywords = Set.empty,
+              PC.barredAbilities = Set.empty,
               -- CR 707.2: what Vecna's text records, so a copy has it too.
               PC.lentKeywords = Face.lentKeywords face,
               PC.hasFullText = False,

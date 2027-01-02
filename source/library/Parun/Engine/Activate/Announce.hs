@@ -167,7 +167,7 @@ activateAbility instead refused perform pid srcId ability = Event.announcing . E
       facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability)
       -- The mana this activation may be paid with, asked by both gates and the
       -- payment alike.
-      spendable = ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs
+      spendableFor = Activatable.spendableFor srcId ability gs
       -- CR 602.2b / 601.2i: the activation as it is recorded once activated,
       -- and as a move made while it is under way records it (Market Gnome).
       activation = Game.activationBy AbilityKind.NonManaAbility pid (Just abilId) srcId (Just ability)
@@ -199,6 +199,7 @@ activateAbility instead refused perform pid srcId ability = Event.announcing . E
   if not (Modal.selectionSatisfiedBy legal selection chosenModes)
     then reject
     else do
+      let spendable = spendableFor chosenModes
       -- CR 700.17: the activating player faced a dilemma, rewound with the rest
       -- of the activation by a rejection below.
       Monad.when (Modal.facesDilemma chosenModes (ActivatedAbility.modal ability)) $
