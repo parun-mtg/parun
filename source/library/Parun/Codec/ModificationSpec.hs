@@ -74,6 +74,7 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TextBoxMove as TextBoxMove
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Zone as Zone
 
@@ -430,14 +431,20 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.GainLentKeyword LentKeyword.MkLentKeyword {LentKeyword.keyword = Keyword.Flash, LentKeyword.instances = 1, LentKeyword.lender = AbilityName.MkAbilityName (Text.pack "acquiredFrom7"), LentKeyword.triggered = False, LentKeyword.restrictions = []})
       " {\"type\":\"GainLentKeyword\",\"value\":{\"keyword\":{\"type\":\"Flash\"},\"lender\":\"acquiredFrom7\"}} "
-  -- layer 3, CR 612.5: the two sides come from the effect's affected set, so
-  -- the arm itself is payload-free.
-  Spec.it s "ExchangeTextBoxes" $
+  -- layer 3, CR 612.5: which objects comes from the effect's affected set.
+  Spec.it s "MoveTextBoxes" $
     CommonSpec.assertCodec
       s
       codec
-      Modification.ExchangeTextBoxes
-      " {\"type\":\"ExchangeTextBoxes\"} "
+      (Modification.MoveTextBoxes TextBoxMove.Steal)
+      " {\"type\":\"MoveTextBoxes\",\"value\":\"Steal\"} "
+
+  Spec.it s "HasExiledTextBoxes" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Modification.HasExiledTextBoxes
+      " {\"type\":\"HasExiledTextBoxes\"} "
   -- layer 3, CR 612.7: Spy Kit's "all names of nonlegendary creature cards".
   Spec.it s "AddNamesMatching carries its filter" $
     CommonSpec.assertCodec

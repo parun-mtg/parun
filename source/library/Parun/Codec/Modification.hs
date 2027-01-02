@@ -41,6 +41,7 @@ import qualified Parun.Codec.Supertype as Supertype
 import qualified Parun.Codec.TapCount as TapCount
 import qualified Parun.Codec.TapKeyword as TapKeyword
 import qualified Parun.Codec.TargetSlot as TargetSlot
+import qualified Parun.Codec.TextBoxMove as TextBoxMove
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -147,7 +148,8 @@ codec abilityCodec =
           Arm.optionalPayload "SetControllerToSource" SoleDesignation.codec Modification.SetControllerToSource (\x -> case x of Modification.SetControllerToSource y -> Just y; _ -> Nothing),
           Arm.payload "Colors" colors (\(scope, mode, cs) -> Modification.Colors scope mode cs) (\x -> case x of Modification.Colors scope mode cs -> Just (scope, mode, cs); _ -> Nothing),
           Arm.payload "ChosenColor" ChangeMode.codec Modification.ChosenColor (\x -> case x of Modification.ChosenColor y -> Just y; _ -> Nothing),
-          Arm.nullary "ExchangeTextBoxes" Modification.ExchangeTextBoxes,
+          Arm.payload "MoveTextBoxes" TextBoxMove.codec Modification.MoveTextBoxes (\x -> case x of Modification.MoveTextBoxes y -> Just y; _ -> Nothing),
+          Arm.nullary "HasExiledTextBoxes" Modification.HasExiledTextBoxes,
           Arm.payload "AddNamesMatching" (Filter.codec Keyword.codec) Modification.AddNamesMatching (\x -> case x of Modification.AddNamesMatching y -> Just y; _ -> Nothing),
           Arm.payload "HasFullText" (FullText.codec abilityCodec) Modification.HasFullText (\x -> case x of Modification.HasFullText y -> Just y; _ -> Nothing),
           Arm.payload "SetName" NameSource.codec Modification.SetName (\x -> case x of Modification.SetName y -> Just y; _ -> Nothing),
@@ -208,7 +210,8 @@ tagOf x = case x of
   Modification.SetControllerToSource {} -> "SetControllerToSource"
   Modification.Colors {} -> "Colors"
   Modification.ChosenColor {} -> "ChosenColor"
-  Modification.ExchangeTextBoxes {} -> "ExchangeTextBoxes"
+  Modification.MoveTextBoxes {} -> "MoveTextBoxes"
+  Modification.HasExiledTextBoxes {} -> "HasExiledTextBoxes"
   Modification.AddNamesMatching {} -> "AddNamesMatching"
   Modification.HasFullText {} -> "HasFullText"
   Modification.SetName {} -> "SetName"

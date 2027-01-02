@@ -144,7 +144,6 @@ section 6 says what is out of scope and why.
 | Devil K. Nevil | UNF | Impossible | A physical act or object |  |
 | Disorienting Glower | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Distract the Hydra | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Do-It-Yourself Seraph | ULST, UST | Not yet | The whole text box of each exiled card, not only its activated abilities | #16689 |
 | Don't Try This at Home | UNF | Impossible | Its art |  |
 | Don't Worry About It | MB2 | Not yet | An Aura enchanting a card in a hand | #16673 |
 | Do-Over | CMB1, CMB2 | Impossible | Restarting the turn from its beginning |  |
@@ -313,7 +312,7 @@ section 6 says what is out of scope and why.
 | Loose Lips | UNH | Impossible | What a player says, does, knows or is |  |
 | Lutri, Pauper Otter | MB2 | Impossible | The colors of expansion symbols, which its ruling tells apart from rarity |  |
 | Magic Word | UND, UST | Impossible | What a player says, does, knows or is |  |
-| Magical Hacker | UNH | Not yet | A text change of + to -, in abilities, loyalty costs and counters | #16682 |
+| Magical Hacker | UNH | Not yet | A text change of + to -: a mark on `PutCounters`, `ModifyPowerToughness` and the cards tokens are defined by, for a sign the card's text does not print (Adapt, a doubled power, a Role token), which a swap leaves alone, and an `AddLoyaltyToThis` that can hold the X of a [−X] turned [+X] | #16682 |
 | Magik, Illyana Rasputin // Darkchild, Demon Uncaged | MDD | Not yet | Its release: the set is not out yet |  |
 | Man of Measure | UNH | Impossible | What a player says, does, knows or is |  |
 | Mana Flair | UNH | Not yet | A card's artist | #16625 |
@@ -389,7 +388,6 @@ section 6 says what is out of scope and why.
 | Penance Stare | MDD | Not yet | Its release: the set is not out yet |  |
 | Persecute Artist | UNH | Not yet | A card's artist | #16625 |
 | Phila, Unsealed | UNK | Impossible | Which team won one 2023 event |  |
-| Phoebe, Head of S.N.E.A.K. | ULST, UST | Not yet | Flavor text, and a text box moved for good from one creature to another | #16689 |
 | Phoenix Heart | PCEL | Impossible | What a player says, does, knows or is |  |
 | Phone a Friend | UNF | Impossible | People outside the game |  |
 | Photo Op | UNF | Impossible | People outside the game |  |
