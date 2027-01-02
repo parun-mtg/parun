@@ -646,7 +646,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       s
       Keyword.codec
       (levelUp 1)
-      " {\"type\":\"LevelUp\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
+      " {\"type\":\"LevelUp\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}}} "
     Spec.assertBool s (Codec.encode Keyword.codec (levelUp 1) /= Codec.encode Keyword.codec (levelUp 4)) "the cost is part of the encoding"
   -- CR 702.107a's payload is a Cost too, Flashback's shape rather than Crew's
   -- Natural.
