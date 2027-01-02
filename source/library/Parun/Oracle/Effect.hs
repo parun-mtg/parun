@@ -238,7 +238,7 @@ choose context memory selection count =
             | ChoosePawprints.repeats cp, Quantity.Literal most <- ChoosePawprints.most cp -> [Text.pack "Choose up to " <> Prose.cardinal most <> Text.pack " {P} worth of modes. You may choose the same mode more than once."]
           ModeSelection.ChooseInstead ci
             | ModeSelection.ChooseExactly n <- ChooseInstead.ordinary ci -> do
-                (words', _) <- condition context (ChooseInstead.condition ci)
+                (words', _) <- foldMap (condition context) (ChooseInstead.condition ci)
                 casting <-
                   Text.empty : (Monad.guard (Foldable.elem (Text.pack "\n") (Target.breaks context)) *> [Text.pack " as you cast this spell"])
                 widened <- case ChooseInstead.instead ci of
@@ -340,7 +340,7 @@ mode context printed =
       goading = do
         [(_, c)] <- [clauses']
         Monad.guard (c == unridden c)
-        [Effect.Goad (ObjectRef.InSlot s)] <- [Foldable.toList (Clause.effects c)]
+        [Effect.Goad (ObjectRef.InSlot s) Nothing] <- [Foldable.toList (Clause.effects c)]
         Monad.guard (Map.keys (Mode.targetSlots m) == [s])
         Prose.sentence . (Text.pack "goad " <>) . Target.wording <$> Target.target inner s
    in named' <> chosen <> goading

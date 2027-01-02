@@ -257,9 +257,10 @@
         {
           "type": "AlsoCommander",
           "value": {
-            "subtypes": [
-              "Saheeli"
-            ]
+            "matching": {
+              "type": "HasSubtype",
+              "value": "Saheeli"
+            }
           }
         }
       ],

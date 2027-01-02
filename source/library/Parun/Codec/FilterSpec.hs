@@ -1049,6 +1049,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.RepresentedByCard CardSide.Back (Filter.HasCardType CardType.Creature))
       " {\"type\":\"HasBackFace\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "RepresentedByCard, as it originally was" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.RepresentedByCard CardSide.Original (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"WasOriginally\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "Printed, in a set" $
     CommonSpec.assertCodec
       s

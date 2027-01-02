@@ -1,0 +1,42 @@
+{
+  "description": "CR 101.1: Ormacar, Relic Wraith can have a legendary noncreature artifact, Alhammarret's Archive, as the other commander",
+  "final": [
+    {
+      "Count": {
+        "card": "Ormacar, Relic Wraith",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Alhammarret's Archive",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Ormacar, Relic Wraith",
+        "Alhammarret's Archive"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

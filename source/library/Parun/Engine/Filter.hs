@@ -177,6 +177,9 @@ data View = MkView
     -- (Parun.Types.Face.countsAsNamedFor), read off the projection, so a
     -- layer-6 wipe empties it.
     countsAsNamedFor :: Set.Set CardName.CardName,
+    -- | CR 113.3d: how many creatures the candidate is to Parun.Engine.Count's
+    -- counts of creatures (Parun.Types.Face.countsAsCreatures); Nothing is one.
+    countsAsCreatures :: Maybe Natural.Natural,
     cardTypes :: Set.Set CardType.CardType,
     supertypes :: Set.Set Supertype.Supertype,
     colors :: Set.Set Color.Color,
@@ -627,7 +630,10 @@ data View = MkView
     --
     -- CardSide.Back is absent for a card with no back face (Card.backFace).
     --
-    -- Empty for an object with no card behind it. Empty at
+    -- CardSide.Original is a card's front face or what a token was created
+    -- with, the one side a token has.
+    --
+    -- Empty for an object neither a card nor a token. Empty at
     -- Parun.Engine.Projection.View.viewOfCard's own site too, where the
     -- candidate IS a printed face and a nest would recur forever.
     representedCard :: Map.Map CardSide.CardSide View,
@@ -920,6 +926,7 @@ nobodyView =
     { -- CR 109.1 / 109.3: only an object has a name.
       names = Set.empty,
       countsAsNamedFor = Set.empty,
+      countsAsCreatures = Nothing,
       cardTypes = Set.empty,
       supertypes = Set.empty,
       colors = Set.empty,
@@ -3660,6 +3667,18 @@ manaValueThresholds predicate = case predicate of
   Filter.IsModal -> []
   Filter.WouldCounterSpell -> []
   Filter.HasInsetFrame _ -> []
+
+-- The predicate with any of these card types admitted where it asks for one of
+-- them, the rest of it standing. A denied type ("noncreature") asks for
+-- nothing, and a type inside an atom describes some other object, so neither
+-- is widened.
+interchanging :: Set.Set CardType.CardType -> Filter.Filter keyword -> Filter.Filter keyword
+interchanging types predicate = case predicate of
+  Filter.HasCardType t | Set.member t types -> Filter.Or (fmap Filter.HasCardType (Set.toAscList types))
+  Filter.And fs -> Filter.And (fmap (interchanging types) fs)
+  Filter.Or fs -> Filter.Or (fmap (interchanging types) fs)
+  Filter.Unwritten f -> Filter.Unwritten (interchanging types f)
+  _ -> predicate
 
 -- CR 701.23b vs CR 701.23d: does this predicate state a QUALITY? A search whose
 -- filter states one may find fewer cards than it asks for. CR 118.8c's "cards

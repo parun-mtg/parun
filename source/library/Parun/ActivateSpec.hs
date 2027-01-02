@@ -77,6 +77,7 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeChoice as ModeChoice
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Move as Move
@@ -537,6 +538,7 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
                 (Seq.fromList [Mode.MkMode Seq.empty Map.empty, Mode.MkMode Seq.empty Map.empty])
                 (ModeSelection.ChooseExactly 1)
                 ModeMemory.NoMemory
+                ModeListing.Bulleted
                 Seq.empty
             )
             []
@@ -1365,6 +1367,7 @@ activationsIn =
         A.DiscardFromHand _ -> False
         A.PerformAsASorcery _ -> False
         A.Motivate _ -> False
+        A.SuperHaste _ -> False
         A.TurnConspiracyFaceUp _ -> False
         A.Plot {} -> False
         A.Foretell _ -> False

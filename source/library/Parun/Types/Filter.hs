@@ -423,6 +423,8 @@ data Filter keyword
     IsFaceDown
   | -- | CR 708.12 / 712.1: the card representing it matches, read off that printed side of it.
     --
+    -- A token has no card, and only CardSide.Original answers for it.
+    --
     -- HasCardType would be vacuous: CR 708.2a leaves every face-down permanent
     -- a creature
     -- (data/scenarios/face-down/cr-708-12-a-manifested-land-card-is-not-a-creature-card-whatever-cr-708-2a-made.json).

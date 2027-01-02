@@ -34,6 +34,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Optionality as Optionality
@@ -81,7 +82,7 @@ oneModeTargeting :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Seq.Seq (
 oneModeTargeting slots = oneModeOf slots . Seq.singleton . mandatory
 
 oneModeOf :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Seq.Seq (Clause.Clause card ability) -> Modal.Modal card ability
-oneModeOf slots clauses = Modal.MkModal (Seq.singleton (Mode.MkMode clauses slots)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory Seq.empty
+oneModeOf slots clauses = Modal.MkModal (Seq.singleton (Mode.MkMode clauses slots)) (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory ModeListing.Bulleted Seq.empty
 
 -- | A triggered ability (CR 603.1) of one `oneMode`, with no intervening "if"
 -- (CR 603.4).

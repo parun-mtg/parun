@@ -1365,7 +1365,7 @@ bakeAmount evaluate re =
 -- From `legal`: a target CR 608.2b dropped gets nothing from a payment either.
 -- A payer the reference names nobody for, or several, leaves no offer.
 laterPayment :: Resolution.Resolution -> LaterPayment.LaterPayment (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-laterPayment resolution (LaterPayment.MkLaterPayment duration cost payer effects) =
+laterPayment resolution (LaterPayment.MkLaterPayment duration cost payer effects uses) =
   State.modify' $ \gs -> Maybe.fromMaybe gs $ do
     who <- case Slots.playerRefPlayers resolution gs payer of
       [one] -> Just one
@@ -1387,7 +1387,8 @@ laterPayment resolution (LaterPayment.MkLaterPayment duration cost payer effects
                     PreventionRider.eachSource = False
                   },
               ActiveLaterPayment.createdAt = createdAt,
-              ActiveLaterPayment.expiry = expiry
+              ActiveLaterPayment.expiry = expiry,
+              ActiveLaterPayment.uses = uses
             }
     pure g1 {GameState.stored = (GameState.stored g1) {StoredEffects.laterPayments = StoredEffects.laterPayments (GameState.stored g1) <> [row]}}
 

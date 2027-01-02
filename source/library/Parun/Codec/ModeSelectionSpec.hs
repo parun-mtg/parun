@@ -61,7 +61,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
     CommonSpec.assertCodec
       s
       ModeSelection.codec
-      (ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 0))) (ModeSelection.ChooseExactly 1) (ModeSelection.ChooseExactly 2)))
+      (ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead (Just (Condition.Compares (Compares.MkCompares (Quantity.Literal 1) Comparison.AtLeast (Quantity.Literal 0)))) (ModeSelection.ChooseExactly 1) (ModeSelection.ChooseExactly 2)))
       " {\"type\":\"ChooseInstead\",\"value\":{\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":1},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}},\"ordinary\":{\"type\":\"ChooseExactly\",\"value\":1},\"instead\":{\"type\":\"ChooseExactly\",\"value\":2}}} "
 
   -- The Ruinous Wrecking Crew (data/cards/the-ruinous-wrecking-crew.json).
@@ -93,7 +93,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
     CommonSpec.assertCodec
       s
       ModeSelection.codec
-      (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True))
+      (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2, 3]) True 0))
       " {\"type\":\"ChoosePawprints\",\"value\":{\"most\":{\"type\":\"Literal\",\"value\":5},\"pawprints\":[1,2,3],\"repeats\":true}} "
 
   -- The one invariant Parun.Types.ModeSelection states, enforced by

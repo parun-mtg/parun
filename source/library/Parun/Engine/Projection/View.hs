@@ -184,6 +184,7 @@ viewOfCardLapsed lapsed face =
           -- which has an id to ask Game.namesOf about.
           Filter.names = Set.singleton (Face.name face),
           Filter.countsAsNamedFor = Face.countsAsNamedFor face,
+          Filter.countsAsCreatures = Face.countsAsCreatures face,
           Filter.cardTypes = TypeLine.types typeLine,
           Filter.supertypes = TypeLine.supertypes typeLine,
           -- CR 604.3 / 702.114a: this view enters no CR 613 fold, so devoid is
@@ -506,6 +507,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
     { -- CR 201.1 / 709.4a, copiable (CR 707.2).
       Filter.names = PC.names pc,
       Filter.countsAsNamedFor = PC.countsAsNamedFor pc,
+      Filter.countsAsCreatures = PC.countsAsCreatures pc,
       Filter.cardTypes = PC.cardTypes pc,
       -- CR 205.4 / 613.1d: layer 4 writes supertypes too.
       Filter.supertypes = PC.supertypes pc,
@@ -796,15 +798,23 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.faceDown = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs),
       -- CR 708.12: the card representing this object, its shown side read off
       -- Game.faceUpFaceOf so that CR 708.2a's substitution in Game.faceOf does
-      -- not reach it. Empty where no card is behind the object -- a token
+      -- not reach it. Neither side where no card is behind the object -- a token
       -- (CR 108.2b), an ability on the stack.
+      --
+      -- CardSide.Original is a token's too (CR 111.3): the values a token copy
+      -- was created with, or the face the token was made from.
       Filter.representedCard =
-        if Game.isCardObject oid gs
-          then
-            Map.mapMaybe
-              (fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}))
-              (Map.fromList [(CardSide.Shown, Game.faceUpFaceOf oid gs), (CardSide.Back, Game.cardOf oid gs >>= Card.backFace)])
-          else Map.empty,
+        let sided face = (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}
+            front = fmap (Game.resolveFaceFor Nothing) (Game.cardOf oid gs)
+            sides faces = fmap sided (Map.mapMaybe id (Map.fromList faces))
+         in if Game.isCardObject oid gs
+              then sides [(CardSide.Shown, Game.faceUpFaceOf oid gs), (CardSide.Back, Game.cardOf oid gs >>= Card.backFace), (CardSide.Original, front)]
+              else
+                if Game.isToken oid gs
+                  then case Binding.createdAs (Game.isFrontFaceUp oid gs) . Object.bindings =<< Game.lookupObject oid gs of
+                    Just created -> Map.singleton CardSide.Original ((viewOfCharacteristics peers oid created controller Map.empty gs) {Filter.representedCard = Map.empty})
+                    Nothing -> sides [(CardSide.Original, front)]
+                  else Map.empty,
       -- CR 406.3's rider. NO zone conjunct: only the move into exile sets
       -- Object.exiledFaceDown, and CR 400.7 mints a fresh incarnation on the
       -- way out.
@@ -961,7 +971,7 @@ modesChosenOf oid pc controller gs = case Game.lookupObject oid gs of
   Just o
     | Game.zoneOf oid gs == Just Zone.Stack,
       not (Game.isAbility oid gs),
-      Modal.modeCount (PC.spell pc) >= 2 ->
+      Modal.isModal (PC.spell pc) ->
         Just
           ( if Foldable.any ((/= controller) . Just) (Map.lookup Binding.modeChooser (Binding.playerSlots (Object.bindings o)))
               then 0
@@ -2116,6 +2126,7 @@ noCharacteristics =
       PC.countersExchanged = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
+      PC.cantBeGoaded = False,
       PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
       PC.actsBeforeGame = False,
@@ -2136,6 +2147,7 @@ noCharacteristics =
       PC.textSymbols = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
+      PC.countsAsCreatures = Nothing,
       PC.flipped = Nothing
     }
 
@@ -2321,6 +2333,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.countersExchanged = False,
               PC.lethalDamage = Set.empty,
               PC.notesExiled = False,
+              PC.cantBeGoaded = False,
               -- CR 707.2: copiable, so a card carrying a copy stamp or a
               -- conjured duplicate's values is cast with them
               -- (Game.castingFaceOf).
@@ -2363,6 +2376,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.characteristicColors = Face.characteristicColors face,
               -- CR 707.2: copiable.
               PC.countsAsNamedFor = Face.countsAsNamedFor face,
+              PC.countsAsCreatures = Face.countsAsCreatures face,
               -- CR 707.3: stamped by Parun.Engine.Event.Copy.copiedSnapshot. A
               -- printed flip card's alternative half is its card's, read at
               -- Game.resolveFaceFor.
@@ -2505,6 +2519,8 @@ withMergedAbilities donor base =
           PC.characteristicColors = characteristicColors,
           PC.colors = definedColorsOr Nothing (PC.underlyingColors base) characteristicColors,
           PC.countsAsNamedFor = Set.union (PC.countsAsNamedFor base) (PC.countsAsNamedFor donor),
+          -- Base first is arbitrary: one card has such an ability.
+          PC.countsAsCreatures = Foldable.asum [PC.countsAsCreatures base, PC.countsAsCreatures donor],
           -- CR 702.140e / 118.8 / 118.9: a cost line in a component's rules
           -- text is one of its abilities too, so a duplicate of the merged
           -- permanent owes every component's (data/scenarios/conjure's "a
@@ -2897,7 +2913,7 @@ modesOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Seq.Seq ModeIn
 modesOfStackObject gs oid = Maybe.fromMaybe Seq.empty $ do
   obj <- Game.lookupObject oid gs
   modal <- stackModal gs oid
-  Monad.guard (Object.zone obj == Zone.Stack && Modal.modeCount modal >= 2)
+  Monad.guard (Object.zone obj == Zone.Stack && Modal.isModal modal)
   pure (Binding.modesOf (Object.bindings obj))
 
 -- | CR 601.2b / 602.2b: the X announced for a spell or activated ability on the
@@ -3187,6 +3203,9 @@ controlNames ctrl gs source a = case a of
   -- A rider is stored against the object it names (Event.permissionRiders), and
   -- the template names nothing.
   Affected.PlayedThisWay _ -> Set.empty
+  -- Written by the gather, never here. Unprinted: an Equipment that changes who
+  -- controls the equipped creature.
+  Affected.SharedByHost {} -> Set.empty
   -- CR 303.4b / 303.4m through a PLAYER: what the enchanted player controls in
   -- the running table. Another control effect that moves a candidate applies
   -- first (CR 613.8a; data/scenarios/aura's "already stolen from the enchanted

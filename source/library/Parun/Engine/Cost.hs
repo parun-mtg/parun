@@ -3641,6 +3641,12 @@ tapCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipie
 tapCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
   filter (\candidate -> Event.tapPermitted TapCause.OtherTap candidate gs) (criterionPool board slots pid oid criterion)
 
+-- The permanents a CostComponent.Sacrifice of this count draws on.
+sacrificesToPay :: ObjectCount.ObjectCount -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+sacrificesToPay count = case count of
+  ObjectCount.Every -> Replacement.sacrificesOfEvery
+  ObjectCount.Exactly _ -> Replacement.sacrificeCandidates
+
 -- `tapCandidates` for a tap, and for a sacrifice the matching permanents the
 -- payer controls less any CR 101.2 says can't be sacrificed (CR 701.21a).
 totalPowerCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapForTotalPower.TapForTotalPower Keyword.Type.Keyword -> [ObjectId.ObjectId]
@@ -4559,7 +4565,7 @@ fedInto zone slots pid oid components supposed = do
             whole pool = Just (Set.fromList pool, Natural.length pool)
          in case component of
               CostComponent.DiscardCards discard | DiscardCards.count discard == ObjectCount.Every -> whole (discardCandidates slots pid oid (DiscardCards.whichCards discard) state)
-              CostComponent.Sacrifice sacrifice | Sacrifice.count sacrifice == ObjectCount.Every -> whole (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) state)
+              CostComponent.Sacrifice sacrifice | Sacrifice.count sacrifice == ObjectCount.Every -> whole (Replacement.sacrificesOfEvery (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) state)
               _ -> fmap (\claim -> (Claim.Type.pool claim, Claim.objectsOf claim)) (claimOf on slots pid oid component)
       arrives card = case Game.lookupObject card reached of
         Just object
@@ -6263,7 +6269,7 @@ withoutForbiddenPayments slots subject pid oid gs cost =
         CostComponent.Sacrifice sacrifice ->
           let criterion = Sacrifice.whichPermanents sacrifice
            in (\f -> CostComponent.Sacrifice (f sacrifice))
-                <$> counted CausedAct.Sacrifice (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion gs) (Sacrifice.count sacrifice) (\x -> x {Sacrifice.whichPermanents = without CausedAct.Sacrifice criterion})
+                <$> counted CausedAct.Sacrifice (sacrificesToPay (Sacrifice.count sacrifice) (Just pid) slots pid (Just oid) criterion gs) (Sacrifice.count sacrifice) (\x -> x {Sacrifice.whichPermanents = without CausedAct.Sacrifice criterion})
         CostComponent.DiscardCards discard ->
           let criterion = DiscardCards.whichCards discard
            in (\f -> CostComponent.DiscardCards (f discard))
@@ -9990,7 +9996,7 @@ chosenFor moment slots pid oid free component = do
         | otherwise = Nothing
   case component of
     CostComponent.Sacrifice (Sacrifice.MkSacrifice count criterion axes) -> do
-      pool <- fmap (filter free) (offeredFrom (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) criterion))
+      pool <- fmap (filter free) (offeredFrom (sacrificesToPay count (Just pid) slots pid (Just oid) criterion))
       case countOf count pool of
         Nothing -> pure Nothing
         Just n -> picking n pool (Game.choose (Prompt.ChooseSacrifices decider pid oid pool n (earlierPayers moment))) (\chosen -> allApart axes chosen gs)

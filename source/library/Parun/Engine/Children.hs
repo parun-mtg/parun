@@ -1148,6 +1148,7 @@ quantityChildren children quantity =
           NoteReading.GreatestThisTurn -> pure quantity
         Quantity.ManaSpent spent -> fmap Quantity.ManaSpent (manaSpentChildren (colorWord children) spent)
         Quantity.WasToken -> pure quantity
+        Quantity.LaterPaymentsOffered -> pure quantity
         Quantity.WasAttacking _ -> pure quantity
         Quantity.WasBlocking _ -> pure quantity
         Quantity.WasBlockedThisTurn -> pure quantity
@@ -1503,7 +1504,7 @@ effectChildren c effect = case effect of
           <*> onQuantity c quantity
           <*> traverse (onEffect c) riders
       )
-  Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost payer effects) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> onPlayer c payer <*> traverse (onEffect c) effects)
+  Effect.LaterPayment (LaterPayment.MkLaterPayment duration cost payer effects uses) -> fmap Effect.LaterPayment (LaterPayment.MkLaterPayment <$> onDuration c duration <*> onCost c cost <*> onPlayer c payer <*> traverse (onEffect c) effects <*> pure uses)
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction chosenSource whatSource riders riderObligation) ->
     fmap
       Effect.PreventAllDamage
@@ -1590,7 +1591,7 @@ effectChildren c effect = case effect of
   Effect.Tap (Tap.MkTap ref tapped tapper) -> fmap Effect.Tap (Tap.MkTap <$> onObjectRef c ref <*> traverse (onSlot c) tapped <*> traverse (onPlayer c) tapper)
   Effect.Untap (Untap.MkUntap ref untapper) -> fmap Effect.Untap (Untap.MkUntap <$> onObjectRef c ref <*> traverse (onPlayer c) untapper)
   Effect.Detain ref -> fmap Effect.Detain (onObjectRef c ref)
-  Effect.Goad ref -> fmap Effect.Goad (onObjectRef c ref)
+  Effect.Goad ref named -> Effect.Goad <$> onObjectRef c ref <*> traverse (onSlot c) named
   Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf ref which) -> fmap (\named -> Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf named which)) (onObjectRef c ref)
   Effect.ChooseSides ref -> fmap Effect.ChooseSides (onObjectRef c ref)
   Effect.Pair ref -> fmap Effect.Pair (onObjectRef c ref)
@@ -1994,7 +1995,7 @@ outsideOfferChildren c outside = case outside of
 -- and the keyword it is offered by.
 castOfferChildren :: (Applicative f) => EffectChildren card ability f -> CastOffer.CastOffer -> f CastOffer.CastOffer
 castOfferChildren c offer = case offer of
-  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana x withoutExtraTurns ->
+  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana x additionalModes withoutExtraTurns ->
     CastOffer.MkCastOffer transformed withoutPaying
       <$> traverse
         ( \instead -> case instead of
@@ -2012,6 +2013,7 @@ castOfferChildren c offer = case offer of
       <*> pure reduction
       <*> pure additionalMana
       <*> pure x
+      <*> pure additionalModes
       <*> pure withoutExtraTurns
 
 loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
@@ -2420,6 +2422,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Cycling (Cycling.MkCycling cost searchFor) -> fmap Keyword.Cycling (Cycling.MkCycling <$> keywordCost c cost <*> traverse (keywordFilter c) searchFor)
   Keyword.Echo (Echo.MkEcho cost definedX) -> fmap Keyword.Echo (Echo.MkEcho <$> keywordCost c cost <*> traverse (keywordCountChildren c) definedX)
   Keyword.Horsemanship -> pure keyword_
+  Keyword.SuperHaste -> pure keyword_
   Keyword.Fading _natural -> pure keyword_
   Keyword.Kicker cost -> fmap Keyword.Kicker (keywordCost c cost)
   Keyword.Multikicker cost -> fmap Keyword.Multikicker (keywordCost c cost)
@@ -2869,6 +2872,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MultiplyCommanderDamage _ -> pure effect
   PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
+  PlayerEffect.MayChooseOneOrMoreModes -> pure effect
+  PlayerEffect.SacrificesInterchangeably {} -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
   PlayerEffect.DontLoseUnspentMana which becomes -> PlayerEffect.DontLoseUnspentMana <$> playerManaFilter c which <*> traverse (manaTypeChildren (playerColor c)) becomes
@@ -3645,11 +3650,12 @@ modalLeaves =
     }
 
 modalChildren :: (Applicative f) => ModalChildren card ability f -> Modal.Modal card ability -> f (Modal.Modal card ability)
-modalChildren c (Modal.MkModal modes selection memory shared) =
+modalChildren c (Modal.MkModal modes selection memory listing shared) =
   Modal.MkModal
     <$> traverse (modeChildren c) modes
     <*> modeSelectionChildren c selection
     <*> pure memory
+    <*> pure listing
     <*> traverse (clauseChildren c) shared
 
 modeSelectionChildren :: (Applicative f) => ModalChildren card ability f -> ModeSelection.ModeSelection -> f ModeSelection.ModeSelection
@@ -3658,11 +3664,11 @@ modeSelectionChildren c selection = case selection of
   ModeSelection.ChooseExactlyWithRepeats quantity -> ModeSelection.ChooseExactlyWithRepeats <$> modalQuantity c quantity
   ModeSelection.ChooseBetween _ -> pure selection
   ModeSelection.ChooseBetweenWithRepeats _ -> pure selection
-  ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead condition ordinary instead) -> fmap ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead <$> modalInstead c condition <*> modeSelectionChildren c ordinary <*> modeSelectionChildren c instead)
+  ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead condition ordinary instead) -> fmap ModeSelection.ChooseInstead (ChooseInstead.MkChooseInstead <$> traverse (modalInstead c) condition <*> modeSelectionChildren c ordinary <*> modeSelectionChildren c instead)
   ModeSelection.ChooseUpTo quantity -> ModeSelection.ChooseUpTo <$> modalQuantity c quantity
   ModeSelection.ChooseOptionally inner -> ModeSelection.ChooseOptionally <$> modeSelectionChildren c inner
   ModeSelection.ChooseExactlyAtRandom _ -> pure selection
-  ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints most pawprints repeats) -> fmap (\counted -> ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints counted pawprints repeats)) (modalQuantity c most)
+  ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints most pawprints repeats uncounted) -> fmap (\counted -> ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints counted pawprints repeats uncounted)) (modalQuantity c most)
 
 -- | A mode's children. Slots a visitor renames together merge.
 modeChildren :: (Applicative f) => ModalChildren card ability f -> Mode.Mode card ability -> f (Mode.Mode card ability)
@@ -3834,7 +3840,7 @@ faceLeaves =
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
 {-# SPECIALIZE faceChildren :: FaceChildren card (Const.Const [a]) -> Face.Face card -> Const.Const [a] (Face.Face card) #-}
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander commanderLife claimsStartingPlayer additionalHand startingHandSize anteOnly circles deckOptions deckLimit banned deckRules pregameExile draftAbilities countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices becomesAsPaid optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander commanderLife claimsStartingPlayer additionalHand startingHandSize anteOnly circles deckOptions deckLimit banned deckRules pregameExile draftAbilities countsAsNamedFor countsAsCreatures keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices becomesAsPaid optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3856,6 +3862,7 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> traverse (facePregameExile c) pregameExile
     <*> pure draftAbilities
     <*> pure countsAsNamedFor
+    <*> pure countsAsCreatures
     <*> fmap (Map.fromListWith (+)) (traverse (\(printed, count) -> (\k -> (k, count)) <$> faceKeyword c printed) (Map.toList keywords))
     <*> traverseSet (faceColor c) colorIndicator
     <*> traverse (faceCharacteristicPT c) characteristicPT
@@ -4010,12 +4017,13 @@ delayedTriggerChildren c (DelayedTrigger.MkDelayedTrigger ability source control
 
 -- | A later payment's children (CR 116.2c): its price, its payoff and its expiry.
 activeLaterPaymentChildren :: (Applicative f) => StoredChildren f -> ActiveLaterPayment.ActiveLaterPayment -> f ActiveLaterPayment.ActiveLaterPayment
-activeLaterPaymentChildren c (ActiveLaterPayment.MkActiveLaterPayment cost payoff createdAt expiry) =
+activeLaterPaymentChildren c (ActiveLaterPayment.MkActiveLaterPayment cost payoff createdAt expiry uses) =
   ActiveLaterPayment.MkActiveLaterPayment
     <$> storedCost c cost
     <*> preventionRiderChildren c payoff
     <*> pure createdAt
     <*> expiryChildren c expiry
+    <*> pure uses
 
 -- | A prevention row's children (CR 615.1a): its shield, the damage it stopped
 -- and the damage it met per source and recipient, and its rider. Sources or
@@ -4420,6 +4428,7 @@ affectedChildren c affected = case affected of
   Affected.Attached -> pure affected
   Affected.AttachedPlayerControls filter_ -> Affected.AttachedPlayerControls <$> affectedFilter c filter_
   Affected.PlayedThisWay duration -> Affected.PlayedThisWay <$> affectedDuration c duration
+  Affected.SharedByHost attachment host others -> Affected.SharedByHost <$> affectedFilter c attachment <*> affectedFilter c host <*> affectedFilter c others
 
 -- | One visitor per kind of child a Modification holds (CR 613.1).
 data ModificationChildren ability f = MkModificationChildren
@@ -4571,6 +4580,8 @@ modificationChildren c modification = case modification of
   Modification.LoyaltyIsToughness -> pure modification
   Modification.ExchangeCounterBonuses -> pure modification
   Modification.NotesExiled -> pure modification
+  Modification.CantBeGoaded -> pure modification
+  Modification.SharesBonuses filter_ -> Modification.SharesBonuses <$> modificationFilter c filter_
   Modification.LethalDamage _ -> pure modification
   Modification.Goaded _ -> pure modification
   Modification.Intensify quantity -> Modification.Intensify <$> modificationQuantity c quantity
