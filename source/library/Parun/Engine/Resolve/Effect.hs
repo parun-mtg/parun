@@ -901,7 +901,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
   Effect.Goad payload -> Counters.goad resolution payload
-  Effect.TriggerAbilityOf ref -> Objects.triggerAbilityOf resolution ref
+  Effect.TriggerAbilityOf payload -> Objects.triggerAbilityOf resolution payload
   Effect.ChooseSides payload -> Counters.chooseSides resolution payload
   Effect.Pair payload -> Counters.pair resolution chosen payload
   Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolution payload

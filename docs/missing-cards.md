@@ -594,7 +594,6 @@ section 6 says what is out of scope and why.
 | The Faction Dragon | UNK | Not yet | A faction chosen in deck building, which gives the card its mana cost, and a watermark filter | #16705 |
 | The Fearsome Flock | UNK | Not yet | Split second on a level up ability, and abilities of opponents' artifacts activated as your own | #16731 |
 | The Fifth Alias | UNK | Impossible | What a player says, does, knows or is (a name exclaimed) |  |
-| The Fish Brewer | UNK | Not yet | Permanents tapped as an ability triggers, for as many additional times | #16731 |
 | The Five Stages of Grief | UNK | Not yet | Epic given to the next spell you cast, whichever turn | #16731 |
 | The Flavormancer | UNK | Impossible | Which characters are Heroes or Villains, which no card data holds |  |
 | The Game-Changing Host | UNK | Not yet | Effects that apply to a permanent entering after they were done, and the list of game changers | #16731 |
@@ -648,7 +647,6 @@ section 6 says what is out of scope and why.
 | The Ultimate Nightmare of Wizards of the Coast® Customer Service | UGL | Not yet | {X}{Y}{Z}. CR 107.3p has Y follow X's rules | #16669 |
 | The Urza Finder | UNK | Not yet | A random card legal in a format | #16731 |
 | The Vanquisher | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Vast Scrier | UNK | Not yet | "whenever this creature attacks" triggering for a creature that enters attacking | #16731 |
 | The Waffle Restaurant | UNK | Not yet | A deck rule for cards that can create Food tokens | #16731 |
 | The Warmonger | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warrior | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

@@ -1489,11 +1489,15 @@ entryTriggerings pid entrant bearer gs = moveTriggerings TriggeringMove.Entering
 -- the ability's bearer off the board paired with it. CR 109.5's "you" in either
 -- filter is `pid`, not the object's controller.
 moveTriggerings :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> [EntryTriggering.EntryTriggering]
-moveTriggerings move pid subjects (bearer, atBearer) effects board =
+moveTriggerings move pid subjects bearer effects board = fmap (EntriesTrigger.triggering . snd) (moveRules move pid subjects bearer effects board)
+
+-- `moveTriggerings`, each rule whole and beside its source.
+moveRules :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> [(RowSource.RowSource, EntriesTrigger.EntriesTrigger)]
+moveRules move pid subjects (bearer, atBearer) effects board =
   let triggering (source, effect) = case effect of
         PlayerEffect.EntriesTrigger entries ->
           if EntriesTrigger.move entries == move && admitsSubjects source entries && matchesObjectFor pid source (EntriesTrigger.bearers entries) bearer atBearer
-            then Just (EntriesTrigger.triggering entries)
+            then Just (source, entries)
             else Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.CantSetSchemesInMotion -> Nothing
@@ -1610,7 +1614,17 @@ silencesDeath pid dying bearer effects before = Foldable.elem EntryTriggering.No
 -- `effects` (Yarok, the Desecrated's and Teysa Karlov's rulings on two), with
 -- each subject read off `board` and the bearer off the board paired with it.
 additionalMoveTriggers :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> Natural.Type.Natural
-additionalMoveTriggers move pid subjects bearer effects board = List.genericLength (filter (== EntryTriggering.AnAdditionalTime) (moveTriggerings move pid subjects bearer effects board))
+additionalMoveTriggers move pid subjects bearer effects board =
+  let counts (_, rule) = EntriesTrigger.triggering rule == EntryTriggering.AnAdditionalTime && Maybe.isNothing (EntriesTrigger.tapping rule)
+   in List.genericLength (filter counts (moveRules move pid subjects bearer effects board))
+
+-- CR 603.2d: what `pid` may tap for additional times as `entrant` entering
+-- makes their ability of `bearer` trigger (EntriesTrigger.tapping), one offer
+-- per effect, read off `gs` as `entryTriggerings` is.
+entryTappings :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, Filter.Type.Filter Keyword.Type.Keyword)]
+entryTappings pid entrant bearer gs =
+  let offer (source, rule) = fmap ((,) source) (EntriesTrigger.tapping rule)
+   in Maybe.mapMaybe offer (moveRules TriggeringMove.Entering pid [entrant] (bearer, gs) gs gs)
 
 -- CR 603.2d / 613.11 / 101.2: how the effects applying to `pid` change the
 -- triggering of `ability`, `pid`'s triggered ability of `bearer`, whatever its

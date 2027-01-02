@@ -384,7 +384,7 @@ data Response
     ChoseExilesFromGraveyard (Set.Set ObjectId.ObjectId)
   | -- | CR 702.167a: the permanents and graveyard cards exiled as a craft ability's [materials].
     ChoseMaterials (Set.Set ObjectId.ObjectId)
-  | -- | CR 702.122a: the permanents TAPPED to pay a cost measured by their total power.
+  | -- | CR 702.122a / 603.2d: the permanents TAPPED to pay a cost, or for additional triggers.
     ChoseTaps (Set.Set ObjectId.ObjectId)
   | -- | CR 118.1: the permanents RETURNED to their owners\' hands to pay a cost.
     ChoseReturns (Set.Set ObjectId.ObjectId)

@@ -218,6 +218,8 @@ import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TokenCopy as TokenCopy
+import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
+import qualified Parun.Types.TriggerChoice as TriggerChoice
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -1208,20 +1210,23 @@ armDelayedTrigger resolution arm@(ArmDelayedTrigger.MkArmDelayedTrigger name ons
 -- CR 603.2: the ability is chosen as the effect resolves, off the projection:
 -- the printed, granted and keyword abilities, a mana ability included, which
 -- with no event uses the stack (CR 605.5a). Two identical ones are one option.
-triggerAbilityOf :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
-triggerAbilityOf resolution ref = do
+triggerAbilityOf :: Resolution.Resolution -> TriggerAbilityOf.TriggerAbilityOf -> Game.Type.Game ()
+triggerAbilityOf resolution (TriggerAbilityOf.MkTriggerAbilityOf ref which) = do
   bearers <- State.gets (\gs -> Slots.objectRefObjects resolution gs ref)
-  Foldable.for_ bearers $ \bearer -> do
-    gs <- State.get
-    let you = Resolution.controller resolution
-        entryFor ability = TriggerEntry.MkTriggerEntry (TriggerSource.OfObject bearer) ability {TriggeredAbility.name = Binding.asWritten (TriggeredAbility.name ability)}
-        abilities = ListUtils.nubOrdOn entryFor (Trigger.abilitiesOf (Projection.project bearer gs))
-    Foldable.for_ (NonEmpty.nonEmpty abilities) $ \offered -> do
-      answer <- case offered of
-        _ NonEmpty.:| [] -> pure 0
-        _ -> Game.choose (Prompt.ChooseTriggeredAbility (Decide.deciderFor you gs) you (Resolution.source resolution) (fmap entryFor offered))
-      let chosen = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (List.genericDrop answer abilities))
-      State.modify' (Event.force you bearer chosen)
+  let you = Resolution.controller resolution
+      choose bearer = do
+        gs <- State.get
+        let entryFor ability = TriggerEntry.MkTriggerEntry (TriggerSource.OfObject bearer) ability {TriggeredAbility.name = Binding.asWritten (TriggeredAbility.name ability)}
+            abilities = ListUtils.nubOrdOn entryFor (Trigger.abilitiesOf (Projection.project bearer gs))
+        Foldable.for_ (NonEmpty.nonEmpty abilities) $ \offered -> do
+          answer <- case offered of
+            _ NonEmpty.:| [] -> pure 0
+            _ -> Game.choose (Prompt.ChooseTriggeredAbility (Decide.deciderFor you gs) you (Resolution.source resolution) (fmap entryFor offered))
+          let chosen = Maybe.fromMaybe (NonEmpty.head offered) (Maybe.listToMaybe (List.genericDrop answer abilities))
+          State.modify' (Event.force you bearer Map.empty chosen)
+  Foldable.for_ bearers $ \bearer -> case which of
+    TriggerChoice.Chosen -> choose bearer
+    TriggerChoice.SelfAttacks -> State.modify' (Event.forceSelfAttacks you bearer)
 
 replace :: Resolution.Resolution -> Replace.Replace Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 replace resolution (Replace.MkReplace duration uses origin condition printed) =

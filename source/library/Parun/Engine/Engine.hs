@@ -187,6 +187,7 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -812,10 +813,12 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event . NonEmpty
 -- own gather. A later round is handed none.
 reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 reactions samples boards incoming = do
+  unlimited <- State.get
+  limited <- tapForMore (Event.withoutOvertaken (Event.withinTriggerLimit unlimited incoming))
   before <- State.get
-  case Event.withoutOvertaken (Event.withinTriggerLimit before incoming) of
+  case limited of
     [] -> pure []
-    limited -> do
+    _ -> do
       -- CR 603.3: each ability's id as a stack object, reserved here so the
       -- record below can name it; placeOne spends it.
       batch <- traverse reserve limited
@@ -853,6 +856,53 @@ reactions samples boards incoming = do
         )
       rest <- reactions Map.empty Map.empty (fresh <> fromDelayed)
       pure (batch <> rest)
+
+-- CR 603.2d: each ability with an offer to tap for additional times
+-- (EntriesTrigger.tapping), as many times over as its controller taps for now,
+-- as it triggers: before CR 603.3b orders it, so each instance is ordered,
+-- recorded and watched like any other, and one tapped for an ability is not
+-- there for the next. A "triggers only once" limit caps them (CR 101.2).
+--
+-- Asked in APNAP order (CR 101.4) and, for one player, in the batch's own. CR
+-- 101.4c would have them choose that order, which nothing observes: every order
+-- reaches the same ways of sharing the taps out.
+--
+-- The taps are events of the round `reactions` is gathering, so what watches
+-- them triggers in the same batch.
+tapForMore :: [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
+tapForMore batch
+  | Foldable.all (Foldable.null . PendingTrigger.tapping) batch = pure batch
+  | otherwise = do
+      seats <- State.gets Game.apnapOrder
+      let seated = List.sortOn (Replacement.seatOf seats . PendingTrigger.controller . snd) (zip [0 :: Int ..] batch)
+      tapped <- traverse (traverse instancesOf) seated
+      State.gets (\gs -> Event.withinTriggerLimit gs (Foldable.concatMap snd (List.sortOn fst tapped)))
+
+-- One pending trigger and the additional instances tapped for. The prompt names
+-- the ability's bearer. A player with nothing untapped to tap is not asked, nor
+-- one who has left (CR 800.4d).
+instancesOf :: PendingTrigger.PendingTrigger -> Game.Type.Game [PendingTrigger.PendingTrigger]
+instancesOf pending = do
+  let pid = PendingTrigger.controller pending
+      once = pending {PendingTrigger.tapping = []}
+      tapFor bearer (row, criterion) = do
+        gs <- State.get
+        let untapped oid = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped
+            candidates = do
+              oid <- Set.toAscList (GameState.battlefield gs)
+              Monad.guard (untapped oid && Event.tapPermitted TapCause.OtherTap oid gs && PlayerEffect.matchesObjectFor pid row criterion oid gs)
+              pure oid
+        if Foldable.null candidates || Foldable.notElem pid (Game.stillPlaying gs)
+          then pure 0
+          else do
+            answer <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor pid gs) pid bearer AnyNumberOf.ToTap candidates Nothing Seq.empty)
+            let chosen = filter (\oid -> Set.member oid answer) candidates
+            Event.simultaneously (Foldable.traverse_ (Event.tap TapCause.OtherTap pid) chosen)
+            pure (Natural.length chosen)
+  more <- case PendingTrigger.source pending of
+    TriggerSource.OfObject bearer -> traverse (tapFor bearer) (PendingTrigger.tapping pending)
+    TriggerSource.Sourceless -> pure []
+  pure (once : List.genericReplicate (Foldable.sum more) once)
 
 -- CR 603.2 / 603.10: write `triggeredEvent`'s record, filed over the boards the
 -- event that fired the ability left, since the ability triggered then and not

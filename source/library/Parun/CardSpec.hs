@@ -670,6 +670,7 @@ import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 import qualified Parun.Types.TransformTrigger as TransformTrigger
+import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerLimit as TriggerLimit
@@ -2410,6 +2411,13 @@ cardBearersOverreach =
 cardPlayerMoveNamesEntrant :: (Surveyable a) => a -> Bool
 cardPlayerMoveNamesEntrant = cardWritesEntriesTrigger $ \e ->
   Foldable.elem (EntriesTrigger.move e) [TriggeringMove.GainingLife, TriggeringMove.Drawing] && EntriesTrigger.entrants e /= Filter.Type.And []
+
+-- Unprinted: EntriesTrigger.tapping on another move than an entry, or beside
+-- EntryTriggering.NoTrigger, neither of which
+-- Parun.Engine.PlayerEffect.entryTappings reads.
+cardTapsForUnreadMove :: (Surveyable a) => a -> Bool
+cardTapsForUnreadMove = cardWritesEntriesTrigger $ \e ->
+  Maybe.isJust (EntriesTrigger.tapping e) && (EntriesTrigger.move e /= TriggeringMove.Entering || EntriesTrigger.triggering e /= EntryTriggering.AnAdditionalTime)
 
 -- Unprinted: a creature attacking (CR 508.3), a permanent leaving the
 -- battlefield (CR 603.6c), a spell cast or copied (CR 601.2i, 707.10), a card
@@ -5037,7 +5045,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.DrawsFrom _ -> []
   PlayerEffect.TurnOrderReversed -> []
   PlayerEffect.DrawsDuringDrawSteps _ -> []
-  PlayerEffect.EntriesTrigger e -> [EntriesTrigger.entrants e, EntriesTrigger.bearers e]
+  PlayerEffect.EntriesTrigger e -> EntriesTrigger.entrants e : EntriesTrigger.bearers e : Maybe.maybeToList (EntriesTrigger.tapping e)
   PlayerEffect.BearersTrigger e -> [BearersTrigger.bearers e]
   PlayerEffect.ControlledWhileSearching -> []
   PlayerEffect.BlocksFromPiles -> []
@@ -6326,7 +6334,7 @@ effectFilters effect = case effect of
   Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.TriggerAbilityOf ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.TriggerAbilityOf payload -> frame SourceHostFramed (objectRefFilters (TriggerAbilityOf.ref payload))
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Pair ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.GrantLookAtExiled grant -> frame SourceHostFramed (objectRefFilters (GrantLookAtExiled.cards grant))
@@ -8620,6 +8628,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardPlayerMoveNamesEntrant face)) "Teysa Karlov's creature dying is accepted"
     Spec.assertBool s (cardPlayerMoveNamesEntrant (doctoredTo TriggeringMove.GainingLife)) "her creature entrant under GainingLife is rejected"
     Spec.assertBool s (cardPlayerMoveNamesEntrant (doctoredTo TriggeringMove.Drawing)) "her creature entrant under Drawing is rejected"
+  -- Unprinted: a row that taps for additional triggers on another move than an
+  -- entry, or that keeps abilities from triggering.
+  Spec.it s "CR 603.2d no card taps for additional triggers but for an entry" $ do
+    brewer <- S.printingOf s registry "The Fish Brewer"
+    let face = S.combinedFace brewer
+        doctored change =
+          let changed effect = case effect of
+                PlayerEffect.EntriesTrigger e -> PlayerEffect.EntriesTrigger (change e)
+                other -> other
+           in face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = changed (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+    Spec.assertBool s (not (cardTapsForUnreadMove face)) "The Fish Brewer is accepted"
+    Spec.assertBool s (cardTapsForUnreadMove (doctored (\e -> e {EntriesTrigger.move = TriggeringMove.Attacking}))) "tapping for an attack's triggers is rejected"
+    Spec.assertBool s (cardTapsForUnreadMove (doctored (\e -> e {EntriesTrigger.triggering = EntryTriggering.NoTrigger}))) "tapping for no trigger is rejected"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardTapsForUnreadMove . snd) pool)) []
   -- Unprinted: an attack, a leaving, a cast, a draw, a turning face up or
   -- damage that doesn't cause abilities to trigger: the corpus half.
   Spec.it s "CR 508.3 / 603.6c / 601.2i / 121.1 / 708.8 / 120.3 no card keeps an attack, a leaving, a cast, a draw, a turning face up or damage from causing abilities to trigger" $ do

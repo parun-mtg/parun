@@ -193,6 +193,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -985,6 +986,11 @@ additionalMoveTriggers gs you bearer group looksBack zc
        in PlayerEffect.additionalMoveTriggers TriggeringMove.Entering you [ZoneChange.object zc] (bearer, atIt) atIt atIt
   | ZoneChange.from zc == Zone.Battlefield = additionalLeavingTriggers gs you bearer group looksBack (ZoneChange.departed zc) (Game.dies zc)
   | otherwise = 0
+
+-- CR 603.2d: PlayerEffect.entryTappings of a zone change that is an entry, read
+-- off `additionalMoveTriggers`' game.
+entryTappings :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ZoneChange.ZoneChange -> [(RowSource.RowSource, Filter.Type.Filter Keyword.Type.Keyword)]
+entryTappings gs you bearer zc = PlayerEffect.entryTappings you (ZoneChange.object zc) bearer (atEntry gs (ZoneChange.object zc))
 
 -- CR 603.2d: how many additional times `departed` leaving the battlefield makes
 -- `bearer`'s ability trigger, plus, when `dies` (CR 700.4), those its dying

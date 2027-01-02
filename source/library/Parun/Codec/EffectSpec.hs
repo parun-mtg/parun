@@ -307,6 +307,8 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TriggerAbilityOf as TriggerAbilityOf
+import qualified Parun.Types.TriggerChoice as TriggerChoice
 import qualified Parun.Types.TurnFaceDown as TurnFaceDown
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
@@ -1879,8 +1881,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.TriggerAbilityOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
-      " {\"type\":\"TriggerAbilityOf\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+      (Effect.TriggerAbilityOf (TriggerAbilityOf.MkTriggerAbilityOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) TriggerChoice.Chosen))
+      " {\"type\":\"TriggerAbilityOf\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   -- CR 701.15a, which shares Detain's wire shape down to the field: both are a
   -- bare ObjectRef whose duration and whose actor the rulebook fixes, so the tag
   -- is the only thing telling them apart. data/cards prints the slot arm (Jeering
