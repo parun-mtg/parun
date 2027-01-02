@@ -151,6 +151,7 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
@@ -529,6 +530,7 @@ import qualified Parun.Types.RecipientRef as RecipientRef
 import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -848,7 +850,7 @@ filterChildren children predicate = case predicate of
   Filter.IsAttachedTo anchor -> fmap Filter.IsAttachedTo (anchorChildren children anchor)
   Filter.IsEvaluated -> pure predicate
   Filter.IsHostOfSource -> pure predicate
-  Filter.EnteredWithSource -> pure predicate
+  Filter.LinkedToSource _ -> pure predicate
   Filter.CounterLinkedToSource moved -> fmap Filter.CounterLinkedToSource (counterLinkedChildren children moved)
   Filter.AttachedNoLaterThanSource -> pure predicate
   Filter.CanHostSubject -> pure predicate
@@ -871,6 +873,7 @@ filterChildren children predicate = case predicate of
   Filter.IsDoubleFaced -> pure predicate
   Filter.IsRingBearer -> pure predicate
   Filter.IsPaired -> pure predicate
+  Filter.IsHaunted -> pure predicate
   Filter.IsPairedWith anchor -> fmap Filter.IsPairedWith (anchorChildren children anchor)
   Filter.IsBlockPartnerOf anchor role -> fmap (\x -> Filter.IsBlockPartnerOf x role) (anchorChildren children anchor)
   Filter.BandmateOfSource -> pure predicate
@@ -1401,6 +1404,7 @@ effectChildren c effect = case effect of
   Effect.AttachBound (AttachBound.MkAttachBound subject destination) -> fmap Effect.AttachBound (AttachBound.MkAttachBound <$> onSlot c subject <*> onSlot c destination)
   Effect.AttachAll (AttachAll.MkAttachAll subjects destination) -> fmap Effect.AttachAll (AttachAll.MkAttachAll <$> onObjectRef c subjects <*> onFilter c destination)
   Effect.Unattach ref -> fmap Effect.Unattach (onObjectRef c ref)
+  Effect.Host ref -> fmap Effect.Host (onObjectRef c ref)
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone riders named origin placement duration piling) ->
     fmap Effect.MoveToZone (MoveToZone.MkMoveToZone <$> onObjectRef c ref <*> pure zone <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> pure origin <*> onPlacement c placement <*> traverse (onMoveDuration c) duration <*> pure piling)
   Effect.Draw (Draw.MkDraw who quantity named drawers counted among fromBottom) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted <*> traverse (onSlot c) among <*> pure fromBottom)
@@ -1433,6 +1437,7 @@ effectChildren c effect = case effect of
   Effect.LoseGame who -> fmap Effect.LoseGame (onPlayer c who)
   Effect.WinGame who -> fmap Effect.WinGame (onPlayer c who)
   Effect.ResetCommanderTax who -> fmap Effect.ResetCommanderTax (onPlayer c who)
+  Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage commanders from) -> fmap Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage <$> onObjectRef c commanders <*> onPlayer c from)
   Effect.DrawGame -> pure effect
   Effect.ReverseTurnOrder -> pure effect
   Effect.RedistributeLifeTotals -> pure effect
@@ -1612,12 +1617,13 @@ effectChildren c effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked every locked named) -> fmap (Effect.SetHalfLocked . SetHalfLocked.MkSetHalfLocked every locked) (onObjectRef c named)
   Effect.CounterAndMark (PermanentActed.MkPermanentActed action permanent () () () ()) -> fmap (\p -> Effect.CounterAndMark (PermanentActed.MkPermanentActed action p () () () ())) (onSlot c permanent)
   Effect.Specialize (SpecializeInto.MkSpecializeInto ref form) -> fmap (\rewritten -> Effect.Specialize (SpecializeInto.MkSpecializeInto rewritten form)) (onObjectRef c ref)
+  Effect.Combine (Combine.MkCombine card host) -> fmap Effect.Combine (Combine.MkCombine <$> onObjectRef c card <*> onObjectRef c host)
   Effect.Mentor named -> fmap Effect.Mentor (onSlot c named)
   Effect.Firebend addition -> fmap Effect.Firebend (onManaAddition c addition)
   Effect.Exploit -> pure effect
   Effect.GiveGift -> pure effect
   Effect.ItBecomes _ -> pure effect
-  Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host)
+  Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host duration) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host <*> traverse (onMoveDuration c) duration)
   Effect.PlaySubgame (PlaySubgame.MkPlaySubgame winner life) -> fmap (\named -> Effect.PlaySubgame (PlaySubgame.MkPlaySubgame named life)) (onSlot c winner)
   Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> traverse (onSlot c) attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding whose) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding <*> traverse (onCondition c) whose)
@@ -2488,6 +2494,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Bargain -> pure keyword_
   Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials count orMore whichObjects oneEach sharing)) -> fmap Keyword.Craft (Craft.MkCraft <$> keywordCost c cost <*> (ExileMaterials.MkExileMaterials count orMore <$> keywordFilter c whichObjects <*> traverse (keywordFilter c) oneEach <*> pure sharing))
   Keyword.Specialize (Specialize.MkSpecialize cost forms condition fromGraveyard) -> fmap (\cost' -> Keyword.Specialize (Specialize.MkSpecialize cost' forms condition fromGraveyard)) (keywordCost c cost)
+  Keyword.Augment cost -> fmap Keyword.Augment (keywordCost c cost)
   Keyword.Disguise cost -> fmap Keyword.Disguise (keywordCost c cost)
   Keyword.Plot cost -> fmap Keyword.Plot (keywordCost c cost)
   Keyword.Saddle _natural -> pure keyword_
@@ -2785,6 +2792,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseDevotion _ -> pure effect
   PlayerEffect.PoisonTolerance _ -> pure effect
+  PlayerEffect.MultiplyCommanderDamage _ -> pure effect
+  PlayerEffect.OneCommanderInCommandZone -> pure effect
   PlayerEffect.BargainsAnyPermanent -> pure effect
   PlayerEffect.MaximumLifeTotal _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect

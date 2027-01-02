@@ -40,6 +40,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SourceChoices as SourceChoices
+import qualified Parun.Types.SourceLink as SourceLink
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -93,7 +94,15 @@ framedWith viewOf choices source gs context =
       -- CR 607.5: only those the abilities doing the reading put there, and
       -- for a delayed ability only those the resolution that created it put
       -- there (CR 603.7, 608.2c: "this way").
-      Filter.sourceEntrants = Map.keysSet (Map.filter (Foldable.any (readsEntrant choices source)) (Links.enteredWith (GameState.links gs))),
+      -- Shared by every candidate asked about.
+      Filter.sourceLinked =
+        let entrants = Map.keysSet (Map.filter (Foldable.any (readsEntrant choices source)) (Links.enteredWith (GameState.links gs)))
+            guests = Map.keysSet (Map.filter (== source) (Links.hostedAt (GameState.links gs)))
+            riders = Map.keysSet (Map.filter (Set.member source) (Links.phasedOutWith (GameState.links gs)))
+         in \link -> case link of
+              SourceLink.EnteredWith -> entrants
+              SourceLink.HostedAt -> guests
+              SourceLink.PhasedOutWith -> riders,
       -- CR 607.5: the same acquisition's counter links.
       Filter.sourceCountered = Map.filter (not . Set.null) (fmap (Set.map CounterLink.moved . Set.filter (\link -> CounterLink.source link == source && CounterLink.acquisition link == SourceChoices.acquisition choices)) (Links.counteredWith (GameState.links gs))),
       -- CR 607.2a / 607.1d: the cards in exile now (CR 400.7) linked to the

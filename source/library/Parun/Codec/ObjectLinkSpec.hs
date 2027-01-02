@@ -40,6 +40,20 @@ spec s = Spec.describe s "Parun.Codec.ObjectLink" $ do
       ObjectLink.codec
       (ObjectLink.EncodedOn (ObjectId.MkObjectId 3))
       " {\"type\":\"EncodedOn\",\"value\":3} "
+  -- The Realm the creature is hosted at.
+  Spec.it s "hosted at" $
+    CommonSpec.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.HostedAt (ObjectId.MkObjectId 3))
+      " {\"type\":\"HostedAt\",\"value\":3} "
+  -- CR 702.26: the permanent whose ability phased it out.
+  Spec.it s "phased out with" $
+    CommonSpec.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.PhasedOutWith (ObjectId.MkObjectId 3))
+      " {\"type\":\"PhasedOutWith\",\"value\":3} "
   -- CR 702.95b: the creature the creature is paired with.
   Spec.it s "paired with" $
     CommonSpec.assertCodec

@@ -246,6 +246,7 @@ codec =
       Arm.nullary "Bargain" Keyword.Bargain,
       Arm.payload "Craft" (Craft.codec codec) Keyword.Craft (\x -> case x of Keyword.Craft y -> Just y; _ -> Nothing),
       Arm.payload "Specialize" (Specialize.codec codec) Keyword.Specialize (\x -> case x of Keyword.Specialize y -> Just y; _ -> Nothing),
+      Arm.payload "Augment" (Cost.codec codec) Keyword.Augment (\x -> case x of Keyword.Augment y -> Just y; _ -> Nothing),
       Arm.nullary "Spree" Keyword.Spree,
       Arm.nullary "JobSelect" Keyword.JobSelect,
       Arm.nullary "Tiered" Keyword.Tiered,
@@ -460,6 +461,7 @@ tagOf x = case x of
   Keyword.Bargain {} -> "Bargain"
   Keyword.Craft {} -> "Craft"
   Keyword.Specialize {} -> "Specialize"
+  Keyword.Augment {} -> "Augment"
   Keyword.Spree {} -> "Spree"
   Keyword.JobSelect {} -> "JobSelect"
   Keyword.Tiered {} -> "Tiered"

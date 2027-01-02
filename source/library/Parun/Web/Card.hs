@@ -528,6 +528,8 @@ linkEnd link = case link of
   ObjectLink.ReturnsWhenLeaves oid -> oid
   ObjectLink.Haunts oid -> oid
   ObjectLink.EncodedOn oid -> oid
+  ObjectLink.HostedAt oid -> oid
+  ObjectLink.PhasedOutWith oid -> oid
   ObjectLink.PairedWith oid -> oid
   ObjectLink.PreparedCopyOf oid -> oid
   ObjectLink.CreatedBy oid -> oid
@@ -549,6 +551,7 @@ awaited naming view o = do
   pure . (Text.pack (comeback (isPhasedOut view o) <> " when ") <>) $ case event of
     AwaitedEvent.OpponentCrowned pid -> Text.pack "an opponent of " <> Wording.player naming pid <> Text.pack " becomes the monarch"
     AwaitedEvent.Planeswalked -> Text.pack "a player planeswalks"
+    AwaitedEvent.DieRolled awaiting -> Wording.awaitedRoll naming awaiting
 
 -- | A link's words on the object carrying it, short for a tile and in full,
 -- naming its other end; `phased` when that object is phased out.
@@ -558,6 +561,8 @@ dependentWords phased link other = case link of
   ObjectLink.ReturnsWhenLeaves _ -> (comeback phased, Text.pack (comeback phased <> " when ") <> other <> Text.pack " leaves the battlefield")
   ObjectLink.Haunts _ -> ("Haunting", Text.pack "Haunts " <> other)
   ObjectLink.EncodedOn _ -> ("Encoded", Text.pack "Encoded on " <> other)
+  ObjectLink.HostedAt _ -> ("Hosted", Text.pack "Hosted at " <> other)
+  ObjectLink.PhasedOutWith _ -> ("Rode", Text.pack "Has been phased out with " <> other)
   ObjectLink.PairedWith _ -> ("Paired", Text.pack "Paired with " <> other)
   ObjectLink.PreparedCopyOf _ -> ("Prepared copy", Text.pack "Prepared copy of " <> other)
   ObjectLink.CreatedBy _ -> ("Created", Text.pack "Created by " <> other)
@@ -577,6 +582,8 @@ holderWords phased link dependents =
         ObjectLink.ReturnsWhenLeaves _ -> Just ("Holding " <> count, Text.pack (comeback phased <> " when it leaves the battlefield: ") <> listed)
         ObjectLink.Haunts _ -> Just ("Haunted", Text.pack "Haunted by " <> listed)
         ObjectLink.EncodedOn _ -> Just ("Encoded " <> count, Text.pack "Encoded on it: " <> listed)
+        ObjectLink.HostedAt _ -> Just ("Hosting " <> count, Text.pack "Hosted at it: " <> listed)
+        ObjectLink.PhasedOutWith _ -> Just ("Phased out " <> count, Text.pack "Has phased out: " <> listed)
         ObjectLink.PairedWith _ -> Nothing
         ObjectLink.PreparedCopyOf _ -> Just ("Prepared", Text.pack "Its prepared copy: " <> listed)
         ObjectLink.CreatedBy _ -> Just ("Created " <> count, Text.pack "Created by it: " <> listed)

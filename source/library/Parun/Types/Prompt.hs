@@ -355,9 +355,12 @@ data Prompt r where
   ChooseHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardName.CardName -> Prompt CardName.CardName
   -- | CR 704.5j: which same-named legendary permanent its controller keeps, one prompt per name.
   --
+  -- Or, given the permanent that limits them to one, which commander a player
+  -- keeps in the command zone (Spice Rack).
+  --
   -- Never elided. The Seq is what the same check's earlier questions were
   -- answered (CR 101.4b).
-  ChooseLegend :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Prompt ObjectId.ObjectId
+  ChooseLegend :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Prompt ObjectId.ObjectId
   -- | CR 508.1a: which of the legal attackers attack; ChooseAttackTarget asks what (CR 508.1b).
   DeclareAttackers :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [ObjectId.ObjectId]
   -- | CR 508.1b: what one attacking creature attacks, entering attacking included (CR 508.4).

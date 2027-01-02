@@ -466,6 +466,7 @@ manaProduced effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.RemoveCommanderDamage {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -507,6 +508,7 @@ manaProduced effect = case effect of
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
   Effect.Unattach _ -> Nothing
+  Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
   Effect.ChooseSides _ -> Nothing
@@ -547,6 +549,7 @@ manaProduced effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
+  Effect.Combine _ -> Nothing
   Effect.BecomeProtector _ -> Nothing
   Effect.Mentor _ -> Nothing
   Effect.Exploit -> Nothing
@@ -692,6 +695,7 @@ playerChoice effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.RemoveCommanderDamage {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -730,6 +734,7 @@ playerChoice effect = case effect of
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
   Effect.Unattach _ -> Nothing
+  Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
   Effect.ChooseSides _ -> Nothing
@@ -770,6 +775,7 @@ playerChoice effect = case effect of
   Effect.SetHalfLocked {} -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
+  Effect.Combine _ -> Nothing
   Effect.BecomeProtector _ -> Nothing
   Effect.Mentor _ -> Nothing
   Effect.Exploit -> Nothing
@@ -930,6 +936,7 @@ settles effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.RemoveCommanderDamage {} -> Nothing
   Effect.DrawGame {} -> Nothing
   Effect.ReverseTurnOrder {} -> Nothing
   Effect.RedistributeLifeTotals -> Nothing
@@ -968,6 +975,7 @@ settles effect = case effect of
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
   Effect.Unattach _ -> Nothing
+  Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
   Effect.Goad _ -> Nothing
   Effect.ChooseSides _ -> Nothing
@@ -1008,6 +1016,7 @@ settles effect = case effect of
   Effect.SetHalfLocked {} -> Nothing
   Effect.CounterAndMark _ -> Nothing
   Effect.Specialize _ -> Nothing
+  Effect.Combine _ -> Nothing
   Effect.BecomeProtector _ -> Nothing
   Effect.Mentor _ -> Nothing
   Effect.Exploit -> Nothing
@@ -1209,6 +1218,7 @@ movesLibraryCard effect = case effect of
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
+  Effect.RemoveCommanderDamage {} -> False
   Effect.DrawGame {} -> False
   Effect.ReverseTurnOrder {} -> False
   Effect.RedistributeLifeTotals -> False
@@ -1265,6 +1275,7 @@ movesLibraryCard effect = case effect of
   Effect.Tap _ -> False
   Effect.Untap _ -> False
   Effect.Unattach _ -> False
+  Effect.Host _ -> False
   Effect.Detain _ -> False
   Effect.Goad _ -> False
   Effect.ChooseSides _ -> False
@@ -1312,6 +1323,7 @@ movesLibraryCard effect = case effect of
   Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> False
   Effect.CounterAndMark _ -> False
   Effect.Specialize _ -> False
+  Effect.Combine _ -> False
   Effect.BecomeProtector _ -> False
   Effect.Mentor _ -> False
   Effect.Exploit -> False

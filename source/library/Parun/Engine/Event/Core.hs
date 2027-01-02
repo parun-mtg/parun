@@ -4129,14 +4129,14 @@ changeZoneWithCause settle seat relocation = do
                     picked <- Game.among Game.choose ask (zipWith const [0 ..] keepers)
                     pure (fmap (List.genericIndex keepers) picked)
               start <- State.gets (Bookkeeping.nextTimestamp . GameState.bookkeeping)
-              newId <- Mint.placeObject pid (asComponent (keeper == Just (Left 0)) dest leading) dest position
+              newId <- Mint.placeObject (maybe pid (Game.ownerOfComponent pid) leading) (asComponent (keeper == Just (Left 0)) dest leading) dest position
               -- CR 613.7k.
               State.modify' (Game.restampStickers newId)
               trailingIds0 <-
                 Traversable.for
                   (Seq.zip (Seq.fromList [1 .. Seq.length trailing]) trailing)
                   ( \(index, component) -> do
-                      trailingId <- Mint.placeObject pid (asComponent (keeper == Just (Left index)) dest (Just component)) dest position
+                      trailingId <- Mint.placeObject (Game.ownerOfComponent pid component) (asComponent (keeper == Just (Left index)) dest (Just component)) dest position
                       -- CR 613.7k.
                       State.modify' (Game.restampStickers trailingId)
                       pure trailingId
@@ -4166,7 +4166,7 @@ changeZoneWithCause settle seat relocation = do
                 Traversable.for
                   (Seq.zip (Seq.fromList [0 .. Seq.length splitArranged - 1]) splitArranged)
                   ( \(index, (zone, at, component)) -> do
-                      splitId <- Mint.placeObject pid (asComponent (keeper == Just (Right index)) zone (Just component)) zone at
+                      splitId <- Mint.placeObject (Game.ownerOfComponent pid component) (asComponent (keeper == Just (Right index)) zone (Just component)) zone at
                       -- CR 613.7k.
                       State.modify' (Game.restampStickers splitId)
                       pure (zone, at, splitId)
@@ -4186,8 +4186,8 @@ changeZoneWithCause settle seat relocation = do
               -- CR 401.4 / 404.3, as for `dest` below.
               Foldable.for_ (Map.keys splitGroups) $ \(zone, at) -> do
                 let into = fmap (\(_, _, splitId) -> splitId) (filter (\(zone', at', _) -> (zone' == zone) && (at' == at)) (Foldable.toList splitIds))
-                Monad.when (zone == Zone.Library && Maybe.isNothing shuffling) (State.modify' (Record.noteArrival pid (ArrivalEnd.IntoLibrary at) (Seq.fromList into)))
-                Monad.when (zone == Zone.Graveyard) (State.modify' (Record.noteArrival pid ArrivalEnd.OntoGraveyard (Seq.fromList into)))
+                Monad.when (zone == Zone.Library && Maybe.isNothing shuffling) (State.modify' (Record.noteArrivals (ArrivalEnd.IntoLibrary at) (Seq.fromList into)))
+                Monad.when (zone == Zone.Graveyard) (State.modify' (Record.noteArrivals ArrivalEnd.OntoGraveyard (Seq.fromList into)))
               let trailingIds = trailingIds0 <> fmap (\(_, _, splitId) -> splitId) splitIds
               -- `newId` heads the answer: the first card the arrangement named.
               let arrivals = newId <| trailingIds
@@ -4219,7 +4219,7 @@ changeZoneWithCause settle seat relocation = do
               -- even when the object is not in it (CR 701.24c, 701.24d;
               -- data/scenarios/commander's
               -- cr-701-24c-darksteel-colossus-put-into-the-command-zone-still-has-its-library-shuffled).
-              Foldable.for_ shuffling (\cause -> Caused.causedBy cause (Library.shuffleAroundArrivals pid))
+              Foldable.for_ shuffling (\cause -> Caused.causedBy cause (Foldable.traverse_ Library.shuffleAroundArrivals (ListUtils.nubOrd (pid : fmap (Game.ownerOfComponent pid) (Foldable.toList destComponents)))))
               -- CR 401.4: a redirect into a library at a stated end, for the
               -- owner to arrange. A move headed for a library had its order
               -- settled by its instruction
@@ -4227,9 +4227,9 @@ changeZoneWithCause settle seat relocation = do
               -- leaves no position to arrange. CR 404.3: every move into a
               -- graveyard.
               Monad.when (dest == Zone.Library && requestedDest /= Zone.Library && Maybe.isNothing shuffling) $
-                State.modify' (Record.noteArrival pid (ArrivalEnd.IntoLibrary position) (newId <| trailingIds0))
+                State.modify' (Record.noteArrivals (ArrivalEnd.IntoLibrary position) (newId <| trailingIds0))
               Monad.when (dest == Zone.Graveyard) $
-                State.modify' (Record.noteArrival pid ArrivalEnd.OntoGraveyard (newId <| trailingIds0))
+                State.modify' (Record.noteArrivals ArrivalEnd.OntoGraveyard (newId <| trailingIds0))
               -- CR 614.1c-d: nested as a call inside this event (CR 616.1g).
               -- `batch` is the same-batch siblings (CR 614.12a). The refusal
               -- comes beside the graveyard incarnation one from the stack

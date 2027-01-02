@@ -1,0 +1,87 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Adorable Kitten",
+            "label": "kitten"
+          },
+          {
+            "card": "Forest",
+            "label": "ag0"
+          },
+          {
+            "card": "Forest",
+            "label": "ag1"
+          },
+          {
+            "card": "Forest",
+            "label": "ag2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Monkey-",
+            "label": "monkey"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Augment can't be activated in combat, and can once a main phase begins",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "ability": 0,
+          "object": "$monkey"
+        }
+      },
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$ag0",
+            "$ag1",
+            "$ag2"
+          ],
+          "object": "$monkey"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "Monkey-Kitten"
+          ],
+          "object": "$kitten"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    }
+  ]
+}

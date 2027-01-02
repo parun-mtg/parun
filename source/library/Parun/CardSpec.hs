@@ -196,6 +196,7 @@ import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatRestriction as CombatRestriction
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Compares as Compares
@@ -560,6 +561,7 @@ import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -668,6 +670,7 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.Unblocking as Unblocking
 import qualified Parun.Types.Undesignate as Undesignate
+import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.UntapRewrite as UntapRewrite
@@ -991,6 +994,7 @@ objectRefPositions =
         ("untap", Effect.Untap (plantedRef "un"), [plantedRef "un"]),
         ("set-half-locked", Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked False False (plantedRef "hl")), [plantedRef "hl"]),
         ("unattach", Effect.Unattach (plantedRef "ua"), [plantedRef "ua"]),
+        ("host", Effect.Host (plantedRef "ho"), [plantedRef "ho"]),
         ("detain", Effect.Detain (plantedRef "dt"), [plantedRef "dt"]),
         ("earthbend", Effect.Earthbend (Earthbend.MkEarthbend (Quantity.Type.Literal 1) (plantedRef "eb")), [plantedRef "eb"]),
         ("airbend", Effect.Airbend (plantedRef "ab"), [plantedRef "ab"]),
@@ -1033,6 +1037,7 @@ objectRefPositions =
         ("promote-to-commander", Effect.PromoteToCommander (PromoteToCommander.MkPromoteToCommander (plantedRef "pc") False), [plantedRef "pc"]),
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
+        ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (plantedRef "cd") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cd"]),
         ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty LoopOrder.Apnap), [plantedRef "fe"]),
         ("heal", Effect.Heal (plantedRef "he"), [plantedRef "he"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cnt"]),
@@ -1086,6 +1091,7 @@ playerRefPositions =
         ("lose-game", Effect.LoseGame (plantedPlayer "lg"), [plantedPlayer "lg"]),
         ("win-game", Effect.WinGame (plantedPlayer "wg"), [plantedPlayer "wg"]),
         ("reset-commander-tax", Effect.ResetCommanderTax (plantedPlayer "rt"), [plantedPlayer "rt"]),
+        ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.EachMatching (Filter.Type.And [])) (plantedPlayer "cd")), [plantedPlayer "cd"]),
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False [] False), [plantedPlayer "cr"]),
@@ -3881,6 +3887,7 @@ keywordPayloadFilters keyword = case keyword of
   -- cost, so both halves are the card's own words.
   Keyword.Craft crafting -> costFilters (Craft.cost crafting) <> (ExileMaterials.whichObjects (Craft.materials crafting) : ExileMaterials.oneEach (Craft.materials crafting))
   Keyword.Specialize specializing -> costFilters (Specialize.cost specializing)
+  Keyword.Augment cost -> costFilters cost
   -- CR 702.47a's payload is a [quality] and a Cost, both printed.
   Keyword.Splice splicing -> Splice.onto splicing : costFilters (Splice.cost splicing)
 
@@ -4898,6 +4905,8 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.IncreaseMaximumHandSize _ -> []
   PlayerEffect.IncreaseDevotion _ -> []
   PlayerEffect.PoisonTolerance _ -> []
+  PlayerEffect.MultiplyCommanderDamage _ -> []
+  PlayerEffect.OneCommanderInCommandZone -> []
   PlayerEffect.BargainsAnyPermanent -> []
   PlayerEffect.MaximumLifeTotal _ -> []
   PlayerEffect.ReduceMaximumHandSize _ -> []
@@ -6096,6 +6105,7 @@ effectFilters effect = case effect of
   Effect.LoseGame {} -> []
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
+  Effect.RemoveCommanderDamage x -> frame SourceHostFramed (objectRefFilters (RemoveCommanderDamage.commanders x))
   Effect.DrawGame {} -> []
   Effect.ReverseTurnOrder {} -> []
   Effect.RedistributeLifeTotals -> []
@@ -6239,6 +6249,7 @@ effectFilters effect = case effect of
   Effect.Tap tap -> frame SourceHostFramed (objectRefFilters (Tap.ref tap))
   Effect.Untap ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Unattach ref -> frame SourceHostFramed (objectRefFilters ref)
+  Effect.Host ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Detain ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Goad ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChooseSides ref -> frame SourceHostFramed (objectRefFilters ref)
@@ -6297,6 +6308,7 @@ effectFilters effect = case effect of
   Effect.SetHalfLocked halves -> frame SourceHostFramed (objectRefFilters (SetHalfLocked.ref halves))
   Effect.CounterAndMark _ -> []
   Effect.Specialize into -> frame SourceHostFramed (objectRefFilters (SpecializeInto.ref into))
+  Effect.Combine (Combine.MkCombine card host) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
   Effect.BecomeProtector _ -> []
   Effect.Mentor _ -> []
   Effect.Exploit -> []
@@ -7652,6 +7664,23 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           pure e
     Spec.assertBool s (not (Foldable.null exemptions) && not (offends face)) "the real Autumn Willow is accepted"
     Spec.assertBool s (Foldable.all (\e -> playersPastShroud (PlayerEffect.TargetPastHexproof e {HexproofExemption.players = True})) exemptions) "its waiver doctored to reach players is rejected"
+  -- Parun.Engine.Projection.View.withAugment reads one of each, and moves the
+  -- host's body alone: an intervening "if" or a bound amount would be lost.
+  Spec.it s "a host and an augment card each have one half" $ do
+    let halves face =
+          Foldable.length (filter (Projection.isHalf . TriggeredAbility.modal) (Face.triggeredAbilities face))
+            + Foldable.length (filter (Projection.isHalf . ActivatedAbility.modal) (Face.activatedAbilities face))
+        augments face = Foldable.any (\keyword -> case keyword of Keyword.Augment _ -> True; _ -> False) (Map.keys (Face.keywords face))
+        hosts face = Set.member (Supertype.Unlisted UnlistedSupertype.Host) (TypeLine.supertypes (Face.typeLine face))
+        entering face = filter ((== TriggerCondition.Enters EntersTrigger.defaultValue) . TriggeredAbility.condition) (Face.triggeredAbilities face)
+        plain ability = Maybe.isNothing (TriggeredAbility.intervening ability) && Foldable.null (TriggeredAbility.fixed ability)
+        offends face = halves face /= (if augments face then 1 else 0) || (hosts face && (Foldable.length (entering face) /= 1 || not (Foldable.all plain (entering face))))
+    Spec.assertEqWith s "every face has the halves it should" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offends . Card.Type.faces . Printing.card . fst) pool)) []
+    monkey <- fmap S.combinedFace (S.printingOf s registry "Monkey-")
+    kitten <- fmap S.combinedFace (S.printingOf s registry "Adorable Kitten")
+    Spec.assertBool s (offends monkey {Face.triggeredAbilities = []}) "an augment card with no half ability is rejected"
+    Spec.assertBool s (offends kitten {Face.triggeredAbilities = []}) "a host with no enters ability is rejected"
+    Spec.assertBool s (offends kitten {Face.triggeredAbilities = Face.triggeredAbilities kitten <> Face.triggeredAbilities monkey}) "a half ability on a card without augment is rejected"
   -- Leyline of the Void's CR 103.6a action reads `self`, so a sweep that did not
   -- subtract the performer's binding would demand a targetSlots entry the
   -- reserved-name sweep below forbids.

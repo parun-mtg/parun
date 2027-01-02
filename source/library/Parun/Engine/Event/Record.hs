@@ -387,6 +387,13 @@ noteArrival :: PlayerId.PlayerId -> ArrivalEnd.ArrivalEnd -> Seq.Seq ObjectId.Ob
 noteArrival owner end cards gs =
   gs {GameState.scratch = (GameState.scratch gs) {Scratch.arrivals = fmap (|> Arrival.MkArrival owner end cards) (Scratch.arrivals (GameState.scratch gs))}}
 
+-- noteArrival for a move's every card, each under its own owner (a card combined
+-- with another player's host).
+noteArrivals :: ArrivalEnd.ArrivalEnd -> Seq.Seq ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+noteArrivals end cards gs =
+  let owned = Map.fromListWith (flip (<>)) (Maybe.mapMaybe (\oid -> fmap (\obj -> (Object.owner obj, Seq.singleton oid)) (Game.lookupObject oid gs)) (Foldable.toList cards))
+   in Map.foldlWithKey' (\acc owner group -> noteArrival owner end group acc) gs owned
+
 -- CR 404.3: drop the graveyard arrivals of `cards` from the open scope, for a
 -- move whose instruction already had the owner order them.
 arrangedAlready :: Seq.Seq ObjectId.ObjectId -> GameState.GameState -> GameState.GameState

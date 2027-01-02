@@ -285,7 +285,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseDungeon _ _ dungeons -> Generator.pick dungeons
   Prompt.ChooseHalf _ _ _ halves -> Generator.pick halves
   Prompt.ChooseWord _ _ _ offered -> Generator.pick offered
-  Prompt.ChooseLegend _ _ candidates _ -> Generator.pick candidates
+  Prompt.ChooseLegend _ _ _ candidates _ -> Generator.pick candidates
   Prompt.ChooseNamePosition _ _ _ positions -> Generator.pick positions
   Prompt.ChooseOpponent _ _ _ _ players -> Generator.pick players
   Prompt.ChoosePlayPermission _ _ _ permissions -> Generator.pick permissions

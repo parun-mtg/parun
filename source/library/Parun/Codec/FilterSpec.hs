@@ -88,6 +88,7 @@ import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceLink as SourceLink
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
@@ -887,8 +888,20 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      Filter.EnteredWithSource
+      (Filter.LinkedToSource SourceLink.EnteredWith)
       " {\"type\":\"EnteredWithSource\"} "
+  Spec.it s "HostedAtSource" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.LinkedToSource SourceLink.HostedAt)
+      " {\"type\":\"HostedAtSource\"} "
+  Spec.it s "PhasedOutWithSource" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.LinkedToSource SourceLink.PhasedOutWith)
+      " {\"type\":\"PhasedOutWithSource\"} "
   Spec.it s "CounterLinkedToSource" $
     CommonSpec.assertCodec
       s
@@ -1041,6 +1054,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.IsPaired
       " {\"type\":\"IsPaired\"} "
+  Spec.it s "IsHaunted" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Filter.IsHaunted
+      " {\"type\":\"IsHaunted\"} "
   Spec.it s "IsPairedWith Source" $
     CommonSpec.assertCodec
       s

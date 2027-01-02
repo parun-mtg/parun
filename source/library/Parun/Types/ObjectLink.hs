@@ -17,6 +17,10 @@ data ObjectLink
     Haunts ObjectId.ObjectId
   | -- | CR 702.99b: encoded on that creature.
     EncodedOn ObjectId.ObjectId
+  | -- | Hosted at that Realm (Immersturm Battlefield).
+    HostedAt ObjectId.ObjectId
+  | -- | CR 702.26: phased out at some time by that permanent's ability (Ferris Wheel).
+    PhasedOutWith ObjectId.ObjectId
   | -- | CR 702.95b: paired with that creature.
     PairedWith ObjectId.ObjectId
   | -- | CR 723.3c: the prepared copy of that permanent's prepare spell.

@@ -37,6 +37,13 @@ data Links = MkLinks
     haunting :: !(Map.Map ObjectId.ObjectId ObjectId.ObjectId),
     -- | CR 702.99b: the creature each card with cipher is encoded on, by exiled incarnation.
     encoded :: !(Map.Map ObjectId.ObjectId ObjectId.ObjectId),
+    -- | The Realm each creature was last hosted at; a row outlives either end (CR 400.7).
+    hostedAt :: !(Map.Map ObjectId.ObjectId ObjectId.ObjectId),
+    -- | CR 702.26: the sources whose effects have phased out each permanent, as that object.
+    --
+    -- Written only where the source can read it
+    -- (Parun.Engine.LinkReaders.readsOwnLinks).
+    phasedOutWith :: !(Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)),
     -- | CR 607.2: the object each exiled card is linked to, and the exiling ability (CR 607.2a).
     --
     -- Written as a difference over GameState.exile, never a case over the

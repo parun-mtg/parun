@@ -77,6 +77,7 @@ import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ColorlessOption as ColorlessOption
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -257,6 +258,7 @@ import qualified Parun.Types.RedirectDamage as RedirectDamage
 import qualified Parun.Types.RedirectDestination as RedirectDestination
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
+import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
@@ -676,6 +678,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Unattach (ObjectRef.EachMatching Filter.IsSource))
       " {\"type\":\"Unattach\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
+  Spec.it s "Host" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Host (ObjectRef.EachMatching Filter.IsSource))
+      " {\"type\":\"Host\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
   -- The ref and the zone are required; every other key is elided at its
   -- default.
   Spec.it s "MoveToZone round-trips every shape, and elides the defaults" $ do
@@ -2358,6 +2367,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ResetCommanderTax (PlayerRef.Relative PlayerRelation.AnyPlayer))
       " {\"type\":\"ResetCommanderTax\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}} "
+  Spec.it s "RemoveCommanderDamage" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (PlayerRef.Relative PlayerRelation.You)))
+      " {\"type\":\"RemoveCommanderDamage\",\"value\":{\"commanders\":{\"type\":\"InSlot\",\"value\":\"target\"},\"from\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 702.185b's designation, MakePlotted's sibling. The two write different
   -- fields of the same exiled object -- one permits a free cast (CR 702.170d) and
   -- the other a cast for the printed cost -- so a shared tag would make a warped
@@ -2591,6 +2607,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Specialize SpecializeInto.MkSpecializeInto {SpecializeInto.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), SpecializeInto.form = Just (CardName.MkCardName (Text.pack "Alora, Cheerful Mastermind"))})
       " {\"type\":\"Specialize\",\"value\":{\"form\":\"Alora, Cheerful Mastermind\",\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
+  Spec.it s "Combine" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")), Combine.host = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "host"))})
+      " {\"type\":\"Combine\",\"value\":{\"card\":{\"type\":\"InSlot\",\"value\":\"self\"},\"host\":{\"type\":\"InSlot\",\"value\":\"host\"}}} "
   Spec.it s "BecomeProtector" $
     CommonSpec.assertJsonCodec
       s
@@ -2660,7 +2683,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ExileHaunting (ExileHaunting.MkExileHaunting (SlotName.MkSlotName (Text.pack "became")) (SlotName.MkSlotName (Text.pack "haunted"))))
+      (Effect.ExileHaunting (ExileHaunting.MkExileHaunting (SlotName.MkSlotName (Text.pack "became")) (SlotName.MkSlotName (Text.pack "haunted")) Nothing))
       " {\"type\":\"ExileHaunting\",\"value\":{\"card\":\"became\",\"host\":\"haunted\"}} "
   Spec.it s "PlaySubgame" $
     CommonSpec.assertJsonCodec

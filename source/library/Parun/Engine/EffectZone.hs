@@ -210,6 +210,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.LoseGame {} -> Set.empty
         Effect.WinGame {} -> Set.empty
         Effect.ResetCommanderTax {} -> Set.empty
+        Effect.RemoveCommanderDamage {} -> Set.empty
         Effect.DrawGame {} -> Set.empty
         Effect.ReverseTurnOrder {} -> Set.empty
         Effect.RedistributeLifeTotals -> Set.empty
@@ -255,6 +256,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Tap _ -> Set.empty
         Effect.Untap _ -> Set.empty
         Effect.Unattach _ -> Set.empty
+        Effect.Host _ -> Set.empty
         Effect.Detain _ -> Set.empty
         Effect.Goad _ -> Set.empty
         Effect.ChooseSides _ -> Set.empty
@@ -311,6 +313,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
         Effect.CounterAndMark _ -> Set.empty
         Effect.Specialize _ -> Set.empty
+        Effect.Combine _ -> Set.empty
         Effect.BecomeProtector _ -> Set.empty
         Effect.Mentor _ -> Set.empty
         Effect.Exploit -> Set.empty

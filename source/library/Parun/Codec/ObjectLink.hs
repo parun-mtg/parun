@@ -16,6 +16,8 @@ codec =
     [ Arm.payload "ExiledWith" ObjectId.codec ObjectLink.ExiledWith (\x -> case x of ObjectLink.ExiledWith y -> Just y; _ -> Nothing),
       Arm.payload "ReturnsWhenLeaves" ObjectId.codec ObjectLink.ReturnsWhenLeaves (\x -> case x of ObjectLink.ReturnsWhenLeaves y -> Just y; _ -> Nothing),
       Arm.payload "Haunts" ObjectId.codec ObjectLink.Haunts (\x -> case x of ObjectLink.Haunts y -> Just y; _ -> Nothing),
+      Arm.payload "HostedAt" ObjectId.codec ObjectLink.HostedAt (\x -> case x of ObjectLink.HostedAt y -> Just y; _ -> Nothing),
+      Arm.payload "PhasedOutWith" ObjectId.codec ObjectLink.PhasedOutWith (\x -> case x of ObjectLink.PhasedOutWith y -> Just y; _ -> Nothing),
       Arm.payload "EncodedOn" ObjectId.codec ObjectLink.EncodedOn (\x -> case x of ObjectLink.EncodedOn y -> Just y; _ -> Nothing),
       Arm.payload "PairedWith" ObjectId.codec ObjectLink.PairedWith (\x -> case x of ObjectLink.PairedWith y -> Just y; _ -> Nothing),
       Arm.payload "PreparedCopyOf" ObjectId.codec ObjectLink.PreparedCopyOf (\x -> case x of ObjectLink.PreparedCopyOf y -> Just y; _ -> Nothing),
@@ -30,6 +32,8 @@ tagOf x = case x of
   ObjectLink.ReturnsWhenLeaves {} -> "ReturnsWhenLeaves"
   ObjectLink.Haunts {} -> "Haunts"
   ObjectLink.EncodedOn {} -> "EncodedOn"
+  ObjectLink.HostedAt {} -> "HostedAt"
+  ObjectLink.PhasedOutWith {} -> "PhasedOutWith"
   ObjectLink.PairedWith {} -> "PairedWith"
   ObjectLink.PreparedCopyOf {} -> "PreparedCopyOf"
   ObjectLink.CreatedBy {} -> "CreatedBy"

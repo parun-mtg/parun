@@ -106,6 +106,7 @@ import qualified Parun.Types.RepeatPicks as RepeatPicks
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
+import qualified Parun.Types.RollWatch as RollWatch
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SlotName as SlotName
@@ -896,10 +897,12 @@ namedByLink :: ObjectId.ObjectId -> Links.Links -> Bool
 namedByLink oid links = case links of
   -- `alike` compares cardsPlayed, and `quiet` says why damagePreventedBy goes
   -- unread.
-  Links.MkLinks movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame notes notedCards namedCopyChoices _cardsPlayed _damagePreventedBy ->
+  Links.MkLinks movedUntil haunting encoded hostedAt phasedOutWith exiledWith enteredWith counteredWith exilePiles exiledBeforeGame notes notedCards namedCopyChoices _cardsPlayed _damagePreventedBy ->
     relates oid returnWatchNames movedUntil
       || relates oid Set.singleton haunting
       || relates oid Set.singleton encoded
+      || relates oid Set.singleton hostedAt
+      || relates oid id phasedOutWith
       || relates oid (\link -> Binding.linkHolders link <> ExileLink.tokens link) exiledWith
       || relates oid (Set.map EntryLink.source) enteredWith
       || relates oid (Set.map CounterLink.source) counteredWith
@@ -942,6 +945,7 @@ endingNames ending = case ending of
   ReturnEnding.Leaves watched -> Set.singleton watched
   ReturnEnding.OpponentCrowned (MonarchWatch.MkMonarchWatch _controller _due) -> Set.empty
   ReturnEnding.Planeswalked left _due -> foldMap Set.singleton left
+  ReturnEnding.DieRolled (RollWatch.MkRollWatch _controller _roll _due) -> Set.empty
 
 -- None: CR 406.4's pile stamp names a pile rather than an object. Positional for
 -- phasedOutNames' reason.

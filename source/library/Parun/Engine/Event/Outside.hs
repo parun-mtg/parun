@@ -576,7 +576,7 @@ bringInFrom (zone, position) pid outerId gs = case Map.lookup outerId (GameState
         -- fresh one stands only where it had none.
         kept card obj = (Game.representComponent (MergeComponent.OfCard card) obj) {Object.identity = Foldable.asum [ComponentCard.identity card, Object.identity obj]}
         mint card (oids, g) =
-          let (oid, g1) = Mint.mintCard pid Nothing (ComponentCard.printing card) zone position TapState.Untapped g
+          let (oid, g1) = Mint.mintCard (Maybe.fromMaybe pid (ComponentCard.owner card)) Nothing (ComponentCard.printing card) zone position TapState.Untapped g
            in (oids <> [oid], g1 {GameState.objects = Map.adjust (kept card) oid (GameState.objects g1)})
         (minted, gs1) = Foldable.foldl' (flip mint) ([], gs) (OutsideObject.cards entry)
      in (NonEmpty.nonEmpty minted, spendOutside pid (OutsideCard.InAnotherGame outerId) gs1)

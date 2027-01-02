@@ -7,6 +7,7 @@
 module Parun.Engine.Projection.View where
 
 import qualified Control.Monad as Monad
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -14,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AbilityZone as AbilityZone
 import qualified Parun.Engine.Ante as Ante
@@ -53,6 +55,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -70,6 +73,7 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
@@ -79,6 +83,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LentKeyword as LentKeyword
@@ -88,6 +93,7 @@ import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal.Type
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
@@ -122,6 +128,7 @@ import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -267,6 +274,7 @@ viewOfCardLapsed lapsed face =
           Filter.stickers = Seq.empty,
           Filter.ringBearerFor = Nothing,
           Filter.paired = Nothing,
+          Filter.haunted = False,
           Filter.designations = Set.empty,
           Filter.sides = Map.empty,
           Filter.designationValues = Map.empty,
@@ -762,6 +770,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 701.54b: a designation dies with the permanent (CR 400.7).
       Filter.ringBearerFor = Game.lookupObject oid gs >>= Object.ringBearerFor,
       Filter.paired = Game.lookupObject oid gs >>= Object.paired,
+      Filter.haunted = Game.isHaunted oid gs,
       Filter.designations = maybe Set.empty Object.designations (Game.lookupObject oid gs),
       Filter.sides = foldMap Object.sides (Game.lookupObject oid gs),
       -- CR 701.37c.
@@ -2199,6 +2208,61 @@ withMergedAbilities donor base =
           PC.castingRestrictions = PC.castingRestrictions base <> PC.castingRestrictions donor,
           PC.actsBeforeGame = PC.actsBeforeGame base || PC.actsBeforeGame donor
         }
+
+-- withMergedAbilities for augment: `donor` is the host and `base` the card
+-- combined with it, which covers the host's supertypes, card types and the
+-- first word of its name.
+-- docs/decisions/what-a-host-and-its-augment-card-become.md
+--
+-- The card's half of an ability takes the body of the host's "When this
+-- creature enters", which goes. A host with no such ability leaves no ability
+-- of the half.
+withAugment :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withAugment donor base =
+  let entering ability = TriggeredAbility.condition ability == TriggerCondition.Enters EntersTrigger.defaultValue
+      (before, found) = List.break entering (PC.triggeredAbilities donor)
+      body = fmap TriggeredAbility.modal (Maybe.listToMaybe found)
+      completed half = if isHalf half then body else Just half
+      summed box = case (box donor, box base) of
+        (Just x, Just y) -> Just (x + y)
+        (x, y) -> Foldable.asum [x, y]
+      colored = Set.union (PC.underlyingColors donor) (PC.underlyingColors base)
+      uncovered = Text.drop 1 . Text.dropWhile (/= ' ')
+      spaced left right = if Text.null right || Text.isSuffixOf (Text.pack "-") left then left <> right else left <> Text.pack " " <> right
+      renamed hostName = Set.map (\name -> CardName.MkCardName (spaced (CardName.unwrap name) (uncovered (CardName.unwrap hostName)))) (PC.names base)
+   in withMergedAbilities
+        donor {PC.triggeredAbilities = before <> drop 1 found}
+        base
+          { PC.names = if Set.null (PC.names donor) then PC.names base else foldMap renamed (PC.names donor),
+            PC.subtypes = Set.union (PC.subtypes base) (PC.subtypes donor),
+            PC.printedSubtypes = ListUtils.nubOrd (PC.printedSubtypes base <> PC.printedSubtypes donor),
+            PC.underlyingColors = colored,
+            PC.strippedColors = Set.union (PC.strippedColors donor) (PC.strippedColors base),
+            PC.manaCost = PC.manaCost donor,
+            PC.manaValue = PC.manaValue donor,
+            PC.power = summed PC.power,
+            PC.toughness = summed PC.toughness,
+            PC.basePower = summed PC.basePower,
+            PC.baseToughness = summed PC.baseToughness,
+            PC.printedPower = summed PC.printedPower,
+            PC.printedToughness = summed PC.printedToughness,
+            PC.activatedAbilities = Maybe.mapMaybe (\ability -> fmap (\modal -> ability {ActivatedAbility.modal = modal}) (completed (ActivatedAbility.modal ability))) (PC.activatedAbilities base),
+            PC.triggeredAbilities = Maybe.mapMaybe (\ability -> fmap (\modal -> ability {TriggeredAbility.modal = modal}) (completed (TriggeredAbility.modal ability))) (PC.triggeredAbilities base)
+          }
+
+-- Augment: is this an ability's first half alone, "Whenever a nontoken creature
+-- you control dies,"? It does nothing until a host gives it the rest.
+-- (Parun.CardSpec's "a host and an augment card each have one half")
+isHalf :: Modal.Type.Modal card ability -> Bool
+isHalf modal = Foldable.all (Seq.null . Mode.clauses) (Modal.Type.modes modal) && Seq.null (Modal.Type.shared modal)
+
+-- Augment: does this permanent have augment with nothing combined with it?
+-- Asked of its half ability rather than of Source.OfMerge, so a copy of a
+-- combined creature counts as combined.
+isUncombined :: PC.ProjectedCharacteristics -> Bool
+isUncombined pc =
+  Foldable.any (\keyword -> Keyword.familyOf keyword == Just KeywordFamily.Augment) (Map.keys (PC.keywords pc))
+    && (Foldable.any (isHalf . TriggeredAbility.modal) (PC.triggeredAbilities pc) || Foldable.any (isHalf . ActivatedAbility.modal) (PC.activatedAbilities pc))
 
 -- CR 202.2 / 204.2 / 202.2b: an object's printed colours. No devoid here:
 -- CR 702.114a makes it a CDA, which CR 613.3 puts at the start of layer 5

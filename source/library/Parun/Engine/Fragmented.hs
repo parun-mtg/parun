@@ -142,7 +142,7 @@ digest gs =
   let (effects, objects, reacquire) = canonicalStamps gs
       -- By position, so a new map is an arity error here; one left out below
       -- is compared whole.
-      Links.MkLinks movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles _exiledBeforeGame notes notedCards namedCopyChoices cardsPlayed _damagePreventedBy = GameState.links gs
+      Links.MkLinks movedUntil haunting encoded hostedAt phasedOutWith exiledWith enteredWith counteredWith exilePiles _exiledBeforeGame notes notedCards namedCopyChoices cardsPlayed _damagePreventedBy = GameState.links gs
       unlinked =
         gs
           { GameState.turn = untallied (GameState.turn gs),
@@ -158,6 +158,8 @@ digest gs =
                 { Links.movedUntil = Map.empty,
                   Links.haunting = Map.empty,
                   Links.encoded = Map.empty,
+                  Links.hostedAt = Map.empty,
+                  Links.phasedOutWith = Map.empty,
                   Links.exiledWith = Map.empty,
                   Links.enteredWith = Map.empty,
                   Links.counteredWith = Map.empty,
@@ -198,10 +200,12 @@ digest gs =
       named = Map.restrictKeys (fmap (Map.mapKeys reacquire) namedCopyChoices) linked
       haunts = Map.restrictKeys haunting linked
       encodings = Map.restrictKeys encoded linked
+      hostings = Map.restrictKeys hostedAt linked
+      phasings = Map.restrictKeys (Map.filter (not . Set.null) (fmap (Set.filter (LinkReaders.readsOwnLinks gs)) phasedOutWith)) linked
       piles = Map.restrictKeys exilePiles linked
       live row = maybe True (not . Set.disjoint linked) (fixedTo row)
       shown = unkeyed <> keyed
-      keyed = show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedNumbers, notedPrintings, named, haunts, encodings, piles)
+      keyed = show (filter (Maybe.isJust . fixedTo) (filter live effects), watched, exiled, entered, countered) <> show (noted, notedNumbers, notedPrintings, named, haunts, encodings, piles) <> show (hostings, phasings)
       held = linked <> shownIds keyed
       -- What the log says of each held id, as the readers keyed by one ask it
       -- (`readers`), so a renamed id is the same object only where the

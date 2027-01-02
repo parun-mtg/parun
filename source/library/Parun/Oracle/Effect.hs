@@ -1501,6 +1501,7 @@ effect context e = case e of
   Effect.AttachBound {} -> []
   Effect.AttachAll {} -> []
   Effect.Unattach {} -> []
+  Effect.Host {} -> []
   Effect.MoveToZone m -> Object.moved context m
   Effect.Mill m -> Object.milled context m
   Effect.Reveal r -> Object.revealedTop r
@@ -1572,6 +1573,7 @@ effect context e = case e of
   Effect.SetHalfLocked {} -> []
   Effect.CounterAndMark {} -> []
   Effect.Specialize _ -> []
+  Effect.Combine _ -> []
   Effect.Mentor {} -> []
   Effect.Exploit {} -> []
   Effect.ExileHaunting {} -> []
@@ -1630,6 +1632,7 @@ effect context e = case e of
   Effect.LoseGame who -> Player.lostGame context who
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
+  Effect.RemoveCommanderDamage {} -> []
   Effect.DrawGame {} -> []
   Effect.RedistributeLifeTotals {} -> []
   Effect.IncreaseSpeed {} -> []

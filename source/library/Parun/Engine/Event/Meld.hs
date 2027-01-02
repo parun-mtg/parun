@@ -77,7 +77,7 @@ meld settle controller victims resultCard tapState = do
       -- One that did would want a single pre-removal board for all of them.
       State.modify' (\g -> Foldable.foldl' Leave.forgetObject g (fmap fst melding))
       -- CR 108.3: each card as it was, read off `gs`, before forgetObject.
-      let cards = fmap (\(oid, pid) -> maybe (ComponentCard.MkComponentCard pid Nothing Nothing) (\x -> Game.componentCardOf x pid) (Game.lookupObject oid gs)) melding
+      let cards = fmap (\(oid, pid) -> maybe (ComponentCard.MkComponentCard pid Nothing Nothing Nothing) (\x -> Game.componentCardOf x pid) (Game.lookupObject oid gs)) melding
           mkObj ts =
             -- CR 110.2: the one owner all the cards share, which `meldable`
             -- checked.
