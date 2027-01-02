@@ -2057,6 +2057,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.DieRollR {} -> []
   ReplacementEffect.PerformerR {} -> []
   ReplacementEffect.ManaR {} -> []
+  ReplacementEffect.BonusR {} -> []
   -- CR 614.1a's instead for a loss of the game (Lich's Mirror's reset).
   ReplacementEffect.GameLossR (GameLossR.MkGameLossR _ effects) -> Foldable.toList effects
   ReplacementEffect.CounteringR (CounteringR.MkCounteringR _ effects) -> Foldable.toList effects
@@ -2090,6 +2091,7 @@ replacementEffectRiders replacement = case replacement of
   ReplacementEffect.DieRollR {} -> []
   ReplacementEffect.PerformerR {} -> []
   ReplacementEffect.ManaR {} -> []
+  ReplacementEffect.BonusR {} -> []
   ReplacementEffect.GameLossR {} -> []
   ReplacementEffect.CounteringR {} -> []
   ReplacementEffect.PlaneswalkR {} -> []
@@ -4617,6 +4619,7 @@ modificationFilters amounts modification = case modification of
   Modification.GrantsController _ -> []
   Modification.IncreaseCost _ -> []
   Modification.LoyaltyIsToughness -> []
+  Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
@@ -5374,6 +5377,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
   ReplacementEffect.PerformerR (PerformerR.MkPerformerR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
   ReplacementEffect.PerformerR {} -> []
   ReplacementEffect.ManaR r -> unframed [ManaR.matching r]
+  ReplacementEffect.BonusR f -> unframed [f]
   ReplacementEffect.GameLossR {} -> []
   ReplacementEffect.CounteringR {} -> []
   ReplacementEffect.PlaneswalkR {} -> []
