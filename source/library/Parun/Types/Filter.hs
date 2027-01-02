@@ -449,6 +449,10 @@ data Filter keyword
     --
     -- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md)
     Printed PrintedFact.PrintedFact
+  | -- | CR 111.1: it is a card that could create a token the filter admits, or for Nothing any token, a copy too.
+    --
+    -- (docs/decisions/which-tokens-a-card-creates.md)
+    CreatesToken (Maybe (Filter keyword))
   | -- | CR 701.54e: it is your Ring-bearer; the surrounding set spells the rule's other conjuncts.
     IsRingBearer
   | -- | CR 702.95b: it is paired.

@@ -506,7 +506,6 @@ section 6 says what is out of scope and why.
 | The Big Aquarium | OUNK | Impossible | Which creatures are marine animals |  |
 | The Big Idea | ULST, UST | Not yet | The next six-sided die replaced by the total of two, each of them still a roll: one unit of `Throw.units` summing two dice, where `throwSettled`'s `settling` keeps one of them and `recordRoll` pairs each die with a result of its own. Pixie Guide's added die, Krark's Other Thumb's pairs and a second activation may each apply before or after it (CR 616.1) | #16689 |
 | The Big Top | UNF | Impossible | The players' surroundings or belongings |  |
-| The Brewing Chef | UNK | Not yet | Whether a card creates a token | #16731 |
 | The Champion | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Chaos Keeper | UNK | Impossible | Enters with a sealed pack its owner brought under it, and puts a card of it into their hand |  |
 | The Charitable Drafter | UNK | Impossible | Every player drafts one pack face up |  |
@@ -563,13 +562,11 @@ section 6 says what is out of scope and why.
 | The Strixhaven-Lorwyn Rover | UNK | Not yet | A college and a creature type chosen before the game, the college giving its color identity | #16705 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
 | The Tokenator | UNK | Not yet | A token whose creator chooses its color, type and how a sum divides between power and toughness | #16731 |
-| The Traveling Postman | UNK | Not yet | Which tokens a card can create | #16731 |
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Ultimate Nightmare of Wizards of the Coast® Customer Service | UGL | Not yet | {X}{Y}{Z}. CR 107.3p has Y follow X's rules | #16669 |
 | The Urza Finder | UNK | Not yet | A random card legal in a format | #16731 |
 | The Vanquisher | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Waffle Restaurant | UNK | Not yet | A deck rule for cards that can create Food tokens | #16731 |
 | The Warmonger | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Warrior | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Wheeling Runner | UNK | Not yet | Four random cards legal in Vintage, and mana of any type for cards not from your deck | #16731 |

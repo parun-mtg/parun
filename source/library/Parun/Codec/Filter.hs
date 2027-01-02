@@ -263,6 +263,8 @@ codec keywordCodec =
       Arm.nullary "IsDoubleFaced" Filter.IsDoubleFaced,
       Arm.nullary "IsCombined" Filter.IsCombined,
       Arm.payload "Printed" PrintedFact.codec Filter.Printed (\x -> case x of Filter.Printed y -> Just y; _ -> Nothing),
+      -- Recursive for AttachedTo's reason, the payload describing the token.
+      Arm.payload "CreatesToken" (Common.maybe (codec keywordCodec)) Filter.CreatesToken (\x -> case x of Filter.CreatesToken y -> Just y; _ -> Nothing),
       Arm.nullary "IsRingBearer" Filter.IsRingBearer,
       Arm.nullary "IsPaired" Filter.IsPaired,
       Arm.nullary "IsHaunted" Filter.IsHaunted,
@@ -591,6 +593,7 @@ tagOf x = case x of
   Filter.IsDoubleFaced {} -> "IsDoubleFaced"
   Filter.IsCombined {} -> "IsCombined"
   Filter.Printed {} -> "Printed"
+  Filter.CreatesToken {} -> "CreatesToken"
   Filter.IsRingBearer {} -> "IsRingBearer"
   Filter.IsPaired {} -> "IsPaired"
   Filter.IsHaunted {} -> "IsHaunted"

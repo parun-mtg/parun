@@ -48,6 +48,7 @@ import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Subtype as Subtype
+import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
@@ -167,7 +168,7 @@ viewOfCard = viewOfCardLapsed Set.empty
 viewOfPrinting :: Printing.Printing -> Filter.View
 viewOfPrinting printing =
   let card = Printing.card printing
-   in (viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card, Filter.printing = Just printing}
+   in (viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card, Filter.printing = Just printing, Filter.createdTokens = createdTokensOf card}
 
 -- viewOfCard less the activated abilities whose "as long as" clause (CR 611.3a)
 -- is in `lapsed`: for a token lot's given text, all of whose clauses
@@ -305,6 +306,8 @@ viewOfCardLapsed lapsed face =
           -- The CARD's too, and a reader holding its printing takes
           -- viewOfPrinting.
           Filter.printing = Nothing,
+          -- The CARD's, all its faces counted, and likewise overlaid.
+          Filter.createdTokens = [],
           Filter.textBoxPrint = Nothing,
           Filter.counters = Map.empty,
           Filter.stickers = Seq.empty,
@@ -435,11 +438,16 @@ referenceViewAdmits :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keywor
 referenceViewAdmits teams amount predicate view =
   Filter.matches ((Filter.contextFor teams Nothing Nothing) {Filter.slotAmount = const amount}) view predicate
 
+-- Filter.createdTokens of a card: each token it could create, viewed as the card
+-- defining it.
+createdTokensOf :: Card.Type.Card -> [Maybe Filter.View]
+createdTokensOf = fmap (fmap (\card -> (viewOfReference card) {Filter.isCard = False, Filter.token = True})) . TokenMaking.cardTokens
+
 -- viewOfCard for a card of the reference, with what only the card answers: that
 -- it is double-faced (CR 712.1), and its back face.
 viewOfReference :: Card.Type.Card -> Filter.View
 viewOfReference card =
-  let sided face = (viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card}
+  let sided face = (viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card, Filter.createdTokens = createdTokensOf card}
    in (sided (Game.resolveFaceFor Nothing card)) {Filter.representedCard = foldMap (Map.singleton CardSide.Back . sided) (Card.backFace card)}
 
 -- CR 208.1's PRINTED power box, for a card off the battlefield. Nothing for a
@@ -839,6 +847,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.combined = Foldable.any (Game.sourceIsCombined . Object.source) (Game.lookupObject oid gs),
       -- CR 109.3, as `doubleFaced` is; Count.lastKnownView answers over it.
       Filter.printing = Game.shownPrintingOf oid gs,
+      Filter.createdTokens = foldMap (createdTokensOf . Printing.card) (Game.shownPrintingOf oid gs),
       Filter.textBoxPrint = textBoxPrintOf oid pc gs,
       Filter.transformed =
         Game.isTransformedPermanent oid gs,

@@ -55,3 +55,9 @@ spec s = Spec.describe s "Parun.Codec.CopyOriginal" $ do
       (CopyOriginal.codec Common.text)
       (CopyOriginal.AtRandom CopyPart.OneHalf (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing))
       " {\"type\":\"HalfAtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+  Spec.it s "CreatedTokenAtRandom" $
+    CommonSpec.assertCodec
+      s
+      (CopyOriginal.codec Common.text)
+      (CopyOriginal.AtRandom CopyPart.CreatedToken (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing Nothing))
+      " {\"type\":\"CreatedTokenAtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "

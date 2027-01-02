@@ -743,6 +743,17 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
     creature <- ledViolations s registry RuleFamily.Commander ["The Everforger"] [("Goblin Piker", 1), ("Island", 98)] []
     Spec.assertEqWith s "the Everforger leading a red creature that is no artifact" creature [Violation.OutsideColorIdentity (nameOf "Goblin Piker")]
 
+  Spec.it s "CR 903.5e: The Waffle Restaurant admits cards of any colour identity that can create Food tokens" $ do
+    let led card = ledViolations s registry RuleFamily.Commander ["The Waffle Restaurant"] [(card, 1), ("Island", 98)] []
+        admits card why = led card >>= \found -> Spec.assertEqWith s (card <> ": " <> why) found []
+        refuses card why = led card >>= \found -> Spec.assertEqWith s (card <> ": " <> why) found [Violation.OutsideColorIdentity (nameOf card)]
+    admits "Gilded Goose" "its trigger creates one"
+    admits "Curious Pair" "its Adventure does"
+    admits "Peregrin Took" "its replacement does"
+    refuses "Raise the Alarm" "its tokens are no Foods"
+    refuses "Sundering Growth" "it copies whatever token there is"
+    refuses "Wolf's Quarry" "the ability is its token's"
+
   Spec.it s "CR 903.5e: Valko Indorian admits Phyrexian cards of any colour identity" $ do
     phyrexian <- ledViolations s registry RuleFamily.Commander ["Valko Indorian"] [("Porcelain Legionnaire", 1), ("Island", 1), ("Swamp", 97)] []
     Spec.assertEqWith s "Valko leading a white Phyrexian" phyrexian []

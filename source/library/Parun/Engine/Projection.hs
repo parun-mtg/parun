@@ -5483,6 +5483,8 @@ filterReads f = case f of
   Filter.Type.IsCombined -> Set.empty
   -- CR 109.3: nor is the printing, which no Modification writes.
   Filter.Type.Printed _ -> Set.empty
+  -- RepresentedByCard's reason: the printed card's text, which no layer reaches.
+  Filter.Type.CreatesToken _ -> Set.empty
   -- CR 109.3 / 613.1f: the aspect GainAbility, LoseNamedAbility and
   -- LoseAllAbilities write, Aspect having no finer grain than "the abilities".
   --
@@ -5603,6 +5605,7 @@ filterReadsPeers f = case f of
   -- DESCENT for Controls' reason: CR 708.12's nest is matched against
   -- viewOfCard, which takes no `peers`.
   Filter.Type.RepresentedByCard _ g -> filterReadsPeers g
+  Filter.Type.CreatesToken token -> Foldable.any filterReadsPeers token
   -- DESCENT: CR 113.7's source view comes through `peers`.
   Filter.Type.FromSource g -> filterReadsPeers g
   Filter.Type.And fs -> Foldable.any filterReadsPeers fs

@@ -1066,6 +1066,18 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.RepresentedByCard CardSide.Original (Filter.HasCardType CardType.Creature))
       " {\"type\":\"WasOriginally\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "CreatesToken, any at all" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.CreatesToken Nothing)
+      " {\"type\":\"CreatesToken\",\"value\":null} "
+  Spec.it s "CreatesToken, of a kind" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.CreatesToken (Just (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"CreatesToken\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "Printed, in a set" $
     CommonSpec.assertCodec
       s

@@ -71,6 +71,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Effect as Oracle.Effect
+import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Replacement as Oracle.Replacement
 import qualified Parun.Oracle.Target as Oracle.Target
@@ -143,11 +144,13 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PileDraw as PileDraw
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementEntry as ReplacementEntry
 import qualified Parun.Types.Reply as R
@@ -173,6 +176,7 @@ import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.ThrownBeside as ThrownBeside
+import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
@@ -647,8 +651,8 @@ offerOf namer gs prompt = case prompt of
   -- CR 123.5c: each object by its card's name.
   Prompt.KeepHand _ _ hands -> indexing namer prompt Nothing [] (fmap (objects namer) (NonEmpty.toList hands))
   Prompt.ChooseStickerKeeper _ _ printings -> indexing namer prompt Nothing [] (fmap (R.Text . printingName gs) (NonEmpty.toList printings))
-  -- CR 614.1a: each token kind by its card's name.
-  Prompt.ChooseTokenKind _ _ source kinds -> indexing namer prompt (Just source) [] (fmap (R.Text . CardName.unwrap) (NonEmpty.toList kinds))
+  -- CR 614.1a / 608.2d: each token kind by its card's name.
+  Prompt.ChooseTokenKind _ _ source kinds -> indexing namer prompt (Just source) [] (fmap R.Text (tokenLabels (NonEmpty.toList kinds)))
   -- CR 706.1a: the die by its sides.
   Prompt.RollDie sides -> fields [("sides", natural sides)]
   -- The range randomness draws from, both ends included.
@@ -929,6 +933,20 @@ listing namer key source told items =
         <> told
         <> [(key, R.Array items)]
     )
+
+-- | CR 111.4: each token by its name, and one sharing its name with another of
+-- them as the instruction creating it describes it ('Oracle.Face.token'), or
+-- where that has no wording by its name and size.
+tokenLabels :: [Card.Card] -> [Text.Text]
+tokenLabels cards =
+  let front = NonEmpty.head . Card.faces
+      name = Face.name . front
+      size face = case (fmap Power.unwrap (Face.power face), fmap Toughness.unwrap (Face.toughness face)) of
+        (Just (Quantity.Literal p), Just (Quantity.Literal t)) -> Text.pack (" (" <> show p <> "/" <> show t <> ")")
+        _ -> Text.empty
+      described card = Maybe.fromMaybe (CardName.unwrap (name card) <> size (front card)) (Maybe.listToMaybe (fmap fst (Oracle.Face.token (Oracle.Target.keyword (Oracle.contextOf Text.empty [])) card)))
+      shared card = Foldable.length (filter ((== name card) . name) cards) > 1
+   in fmap (\card -> if shared card then described card else CardName.unwrap (name card)) cards
 
 -- | A printing by its front face's name (Game.frontFaceOfPrinting), or empty
 -- where the game knows no such printing.
