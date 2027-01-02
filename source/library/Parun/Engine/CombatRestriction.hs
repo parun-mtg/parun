@@ -292,7 +292,10 @@ data AttackLimits = MkAttackLimits
     whole :: Map.Map (Set.Set PlayerId.PlayerId) Natural.Natural,
     -- | CR 802.3a's second sentence, keyed by what the bound counts the
     -- attackers of. A key absent from the map is unbounded.
-    perTarget :: Map.Map Attacked Natural.Natural
+    perTarget :: Map.Map Attacked Natural.Natural,
+    -- | The attacking players who may declare only an even number of the
+    -- creatures they control (Rule with an Even Hand).
+    evens :: Set.Set PlayerId.PlayerId
   }
   deriving (Eq, Show)
 
@@ -360,7 +363,14 @@ attackLimit gs =
           perTarget =
             Map.fromListWith
               min
-              (Maybe.mapMaybe (\player -> fmap ((,) (AttackedPlayer player)) (forSeat player)) defenders <> Maybe.mapMaybe atSource rows)
+              (Maybe.mapMaybe (\player -> fmap ((,) (AttackedPlayer player)) (forSeat player)) defenders <> Maybe.mapMaybe atSource rows),
+          evens =
+            Set.fromList
+              ( do
+                  (source, _, CombatRestriction.CantAttackOddly scope) <- rows
+                  you <- Maybe.maybeToList (Projection.controllerOf source gs)
+                  filter (\pid -> PlayerEffect.inScope pid you gs scope) (Game.stillPlaying gs)
+              )
         }
 
 -- CR 509.1b, the blocking counterpart: the bounds naming no attacker, judged
@@ -499,6 +509,7 @@ attacking cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 blocking :: CombatRestriction.CombatRestriction -> Maybe Affected.Affected
@@ -514,6 +525,7 @@ blocking cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- The permanents a restriction says can't be ATTACKED (CR 508.1b-c): the
@@ -529,6 +541,7 @@ unattackable cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- The two "alone" selectors answer the whole record, since the company it wants
@@ -544,6 +557,7 @@ attackingAlone cr = case cr of
   CombatRestriction.CantAttackAlone a -> Just a
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 blockingAlone :: CombatRestriction.CombatRestriction -> Maybe AloneUnless.AloneUnless
@@ -557,6 +571,7 @@ blockingAlone cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone a -> Just a
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- The PAIRWISE selector: an Affected, the Filter describing the blockers barred
@@ -573,6 +588,7 @@ blockedBy cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- `blockedBy`'s mirror: the blockers restricted and the attackers they may not
@@ -588,6 +604,7 @@ blocksNot cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- The other PAIRWISE selector: an Affected, the players those creatures may not
@@ -604,6 +621,7 @@ attackingPlayer cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- The bound selectors, which answer a NUMBER (on the blocking side an interval
@@ -621,6 +639,7 @@ attackingMoreThan cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless n scope _) -> Just (n, scope)
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 blockingBound :: CombatRestriction.CombatRestriction -> Maybe (Comparison.Comparison, Quantity.Type.Quantity, Maybe Affected.Affected, Maybe Affected.Affected)
@@ -634,6 +653,7 @@ blockingBound cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless n comparison attackers counting _) -> Just (comparison, n, attackers, counting)
 
 -- CR 509.1b: a gathered row's bound as an interval, keyed by the battlefield
@@ -670,6 +690,7 @@ gate cr = case cr of
   CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless _ _ _ c _) -> c
   CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless _ _ _ c _) -> c
   CombatRestriction.CantAttackMoreThan (AttackLimitUnless.MkAttackLimitUnless _ _ c) -> c
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan (LimitUnless.MkLimitUnless _ _ _ _ c) -> c
 
 -- CR 508.1c with CR 109.5: the number a restriction's affected set compares
@@ -685,6 +706,7 @@ amountOf cr = case cr of
   CombatRestriction.CantAttackAlone {} -> Nothing
   CombatRestriction.CantBlockAlone {} -> Nothing
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- The Context an affected set (or a pairwise row's blockers) of one row is
@@ -1005,6 +1027,7 @@ subjectOf cr = case cr of
   CombatRestriction.CantAttackAlone (AloneUnless.MkAloneUnless a _ _ _ _) -> Just a
   CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless a _ _ _ _) -> Just a
   CombatRestriction.CantAttackMoreThan {} -> Nothing
+  CombatRestriction.CantAttackOddly {} -> Nothing
   CombatRestriction.CantBlockMoreThan {} -> Nothing
 
 -- CR 509.1b's PAIRWISE restrictions: which (blocker, attacker) pairs an effect

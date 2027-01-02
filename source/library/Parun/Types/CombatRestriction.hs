@@ -9,6 +9,7 @@ import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.LimitUnless as LimitUnless
+import qualified Parun.Types.PlayerScope as PlayerScope
 
 -- | CR 508.1c / CR 509.1b: an effect saying a creature can't attack or block,
 -- alone or at all, or unless some condition is met. Not a Modification: "can't
@@ -48,6 +49,8 @@ data CombatRestriction
     CantAttackAlone AloneUnless.AloneUnless
   | -- | CR 508.1c: no more than this many may attack (those players, CR 802.3a), unless gated.
     CantAttackMoreThan AttackLimitUnless.AttackLimitUnless
+  | -- | CR 508.1c: each of these players can't attack with an odd number of creatures.
+    CantAttackOddly PlayerScope.PlayerScope
   | -- | CR 509.1b / 506.5: these can't block without the company demanded, unless the gate holds.
     CantBlockAlone AloneUnless.AloneUnless
   | -- | CR 509.1b: a bound, above or below, on the blockers of all or some attackers, unless gated.
