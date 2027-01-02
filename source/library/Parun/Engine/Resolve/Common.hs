@@ -195,6 +195,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EntryAttack as EntryAttack
+import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryDivision as EntryDivision
@@ -1814,6 +1815,24 @@ entryAttack legal resolving entry gs = case EntryRiders.attacking entry of
     fmap AttackChoice.Specified (Game.attackTargetWithLastKnown named gs)
   Just (EntryAttack.UnderPlayer slot) -> fmap AttackChoice.Under (onePlayerNamed legal slot resolving gs)
   Just (EntryAttack.ThatPlayer slot) -> fmap (AttackChoice.Specified . AttackTarget.OfPlayer) (onePlayerNamed legal slot resolving gs)
+
+-- CR 509.4: what an entry rider says the arriving creature blocks, through
+-- fromAmongMembers, so a targeted slot and a bound one read the same way.
+-- Exactly one object or nothing; one that blocked and has left is read through
+-- CR 608.2h.
+entryBlock :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> EntryRiders.EntryRiders count ability -> Game.Type.Game (Maybe BlockChoice.BlockChoice)
+entryBlock legal resolving chosen entry = case EntryRiders.blocking entry of
+  Nothing -> pure Nothing
+  -- CR 509.4's main clause: Combat asks the controller.
+  Just EntryBlock.Chosen -> pure (Just BlockChoice.AnyAttacker)
+  Just (EntryBlock.Specified slot) -> do
+    named <- fromAmongMembers legal resolving chosen slot
+    pure $ case named of
+      [attacker] -> Just (BlockChoice.Among (Set.singleton attacker))
+      _ -> Nothing
+  Just (EntryBlock.SameAs slot) -> do
+    gs <- State.get
+    pure (fmap BlockChoice.Among (slotOne slot resolving gs >>= \named -> Game.blockingWithLastKnown named gs))
 
 -- CR 707.12: the copy `offerCast` offers in the original's place, created in
 -- the original's zone, so the original stays where it lies

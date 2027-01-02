@@ -2,6 +2,7 @@
 
 module Parun.Codec.AttackTrigger where
 
+import qualified Parun.Codec.AttackCount as AttackCount
 import qualified Parun.Codec.AttackedTrigger as AttackedTrigger
 import qualified Parun.Codec.AttackerTrigger as AttackerTrigger
 import qualified Parun.Codec.DeclarationTrigger as DeclarationTrigger
@@ -17,6 +18,7 @@ codec =
     [ Arm.payload "Attacker" AttackerTrigger.codec AttackTrigger.Attacker (\x -> case x of AttackTrigger.Attacker y -> Just y; _ -> Nothing),
       Arm.payload "Attacked" AttackedTrigger.codec AttackTrigger.Attacked (\x -> case x of AttackTrigger.Attacked y -> Just y; _ -> Nothing),
       Arm.payload "Declaration" DeclarationTrigger.codec AttackTrigger.Declaration (\x -> case x of AttackTrigger.Declaration y -> Just y; _ -> Nothing),
+      Arm.payload "Banded" AttackCount.codec AttackTrigger.Banded (\x -> case x of AttackTrigger.Banded y -> Just y; _ -> Nothing),
       Arm.payload "Unblocked" UnblockedTrigger.codec AttackTrigger.Unblocked (\x -> case x of AttackTrigger.Unblocked y -> Just y; _ -> Nothing)
     ]
 
@@ -25,4 +27,5 @@ tagOf x = case x of
   AttackTrigger.Attacker {} -> "Attacker"
   AttackTrigger.Attacked {} -> "Attacked"
   AttackTrigger.Declaration {} -> "Declaration"
+  AttackTrigger.Banded {} -> "Banded"
   AttackTrigger.Unblocked {} -> "Unblocked"

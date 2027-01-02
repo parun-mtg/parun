@@ -1314,6 +1314,10 @@ blockingOf oid gs =
       blocked = Map.keysSet (Map.filter (Set.member oid) (Combat.blockers c))
    in if Set.null blocked && not (Set.member oid (Combat.blockingNothing c)) then Nothing else Just blocked
 
+-- blockingOf through CR 608.2h: for an object that has left, as it left.
+blockingWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Set.Set ObjectId.ObjectId)
+blockingWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (blockingOf oid gs)) LastKnown.blocking oid gs)
+
 -- CR 702.22f: each announced band's creatures still attacking.
 standingBands :: Combat.Combat -> [Set.Set ObjectId.ObjectId]
 standingBands c = fmap (Set.intersection (Map.keysSet (Combat.attackers c))) (Combat.bands c)
@@ -3495,6 +3499,7 @@ castOf event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -3789,6 +3794,7 @@ abilityResolved event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -3887,6 +3893,7 @@ discardOf event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -4259,6 +4266,7 @@ movedChange event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -4367,6 +4375,7 @@ damageDealt event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   GameEvent.TappedToPay _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
@@ -4578,6 +4587,7 @@ lifeChangeOf direction event =
         GameEvent.Plotted _ -> Nothing
         GameEvent.BecameAttacked _ -> Nothing
         GameEvent.AttackersDeclared _ -> Nothing
+        GameEvent.BandDeclared _ -> Nothing
         GameEvent.BecameTapped _ -> Nothing
         GameEvent.TappedToPay _ -> Nothing
         GameEvent.BecameUntapped _ -> Nothing

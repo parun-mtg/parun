@@ -195,6 +195,13 @@ spec s = Spec.describe s "Parun.Codec.KeywordFamily" $ do
       KeywordFamily.Ninjutsu
       " \"Ninjutsu\" "
 
+  Spec.it s "Ustujnin" $
+    CommonSpec.assertCodec
+      s
+      KeywordFamily.codec
+      KeywordFamily.Ustujnin
+      " \"Ustujnin\" "
+
   Spec.it s "Bloodthirst" $
     CommonSpec.assertCodec
       s
