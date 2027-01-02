@@ -645,8 +645,8 @@ data Prompt r where
   --
   -- Elided only where taking it is impossible (CR 608.2d).
   ChooseSubstitute :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
-  -- | CR 614.1a: which token kind a replacement substitutes, by index; past the end is the first.
-  ChooseTokenKind :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardName.CardName -> Prompt Natural.Natural
+  -- | CR 614.1a / 608.2d: which token kind is created, by index; past the end is the first.
+  ChooseTokenKind :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Card.Card -> Prompt Natural.Natural
   -- | CR 701.21a: which matching permanents are sacrificed to pay a cost, the Natural how many.
   --
   -- The Seq is what the players before this one in an edict's APNAP pass

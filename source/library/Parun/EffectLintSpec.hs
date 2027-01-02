@@ -2096,9 +2096,10 @@ effectObjectRefs effect =
         Effect.BindPlayers {} -> []
         -- Each question here has a gameplay scenario; Truth or Tale's pile
         -- choice, Hew the Entwood's "any number", Juggle the Performance's
-        -- random cards of a library and Barce, Friend Finder's "one of your
-        -- commanders" are four.
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary, ChosenAmong], BindObjects.objects payload)]
+        -- random cards of a library, Barce, Friend Finder's "one of your
+        -- commanders" and The Waffle Restaurant's "any number of Foods" are
+        -- five.
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong, RandomInLibrary, ChosenAmong, PermanentsUpTo], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         -- The scenario
         -- sajis-torrent-taps-a-random-number-of-creatures-its-caster-picks

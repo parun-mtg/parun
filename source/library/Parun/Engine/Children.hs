@@ -894,6 +894,7 @@ filterChildren children predicate = case predicate of
   Filter.IsDoubleFaced -> pure predicate
   Filter.IsCombined -> pure predicate
   Filter.Printed _ -> pure predicate
+  Filter.CreatesToken token -> fmap Filter.CreatesToken (traverse (nest children) token)
   Filter.IsRingBearer -> pure predicate
   Filter.IsPaired -> pure predicate
   Filter.IsHaunted -> pure predicate

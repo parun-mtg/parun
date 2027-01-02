@@ -86,7 +86,6 @@ import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateId as CandidateId
-import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
@@ -2878,7 +2877,7 @@ apply settle batch applied batchPrevented candidate event =
             -- Asked only where the row offers two kinds or more.
             kind <- case (decision, plus) of
               (OptionalDecision.Exercises, Just (TokenPlus.Instead (TokenKinds.OneOf kinds)))
-                | Foldable.length kinds > 1 -> Game.choose (Prompt.ChooseTokenKind (Decide.deciderFor who asked) who (ReplacementCandidate.source candidate) (fmap (Face.name . NonEmpty.head . Card.Type.faces) kinds))
+                | Foldable.length kinds > 1 -> Game.choose (Prompt.ChooseTokenKind (Decide.deciderFor who asked) who (ReplacementCandidate.source candidate) kinds)
               _ -> pure 0
             let remember open = open {EnteringTogether.substitutions = Map.insert identity_ (decision, picked, kind) (EnteringTogether.substitutions open)}
             State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = fmap remember (Scratch.enteringTogether (GameState.scratch g))}})

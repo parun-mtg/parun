@@ -926,6 +926,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.IsDoubleFaced {} -> False
   Filter.Type.IsCombined {} -> False
   Filter.Type.Printed {} -> False
+  Filter.Type.CreatesToken {} -> False
   Filter.Type.IsRingBearer {} -> False
   Filter.Type.IsPaired {} -> False
   Filter.Type.IsHaunted {} -> False
