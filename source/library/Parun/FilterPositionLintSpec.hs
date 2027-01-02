@@ -34,6 +34,7 @@ import qualified Parun.Codec.Modification as Modification.Codec
 import qualified Parun.Codec.Operand as Operand.Codec
 import qualified Parun.Codec.PlayerRef as PlayerRef.Codec
 import qualified Parun.Codec.ProductionTag as ProductionTag.Codec
+import qualified Parun.Codec.Quantity as Quantity.Codec
 import qualified Parun.Codec.RulePermission as RulePermission.Codec
 import qualified Parun.Codec.RuleWaiver as RuleWaiver.Codec
 import qualified Parun.Codec.Subtype as Subtype.Codec
@@ -4183,6 +4184,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Squirming Emergence", 1),
         ("Lay Down Arms", 1),
         ("Drown in the Loch", 2),
+        ("Neural Network", 1),
         ("Dominating Vampire", 1),
         ("Spellstutter Sprite", 1),
         ("Goma Fada Vanguard", 1),
@@ -5631,7 +5633,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- colours (CR 702.78a's conspire) or creature types (CR 702.38a's amplify) is
   -- answerable only where Parun.Engine.Projection.withCharacteristicsOf has
   -- filled the context. They are empty inside the CR 613 layer fold (but for
-  -- the names Projection.modificationContext fills and what
+  -- the names and measures Projection.modificationContext fills and what
   -- Projection.affectedContext fills) and in a bare Filter.contextFor, so the
   -- atom in a card's affected set or static condition would be a silent False.
   -- Outside the positions admitted below, only Parun.Engine.Keyword's keywords
@@ -5660,19 +5662,21 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 f <- Foldable.concatMap CardSpec.costComponentFilters (FreeCast.instead grant)
                 pure (occurrences needle (atomJson f))
             )
-        -- A static lend's lenders, matched in Projection.applyModification's
-        -- context, which fills the source's names and nothing else of it.
+        -- A static lend's lenders, by name, and a static power or toughness
+        -- change's counts, by measure: both matched in
+        -- Projection.modificationContext, which fills those two of the source
+        -- and nothing else of it.
         sameName = atomJson (Filter.Type.Shares Trait.Name Anchor.Source)
-        inLends needle c =
-          if needle /= sameName
-            then 0
-            else
-              Foldable.sum
-                ( do
-                    a <- Face.staticAbilities (CardSpec.surveyedFace c)
-                    Modification.GainCardAbilities lend <- NonEmpty.toList (StaticAbility.modifications a)
-                    pure (occurrences needle (atomJson (CardAbilities.cards lend)))
-                )
+        inModifications needle c =
+          Foldable.sum
+            ( do
+                a <- Face.staticAbilities (CardSpec.surveyedFace c)
+                modification <- NonEmpty.toList (StaticAbility.modifications a)
+                case modification of
+                  Modification.GainCardAbilities lend | needle == sameName -> pure (occurrences needle (atomJson (CardAbilities.cards lend)))
+                  Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) | needle == ofSource -> fmap (occurrences needle . Codec.encode Quantity.Codec.codec) [p, t]
+                  _ -> []
+            )
         -- An affected set of a static ability applied after every layer (CR
         -- 613.11), printed or granted, matched in Projection.affectedContext,
         -- which fills the source's measures and names off the layers before;
@@ -5714,7 +5718,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 pure (occurrences needle (atomJson (CostModifier.matching modifier)))
             )
         -- `e` is the face's encoding, made once however many needles read it.
-        admittedIn e needle c = (pairwise e needle c, wishFilterAtoms needle e, triggerConditionAtoms needle e, inSlots needle c, inPayments needle c, inLends needle c, inRulesStatics needle c, inSearches needle c, inCostModifiers needle c, inInterveningIfs needle c)
+        admittedIn e needle c = (pairwise e needle c, wishFilterAtoms needle e, triggerConditionAtoms needle e, inSlots needle c, inPayments needle c, inModifications needle c, inRulesStatics needle c, inSearches needle c, inCostModifiers needle c, inInterveningIfs needle c)
         outsideIn e needle c = let (p, w, t, i, a, l, r, h, m, v) = admittedIn e needle c in occurrences needle e - p - w - t - i - a - l - r - h - m - v
         admitted needle c = admittedIn (encoded c) needle c
         outside needle c = outsideIn (encoded c) needle c
@@ -5740,6 +5744,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Dream Halls' is in an alternative cost's payment" (admitted sameColor (CardSpec.survey (S.combinedFace halls)), outside sameColor (CardSpec.survey (S.combinedFace halls))) ((0, 0, 0, 0, 1, 0, 0, 0, 0, 0), 0)
     marvin <- S.printingOf s registry "Marvin, Murderous Mimic"
     Spec.assertEqWith s "Marvin, Murderous Mimic's is in a static lend's lenders" (admitted sameName (CardSpec.survey (S.combinedFace marvin)), outside sameName (CardSpec.survey (S.combinedFace marvin))) ((0, 0, 0, 0, 0, 1, 0, 0, 0, 0), 0)
+    judge <- S.printingOf s registry "The Judge of Height"
+    Spec.assertEqWith s "The Judge of Height's is in a static power change's count" (admitted ofSource (CardSpec.survey (S.combinedFace judge)), outside ofSource (CardSpec.survey (S.combinedFace judge))) ((0, 0, 0, 0, 0, 1, 0, 0, 0, 0), 0)
     baeloth <- S.printingOf s registry "Baeloth Barrityl, Entertainer"
     Spec.assertEqWith s "Baeloth Barrityl, Entertainer's is in a goad's affected set" (admitted ofSource (CardSpec.survey (S.combinedFace baeloth)), outside ofSource (CardSpec.survey (S.combinedFace baeloth))) ((0, 0, 0, 0, 0, 0, 1, 0, 0, 0), 0)
     doppelganger <- S.printingOf s registry "Mocking Doppelganger"

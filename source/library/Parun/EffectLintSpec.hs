@@ -523,6 +523,7 @@ printedBoxQuantity quantity = case quantity of
     Arithmetic.Quotient {} -> False
     Arithmetic.Times {} -> False
     Arithmetic.Exponentiation {} -> False
+    Arithmetic.SquareRoot {} -> False
     Arithmetic.NonNegative {} -> False
     Arithmetic.Negate inner -> printedBoxQuantity inner
   Quantity.Type.AtMost {} -> False
@@ -1381,7 +1382,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.TurnEffectsDontEnd -> False
   PlayerEffect.StackReversed -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
-  PlayerEffect.DrawsFromBottom -> False
+  PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
@@ -1472,7 +1473,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.TurnEffectsDontEnd -> False
   PlayerEffect.StackReversed -> False
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
-  PlayerEffect.DrawsFromBottom -> False
+  PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False

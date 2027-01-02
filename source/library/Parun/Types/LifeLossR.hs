@@ -6,8 +6,8 @@ import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
 
 -- | Which life losses a replacement intercepts, and what happens instead.
-data LifeLossR = MkLifeLossR
+data LifeLossR effect = MkLifeLossR
   { matching :: LifeLossPattern.LifeLossPattern,
-    rewrite :: LifeLossRewrite.LifeLossRewrite
+    rewrite :: LifeLossRewrite.LifeLossRewrite effect
   }
   deriving (Eq, Ord, Show)

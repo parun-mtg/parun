@@ -1,8 +1,7 @@
 # Which cards are Un-cards
 
-- **Question**: Underdome's mana pays only "Un-costs", and Spatula of the Ages
-  finds "a silver-bordered or acorn permanent card". Which cards are those, and
-  what of a card printed both ways, or a copy?
+- **Question**: Underdome's mana pays only "Un-costs". Which cards are
+  Un-cards, and what of a card printed both ways, or a copy?
 - **Rules**: CR 109.3, 707.2, neither of which makes a border or a stamp a
   characteristic. Underdome's ruling (2020-02-29): any cost imposed by a
   silver-bordered card, its spell's, its ability's, or one paid as an ability
@@ -18,6 +17,6 @@
   by the copy in the deck. Silver borders alone, which would leave Underdome
   paying for none of Unfinity.
 - **Site**: `Parun.Types.Card.unCard`, set by `script/ingest/un-cards.sh` and
-  read by `Parun.Engine.Game.isUnCard`, proved by the `underdomes-red-*` and
-  `spatula-of-the-ages-*` scenarios.
+  read by `Parun.Engine.Game.isUnCard`, proved by the `underdomes-red-*`
+  scenarios.
 - **Issue**: #16864.

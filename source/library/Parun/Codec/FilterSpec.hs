@@ -30,6 +30,7 @@ import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSide as CardSide
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
@@ -1033,8 +1034,14 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.RepresentedByCard (Filter.HasCardType CardType.Creature))
+      (Filter.RepresentedByCard CardSide.Shown (Filter.HasCardType CardType.Creature))
       " {\"type\":\"RepresentedByCard\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "RepresentedByCard, by its back face" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.RepresentedByCard CardSide.Back (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"HasBackFace\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "Printed, in a set" $
     CommonSpec.assertCodec
       s

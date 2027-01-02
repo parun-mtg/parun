@@ -35,6 +35,7 @@ import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.DamagePattern as DamagePattern
+import qualified Parun.Types.DrawPlace as DrawPlace
 import qualified Parun.Types.DrawReveal as DrawReveal
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
 import qualified Parun.Types.EntryTriggering as EntryTriggering
@@ -537,12 +538,12 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.BlankPlanarDieRollsAreChaos
       " {\"type\":\"BlankPlanarDieRollsAreChaos\"} "
   -- CR 121.1 / River Song.
-  Spec.it s "DrawsFromBottom" $
+  Spec.it s "DrawsFrom" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      PlayerEffect.DrawsFromBottom
-      " {\"type\":\"DrawsFromBottom\"} "
+      (PlayerEffect.DrawsFrom DrawPlace.Bottom)
+      " {\"type\":\"DrawsFrom\",\"value\":\"Bottom\"} "
   -- CR 500.1 / Topsy Turvy.
   Spec.it s "PhasesReversed" $
     CommonSpec.assertCodec

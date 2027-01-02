@@ -56,6 +56,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CardSide as CardSide
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -268,9 +269,9 @@ viewOfCardLapsed lapsed face =
           Filter.abilitySource = Nothing,
           Filter.tapped = False,
           Filter.faceDown = False,
-          -- Nothing rather than this very view, which would only recur
+          -- Empty rather than this very view, which would only recur
           -- (Filter.representedCard).
-          Filter.representedCard = Nothing,
+          Filter.representedCard = Map.empty,
           Filter.exiledFaceDown = False,
           Filter.exileMarks = Set.empty,
           Filter.transformed = False,
@@ -751,11 +752,17 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- move, so the cast gate prices the cast the stack incarnation is paid
       -- for (the Goblin Maskmaker and Tin Street Gossip scenarios).
       Filter.faceDown = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs),
-      -- CR 708.12: the card representing this object, read off
+      -- CR 708.12: the card representing this object, its shown side read off
       -- Game.faceUpFaceOf so that CR 708.2a's substitution in Game.faceOf does
-      -- not reach it. Nothing where no card is behind the object -- a token
+      -- not reach it. Empty where no card is behind the object -- a token
       -- (CR 108.2b), an ability on the stack.
-      Filter.representedCard = fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}) (Monad.guard (Game.isCardObject oid gs) *> Game.faceUpFaceOf oid gs),
+      Filter.representedCard =
+        if Game.isCardObject oid gs
+          then
+            Map.mapMaybe
+              (fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs, Filter.printing = Game.lookupObject oid gs >>= \obj -> Game.shownPrinting False (Object.source obj) gs}))
+              (Map.fromList [(CardSide.Shown, Game.faceUpFaceOf oid gs), (CardSide.Back, Game.cardOf oid gs >>= Card.backFace)])
+          else Map.empty,
       -- CR 406.3's rider. NO zone conjunct: only the move into exile sets
       -- Object.exiledFaceDown, and CR 400.7 mints a fresh incarnation on the
       -- way out.
