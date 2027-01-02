@@ -27,6 +27,7 @@ import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.DeckOption as DeckOption
 import qualified Parun.Engine.Filter as Filter
@@ -108,7 +109,7 @@ rules table settings format cardPool =
                      Monad.guard (not draft)
                      [commanderAtMost size]
                  )
-              <> [copiesAtMost Nothing restricted (if draft then Nothing else Just 1) withCommander, noSideboard, commanders settings {GameSettings.brawl = brawl, GameSettings.format = Just format}, inIdentity brawl]
+              <> [copiesAtMost Nothing restricted (if draft then Nothing else Just 1) withCommander, noSideboard, commanders settings {GameSettings.brawl = brawl, GameSettings.format = Just format}, inIdentity size brawl]
               <> foldMap (pure . inPool) standing
               <> ( do
                      Monad.guard draft
@@ -153,12 +154,14 @@ atLeastReduced least counted deck =
   let conspiring = fmap (\(printing, count) -> (Card.combined (Printing.card printing), count)) (Map.toList (Deck.conspiracies deck))
    in atLeast Nothing (Conspiracy.reducedMinimum conspiring least) counted deck
 
--- CR 101.1 / 315.5a / 902.3: no card in the starting deck that a conspiracy or
--- the vanguard its player starts the game with forbids there, by the card's
--- printed characteristics.
+-- CR 101.1 / 315.5a / 902.3 / 903.5e: no card in the starting deck that its
+-- commander forbids there, or a conspiracy or the vanguard its player starts
+-- the game with, by the card's printed characteristics and its printing.
 prohibitedBeside :: Deck.Deck -> [Violation.Violation]
 prohibitedBeside deck = Set.toList . Set.fromList $ do
-  beside <- fmap (Card.combined . Printing.card) (Map.keys (Deck.conspiracies deck) <> Foldable.toList (Deck.vanguard deck))
+  beside <-
+    fmap (Card.combined . Printing.card) (Map.keys (Deck.conspiracies deck) <> Foldable.toList (Deck.vanguard deck))
+      <> fmap (Card.frontFace . Printing.card) (Map.keys (Deck.commander deck))
   DeckRule.NoneMatching matching <- Set.toList (Face.deckRules beside)
   printing <- Map.keys (withCommander deck)
   Monad.guard (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfPrinting printing) matching)
@@ -393,7 +396,9 @@ commanders settings deck
 --
 -- CR 903.5e: a card the deck designates as its commander exempts the cards its
 -- AnyColorIdentity filters match, read off its front face, each candidate
--- judged by its printed characteristics with nothing in play.
+-- judged by its printed characteristics with nothing in play. So does a
+-- companion saying it of its own deck (The Mystery Booster) whose condition
+-- (CR 702.139a) the deck meets, being no companion otherwise.
 --
 -- CR 903.5e: a ChosenExtraColor filter admits the cards it matches whose
 -- identity the commander's plus one colour covers, the same colour for all. A
@@ -403,8 +408,8 @@ commanders settings deck
 -- CR 903.12e: under a Brawl commander with no colour, basic land cards of one
 -- basic land type are exempt. The type the most basic land cards have stands in
 -- likewise, which is sound because each has at most one.
-inIdentity :: Bool -> Deck.Deck -> [Violation.Violation]
-inIdentity brawl deck
+inIdentity :: Natural.Natural -> Bool -> Deck.Deck -> [Violation.Violation]
+inIdentity size brawl deck
   | Map.null (Deck.commander deck) = []
   | otherwise =
       let identity = foldMap Commander.colorIdentity (Map.keys (Deck.commander deck))
@@ -420,9 +425,10 @@ inIdentity brawl deck
           chosen = if brawl && Set.null identity then fmap fst (Maybe.listToMaybe (List.sortOn (Ord.Down . snd) (Map.toList basics))) else Nothing
           exempt printing = basicLand (Printing.card printing) && Foldable.any (\x -> Set.member x (landTypes printing)) chosen
           widened = do
-            printing <- Map.keys (Deck.commander deck)
+            printing <- Map.keys (Deck.commander deck) <> filter accompanies (Map.keys (Deck.sideboard deck))
             DeckRule.AnyColorIdentity matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
             pure matching
+          accompanies = Foldable.any (Companion.met context size (Map.toList (withCommander deck))) . Companion.conditionOn . Printing.card
           context = Filter.contextFor Teams.none Nothing Nothing
           matches printing = Filter.matches context (Projection.viewOfPrinting printing)
           admitted printing = Foldable.any (matches printing) widened

@@ -119,6 +119,7 @@ import qualified Parun.Types.DrawCountRewrite as DrawCountRewrite
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntersWith as EntersWith
@@ -167,6 +168,8 @@ import qualified Parun.Types.ManaRewrite as ManaRewrite
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
@@ -211,7 +214,6 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
-import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SkipWindow as SkipWindow
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
@@ -682,6 +684,35 @@ replacersWhere wanted gs = Set.fromList $ do
 -- would ask; the first outcome stands.
 resolutionUnit :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
 resolutionUnit gs controller oid unit = ManaFilter.retype (foldMap ManaRewrite.retypes (Maybe.listToMaybe (manaRewrites gs (Just controller) oid False [unit]))) unit
+
+-- CR 614.1a: what a resolving effect lasting `duration` stores over `oids`, by
+-- the objects each modification is stored for: a bonus to power or toughness
+-- until end of turn is a penalty of that size for the objects a BonusR row
+-- matches. Power and toughness are judged apart, so +2/-1 becomes -2/-1.
+--
+-- `m` is frozen (Projection.freezeQuantities), so its amounts are literals. One
+-- row answers for any number: a penalty is no bonus for a second to replace (CR
+-- 614.5, 616.1).
+replacingBonuses :: GameState.GameState -> Duration.Duration -> Modification.Modification ability -> [ObjectId.ObjectId] -> [(Modification.Modification ability, [ObjectId.ObjectId])]
+replacingBonuses gs duration m oids = case m of
+  Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal power) (Quantity.Type.Literal toughness))
+    | duration == Duration.UntilEndOfTurn,
+      power > 0 || toughness > 0 ->
+        let isBonusR candidate = case ReplacementCandidate.effect candidate of
+              ReplacementEffect.BonusR _ -> True
+              _ -> False
+            rows = do
+              candidate <- collect (Projection.replacementsAffecting gs) False isBonusR gs (StoredEffects.replacements (GameState.stored gs))
+              ReplacementEffect.BonusR f <- [ReplacementCandidate.effect candidate]
+              pure (candidateContext gs candidate, f)
+            viewOf = Projection.viewWithLastKnownAnywhere gs
+            replaced oid = Foldable.any (\view -> Foldable.any (\(context, f) -> Filter.matches context view f) rows) (viewOf oid)
+            (penalized, others) = List.partition replaced oids
+            penalty n = Quantity.Type.Literal (negate (abs n))
+         in filter
+              (not . Foldable.null . snd)
+              [(Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (penalty power) (penalty toughness)), penalized), (m, others)]
+  _ -> [(m, oids)]
 
 -- CR 701.19c / 122.1c: may this destruction rewrite be applied to this
 -- destruction? Asked before a candidate is offered the event, so a shield that
@@ -1187,6 +1218,8 @@ matchesPrinted viewOf gs event candidate =
         (ReplacementEffect.PerformerR {}, _) -> False
         -- No ProposedEvent carries a mana production: manaRewrites reads ManaR.
         (ReplacementEffect.ManaR {}, _) -> False
+        -- Nor a continuous effect as it is stored: replacingBonuses reads BonusR.
+        (ReplacementEffect.BonusR _, _) -> False
         (ReplacementEffect.GameLossR {}, _) -> False
         (ReplacementEffect.CounteringR {}, _) -> False
         (ReplacementEffect.PlaneswalkR {}, _) -> False
@@ -2179,6 +2212,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.DieRollR {} -> ReplacementBucket.Other
   ReplacementEffect.PerformerR {} -> ReplacementBucket.Other
   ReplacementEffect.ManaR {} -> ReplacementBucket.Other
+  ReplacementEffect.BonusR {} -> ReplacementBucket.Other
   ReplacementEffect.GameLossR {} -> ReplacementBucket.Other
   ReplacementEffect.CounteringR {} -> ReplacementBucket.Other
   ReplacementEffect.PlaneswalkR {} -> ReplacementBucket.Other
@@ -2380,6 +2414,7 @@ readsApplier re = case re of
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False
   ReplacementEffect.PerformerR row -> instructionRewriteReadsApplier (PerformerR.rewrite row)
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   -- CR 109.5: the effects run as the row's own controller, the reset's "you".
   ReplacementEffect.GameLossR {} -> True
   -- CR 109.5: "you may play that card" is the row's controller's.
@@ -2443,6 +2478,7 @@ substitutesAction effect = case effect of
   ReplacementEffect.LifeGainR {} -> False
   ReplacementEffect.DrawCountR {} -> False
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   ReplacementEffect.GameLossR {} -> False
   ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
@@ -2605,6 +2641,7 @@ readsSource effect = case effect of
   ReplacementEffect.DieRollR {} -> False
   ReplacementEffect.PerformerR r -> instructionRewriteReadsSource (PerformerR.rewrite r)
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   -- CR 113.7: the effects run with the candidate's source as theirs, so one
   -- naming its source reaches a different object under each.
   ReplacementEffect.GameLossR {} -> True
@@ -2997,7 +3034,8 @@ entryAccess counting gs seat oid =
         EntryRewrite.PayAnyLife _ -> spending [LifeTotals] []
         EntryRewrite.EntersTransformed -> mempty
         EntryRewrite.RunEffects EntryRun.AsEnters effects -> touchesEverything {takes = if Foldable.all Children.choosesOnly effects then Set.empty else GameState.battlefield gs}
-        -- Runs once the whole batch has entered.
+        -- Each runs once the whole batch has entered.
+        EntryRewrite.RunEffects EntryRun.Alongside _ -> mempty
         EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> mempty
       reading pools = mempty {records = Set.fromList pools}
       spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
@@ -3397,6 +3435,7 @@ recordsAChoice effect = case effect of
   ReplacementEffect.DieRollR {} -> False
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   ReplacementEffect.GameLossR {} -> False
   ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
@@ -3489,8 +3528,8 @@ affectedChooserOf gs event = case event of
 
 -- CR 208.2b / 613.2a / 707.2: stamp an entry shape, chosen or totalled, into
 -- the object's copiable snapshot. Power and toughness are set; card types,
--- keywords and subtypes are unioned into whatever is already there, which
--- Primal Plasma's Gatherer ruling requires: a 1/6 with flying and defender.
+-- keywords, abilities and subtypes are added to whatever is already there, which
+-- Primal Plasma's and Catch of the Day's rulings require.
 --
 -- Over the face-up values, layer 1a's: a face-down permanent shows none of the
 -- shape until it turns up (CR 613.2b, 708.8).
@@ -3508,16 +3547,18 @@ affectedChooserOf gs event = case event of
 -- (CR 701.27c), one entering face down included (CR 712.12a), and a flip card
 -- on both halves (CR 710.2) (data/scenarios/displaced-dinosaurs' cr-701-27c and
 -- cr-710-2 cases).
-applyEntryOption :: ObjectId.ObjectId -> ObjectId.ObjectId -> EntryOption.EntryOption -> GameState.GameState -> GameState.GameState
+applyEntryOption :: ObjectId.ObjectId -> ObjectId.ObjectId -> EntryOption.EntryOption (GrantedAbility.GrantedAbility Card.Type.Card) -> GameState.GameState -> GameState.GameState
 applyEntryOption source oid option =
   applyEntryShape
     source
     oid
     (EntryOption.keywords option)
-    [ CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (EntryOption.power option) (EntryOption.toughness option))),
-      CopyException.CardTypes ChangeMode.InAddition (EntryOption.cardTypes option),
-      CopyException.AddSubtypes (EntryOption.subtypes option)
-    ]
+    ( fmap (CopyException.SetPowerToughness . CopyPowerToughness.Numbers) (Maybe.maybeToList (EntryOption.size option))
+        <> [ CopyException.CardTypes ChangeMode.InAddition (EntryOption.cardTypes option),
+             CopyException.AddSubtypes (EntryOption.subtypes option)
+           ]
+        <> fmap CopyException.GainAbility (EntryOption.abilities option)
+    )
 
 -- applyEntryOption's write for any characteristics, a name among them
 -- (EntryRewrite.NameIt).

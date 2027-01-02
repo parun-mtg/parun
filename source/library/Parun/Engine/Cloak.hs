@@ -11,6 +11,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Event.Entry as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
@@ -74,6 +75,7 @@ cloakTogether settle tapped cloaker cards = (<* Settle.entryEffects settle (cons
         Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (Foldable.foldr Set.insert sofar entered, acc <> entered)
   (_, arrived) <- Event.amongPending (const (Just cloaker)) cards (Foldable.foldlM step (Set.empty, Seq.empty) ordered)
+  Event.runAlongside settle
   Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (Foldable.toList arrived)
   stillOnBattlefield arrived
 

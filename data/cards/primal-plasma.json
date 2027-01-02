@@ -31,8 +31,10 @@
                 "type": "ChoiceOf",
                 "value": [
                   {
-                    "power": 3,
-                    "toughness": 3
+                    "size": {
+                      "power": 3,
+                      "toughness": 3
+                    }
                   },
                   {
                     "keywords": [
@@ -40,8 +42,10 @@
                         "type": "Flying"
                       }
                     ],
-                    "power": 2,
-                    "toughness": 2
+                    "size": {
+                      "power": 2,
+                      "toughness": 2
+                    }
                   },
                   {
                     "keywords": [
@@ -49,8 +53,10 @@
                         "type": "Defender"
                       }
                     ],
-                    "power": 1,
-                    "toughness": 6
+                    "size": {
+                      "power": 1,
+                      "toughness": 6
+                    }
                   }
                 ]
               }

@@ -3646,6 +3646,7 @@ library
     Parun.Types.ExchangeZones
     Parun.Types.Exert
     Parun.Types.ExileCardsTotalling
+    Parun.Types.ExiledCopy
     Parun.Types.ExiledPile
     Parun.Types.ExiledToGraveyard
     Parun.Types.ExileFromGraveyard
@@ -3943,6 +3944,7 @@ library
     Parun.Types.MutateSide
     Parun.Types.NameChooser
     Parun.Types.NamedCopySource
+    Parun.Types.NamedHosts
     Parun.Types.NameInsertion
     Parun.Types.NameLikeness
     Parun.Types.NameReading

@@ -1706,9 +1706,9 @@ exileGranted foretold pid oid face gs =
 permitsCastPrepared :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsCastPrepared pid oid gs = case Game.lookupObject oid gs of
   Nothing -> False
-  Just copy -> case Object.preparedCopyOf copy of
+  Just copy -> case Prepare.preparedCopyOf copy of
     Nothing -> False
-    Just permanentId -> Prepare.copyStands copy gs && Projection.controllerOf permanentId gs == Just pid
+    Just permanentId -> Prepare.copyStands oid gs && Projection.controllerOf permanentId gs == Just pid
 
 -- May `face` be cast under this held permission? CR 716.3d: not the Adventure
 -- face under a permission that rule itself wrote. CR 601.3: nor a spell none of
@@ -2443,7 +2443,7 @@ unpermittedWhereItLies printed ungated gs =
         Zone.Exile
           | Maybe.isNothing (Object.plotted obj),
             Maybe.isNothing (Object.foretold obj),
-            Maybe.isNothing (Object.preparedCopyOf obj),
+            Maybe.isNothing (Prepare.preparedCopyOf obj),
             Maybe.isNothing (Object.warped obj),
             Maybe.isNothing (Game.copyCastOf oid gs) ->
               Just (\_ _ -> True)
@@ -2794,7 +2794,7 @@ castSpellOnce perform door pid oid name facing = Event.announcing $ do
       let castFrom = Game.zoneOf oid before
           -- CR 723.3c, captured BEFORE CR 601.2a's move, which clears the field
           -- (Object.newIncarnation).
-          preparedFor = Game.lookupObject oid before >>= Object.preparedCopyOf
+          preparedFor = Game.lookupObject oid before >>= Prepare.preparedCopyOf
           MkProposalReads proposedHere proposedSpell proposedRows = proposalReads pid oid proposed
           -- Read off the PROPOSED state, so a face-down cast is priced at CR
           -- 702.37a's {3} rather than at the card's own mana cost.
