@@ -100,6 +100,7 @@ sampleSnapshot =
       PC.counterability = Counterability.Counterable,
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
+      PC.textSymbols = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing

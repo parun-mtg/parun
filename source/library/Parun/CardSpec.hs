@@ -8350,6 +8350,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offending sphere)) "Damping Sphere is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a row asking for three"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
+  -- Unprinted: a row reaching every player that also changes the mana, asks for
+  -- an amount or watches a tap alone. Replacement.manaRewrites skips such a row
+  -- and Replacement.manaAdders reads only who adds.
+  Spec.it s "CR 614.1a no card's mana replacement both reaches every player and changes the mana" $ do
+    abundance <- S.combinedFace <$> S.printingOf s registry "Mana Abundance"
+    let beyond row =
+          ManaR.everyone row
+            && ( ManaR.producer row /= ManaProducer.SpellOrAbility
+                   || ManaR.amount row /= ManaScale.Keeps
+                   || Maybe.isJust (ManaR.atLeast row)
+                   || Maybe.isJust (ManaR.produces row)
+                   || ManaR.which row /= ManaFilter.Any
+               )
+        offending f = Foldable.any (\r -> case r of ReplacementEffect.ManaR row -> beyond row; _ -> False) (cardReplacementEffects f)
+        doctor r = case r of
+          ReplacementEffect.ManaR row -> ReplacementEffect.ManaR row {ManaR.amount = ManaScale.Times 2}
+          _ -> r
+        doctored = abundance {Face.replacementEffects = fmap (\row -> row {PrintedReplacement.effect = doctor (PrintedReplacement.effect row)}) (Face.replacementEffects abundance)}
+    Spec.assertBool s (not (offending abundance)) "Mana Abundance is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches a doubling row"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
   -- CR 608.2d's either-or, whose two branches must name each other: the corpus
   -- half, with the same shape the slot-name pair above has.
   Spec.it s "no card's either-or names a sibling that does not name it back" $ do

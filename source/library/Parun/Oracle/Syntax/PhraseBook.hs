@@ -1873,7 +1873,7 @@ entries =
       Does
         (PlayerRef.InSlot (slot "thatPlayer"))
         [ Effect.ChooseQuality (ChooseQuality.MkChooseQuality {ChooseQuality.quality = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, ChooseQuality.linked = False, ChooseQuality.secret = False, ChooseQuality.chooser = QualityChooser.Player (PlayerRef.InSlot (slot "thatPlayer")), ChooseQuality.among = Nothing}),
-          Effect.Replace (Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Unlimited, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.ManaR (ManaR.MkManaR {ManaR.matching = Filter.HasCardType CardType.Land, ManaR.produces = Just ManaInstead.ChosenColor, ManaR.amount = ManaScale.Keeps, ManaR.atLeast = Nothing, ManaR.producer = ManaProducer.TappedForMana, ManaR.player = PlayerRelation.AnyPlayer, ManaR.which = ManaFilter.NotOfType ManaType.Colorless})})
+          Effect.Replace (Replace.MkReplace {Replace.duration = Duration.UntilEndOfTurn, Replace.uses = Uses.Unlimited, Replace.origin = ReplacementOrigin.Other, Replace.condition = Nothing, Replace.effect = ReplacementEffect.ManaR (ManaR.MkManaR {ManaR.matching = Filter.HasCardType CardType.Land, ManaR.produces = Just ManaInstead.ChosenColor, ManaR.amount = ManaScale.Keeps, ManaR.atLeast = Nothing, ManaR.producer = ManaProducer.TappedForMana, ManaR.player = PlayerRelation.AnyPlayer, ManaR.which = ManaFilter.NotOfType ManaType.Colorless, ManaR.everyone = False})})
         ],
     entry "chooses a creature type and returns any number of cards of that type from their graveyard to their hand" $
       Does

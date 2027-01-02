@@ -1918,6 +1918,7 @@ noCharacteristics =
       PC.counterability = Counterability.Counterable,
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
+      PC.textSymbols = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing
@@ -2133,6 +2134,7 @@ baseCharacteristics printed oid gs = case printed of
               -- enchant's reason (data/scenarios/copy's "a Vesuva copying a
               -- Cryptic Spires").
               PC.circled = Game.circledOf oid gs,
+              PC.textSymbols = foldMap (Set.fromList . ManaSymbolText.textSymbols) (Face.oracleText face),
               -- CR 607.2p: copiable, for enchant's reason.
               PC.characteristicColors = Face.characteristicColors face,
               -- CR 707.2: copiable.
@@ -2262,6 +2264,8 @@ withMergedAbilities donor base =
           -- one.
           PC.delayedAbilities = Map.union (PC.delayedAbilities base) (PC.delayedAbilities donor),
           PC.enchant = PC.enchant base <> PC.enchant donor,
+          -- With the abilities they are written in.
+          PC.textSymbols = Set.union (PC.textSymbols base) (PC.textSymbols donor),
           PC.castingPermissions = PC.castingPermissions base <> PC.castingPermissions donor,
           -- CR 613.11's families, through Parun.Types.RuleAbilities' Semigroup,
           -- so a new family cannot be added and left out here.

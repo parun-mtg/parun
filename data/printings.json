@@ -20005,6 +20005,7 @@
       "106": {"card":"Lantern of Undersight","rarity":"rare","marks":"p"},
       "57": {"card":"Lightning Colt","rarity":"rare","marks":"p"},
       "95": {"card":"Louvaq, the Aberrant","rarity":"rare","marks":"rp"},
+      "58": {"card":"Mana Abundance","rarity":"rare","marks":"p"},
       "118": {"card":"Noxious Bayou","rarity":"rare","marks":"p"},
       "45": {"card":"One with Death","rarity":"rare","marks":"p"},
       "82": {"card":"Patient Turtle","rarity":"rare","marks":"p"},
@@ -20081,6 +20082,7 @@
       "106": {"card":"Lantern of Undersight","rarity":"rare","marks":"p"},
       "57": {"card":"Lightning Colt","rarity":"rare","marks":"p"},
       "95": {"card":"Louvaq, the Aberrant","rarity":"rare","marks":"rp"},
+      "58": {"card":"Mana Abundance","rarity":"rare","marks":"p"},
       "118": {"card":"Noxious Bayou","rarity":"rare","marks":"p"},
       "45": {"card":"One with Death","rarity":"rare","marks":"p"},
       "82": {"card":"Patient Turtle","rarity":"rare","marks":"p"},
@@ -70705,7 +70707,8 @@
       "4": {"card":"Svega, the Unconventional","rarity":"mythic"}
     },
     "PH23": {
-      "1": {"card":"Mr. Monopoly, On the Go","rarity":"mythic"}
+      "1": {"card":"Mr. Monopoly, On the Go","rarity":"mythic"},
+      "4": {"card":"Southport Keep","rarity":"mythic","year":2023}
     },
     "PHEL": {
       "6": {"card":"Avacyn, Angel of Hope","rarity":"mythic","marks":"f"},

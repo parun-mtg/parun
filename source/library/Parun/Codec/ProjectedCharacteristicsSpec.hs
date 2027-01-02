@@ -190,6 +190,7 @@ testCharacteristics =
       PC.counterability = Counterability.CantBeCountered Nothing,
       PC.copyability = Copyability.CantBeCopied,
       PC.circled = Set.fromList [Color.Blue, Color.Black],
+      PC.textSymbols = Set.singleton (ManaSymbol.Generic 2),
       -- Synthetic for prepare's reason: a Mountain has no colour-defining
       -- ability (CR 604.3).
       PC.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.singleton Color.White, CharacteristicColors.chosen = True, CharacteristicColors.outsideIdentity = False},
@@ -264,6 +265,7 @@ testCharacteristicsJson =
     <> "\"counterability\":{\"type\":\"CantBeCountered\"},"
     <> "\"copyability\":\"CantBeCopied\","
     <> "\"circled\":[\"Blue\",\"Black\"],"
+    <> "\"textSymbols\":[{\"type\":\"Generic\",\"value\":2}],"
     <> "\"characteristicColors\":{\"colors\":[\"White\"],\"chosen\":true},"
     <> "\"countsAsNamedFor\":[\"Muscle Burst\"],"
     <> "\"flipped\":{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]}}"
@@ -343,6 +345,7 @@ minimalCharacteristics =
       PC.counterability = Counterability.Counterable,
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
+      PC.textSymbols = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing

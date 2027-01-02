@@ -134,7 +134,6 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
-import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaUnit as ManaUnit
@@ -559,22 +558,11 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
           }
       -- CR 614.1a: False Dawn, applied to the type each unit is added as.
       final manaType = ManaUnit.manaType (Replacement.resolutionUnit gs0 (Resolution.controller resolution) (Resolution.source resolution) (unitOf manaType))
-      -- CR 605.1b's event, per recipient; none where the instruction added no
-      -- mana.
-      recordAdded pid manaTypes =
-        Monad.when (howMany > 0) $
-          State.modify'
-            ( Event.recordEvent
-                ( GameEvent.ManaAdded
-                    ( ManaAdded.MkManaAdded
-                        { ManaAdded.player = pid,
-                          ManaAdded.source = Resolution.source resolution,
-                          ManaAdded.mana = manaTypes,
-                          ManaAdded.cause = ManaAddedCause.Resolution
-                        }
-                    )
-                )
-            )
+      -- One recipient's mana, added by whoever CR 614.1a has add it, and CR
+      -- 605.1b's event for each; none where the instruction added no mana.
+      adding pid manaTypes =
+        Monad.unless (Foldable.null manaTypes) $
+          State.modify' (Cost.addingMana ManaAddedCause.Resolution (Resolution.source resolution) (Replacement.manaAdders gs0 (Just (Resolution.controller resolution)) (Resolution.source resolution) pid (fmap unitOf manaTypes)))
       -- CR 608.2c: the "that color" a later instruction reads is the colour of
       -- the mana added. With several recipients the last one's stands; no
       -- printing has both. Synthetic Prism Myr reaches this
@@ -595,13 +583,11 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
     -- doubled pool. An empty run is nothing chosen (CR 607.2d), nothing noted
     -- or an empty pool, and adds nothing.
     Production.Settles printed ->
-      let run = fmap final printed
-          units = Foldable.concat (replicate howMany (fmap unitOf run))
+      let run = Foldable.concat (replicate howMany (fmap final printed))
           recipients = Slots.playerRefPlayers resolution gs0 ref
-       in Monad.unless (Foldable.null run) $ do
-            State.modify' (\gs -> Foldable.foldr (\pid -> Mana.addMana pid units) gs recipients)
-            Foldable.traverse_ (\pid -> recordAdded pid (Set.fromList run)) recipients
-            Monad.unless (Foldable.null recipients) (choose (Foldable.concat (replicate howMany run)))
+       in Monad.unless (Foldable.null printed) $ do
+            Foldable.traverse_ (\pid -> adding pid run) recipients
+            Monad.unless (Foldable.null recipients) (choose run)
     -- CR 105.4: the choice is the RECIPIENT's (CR 106.3, 106.4), in APNAP order
     -- (CR 101.4).
     --
@@ -624,8 +610,7 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
             ColorSpread.OneColor -> fmap (replicate howMany) pick
             ColorSpread.AnyCombination -> Monad.replicateM howMany pick
             ColorSpread.DifferentColors perColor -> pickDistinct (Production.colorRuns perColor howMany) (NonEmpty.toList offered)
-        State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
-        recordAdded pid (Set.fromList manaTypes)
+        adding pid manaTypes
         choose manaTypes
     -- CR 106.8: each hybrid symbol asks the recipient which half it adds, once
     -- per unit of the count, in printed order; Elemental Resonance's ruling
@@ -639,8 +624,7 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
        in Foldable.for_ choosers $ \pid -> do
             manaTypes <- fmap final . Foldable.concat <$> Monad.replicateM howMany (Foldable.concat <$> traverse (added pid) symbols)
             Monad.unless (Foldable.null manaTypes) $ do
-              State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
-              recordAdded pid (Set.fromList manaTypes)
+              adding pid manaTypes
               choose manaTypes
 
 -- CR 608.2c's instruction carried out by the player it names, so every choice
