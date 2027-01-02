@@ -4240,7 +4240,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.Reassemble {} -> False
         -- The 2018-01-19 rulings: the CRANK! counter moves, Contraption or none.
         Effect.Crank -> False
-        -- CR 701.31a: only the planar controller of a Planechase game planeswalks.
+        -- CR 701.31a: only the planar controller planeswalks.
         Effect.Planeswalk _ -> not (Planechase.canPlaneswalk (Resolution.controller resolution) gs)
         Effect.ChaosEnsues {} -> False
         Effect.RollPlanarDie -> False
