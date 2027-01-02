@@ -2223,6 +2223,7 @@ yesOrNo naming shown request =
                 CombatDamageOption.DividedAmongDefender -> ": divide its combat damage among the defending player and creatures they control?"
           Just (self <> wording, ("Exercises", "Yes"), ("Declines", "No"))
         "ChooseGuess" -> Just (self <> Text.pack ": guess whether it is as its text says.", ("Holds", "It is"), ("DoesNotHold", "It isn't"))
+        "ChooseSide" -> Just (Text.pack "Put " <> self <> Text.pack " to the left or right of " <> foldMap (Offer.objectName shown) (Protocol.field "onto" offer) <> Text.pack "?", ("Leftward", "Left"), ("Rightward", "Right"))
         "ReturnCommander" -> Just (Text.pack "Put " <> self <> Text.pack " into the command zone?", ("Returns", "Command zone"), ("Leaves", "Don't"))
         "Rethrow" -> fmap (\asked -> (asked, ("Exercises", if Maybe.isJust (Protocol.field "face" offer) then "Reflip" else "Reroll"), ("Declines", "Keep it"))) (Offer.rerollQuestion naming shown self offer)
         _ -> Nothing

@@ -186,6 +186,7 @@ import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.ScenarioFailure as Failure
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
@@ -418,6 +419,24 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "Grizzly Bears: pay ") (Html.content view)) "names the cost"
     Spec.assertEqWith s "pay" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "Pay")) (Just (Question.Web.MkReplied (R.Text (Text.pack "Pays"))))
     Spec.assertEqWith s "reads" (Protocol.decodeAnswer prompt (R.Text (Text.pack "Pays"))) (Right PaymentDecision.Pays)
+
+  Spec.it s "a side of a permanent is asked as left or right, naming both cards" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    volcano <- S.printingOf s registry "Problematic Volcano"
+    let (creature, g1) = S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)
+        (permanent, gs) = S.addPermanent volcano S.alice g1
+        prompt = Prompt.ChooseSide (Decider.MkDecider S.bob) S.bob creature permanent
+        request = requestFor gs prompt
+        view = Question.Web.view Wording.unnamed request Question.Web.blank
+        tapped label = do
+          path <- Html.labelled (Text.pack "button") (Text.pack label) view
+          event <- Html.handler (Text.pack "click") path view
+          case Question.Web.step Wording.unnamed request Set.empty event Text.empty of
+            Question.Web.MkReplied reply -> either (const Nothing) Just (Protocol.decodeAnswer prompt reply)
+            _ -> Nothing
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Put Grizzly Bears to the left or right of Problematic Volcano?") (Html.content view)) "names both"
+    Spec.assertEqWith s "left" (tapped "Left") (Just SeatSide.Leftward)
+    Spec.assertEqWith s "right" (tapped "Right") (Just SeatSide.Rightward)
 
   Spec.it s "CR 607.2h an exert's heading says what its paragraph triggers" $ do
     initiate <- S.printingOf s registry "Glory-Bound Initiate"
