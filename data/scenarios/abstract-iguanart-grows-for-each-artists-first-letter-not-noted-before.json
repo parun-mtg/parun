@@ -1,6 +1,6 @@
 {
   "description": "CR 607.2e whole card: Abstract Iguanart notes the first letter of each artist of a spell its controller casts, with a +1/+1 counter for each new one, as its 2020-02-29 rulings say",
-  "note": "Zoltan Boros and Gabor Szikszai's Scute Mob notes Z and G for two counters, and their Spidersilk Net nothing new. Zoltan Boros and Scott Okumura's Goblin Welder adds only S. The Ornithopter is of no printing and so by no artist, and bob's spell is not alice's.",
+  "note": "Zoltan Boros and Gabor Szikszai's Scute Mob notes Z and G for two counters, and their Spidersilk Net nothing new. Zoltan Boros and Scott Okumura's Goblin Welder adds only S. Boros and Szikszai's Burst of Speed then finds both letters still noted, the G past a spell without one. The Ornithopter is of no printing and so by no artist, and bob's spell is not alice's.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -53,6 +53,14 @@
           {
             "card": "Ornithopter",
             "label": "thopter"
+          },
+          {
+            "card": "Burst of Speed",
+            "label": "burst",
+            "printing": {
+              "set": "M10",
+              "number": "129"
+            }
           }
         ]
       },
@@ -224,6 +232,52 @@
           "toughness": 4
         }
       }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$burst"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "PowerToughness": {
+          "object": "$iguanart",
+          "power": 4,
+          "toughness": 4
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
     },
     {
       "turn": 1,
