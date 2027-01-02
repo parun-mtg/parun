@@ -392,9 +392,9 @@ spec s registry = Spec.describe s "Bot" $ do
         totalling p =
           Set.fromList
             (fmap snd (filter (\(total, _) -> p total) every))
-    Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers)) (totalling (== 2))
-    Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers)) (totalling (>= 2))
-    Spec.assertEqWith s "from one" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromOne 2 bearers)) (Set.singleton (Map.singleton one (Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)])))
+    Spec.assertEqWith s "among" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 2 bearers Seq.empty)) (totalling (== 2))
+    Spec.assertEqWith s "at least" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmongAtLeast 2 bearers Seq.empty)) (totalling (>= 2))
+    Spec.assertEqWith s "from one" (drawn (Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromOne 2 bearers Seq.empty)) (Set.singleton (Map.singleton one (Map.fromList [(CounterKind.PlusOnePlusOne, 1), (CounterKind.Shield, 1)])))
 
   -- CR 608.2d: three among two candidates, each named at least one.
   Spec.it s "distributes an amount every way that names each candidate at least once" $ do

@@ -1928,7 +1928,7 @@ combatReplaySpec s =
               b = ObjectId.MkObjectId 13
               vigilance = CounterKind.Keyword Keyword.Vigilance
               offered = Map.fromList [(a, Map.fromList [(CounterKind.PlusOnePlusOne, 2 :: Natural.Natural), (vigilance, 1)]), (b, Map.singleton CounterKind.PlusOnePlusOne 1)]
-              p = Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 3 offered
+              p = Prompt.ChooseMixedCounterRemoval decider S.alice oid CounterSpread.FromAmong 3 offered Seq.empty
               division = Map.fromList [(a, Map.singleton vigilance 1), (b, Map.singleton CounterKind.PlusOnePlusOne (1 :: Natural.Natural))]
           Spec.assertEqWith s "a division by kind round trips" (Replay.decode p (Replay.encode p division)) (Just division)
           -- Discriminating: fails if the mixed prompt shares a one-kind response.

@@ -5451,6 +5451,7 @@ graft =
             { MoveCounters.from = ObjectRef.InSlot Binding.triggerSource,
               MoveCounters.kinds = MovedKinds.Named CounterKind.PlusOnePlusOne (Quantity.Literal 1),
               MoveCounters.slot = Nothing,
+              MoveCounters.becoming = Nothing,
               MoveCounters.to = ObjectRef.InSlot Binding.became
             }
    in Mint.triggerOf

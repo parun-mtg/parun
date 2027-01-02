@@ -230,7 +230,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseCounterRemovalAtLeast _ _ _ least offered -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesRemovalAtLeast least offered) (removals offered))
   Prompt.ChooseCounterRemovalUpTo _ _ _ most offered -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter ((<= most) . Foldable.sum) (removals offered))
   -- CR 122.1 / 601.2h / 608.2d: the same by permanent and kind.
-  Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered ->
+  Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered _ ->
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesMixedRemoval spread owed offered) (fmap Cost.unflattenMixed (removals (Cost.flattenMixed offered))))
   Prompt.ChoosePlayerCounterRemoval _ _ _ spread owed offered ->
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesMixedRemoval spread owed offered) (fmap Cost.unflattenMixed (removals (Cost.flattenMixed offered))))

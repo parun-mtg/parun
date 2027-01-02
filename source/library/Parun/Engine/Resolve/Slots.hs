@@ -872,7 +872,7 @@ effectPlayerRefs effect = case effect of
   Effect.PutCounters x -> Maybe.maybeToList (PutCounters.putter x)
   Effect.Divide divide -> [Divide.chooser divide]
   Effect.RemoveCounters {} -> []
-  Effect.RemoveCountersAmong {} -> []
+  Effect.RemoveCountersAmong x -> Maybe.maybeToList (RemoveCountersAmong.removers x)
   Effect.MoveCounters {} -> []
   Effect.PutCountersFrom x -> Maybe.maybeToList (PutCountersFrom.putter x)
   Effect.PutCounterOfEachKind {} -> []
@@ -1340,13 +1340,13 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     CounterKindsFrom.KindsBound slot -> oneSlot slot
     CounterKindsFrom.KeywordsOn _ _ -> Map.empty
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> quantitySlots quantity
-  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
+  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
   -- CR 122.5's pair is joined at the head. The bound slot is a DEFINITION.
   --
   -- Both sides report SlotArity.Many, but a slot the count names as an object
   -- still comes out One, through joinTwo's `min`, so "up to two target
   -- creatures" cannot fill it.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> foldMap quantitySlots (MovedKinds.quantityOf kinds)
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> foldMap quantitySlots (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters gain -> joinSlots (fmap (quantitySlots . PlayerCountersPart.quantity) (Foldable.toList (PlayerCounters.parts gain)))
   Effect.RemovePlayerCounters removal -> quantitySlots (RemovePlayerCounters.quantity removal)
   -- The SlotName is a DEFINITION.
@@ -2176,10 +2176,10 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.PutCountersFrom {} -> True
   Effect.PutCounterOfEachKind {} -> True
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
-  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (RemovalCount.quantityOf count)
+  Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (RemovalCount.quantityOf count)
   -- CR 122.5's GIVER may carry a count too, through its ObjectRef, which is
   -- effectObjectRefs' half.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (MovedKinds.quantityOf kinds)
   Effect.GainPlayerCounters gain -> Foldable.all (Quantity.slotsAreExhaustive . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
   Effect.RemovePlayerCounters removal -> Quantity.slotsAreExhaustive (RemovePlayerCounters.quantity removal)
   Effect.PayAny payload -> Foldable.all Quantity.slotsAreExhaustive (PayAny.upTo payload)
@@ -2479,8 +2479,8 @@ hasRead wanted =
         Effect.PutCountersFrom {} -> False
         Effect.PutCounterOfEachKind {} -> False
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> Quantity.hasRead wanted quantity
-        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> Foldable.any (Quantity.hasRead wanted) (RemovalCount.quantityOf count)
-        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
+        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) (RemovalCount.quantityOf count)
+        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ _ _) -> Foldable.any (Quantity.hasRead wanted) (MovedKinds.quantityOf kinds)
         Effect.GainPlayerCounters gain -> Foldable.any (Quantity.hasRead wanted . PlayerCountersPart.quantity) (PlayerCounters.parts gain)
         Effect.RemovePlayerCounters removal -> Quantity.hasRead wanted (RemovePlayerCounters.quantity removal)
         Effect.PayAny payload -> Foldable.any (Quantity.hasRead wanted) (PayAny.upTo payload)
@@ -2790,7 +2790,7 @@ boundSlots effect = case effect of
   Effect.RemoveCounters removeCounters -> foldMap Set.singleton (RemoveCounters.tally removeCounters)
   Effect.RemoveCountersAmong removeCounters -> foldMap Set.singleton (RemoveCountersAmong.tally removeCounters)
   -- How many counters CR 122.5 ACTUALLY moved.
-  Effect.MoveCounters (MoveCounters.MkMoveCounters _ _ mSlot _) -> foldMap Set.singleton mSlot
+  Effect.MoveCounters (MoveCounters.MkMoveCounters _ _ mSlot _ _) -> foldMap Set.singleton mSlot
   Effect.GainPlayerCounters {} -> Set.empty
   Effect.RemovePlayerCounters removal -> foldMap Set.singleton (RemovePlayerCounters.tally removal)
   -- CR 107.14 / 119.4: how much the payer paid.

@@ -10403,7 +10403,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
               CounterSpread.FromAmongAtMost -> mixedRemovalCandidates slots pid oid which partner criterion gs
         division <- case onlyMixedDivision spread n offered of
           Just only -> pure only
-          Nothing -> Game.choose (Prompt.ChooseMixedCounterRemoval decider pid oid spread n offered)
+          Nothing -> Game.choose (Prompt.ChooseMixedCounterRemoval decider pid oid spread n offered Seq.empty)
         if dividesMixedRemoval spread n offered division
           then do
             let flat = flattenMixed division
