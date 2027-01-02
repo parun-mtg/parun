@@ -558,7 +558,7 @@ damaging =
             AnySource -> not (Set.null rs) && Foldable.elem (Set.toList rs) (fmap (pure . player) [PlayerRelation.AnyPlayer, PlayerRelation.Opponent, PlayerRelation.You]) && Foldable.elem f [Filter.And [], Subject.yours, Subject.theirs, Filter.And [Filter.Not Filter.IsSource, Subject.yours]]
             OnBattlefield -> Foldable.elem (Set.toList rs) (fmap (pure . player) [PlayerRelation.AnyPlayer, PlayerRelation.Opponent, PlayerRelation.You]) || (kind == Just DamageKind.Combat && Foldable.elem (Set.toList rs) [[], [plain CardType.Creature]])
             OnStack -> False
-      make (subject, (((comparison, n), kind), (rs, batching))) = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (actor kind subject) kind rs comparison (Integer.toNaturalSaturating n) False TriggerFrequency.EveryTime batching)
+      make (subject, (((comparison, n), kind), (rs, batching))) = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (actor kind subject) kind rs comparison (Integer.toNaturalSaturating n) False TriggerFrequency.EveryTime batching False False)
       match c = case c of
         TriggerCondition.DealsDamage t -> Monad.mfilter ((== c) . make) (Just (actorOf (DamageTrigger.kind t) (DamageTrigger.actor t), (((DamageTrigger.comparison t, toInteger (DamageTrigger.amount t)), DamageTrigger.kind t), (DamageTrigger.recipients t, DamageTrigger.batching t))))
         _ -> Nothing

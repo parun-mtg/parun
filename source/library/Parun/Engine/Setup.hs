@@ -90,6 +90,7 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.StartingLifeChange as StartingLifeChange
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
@@ -134,26 +135,33 @@ startingLifeOf settings seats pid commander modifier =
         Just team | GameSettings.sharedTeamLife settings -> teamStartingLife commander (Foldable.length (filter (== team) (Map.elems teams)))
         _ -> startingLife settings seats commander modifier
 
--- CR 103.4: what commanders add to this player's starting life total, each
--- teammate's included where they share one (CR 810.4):
+-- CR 103.4: this player's starting life total as commanders change the game's
+-- own `total`, each teammate's included where they share one (CR 810.4):
 -- docs/decisions/what-a-commanders-life-bonus-adds-to-a-shared-life-total.md.
-commanderIncreaseOf :: PlayerId.PlayerId -> GameState.GameState -> Integer
-commanderIncreaseOf pid gs =
+-- An increase is of the total a commander states.
+--
+-- Unprinted: two commanders that state different totals, of which this takes
+-- the first.
+commandedLife :: PlayerId.PlayerId -> GameState.GameState -> Integer -> Integer
+commandedLife pid gs total =
   let settings = MatchScope.settings (GameState.match gs)
       teams = Teams.unwrap (GameSettings.teams settings)
       sharing = case Map.lookup pid teams of
         Just team | GameSettings.sharedTeamLife settings -> Map.keys (Map.filter (== team) teams)
         _ -> [pid]
-   in Foldable.sum (fmap (\x -> Commander.startingLifeIncrease x gs) sharing)
+      changes = Foldable.concatMap (\x -> Commander.startingLifeChanges x gs) sharing
+      stated = Maybe.mapMaybe (\x -> case x of StartingLifeChange.SetTo n -> Just (toInteger n); StartingLifeChange.IncreasedBy _ -> Nothing) changes
+      increases = Maybe.mapMaybe (\x -> case x of StartingLifeChange.IncreasedBy n -> Just (toInteger n); StartingLifeChange.SetTo _ -> Nothing) changes
+   in Maybe.fromMaybe total (Maybe.listToMaybe stated) + Foldable.sum increases
 
--- commanderIncreaseOf for each player, once every commander of the new game is
+-- commandedLife for each player, once every commander of the new game is
 -- designated and in it.
-increaseStartingLife :: GameState.GameState -> GameState.GameState
-increaseStartingLife gs =
-  let increased pid player = case Player.status player of
-        Status.Playing -> let n = commanderIncreaseOf pid gs in player {Player.life = Player.life player + n, Player.startingLife = Player.startingLife player + n}
+commandStartingLife :: GameState.GameState -> GameState.GameState
+commandStartingLife gs =
+  let commanded pid player = case Player.status player of
+        Status.Playing -> player {Player.life = commandedLife pid gs (Player.life player), Player.startingLife = commandedLife pid gs (Player.startingLife player)}
         _ -> player
-   in gs {GameState.players = Map.mapWithKey increased (GameState.players gs)}
+   in gs {GameState.players = Map.mapWithKey commanded (GameState.players gs)}
 
 -- CR 902.4 / 904.5, read off a board where CR 313.2 has kept every vanguard in
 -- the command zone.
@@ -559,7 +567,7 @@ newGame perform matchup = Restart.untilDecided $ do
   communal <- State.gets (GameSettings.singlePlanarDeck . MatchScope.settings . GameState.match)
   let ownDecks = filter (\kind -> not (communal && kind == SideDeck.Planar)) [minBound .. maxBound]
   Foldable.for_ (NonEmpty.toList matchup) (\(pid, deck) -> Restart.forPlayer pid () (createDeck pid deck))
-  State.modify' increaseStartingLife
+  State.modify' commandStartingLife
   -- CR 809.4 and CR 808.4, ahead of CR 103.1c's claim.
   randomEmperorFirst
   randomTeamFirst
@@ -1195,7 +1203,7 @@ restartGame perform exempt starter = do
   State.modify' $ \gs ->
     let staying oid = Set.member oid exempt && Set.member oid (GameState.exile gs)
      in gs {GameState.objects = Map.mapWithKey (\oid obj -> if staying oid then obj else obj {Object.stickers = Seq.empty}) (GameState.objects gs)}
-  State.modify' increaseStartingLife
+  State.modify' commandStartingLife
   -- Another game of the match, which its banked cards begin in exile.
   banked <- State.state Bank.restart
   startGameFromCards perform (Set.union exempt banked)

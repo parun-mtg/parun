@@ -49,6 +49,7 @@ import qualified Parun.Codec.TrackerSpec
 import qualified Parun.Codec.TraitSpec
 import qualified Parun.Codec.TransformRSpec
 import qualified Parun.Codec.TransformRewriteSpec
+import qualified Parun.Codec.TransformSpec
 import qualified Parun.Codec.TransformTriggerSpec
 import qualified Parun.Codec.TransformedSpec
 import qualified Parun.Codec.TriggerAbilityOfSpec
@@ -120,6 +121,7 @@ spec s = do
   Parun.Codec.TargetedSubjectSpec.spec s
   Parun.Codec.TrackerPlaceSpec.spec s
   Parun.Codec.TransformRSpec.spec s
+  Parun.Codec.TransformSpec.spec s
   Parun.Codec.TransformRewriteSpec.spec s
   Parun.Codec.TransformTriggerSpec.spec s
   Parun.Codec.UntilPaidSpec.spec s

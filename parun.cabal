@@ -854,6 +854,7 @@ library
     Parun.Codec.DealtDamageSpec
     Parun.Codec.DealtDamageTo
     Parun.Codec.DealtDamageToSpec
+    Parun.Codec.DeckChoice
     Parun.Codec.DeckLimit
     Parun.Codec.DeckLimitSpec
     Parun.Codec.DeckOption
@@ -2288,12 +2289,14 @@ library
     Parun.Codec.TrackerSpec
     Parun.Codec.Trait
     Parun.Codec.TraitSpec
+    Parun.Codec.Transform
     Parun.Codec.Transformed
     Parun.Codec.TransformedSpec
     Parun.Codec.TransformR
     Parun.Codec.TransformRewrite
     Parun.Codec.TransformRewriteSpec
     Parun.Codec.TransformRSpec
+    Parun.Codec.TransformSpec
     Parun.Codec.TransformTrigger
     Parun.Codec.TransformTriggerSpec
     Parun.Codec.TriggerAbilityOf
@@ -2717,6 +2720,7 @@ library
     Parun.Engine.SplitSecond
     Parun.Engine.Stack
     Parun.Engine.Star
+    Parun.Engine.Station
     Parun.Engine.Sticker
     Parun.Engine.StickerSupply
     Parun.Engine.Stored
@@ -2731,6 +2735,7 @@ library
     Parun.Engine.Throwing
     Parun.Engine.TimeTravel
     Parun.Engine.TokenMaking
+    Parun.Engine.TriggerPlacement
     Parun.Engine.Turn
     Parun.Engine.TurnEffect
     Parun.Engine.UntapRestriction
@@ -3605,6 +3610,7 @@ library
     Parun.Types.DealtDamageTo
     Parun.Types.Decider
     Parun.Types.Deck
+    Parun.Types.DeckChoice
     Parun.Types.DeckLimit
     Parun.Types.DeckOption
     Parun.Types.DeckOptions
@@ -4558,6 +4564,7 @@ library
     Parun.Types.Tracker
     Parun.Types.TrackerPlace
     Parun.Types.Trait
+    Parun.Types.Transform
     Parun.Types.Transformed
     Parun.Types.TransformR
     Parun.Types.TransformRewrite

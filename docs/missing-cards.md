@@ -52,7 +52,6 @@ section 6 says what is out of scope and why.
 | A-Town | UNK | Impossible | The players' surroundings or belongings (the city) |  |
 | Autograph Book | UNF | Impossible | People outside the game |  |
 | Avatar of Me | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
-| Awoken Nephilim | UNK | Not yet | A name or a number chosen in deck building and written on the card | #16705 |
 | Axe of the Warmonger | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Bad Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Bad Knight | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event, and a point scored for it |  |
@@ -242,7 +241,6 @@ section 6 says what is out of scope and why.
 | Impulsive Destruction | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Impulsive Return | TDAG | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | In Residence | PF26 | Impossible | What a player says, does, knows or is |  |
-| Incubation Triformer | UNK | Not yet | A third side for a transformed token | #16714 |
 | Ineffable Blessing | ULST, UST | Not yet | A way to tell the variants apart (a collector number, say); variants read a border, flavor text, an artist, rarity, collector numbers and the words of a name | #16689 |
 | Infernal Spawn of Evil | OLEP, UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Infernal Spawn of Infernal Spawn of Evil | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
@@ -253,7 +251,6 @@ section 6 says what is out of scope and why.
 | Interplanar Brushwagg | CMB1, CMB2 | Impossible | A permanent nobody controls |  |
 | Intervention of Keranos | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | It That Gets Left Hanging | UST | Impossible | People outside the game |  |
-| Item Crate | UNK | Not yet | Tokens with no card type | #16714 |
 | Jermane, Pride of the Circus | UNF | Impossible | Its art |  |
 | Juggletron | UNF | Impossible | Its art |  |
 | Just Desserts | UST | Impossible | π damage; every amount is a finite whole number |  |
@@ -354,7 +351,6 @@ section 6 says what is out of scope and why.
 | Pin Collector's Booth | OUNK | Impossible | What a player says, does, knows or is |  |
 | Pin Trading | OUNK | Impossible | What a player says, does, knows or is |  |
 | Pinkie Pie | SLD | Impossible | Its art |  |
-| Pirk, Heroic Captain | UNK | Not yet | A trigger on a Spacecraft reaching its highest station number | #16727 |
 | Pithing Spyglass | CMB1, CMB2 | Not yet | Naming a keyword or an ability word, and removing its abilities from every card in every zone | #16678 |
 | Plant a Sapling // Fully-Grown Treefolk | MB2 | Impossible | A physical act or object (a card turned over in its sleeve) |  |
 | Plate Spinning | UNF | Impossible | A physical act or object |  |
@@ -384,7 +380,6 @@ section 6 says what is out of scope and why.
 | Royal Booster | OUNK | Impossible | A booster pack opened as a deck the monarch draws from |  |
 | Runed Terror | MB2 | Impossible | Players take their phases in turn, so several turns are under way at once |  |
 | Sacrifice Play | UST | Impossible | People outside the game |  |
-| Saga of Krark Losing His Thumb | UNK | Not yet | Flip ahead, a coin flipped in place of a lore counter, the chapter repeated on a loss | #16731 |
 | Salinae, the Ocean Mother | NAU | Not yet | Its release: the set is not out yet |  |
 | Sauté | UNH | Impossible | ½ damage or life; every amount is a finite whole number |  |
 | Save Life | UNH | Impossible | What a player says, does, knows or is |  |
@@ -495,7 +490,6 @@ section 6 says what is out of scope and why.
 | The Knight of Commentary | UNK | Impossible | People outside the game |  |
 | The Local Guides | UNK | Impossible | The players' surroundings or belongings (the city) |  |
 | The Majestic Duo | UNK | Impossible | What a player says, does, knows or is (good luck wished, and a high-five) |  |
-| The Many Deeds of Belzenlok | MB2 | Not yet | A copy of one chapter ability of a card in exile, put onto the stack | #16691 |
 | The Meld Hound | UNK | Not yet | A spell melded with an exiled card, whatever the two are | #16731 |
 | The Mox Painter | UNK | Impossible | A Mox Lotus token, whose mana is infinite; every amount is a finite whole number |  |
 | The Multiplayer Nitpickers | UNK | Not yet | One more player or opponent wherever an effect counts them | #16731 |
@@ -516,9 +510,7 @@ section 6 says what is out of scope and why.
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |
 | The Slayer | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Snapstone Wielder | UNK | Not yet | A deck rule without lands, counters spent as mana, and a random card cast with random targets | #16731 |
-| The Strixhaven-Lorwyn Rover | UNK | Not yet | A college and a creature type chosen before the game, the college giving its color identity | #16705 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
-| The Tokenator | UNK | Not yet | A token whose creator chooses its color, type and how a sum divides between power and toughness | #16731 |
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
 | The Tyrant | THP2 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Ultimate Nightmare of Wizards of the Coast® Customer Service | UGL | Not yet | {X}{Y}{Z}. CR 107.3p has Y follow X's rules | #16669 |
@@ -531,7 +523,6 @@ section 6 says what is out of scope and why.
 | The Wizardly Barge | UNK | Not yet | A random tournament-legal card, as The Urza Finder wants | #16731 |
 | The Wondrous Architect | UNK | Not yet | Basic lands that become other cards before the game begins | #16731 |
 | The Zabulous Cosplayer | UNK | Not yet | Entering as a copy of a random tournament-legal card of the reference | #16731 |
-| The Zonian Brawler | UNK | Not yet | A commander that changes the starting life total and the minimum deck size, and a trigger on lethal damage from a fight or a bite | #16731 |
 | Third Stage of Magic Design | UNK | Impossible | Whether letters spell a word, which the players settle |  |
 | Thopter Pie Network | HHO | Impossible | What a player says, does, knows or is |  |
 | Throat Wolf | CMB1, CMB2 | Not yet | Firstest strike, a third combat damage step, and an opponent's combat phase in your turn | #16678 |
@@ -588,7 +579,6 @@ section 6 says what is out of scope and why.
 | You, Iterative Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | You, Magic Playtester | UNK | Not yet | One number on one object, changed by 1 while it is on the stack or battlefield, and a playtest card filter (#16727) | #16631 |
 | Your Favorite Character | UNK | Impossible | Which names are characters of the Magic storyline, which no list holds |  |
-| Your Favorite Missing Character | UNK | Not yet | Colors, creature types, a name and an ability chosen in deck building | #16705 |
 | Yule Ooze | HHO | Impossible | What a player says, does, knows or is |  |
 | Zombie Fanboy | UNH | Not yet | A card's artist | #16625 |
 | Zone of Flame | MB2 | Not yet | An Aura enchanting a zone | #16691 |

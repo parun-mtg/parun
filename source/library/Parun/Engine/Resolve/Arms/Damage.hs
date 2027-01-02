@@ -39,7 +39,6 @@ import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Outside as Event
-import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Expiry as Expiry
@@ -76,6 +75,7 @@ import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Activator as Activator
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.AttackChoice as AttackChoice
@@ -85,6 +85,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
@@ -155,6 +156,7 @@ import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MarkTracker as MarkTracker
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveMana as MoveMana
@@ -280,7 +282,8 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
             Just n <- [amountFor context (DamagePart.quantity part) recipient]
             Monad.guard (n > 0)
             -- CR 615.12: rides each event, so it outlives none of them.
-            pure (Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable, DamageEvent.psychic = psychic}
+            let event = (Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealt recipient (Integer.toNaturalSaturating n)) {DamageEvent.unpreventable = unpreventable, DamageEvent.psychic = psychic}
+            pure event {DamageEvent.fightOrBite = bites gs context (Resolution.source resolution) (DamagePart.quantity part) event}
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a: BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state the amounts were read against.
@@ -322,6 +325,22 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
             }
     Monad.unless (Foldable.null hit && Set.null players) (State.modify' (Common.overHolderBindings (Resolution.resolving resolution) (Map.insert slot binding)))
 
+-- Whether this damage is a bite: dealt by a creature to another creature, in an
+-- amount the instruction says is the dealer's own power
+-- (docs/decisions/which-damage-a-biting-creature-deals-and-when-it-is-lethal.md).
+-- `context` names the dealer alone where a slot does.
+bites :: GameState.GameState -> Filter.Context -> ObjectId.ObjectId -> Quantity.Type.Quantity -> DamageEvent.DamageEvent -> Bool
+bites gs context source quantity event =
+  let dealer = DamageEvent.source event
+      measured = case quantity of
+        Quantity.Type.Measure Measure.Power -> Just source
+        Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Type.Measure Measure.Power)) -> Filter.soleInSlot Filter.slotObjects slot context
+        _ -> Nothing
+   in measured == Just dealer
+        && Game.damageCounts Nothing (Just CardType.Creature) event
+        && Foldable.any (/= dealer) (Recipient.objectOf (DamageEvent.target event))
+        && Set.member CardType.Creature (Projection.damagedCardTypes gs (DamageEvent.target event))
+
 -- CR 608.2f: deal these events as ONE batch, not one call per recipient,
 -- answering what was dealt, and run what follows from it inside this
 -- resolution. What a run-effects rewrite put in a replaced event's place comes
@@ -350,7 +369,7 @@ fight runPreventionRiders settleWith runSubgame resolution payload = do
       -- than dealt (CR 120.8).
       let blow dealer victim amount =
             if amount > 0
-              then [Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealer (Recipient.ToCreature victim) (Integer.toNaturalSaturating amount)]
+              then [(Event.damageEvent gs DamageKind.Noncombat (Just (Resolution.resolving resolution)) dealer (Recipient.ToCreature victim) (Integer.toNaturalSaturating amount)) {DamageEvent.fightOrBite = True}]
               else []
           -- CR 701.14c: ONE event of twice its power, not two of its power,
           -- which a shield counter (CR 122.1c) or a damage trigger can tell

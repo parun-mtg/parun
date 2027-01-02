@@ -11,7 +11,8 @@ codec :: Codec.Codec StartingLifeChange.StartingLifeChange
 codec =
   Arm.tagged
     tagOf
-    [ Arm.payload "IncreasedBy" Common.natural StartingLifeChange.IncreasedBy (\(StartingLifeChange.IncreasedBy n) -> Just n)
+    [ Arm.payload "IncreasedBy" Common.natural StartingLifeChange.IncreasedBy (\x -> case x of StartingLifeChange.IncreasedBy n -> Just n; _ -> Nothing),
+      Arm.payload "SetTo" Common.natural StartingLifeChange.SetTo (\x -> case x of StartingLifeChange.SetTo n -> Just n; _ -> Nothing)
     ]
 
 -- | Total, which is what makes a new constructor an error here rather than a
@@ -19,3 +20,4 @@ codec =
 tagOf :: StartingLifeChange.StartingLifeChange -> String
 tagOf x = case x of
   StartingLifeChange.IncreasedBy _ -> "IncreasedBy"
+  StartingLifeChange.SetTo _ -> "SetTo"

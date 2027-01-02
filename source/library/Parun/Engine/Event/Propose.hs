@@ -26,12 +26,10 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replacement as Replacement
-import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.BecameUntapped as BecameUntapped
 import qualified Parun.Types.CoinFace as CoinFace
-import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EnclosingEvent as EnclosingEvent
@@ -288,41 +286,6 @@ replacedThrow :: Throw.Throw -> Game.Type.Game Throw.Throw
 replacedThrow proposed = do
   outcome <- Core.applyReplacements (ProposedEvent.WouldThrow proposed)
   pure (Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow))
-
--- CR 705's flips of one instruction, whole: each player's number of coins, all
--- flipped at once (CR 608.2f), answering coin by coin whether each hit -- was
--- won, or came up heads, per the reading. The ONE road for the flips an effect
--- or a cost makes, so TriggerCondition.FlipsCoin watches both alike.
---
--- In CR 705.2's order: every CALL comes first and through Game.choose, because
--- it is a choice CR 724 lets a controller usurp; the FACES come after and
--- through Game.ask, because nobody decides how a coin lands.
---
--- CR 705.3's statements are read once per player, before any coin is recorded.
--- A stated WIN ignores the call and the face; a stated FACE is applied inside
--- `Flip.flipSettled`, before the comparison here, so a statement of heads alone
--- still loses this flip against a call of tails.
---
--- Where Pokey, the Scallywagg rolled instead, the instruction sees the face the
--- roll is read as against the call, and no CR 705.1 event is recorded.
---
--- Each player flips a coin for each entry of their list: the object or player
--- the coin is for, or Nothing.
-flipTogether :: Settle.Settle -> CoinReading.CoinReading -> [(PlayerId.PlayerId, [Maybe Recipient.Recipient])] -> Game.Type.Game [[Bool]]
-flipTogether settle reading flippers = do
-  proposals <- Traversable.for (zip [0 :: Int ..] flippers) $ \(seat, (pid, coins)) -> do
-    statements <- Coin.statementsFor (Just pid)
-    calls <- Traversable.for coins $ \member -> case reading of
-      CoinReading.Wins -> fmap ((,) member . Just) (Throwing.throwingFor member (Flip.callCoin pid))
-      CoinReading.Heads -> pure (member, Nothing)
-    let hit (place, (face, wins)) = case Maybe.listToMaybe (List.genericDrop place calls) >>= snd of
-          Just called -> ((seat, place), wins || face == Just called)
-          Nothing -> ((seat, place), face == Just CoinFace.Heads)
-    throws <- Core.proposeFlips settle pid calls statements
-    pure (fmap (fmap (LandedThrow.finishing (pure . fmap hit))) throws)
-  -- By flipper and then in the order called, a coin rolled for among them.
-  settled <- fmap (Map.fromList . Foldable.concat) (Throwing.together (Foldable.concat proposals))
-  pure (fmap (\(seat, _) -> Map.elems (Map.filterWithKey (\(at, _) _ -> at == seat) settled)) (zip [0 ..] flippers))
 
 -- CR 500.11 / 614.10: settle whether a step, phase or turn begins at all, on
 -- the turn of `pid`. False means a skip took it, and proceeding past it is the

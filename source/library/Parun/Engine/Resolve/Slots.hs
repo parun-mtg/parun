@@ -885,7 +885,7 @@ effectPlayerRefs effect = case effect of
   Effect.Conjure x -> Conjure.conjurer x : Foldable.toList (Conjure.owner x)
   Effect.CreateCopy x -> [CreateCopy.creator x]
   Effect.BecomeCopy x -> foldMap durationPlayerRefs (BecomeCopy.duration x)
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ copier _ _ _) -> [copier]
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ copier _ _ _ _) -> [copier]
   Effect.SetX {} -> []
   Effect.Replace x -> durationPlayerRefs (Replace.duration x)
   Effect.SkipPhase (SkipPhase.MkSkipPhase ref _ _ duration _) -> ref : durationPlayerRefs duration
@@ -1339,7 +1339,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- CR 607.1d: the exiled cards whose links move to the token.
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ linkExiled _) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _ _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original <> copyExceptionQuantities exceptions))
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> joinSlots (fmap quantitySlots (quantity : copyExceptionQuantities exceptions))
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _ _) -> joinSlots (fmap quantitySlots (quantity : copyExceptionQuantities exceptions))
   Effect.SetX (SetX.MkSetX value _) -> joinSlots (fmap quantitySlots (NewX.quantities value))
   -- The ROW's own Filters and Quantities are READS too: Filter.IsBound in one
   -- names an object an earlier effect of this resolution defined, which the
@@ -1625,7 +1625,7 @@ replacementRowReads re = case re of
     let (filters, quantities) = damageRewriteReads rewrite
      in (DamagePattern.whatSource pat : (Maybe.maybeToList (DamagePattern.whatRecipient pat) <> filters), foldMap (pure . ComparedTo.threshold) (DamagePattern.whatAmount pat) <> quantities)
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR matching _) -> (Maybe.maybeToList matching, [])
-  ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _) -> ([CounterPattern.onWhat pat], [])
+  ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _ _) -> ([CounterPattern.onWhat pat], [])
   -- The appended token is card data of its own, but a copying row names a
   -- permanent (CR 707.2).
   ReplacementEffect.TokenR (TokenR.MkTokenR pat _ plus _ _) -> (TokenPattern.whatToken pat : foldMap tokenPlusReads plus, [])
@@ -2223,7 +2223,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Conjure conjure -> Foldable.all Quantity.slotsAreExhaustive (conjureQuantities conjure)
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _ _) -> Foldable.all durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (originalQuantities original <> copyExceptionQuantities exceptions)
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : copyExceptionQuantities exceptions)
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : copyExceptionQuantities exceptions)
   Effect.SetX (SetX.MkSetX value _) -> Foldable.all Quantity.slotsAreExhaustive (NewX.quantities value)
   -- slotsOf reports the row's Filters through replacementRowSlots.
   Effect.Replace (Replace.MkReplace duration _ _ condition re) ->
@@ -2544,7 +2544,7 @@ hasRead wanted =
         -- (tokenBoxQuantities).
         Effect.Create create -> Foldable.any (Quantity.hasRead wanted) (createQuantities create)
         Effect.Conjure conjure -> Foldable.any (Quantity.hasRead wanted) (conjureQuantities conjure)
-        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : copyExceptionQuantities exceptions)
+        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : copyExceptionQuantities exceptions)
         Effect.SetX (SetX.MkSetX value _) -> Foldable.any (Quantity.hasRead wanted) (NewX.quantities value)
         Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
         Effect.BecomeCopy x -> Foldable.any (Quantity.hasRead wanted) (originalQuantities (BecomeCopy.original x) <> copyExceptionQuantities (BecomeCopy.exceptions x))
@@ -2697,7 +2697,7 @@ boundSlots effect = case effect of
   Effect.OfferCast offer -> foldMap Set.singleton (OfferCast.slot offer)
   Effect.BecomeCopy {} -> Set.empty
   -- CR 707.10: the copies put onto the stack.
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ _ _ mSlot _) -> foldMap Set.singleton mSlot
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ _ _ _ mSlot _ _) -> foldMap Set.singleton mSlot
   Effect.SetX {} -> Set.empty
   -- CR 730.1b: the subgame's winner, reported rather than chosen.
   Effect.PlaySubgame game -> Set.singleton (PlaySubgame.winner game)

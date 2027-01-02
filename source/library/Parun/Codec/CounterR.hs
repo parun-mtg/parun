@@ -16,3 +16,4 @@ codec =
       <$> Fields.required "matching" CounterPattern.codec CounterR.matching
       <*> Fields.required "scaling" Scaling.codec CounterR.scaling
       <*> Fields.defaulted "barsAdditional" False Common.boolean CounterR.barsAdditional
+      <*> Fields.defaulted "perCoin" False Common.boolean CounterR.perCoin

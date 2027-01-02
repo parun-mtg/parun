@@ -822,7 +822,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Conjure payload -> Objects.conjure (settleWith runSubgame) resolution chosen payload
   Effect.CreateCopy payload -> Objects.createCopy (settleWith runSubgame) resolution chosen payload
   Effect.BecomeCopy payload -> Objects.becomeCopy resolution chosen payload
-  Effect.CopyStackObject payload -> Objects.copyStackObject resolution payload
+  Effect.CopyStackObject payload -> Objects.copyStackObjectArm resolution payload
   Effect.SetX payload -> Objects.setX resolution payload
   Effect.ChooseNewTargets payload -> Objects.chooseNewTargets resolution payload
   Effect.ChangeTargets payload -> Objects.changeTargets resolution payload
@@ -868,18 +868,18 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.ExileHaunting payload -> Objects.exileHaunting (settleWith runSubgame) resolution payload
   Effect.Counter payload -> Counters.counter (settleWith runSubgame) resolution payload
   Effect.ResolveSpell payload -> Counters.resolveSpell runSubgame resolution payload
-  Effect.PutCounters payload -> Counters.putCounters resolution chosen payload
+  Effect.PutCounters payload -> Counters.putCounters (settleWith runSubgame) resolution chosen payload
   Effect.Divide payload -> Counters.divide resolution payload
-  Effect.PutCountersFrom payload -> Counters.putCountersFrom resolution payload
-  Effect.PutCounterOfEachKind payload -> Counters.putCounterOfEachKind resolution chosen payload
+  Effect.PutCountersFrom payload -> Counters.putCountersFrom (settleWith runSubgame) resolution payload
+  Effect.PutCounterOfEachKind payload -> Counters.putCounterOfEachKind (settleWith runSubgame) resolution chosen payload
   Effect.ChooseCardName payload -> Counters.chooseCardName resolution payload
   Effect.ChooseQuality payload -> Counters.chooseQuality resolution payload
   Effect.FromOutsideTheGame payload -> Counters.fromOutsideTheGame (Resolution.source resolution) (Resolution.controller resolution) payload
   Effect.ExileThisSpell -> Counters.exileThisSpell (settleWith runSubgame) (Resolution.resolving resolution)
   Effect.RemoveCounters payload -> Counters.removeCounters resolution payload
   Effect.RemoveCountersAmong payload -> Counters.removeCountersAmong resolution payload
-  Effect.MoveCounters payload -> Counters.moveCounters resolution payload
-  Effect.Proliferate payload -> Counters.proliferate resolution payload
+  Effect.MoveCounters payload -> Counters.moveCounters (settleWith runSubgame) resolution payload
+  Effect.Proliferate payload -> Counters.proliferate (settleWith runSubgame) resolution payload
   Effect.Bolster payload -> Counters.bolster resolution payload
   Effect.Adapt payload -> Counters.adapt resolution payload
   Effect.Earthbend payload -> Counters.earthbendArm applyEffectWith runSubgame resolution chosen payload
@@ -1076,7 +1076,8 @@ recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \cond
             CopyStackObject.copier = PlayerRef.Relative PlayerRelation.You,
             CopyStackObject.exceptions = [],
             CopyStackObject.slot = Nothing,
-            CopyStackObject.carrier = Nothing
+            CopyStackObject.carrier = Nothing,
+            CopyStackObject.chapter = Nothing
           }
   Monad.when (Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just holder) source) gs source condition) $
     Monad.void (runCarrying runSubgame source holder Map.empty (Map.singleton Binding.thisAbility (Set.singleton (Recipient.ToObject (ActiveCopyCast.ability row)))) [Effect.CopyStackObject copyIt])
@@ -1208,7 +1209,7 @@ settleWith runSubgame =
       Settle.scrycast = \pid looked -> do
         offered <- keywordCasts (\keyword -> case keyword of Keyword.Type.Scrycast cost -> Just cost; _ -> Nothing) looked
         offerKeywordCasts runSubgame pid offered,
-      Settle.proliferate = \source pid times -> Monad.void (Common.inTurn (List.genericReplicate times (Common.proliferate source pid))),
+      Settle.proliferate = \source pid times -> Monad.void (Common.inTurn (List.genericReplicate times (Common.proliferate (settleWith runSubgame) source pid))),
       Settle.payMana = offerMana runSubgame
     }
 
@@ -2326,7 +2327,7 @@ manaAbilityMay source controller env idx cIdx clause = case Clause.optionality c
 -- states adds mana.
 --
 -- Unprinted: a modal triggered mana ability, which would want the CR 700.2b
--- prompt Engine.placeBorne raises; only a FORCED selection is applied.
+-- prompt TriggerPlacement.placeBorne raises; only a FORCED selection is applied.
 -- Parun.CardSpec's "CR 605.1b no card writes a trigger limit, a mode choice or
 -- an unread clause rider on a triggered mana ability" keeps it out of card
 -- data.

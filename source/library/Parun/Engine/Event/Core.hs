@@ -34,6 +34,7 @@ import qualified Parun.Engine.Event.CommandZone as CommandZone
 import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Event.Counters as Counters
 import qualified Parun.Engine.Event.Damage as Damage
+import qualified Parun.Engine.Event.Delayed as Delayed
 import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Flip as Flip
 import qualified Parun.Engine.Event.Leave as Leave
@@ -100,6 +101,7 @@ import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.CoinFace as CoinFace
+import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CopyRecipient as CopyRecipient
@@ -2764,7 +2766,8 @@ apply settle batch applied batchPrevented candidate event =
       gs <- State.get
       let pat = CounterR.matching counterR
           matched = Replacement.matchingShares gs candidate pat (Replacement.matchingCounters pat) shares
-      pure (Just (ProposedEvent.WouldPutCounters oid (Replacement.replaceShares gs candidate counterR matched shares)))
+      kept <- flippedFor settle candidate oid counterR matched
+      pure (Just (ProposedEvent.WouldPutCounters oid (Replacement.replaceShares gs candidate counterR kept shares)))
     -- CR 122.1: the same rewrite against a player. The event survives at a
     -- scaled count of zero, so CR 614.5 still spends this row;
     -- putPlayerCounters declines to write a zero.
@@ -2800,7 +2803,8 @@ apply settle batch applied batchPrevented candidate event =
     (ReplacementEffect.CounterR counterR, ProposedEvent.WouldEnter oid) -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
       gs <- State.get
-      let scaled = Replacement.scaleShares gs candidate counterR (Replacement.enteringPutter gs oid) (Replacement.matchingEnteringCounters gs candidate (CounterR.matching counterR) oid)
+      kept <- flippedFor settle candidate oid counterR (Replacement.matchingEnteringCounters gs candidate (CounterR.matching counterR) oid)
+      let scaled = Replacement.scaleShares gs candidate counterR (Replacement.enteringPutter gs oid) kept
       State.modify' $ \gs2 ->
         gs2 {GameState.scratch = (GameState.scratch gs2) {Scratch.enteringCounters = Map.adjust (Map.unionWith Map.union scaled) oid (Scratch.enteringCounters (GameState.scratch gs2))}}
       pure (Just event)
@@ -3314,9 +3318,10 @@ noteOrigin oid from = do
 -- The single counter-placement funnel for an object recipient (CR 122.6);
 -- Propose.putPlayerCounters is the player's. Answers how many counters actually
 -- landed, which "one or more +1/+1 counters" clauses (CR 702.100b, 702.149c)
--- read.
+-- read. It reaches no resolver, so a lore counter goes through
+-- putCountersTogether, for the coins flip ahead may flip.
 putCounters :: CounterCause.CounterCause -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
-putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems) (putCountersTogether Nothing cause [(oid, Map.singleton kind n)])
+putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems) (putCountersTogether Settle.none Nothing cause [(oid, Map.singleton kind n)])
 
 -- The funnel itself, over every placement one action makes: each permanent
 -- named once, with all the kinds it is given (CR 608.2f). One event per
@@ -3339,24 +3344,24 @@ putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems
 --
 -- Loyalty on a permanent whose loyalty is its toughness moves that instead,
 -- past the loop (LoyaltyMeasure.Toughness).
-putCountersTogether :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
-putCountersTogether totalAtMost cause placements =
+putCountersTogether :: Settle.Settle -> Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
+putCountersTogether settle totalAtMost cause placements =
   -- Every share, one a replacement made its own included (Replacement.replaceShares).
   -- That inclusion is a fence: no card in the pool reads how many counters a
   -- cost put.
-  fmap (fmap (Map.unionsWith (+))) (putSharesTogether totalAtMost (fmap (fmap (Map.singleton cause)) placements))
+  fmap (fmap (Map.unionsWith (+))) (putSharesTogether settle totalAtMost (fmap (fmap (Map.singleton cause)) placements))
 
 -- `putCountersTogether` where several players put counters at once, each share
 -- under its own cause: teammates' infect damage (CR 510.2). One event per
 -- permanent still, so a replacement applies to it once (CR 614.5,
 -- Replacement.scaleShares), and one CountersPut per putter.
-putSharesTogether :: Maybe Natural.Type.Natural -> [(ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural))] -> Game.Type.Game [Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)]
-putSharesTogether totalAtMost placements = do
+putSharesTogether :: Settle.Settle -> Maybe Natural.Type.Natural -> [(ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural))] -> Game.Type.Game [Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)]
+putSharesTogether settle totalAtMost placements = do
   resolved <- Traversable.for placements $ \(oid, asked) -> do
     gs <- State.gets Game.eventBoard
     let split = fmap (Map.partitionWithKey (\kind _ -> Counters.loyaltyAsToughness oid kind gs)) asked
         allowed = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited CounterAct.Put oid kind gs)) . snd) split)
-    settled <- if Map.null allowed then pure Nothing else resolveCounters oid allowed
+    settled <- if Map.null allowed then pure Nothing else resolveCounters settle oid allowed
     pure (oid, fmap fst split, settled)
   board <- State.get
   let capped target = maybe id (\total -> Replacement.reshare board (Just . CounterCause.putter) (\kind n -> min n (Natural.minusSaturating total (already target kind)))) totalAtMost
@@ -3392,9 +3397,9 @@ putOwnCounters oid kind n = do
 --
 -- No entering batch is passed: a counter a permanent enters with (CR 614.1c) is
 -- settled in the entry loop, where `notSibling` answers CR 614.12.
-resolveCounters :: ObjectId.ObjectId -> Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural) -> Game.Type.Game (Maybe (ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)))
-resolveCounters oid shares = do
-  outcome <- applyReplacements (ProposedEvent.WouldPutCounters oid shares)
+resolveCounters :: Settle.Settle -> ObjectId.ObjectId -> Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural) -> Game.Type.Game (Maybe (ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)))
+resolveCounters settle oid shares = do
+  outcome <- applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPutCounters oid shares)
   pure (outcome >>= Replacement.asCounters)
 
 -- CR 119.3 / 119.4 / 119.5 / 120.4c: settle how much life a player actually
@@ -3530,6 +3535,41 @@ proposeFlips settle pid calls stated = do
           pure (zip (fmap fst flips) (fmap read_ faces))
   pure (coins <> fmap (\(place, land) -> fmap (LandedThrow.finishing (\results -> pure [(place, (Flip.faceOfRoll results, False))])) land) rolls)
 
+-- CR 705's flips of one instruction, whole: each player's number of coins, all
+-- flipped at once (CR 608.2f), answering coin by coin whether each hit -- was
+-- won, or came up heads, per the reading. The ONE road for the flips an effect
+-- or a cost makes, so TriggerCondition.FlipsCoin watches both alike.
+--
+-- In CR 705.2's order: every CALL comes first and through Game.choose, because
+-- it is a choice CR 724 lets a controller usurp; the FACES come after and
+-- through Game.ask, because nobody decides how a coin lands.
+--
+-- CR 705.3's statements are read once per player, before any coin is recorded.
+-- A stated WIN ignores the call and the face; a stated FACE is applied inside
+-- `Flip.flipSettled`, before the comparison here, so a statement of heads alone
+-- still loses this flip against a call of tails.
+--
+-- Where Pokey, the Scallywagg rolled instead, the instruction sees the face the
+-- roll is read as against the call, and no CR 705.1 event is recorded.
+--
+-- Each player flips a coin for each entry of their list: the object or player
+-- the coin is for, or Nothing.
+flipTogether :: Settle.Settle -> CoinReading.CoinReading -> [(PlayerId.PlayerId, [Maybe Recipient.Recipient])] -> Game.Type.Game [[Bool]]
+flipTogether settle reading flippers = do
+  proposals <- Traversable.for (zip [0 :: Int ..] flippers) $ \(seat, (pid, coins)) -> do
+    statements <- Coin.statementsFor (Just pid)
+    calls <- Traversable.for coins $ \member -> case reading of
+      CoinReading.Wins -> fmap ((,) member . Just) (Throwing.throwingFor member (Flip.callCoin pid))
+      CoinReading.Heads -> pure (member, Nothing)
+    let hit (place, (face, wins)) = case Maybe.listToMaybe (List.genericDrop place calls) >>= snd of
+          Just called -> ((seat, place), wins || face == Just called)
+          Nothing -> ((seat, place), face == Just CoinFace.Heads)
+    throws <- proposeFlips settle pid calls statements
+    pure (fmap (fmap (LandedThrow.finishing (pure . fmap hit))) throws)
+  -- By flipper and then in the order called, a coin rolled for among them.
+  settled <- fmap (Map.fromList . Foldable.concat) (Throwing.together (Foldable.concat proposals))
+  pure (fmap (\(seat, _) -> Map.elems (Map.filterWithKey (\(at, _) _ -> at == seat) settled)) (zip [0 ..] flippers))
+
 -- | One coin nobody calls, on its own. With no seat no replacement can apply
 -- (CR 614.1a), so the one coin is flipped (CR 705.1) and no event is recorded.
 flipOneCoin :: Settle.Settle -> Maybe PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> Game.Type.Game (Maybe CoinFace.CoinFace)
@@ -3540,6 +3580,23 @@ flipOneCoin settle mFlipper stated = case mFlipper of
   Just pid -> do
     settled <- proposeFlips settle pid [(Nothing, Nothing)] stated >>= Throwing.together
     pure (Maybe.listToMaybe (Foldable.concat settled) >>= fst . snd)
+
+-- Flip ahead: the shares a CounterR reaches, less the counters whose coin its
+-- controller lost (CR 705.2), where it flips a coin for each
+-- (CounterR.perCoin). Each loss makes the chapter the Saga is on trigger again
+-- (CR 603.2), none while no chapter has been reached, as when it enters
+-- (docs/decisions/what-flip-ahead-does-with-each-lore-counter.md).
+flippedFor :: Settle.Settle -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> CounterR.CounterR -> Map.Map share (Map.Map kind Natural.Type.Natural) -> Game.Type.Game (Map.Map share (Map.Map kind Natural.Type.Natural))
+flippedFor settle candidate oid counterR shares = case ReplacementCandidate.controller candidate of
+  Just pid | CounterR.perCoin counterR -> do
+    let flipEach n = do
+          flips <- fmap Foldable.concat (flipTogether settle CoinReading.Wins [(pid, List.genericReplicate n Nothing)])
+          let (won, lost) = List.partition id flips
+          Foldable.for_ lost $ \_ -> State.modify' $ \gs ->
+            Foldable.foldl' (flip (Delayed.force pid oid Map.empty)) gs (Saga.currentChapter (Projection.project oid gs) (Saga.loreOn oid gs))
+          pure (List.genericLength won)
+    traverse (traverse flipEach) shares
+  _ -> pure shares
 
 -- CR 614.1a: an InstructionR's or a PerformerR's rewrite of a WouldPerform,
 -- spending the row (CR 614.5).

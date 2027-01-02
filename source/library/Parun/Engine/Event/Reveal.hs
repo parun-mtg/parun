@@ -410,7 +410,7 @@ revealUnderStatics pid drawn nth timing = do
 --
 -- CR 702.94b's lasting reveal is CR 701.20a's: until the next time a player
 -- would receive priority, and then until the triggered ability leaves the stack
--- (Engine.placeBorne's stamp). The card leaving the hand ends both.
+-- (TriggerPlacement.placeBorne's stamp). The card leaving the hand ends both.
 -- (Parun.VisibilitySpec's "CR 701.20a a miracle card is revealed while an
 -- earlier-placed trigger chooses its targets")
 offerMiracleReveal :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()

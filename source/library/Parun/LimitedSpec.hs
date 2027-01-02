@@ -10,6 +10,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -149,6 +150,13 @@ spec s dataRoot registry = Spec.describe s "Limited" $ do
     let fillers = Map.filterWithKey (\printing _ -> S.printingName printing == CardName.MkCardName (Text.pack "Common Curve Filler"))
         counts held = Map.toList (Map.mapKeysWith (+) (Set.size . Printing.options) (fillers held))
     Spec.assertEqWith s "one each" (counts (Deck.cards deck), counts (Deck.sideboard deck)) ([(1, 23)], [(1, 7)])
+
+  Spec.it s "chooses all a Favorite Missing Character needs, a name among them" $ do
+    deck <- built [("Your Favorite Missing Character", 30)]
+    check <- Legality.named dataRoot (Text.pack "limited") >>= either (Spec.assertFailure s . Text.unpack) pure
+    let characters = filter (Maybe.isJust . Printing.filedAs) (Map.keys (Deck.cards deck))
+    Spec.assertEqWith s "two colours and an ability" (fmap (Set.size . Printing.options) characters) [3]
+    Spec.assertEqWith s "legal" (check GameSettings.plain Nothing deck) []
 
   Spec.it s "a card is worth its printing's rarity: Lightning Bolt uncommon in A25, common in LEA" $ do
     let at set number = PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number)

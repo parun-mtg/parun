@@ -874,7 +874,7 @@ printedAs :: GameState.GameState -> PrintingId.PrintingId -> Seq.Seq PrintedCard
 printedAs gs card = maybe Seq.empty Seq.singleton $ do
   printing <- Game.printingOf card gs
   identity <- Printing.identity printing
-  pure (PrintedCard.MkPrintedCard (Engine.Card.lookupName (Printing.card printing)) identity)
+  pure (PrintedCard.MkPrintedCard (Maybe.fromMaybe (Engine.Card.lookupName (Printing.card printing)) (Printing.filedAs printing)) identity)
 
 -- | An ability's or effect's source, but for one in a hidden zone `viewpoint`
 -- does not see (CR 400.2).

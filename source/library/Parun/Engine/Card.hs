@@ -51,6 +51,7 @@ import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Power as Power
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RuleAbilities as RuleAbilities
@@ -214,6 +215,17 @@ lookupName :: Card.Card -> CardName.CardName
 lookupName card
   | Maybe.isJust (Card.variant card) = CardName.MkCardName (cardKey card)
   | otherwise = Face.name (NonEmpty.head (Card.faces card))
+
+-- | 'cardKey' of the card a printing is of, whatever name was chosen for it as
+-- its deck was built.
+printingKey :: Printing.Printing -> Text.Text
+printingKey printing = maybe (cardKey (Printing.card printing)) CardName.unwrap (Printing.filedAs printing)
+
+-- | The name a deck holds a printing under, its copies counted by it (CR
+-- 100.2a): its card's own, whatever name was chosen for it as the deck was built
+-- (docs/decisions/which-name-a-deck-holds-a-renamed-card-under.md).
+deckName :: Printing.Printing -> CardName.CardName
+deckName printing = Maybe.fromMaybe (Face.name (combined (Printing.card printing))) (Printing.filedAs printing)
 
 -- CR 612.7 / 108.1: each name a card of the Oracle card reference has, paired
 -- with the characteristics a "nonlegendary creature card" test judges it by. A
@@ -856,7 +868,8 @@ turnedOver mName card = case Card.layout card of
   Layout.Meld {} -> Nothing
 
 -- turnedOver's rotation, for the two layouts CR 712.7 lets a permanent turn
--- over.
+-- over. A third side is the last
+-- (docs/decisions/what-a-tokens-third-side-is.md).
 nextFace :: Maybe CardName.CardName -> Card.Card -> Maybe CardName.CardName
 nextFace mName card =
   let faces = NonEmpty.toList (Card.faces card)
@@ -867,6 +880,7 @@ nextFace mName card =
       after = drop (showing + 1) faces <> take (showing + 1) faces
    in case after of
         [] -> Nothing
+        _ | isThreeSided card && showing + 1 == Foldable.length faces -> Nothing
         next : _ -> if isInstant next || isSorcery next then Nothing else Just (Face.name next)
 
 -- CR 712.10: takes the face the SPELL showed on the stack (Object.face) and
@@ -961,10 +975,15 @@ isDoubleFaced card = case Card.layout card of
   Layout.ModalDoubleFaced -> True
   Layout.Meld {} -> False
 
+-- | Has an instruction given this double-faced token a third side
+-- (Parun.Engine.Game.withThirdSide)?
+isThreeSided :: Card.Card -> Bool
+isThreeSided card = isDoubleFaced card && NonEmpty.length (Card.faces card) > 2
+
 -- CR 731.2i / 707.8a: this card as the one face it shows, `shown` (Nothing for
 -- its front), for a token copying a merged permanent it tops, since a merged
--- permanent is not a double-faced permanent. A card that is not double-faced is
--- itself.
+-- permanent is not a double-faced permanent, or a token's third side. A card
+-- that is not double-faced is itself.
 singleFacedAt :: Maybe CardName.CardName -> Card.Card -> Card.Card
 singleFacedAt shown card
   | isDoubleFaced card = card {Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton (Maybe.fromMaybe (frontFace card) (shown >>= (\x -> faceNamed x card)))}

@@ -19,7 +19,8 @@
 -- entered.
 --
 -- BEDTIME STORY, a playtest keyword no CR rule names, is read by
--- `entryReplacementsOf` and `loreStepOf`.
+-- `entryReplacementsOf` and `loreStepOf`. FLIP AHEAD, another, is a
+-- replacement Parun.Engine.Keyword mints, and reads `currentChapter`.
 module Parun.Engine.Saga where
 
 import qualified Data.Foldable as Foldable
@@ -35,6 +36,8 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.CountersPlaced as CountersPlaced
+import qualified Parun.Types.DelayedKind as DelayedKind
+import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntryR as EntryR
@@ -53,6 +56,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -112,6 +116,14 @@ finalChapterOf :: PC.ProjectedCharacteristics -> Natural.Natural
 finalChapterOf pc = case chaptersOf pc of
   [] -> 0
   ns -> Foldable.maximum ns
+
+-- | Flip ahead's "the current chapter": the chapter abilities of the last
+-- chapter reached with this many lore counters, none before the first.
+currentChapter :: PC.ProjectedCharacteristics -> Natural.Natural -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+currentChapter pc lore =
+  let reached = filter (<= lore) (chaptersOf pc)
+      current ability = Maybe.isJust (chapterOf ability) && chapterOf ability == Foldable.foldr (max . Just) Nothing reached
+   in filter current (PC.triggeredAbilities pc)
 
 -- | CR 205.3h / 715.1: is this permanent a Saga?
 isSaga :: PC.ProjectedCharacteristics -> Bool
@@ -208,7 +220,11 @@ awaitingChapter pcs events gs oid =
         GameEvent.CountersPut (CountersPlaced.MkCountersPlaced _ target CounterKind.Lore before after _) ->
           target == oid && Foldable.any (chapterTriggers restricted before after) chapters
         _ -> False
-   in Foldable.any onStack (Game.allStacks gs) || Foldable.any pending events
+      -- Flip ahead's repeated chapter (Parun.Engine.Event.Delayed.force),
+      -- triggered with no event. A REGRESSION FENCE: a finished Saga is still
+      -- here to flip for only while another chapter ability is on the stack.
+      repeated entry = DelayedTrigger.kind entry == DelayedKind.Forced && DelayedTrigger.source entry == oid && Maybe.isJust (chapterOf (DelayedTrigger.ability entry))
+   in Foldable.any onStack (Game.allStacks gs) || Foldable.any pending events || Foldable.any repeated (StoredEffects.delayedTriggers (GameState.stored gs))
 
 -- | CR 704.5s / 715.4: the Sagas whose controllers sacrifice them, paired with
 -- the sacrificing player. Takes the pre-pass projection so Parun.Engine.Sba can

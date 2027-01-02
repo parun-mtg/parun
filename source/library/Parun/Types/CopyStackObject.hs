@@ -2,6 +2,7 @@
 
 module Parun.Types.CopyStackObject where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -36,7 +37,15 @@ data CopyStackObject ability = MkCopyStackObject
     -- | The card that itself becomes the copy, moved onto the stack; Nothing mints a cardless one.
     --
     -- (data/scenarios/ertais-meddling)
-    carrier :: Maybe ObjectRef.ObjectRef
+    carrier :: Maybe ObjectRef.ObjectRef,
+    -- | CR 715.2: copy the chapter ability of this number each named card has, rather than the object.
+    --
+    -- Targets are chosen as it is put on the stack (CR 603.3d). Unprinted:
+    -- `targets`, `exceptions` or a `carrier` beside it, which nothing reads;
+    -- Parun.CardSpec's "a chapter's copy states no more than how many, whose and
+    -- its slot" keeps them out of card data.
+    -- (data/scenarios/the-many-deeds-of-belzenlok-*)
+    chapter :: Maybe Natural.Natural
   }
   deriving (Eq, Ord, Show)
 
