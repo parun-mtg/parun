@@ -160,6 +160,7 @@ codec =
           Arm.payload "KeywordRiderGrant" KeywordRiderGrant.codec PlayerEffect.KeywordRiderGrant (\x -> case x of PlayerEffect.KeywordRiderGrant y -> Just y; _ -> Nothing),
           Arm.payload "LoyaltyGrant" LoyaltyGrant.codec PlayerEffect.LoyaltyGrant (\x -> case x of PlayerEffect.LoyaltyGrant y -> Just y; _ -> Nothing),
           Arm.payload "MayTapForMana" TapForMana.codec PlayerEffect.MayTapForMana (\x -> case x of PlayerEffect.MayTapForMana y -> Just y; _ -> Nothing),
+          Arm.payload "MayActivateAsController" filterCodec PlayerEffect.MayActivateAsController (\x -> case x of PlayerEffect.MayActivateAsController y -> Just y; _ -> Nothing),
           Arm.payload "CantBeCountered" CounterProhibition.codec PlayerEffect.CantBeCountered (\x -> case x of PlayerEffect.CantBeCountered y -> Just y; _ -> Nothing),
           Arm.payload "SpellsYouCast" spellsYouCast (uncurry PlayerEffect.SpellsYouCast) (\x -> case x of PlayerEffect.SpellsYouCast y z -> Just (y, z); _ -> Nothing),
           Arm.payload "AdaptIgnoringCounters" filterCodec PlayerEffect.AdaptIgnoringCounters (\x -> case x of PlayerEffect.AdaptIgnoringCounters y -> Just y; _ -> Nothing),
@@ -242,6 +243,7 @@ tagOf x = case x of
   PlayerEffect.KeywordRiderGrant {} -> "KeywordRiderGrant"
   PlayerEffect.LoyaltyGrant {} -> "LoyaltyGrant"
   PlayerEffect.MayTapForMana {} -> "MayTapForMana"
+  PlayerEffect.MayActivateAsController {} -> "MayActivateAsController"
   PlayerEffect.CantBeCountered {} -> "CantBeCountered"
   PlayerEffect.SpellsYouCast {} -> "SpellsYouCast"
   PlayerEffect.AdaptIgnoringCounters {} -> "AdaptIgnoringCounters"

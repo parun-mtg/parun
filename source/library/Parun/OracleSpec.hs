@@ -315,7 +315,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "render answers only for as many faces as the layout has" $ do
     Spec.assertEq s Nothing (Oracle.render (card Layout.Normal [[Keyword.Flying], [Keyword.Flying]]))
     Spec.assertEq s Nothing (Oracle.render (card Layout.Split [[Keyword.Flying]]))
-    Foldable.for_ [Layout.Split, Layout.Room, Layout.Flip, Layout.Adventure, Layout.Omen, Layout.Preparation, Layout.Transforming, Layout.ModalDoubleFaced] $ \layout ->
+    Foldable.for_ [Layout.Split, Layout.Room Nothing, Layout.Flip, Layout.Adventure, Layout.Omen, Layout.Preparation, Layout.Transforming, Layout.ModalDoubleFaced] $ \layout ->
       Spec.assertEqWith s (show layout) (Just (Text.pack "Flying\n//\nVigilance")) (Oracle.render (card layout [[Keyword.Flying], [Keyword.Vigilance]]))
     let meld = Layout.Meld (CardName.MkCardName (Text.pack "Shock"))
     Spec.assertEq s (Just (Text.pack "Flying")) (Oracle.render (card meld [[Keyword.Flying]]))
@@ -1502,7 +1502,7 @@ graveyard whose = TargetSlot.required (Pool.CardsInGraveyard (ZoneScope.Scoped (
 token :: String -> [Color.Color] -> [Subtype.Subtype] -> Integer -> [Keyword.Keyword] -> Card.Card
 token name colours subtypes size keywords =
   let face = Oracle.Face.bare (CardName.MkCardName (Text.pack name)) Nothing Nothing (Set.fromList colours) (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) subtypes) (Just (Power.MkPower (Quantity.Literal size))) (Just (Toughness.MkToughness (Quantity.Literal size))) (Map.fromList (fmap (\k -> (k, 1)) keywords))
-   in Card.MkCard Layout.Normal (NonEmpty.singleton face) False False
+   in Card.MkCard Layout.Normal (NonEmpty.singleton face) False False Nothing
 
 -- An instruction creating this many of the token.
 create :: Integer -> Card.Card -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -1621,7 +1621,7 @@ activated cost e = ActivatedAbility.MkActivatedAbility cost [] [] Nothing (paylo
 
 -- A normal card of one face named Spark, changed as given.
 withFace :: (Face.Face Card.Card -> Face.Face Card.Card) -> Card.Card
-withFace change = Card.MkCard Layout.Normal (NonEmpty.singleton (change (blank []))) False False
+withFace change = Card.MkCard Layout.Normal (NonEmpty.singleton (change (blank []))) False False Nothing
 
 -- A card of the given layout whose faces carry the given keywords and nothing
 -- else.
@@ -1631,6 +1631,7 @@ card layout keywords =
     { Card.layout = layout,
       Card.synthetic = False,
       Card.unCard = False,
+      Card.variant = Nothing,
       Card.faces = NonEmpty.fromList (fmap blank keywords)
     }
 

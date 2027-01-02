@@ -1629,6 +1629,7 @@ effect context e = case e of
   Effect.Fight {} -> []
   Effect.AddMana a -> Player.addedMana context a
   Effect.ActivateManaAbilities {} -> []
+  Effect.ActivateWithoutPaying {} -> []
   Effect.MoveMana {} -> []
   Effect.RestartGame {} -> []
   Effect.ControlPlayerNext {} -> []
@@ -1647,6 +1648,7 @@ effect context e = case e of
   Effect.DrawGame {} -> []
   Effect.RedistributeLifeTotals {} -> []
   Effect.IncreaseSpeed {} -> []
+  Effect.SetCoolness {} -> []
   Effect.DecreaseSpeed {} -> []
   Effect.SkipPhase k -> Player.skipped context k
   Effect.PreventNextDamage p -> Player.prevented context p

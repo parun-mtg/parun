@@ -56,6 +56,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layer as Layer
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.ListedSupertype as ListedSupertype
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
@@ -886,17 +887,24 @@ stats o = case ObjectView.characteristics o of
 -- faces the object has say what its abilities are now (wording), as one side
 -- where it has several and their abilities differ from what they print; every
 -- other face says what its own card data does. Last, its physical cards'
--- faces, saying what `texts` has printed on them (printedSides).
+-- faces, saying what `texts` has printed on them (printedSides). A name another
+-- card has too is read off the object's own physical card where that is a
+-- variant (Card.variant).
 sidesOf :: Printed.Texts -> Catalog.Catalog e -> ObjectView.ObjectView -> Either e [Side.Side]
 sidesOf texts catalog o = do
   let names = Wording.cardNames o
-  looked <- traverse (Catalog.cardNamed catalog) (Set.toList names)
+  variants <- fmap (filter (Maybe.isJust . Card.variant) . Maybe.catMaybes) (traverse (Catalog.cardNamed catalog . PrintedCard.name) (Foldable.toList (ObjectView.printed o)))
+  looked <- traverse (\n -> maybe (Catalog.cardNamed catalog n) (Right . Just) (Foldable.find (Maybe.isJust . Engine.Card.faceNamed n) variants)) (Set.toList names)
   physical <- traverse (printedSides texts catalog) (Foldable.toList (ObjectView.printed o))
   under <- traverse (traverse (\n -> fmap ((,) n) (Catalog.cardNamed catalog n))) (Foldable.toList (ObjectView.merged o))
   -- Every face printed on the card, those it shows first: a double-faced
   -- card's other face, a flip card's other half and an adventure are on the
-  -- card for anyone who sees it to read.
-  let every = Foldable.concatMap (Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked))
+  -- card for anyone who sees it to read. A copy of one half of a Room has no
+  -- other door (CR 709.5b).
+  let every = filter (\f -> Foldable.all (== Face.name f) lone) (Foldable.concatMap (Foldable.toList . Card.faces) (ListUtils.nubOrd (Maybe.catMaybes looked)))
+      lone = case fmap (\card -> (Card.layout card, Card.faces card)) room of
+        Just (Layout.Room (Just _), half :| _) -> Just (Face.name half)
+        _ -> Nothing
       (shown, others) = List.partition (\f -> Set.member (Face.name f) names) every
       faces = shown <> others
       -- The characteristics the names came from (Wording.cardNames), and

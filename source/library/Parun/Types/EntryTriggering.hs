@@ -7,6 +7,6 @@ module Parun.Types.EntryTriggering where
 data EntryTriggering
   = -- | CR 603.6a / 613.11: they don't trigger.
     NoTrigger
-  | -- | CR 603.2d: each triggers an additional time.
+  | -- | CR 603.2d: each triggers an additional time, or as EntriesTrigger.tapping has it.
     AnAdditionalTime
   deriving (Bounded, Enum, Eq, Ord, Show)

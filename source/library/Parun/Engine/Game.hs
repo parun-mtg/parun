@@ -3664,8 +3664,7 @@ lastTurnOf pid gs =
 
 -- | CR 121.1: how many cards the player drew during the turn named.
 --
--- Unprinted: a draw tally reading WhichTurn.SinceOwnLastTurn, TheirLastTurn or
--- ThisGame; Parun.EffectLintSpec's "no card writes a tally window nothing
+-- Unprinted: a draw tally reading WhichTurn.SinceOwnLastTurn or ThisGame; Parun.EffectLintSpec's "no card writes a tally window nothing
 -- prints" keeps it out of card data.
 drawsDuring :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 drawsDuring which perspective pid gs =

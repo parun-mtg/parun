@@ -60,6 +60,7 @@ import qualified Parun.Engine.Foretell as Foretell
 import qualified Parun.Engine.Fragmented as Fragmented
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
+import qualified Parun.Engine.HighMark as HighMark
 import qualified Parun.Engine.Ignore as Ignore
 import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.LaterPayment as LaterPayment
@@ -187,6 +188,7 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -812,10 +814,12 @@ reacts = Maybe.isJust . (Event.abilityTriggeredOf . LoggedEvent.event . NonEmpty
 -- own gather. A later round is handed none.
 reactions :: Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)) -> Map.Map EventGroup.EventGroup GameState.GameState -> [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
 reactions samples boards incoming = do
+  unlimited <- State.get
+  limited <- tapForMore (Event.withoutOvertaken (Event.withinTriggerLimit unlimited incoming))
   before <- State.get
-  case Event.withoutOvertaken (Event.withinTriggerLimit before incoming) of
+  case limited of
     [] -> pure []
-    limited -> do
+    _ -> do
       -- CR 603.3: each ability's id as a stack object, reserved here so the
       -- record below can name it; placeOne spends it.
       batch <- traverse reserve limited
@@ -853,6 +857,53 @@ reactions samples boards incoming = do
         )
       rest <- reactions Map.empty Map.empty (fresh <> fromDelayed)
       pure (batch <> rest)
+
+-- CR 603.2d: each ability with an offer to tap for additional times
+-- (EntriesTrigger.tapping), as many times over as its controller taps for now,
+-- as it triggers: before CR 603.3b orders it, so each instance is ordered,
+-- recorded and watched like any other, and one tapped for an ability is not
+-- there for the next. A "triggers only once" limit caps them (CR 101.2).
+--
+-- Asked in APNAP order (CR 101.4) and, for one player, in the batch's own. CR
+-- 101.4c would have them choose that order, which nothing observes: every order
+-- reaches the same ways of sharing the taps out.
+--
+-- The taps are events of the round `reactions` is gathering, so what watches
+-- them triggers in the same batch.
+tapForMore :: [PendingTrigger.PendingTrigger] -> Game.Type.Game [PendingTrigger.PendingTrigger]
+tapForMore batch
+  | Foldable.all (Foldable.null . PendingTrigger.tapping) batch = pure batch
+  | otherwise = do
+      seats <- State.gets Game.apnapOrder
+      let seated = List.sortOn (Replacement.seatOf seats . PendingTrigger.controller . snd) (zip [0 :: Int ..] batch)
+      tapped <- traverse (traverse instancesOf) seated
+      State.gets (\gs -> Event.withinTriggerLimit gs (Foldable.concatMap snd (List.sortOn fst tapped)))
+
+-- One pending trigger and the additional instances tapped for. The prompt names
+-- the ability's bearer. A player with nothing untapped to tap is not asked, nor
+-- one who has left (CR 800.4d).
+instancesOf :: PendingTrigger.PendingTrigger -> Game.Type.Game [PendingTrigger.PendingTrigger]
+instancesOf pending = do
+  let pid = PendingTrigger.controller pending
+      once = pending {PendingTrigger.tapping = []}
+      tapFor bearer (row, criterion) = do
+        gs <- State.get
+        let untapped oid = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped
+            candidates = do
+              oid <- Set.toAscList (GameState.battlefield gs)
+              Monad.guard (untapped oid && Event.tapPermitted TapCause.OtherTap oid gs && PlayerEffect.matchesObjectFor pid row criterion oid gs)
+              pure oid
+        if Foldable.null candidates || Foldable.notElem pid (Game.stillPlaying gs)
+          then pure 0
+          else do
+            answer <- Game.choose (Prompt.ChooseAnyNumber (Decide.deciderFor pid gs) pid bearer AnyNumberOf.ToTap candidates Nothing Seq.empty)
+            let chosen = filter (\oid -> Set.member oid answer) candidates
+            Event.simultaneously (Foldable.traverse_ (Event.tap TapCause.OtherTap pid) chosen)
+            pure (Natural.length chosen)
+  more <- case PendingTrigger.source pending of
+    TriggerSource.OfObject bearer -> traverse (tapFor bearer) (PendingTrigger.tapping pending)
+    TriggerSource.Sourceless -> pure []
+  pure (once : List.genericReplicate (Foldable.sum more) once)
 
 -- CR 603.2 / 603.10: write `triggeredEvent`'s record, filed over the boards the
 -- event that fired the ability left, since the ability triggered then and not
@@ -1442,6 +1493,8 @@ settlePasses = Restart.from $ do
   -- CR 701.23h: one effect's searches of a library are one, and no effect
   -- outlasts its resolution (Doomsday's shuffles nothing).
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.openSearches = Seq.empty}})
+  -- Ahead of every projection below, none of which it then outdates.
+  State.modify' HighMark.sampleStack
   swept <- Expiry.sweepConditional PlayerEffect.settling Nothing
   State.modify' (WaitingPeriod.sample Nothing)
   -- CR 610.3's second one-shot effect: a return zone change is not something an
@@ -1472,7 +1525,8 @@ settlePasses = Restart.from $ do
   -- CR 702.131b / 702.195a, checked here for CR 704.3's reason. Before the SBA
   -- pass, since a mark granted here turns on the "as long as you have" clauses
   -- that read it.
-  designated <- PlayerDesignation.settle (fst board1)
+  -- Who is way behind turns on Knight of Lost Causes' clause likewise.
+  designated <- (||) <$> PlayerDesignation.settle (fst board1) <*> HighMark.sampleWayBehind (fst board1)
   -- Also before the SBA pass: a permanent that just became world must be stamped
   -- before CR 704.5k reads the clock. It makes no work, so it does not loop.
   board2 <- if designated then State.gets Projection.projectBoard else pure board1
@@ -2180,7 +2234,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- (Prompt.ChooseManaYield).
                         Action.Type.ActivateManaAbility oid -> do
                           pre <- State.get
-                          (activated, (nested, _), _, _) <- Cost.tapForManaWith performManaAbility id (const False) Set.empty Set.empty p oid
+                          (activated, (nested, _), _, _) <- Cost.tapForManaWith performManaAbility id (const False) Set.empty Set.empty False p oid
                           Monad.unless activated (Game.noteUndoing p Undoing.UnpaidCost)
                           post <- State.get
                           let completion = Completion.MkCompletion {Completion.announcement = Nothing, Completion.paid = Fragmented.paid Nothing post}
@@ -2767,6 +2821,9 @@ enterStep = Restart.from . crossing $ do
   -- step opens on is the board as the turn began, whatever skips that step (CR
   -- 500.11) and however many untap steps CR 500.8 adds to the turn.
   State.modify' fileTurnBegan
+  -- The untap step settles nothing (CR 502.4), and its phasing can hide how the
+  -- turn began (CR 502.1).
+  Monad.when opening $ State.gets (fst . Projection.projectBoard) >>= Monad.void . HighMark.sampleWayBehind
   -- CR 728.4: if the previous step unwound on a restart, this is the first turn's
   -- untap step. Lower the signal first.
   State.modify' (\gs -> gs {GameState.restartSignal = RestartSignal.Playing})

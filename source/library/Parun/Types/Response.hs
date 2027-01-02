@@ -188,6 +188,8 @@ data Response
     ChoseTurnEffect Natural.Natural
   | -- | CR 608.2d: which triggered ability was chosen, as a position in those offered.
     ChoseTriggeredAbility Natural.Natural
+  | -- | CR 608.2d: which activated ability was chosen, as a position in those offered.
+    ChoseActivatedAbility Natural.Natural
   | -- | CR 706.4: which result the roller chose, as a position in the offered results.
     ChoseDieResult Natural.Natural
   | -- | CR 706.8b: how many of each stored result a player chose to reroll.
@@ -373,7 +375,7 @@ data Response
   | -- | CR 613.7m: the order one moment's timestamps are received in, a permutation of the indices.
     OrderedTimestamps [Natural.Natural]
   | -- | CR 605.3: the order to activate a batch of mana abilities in, a permutation of the indices.
-    OrderedManaActivations [Natural.Natural]
+    OrderedActivations [Natural.Natural]
   | -- | CR 616.1 / 101.4c: the order entering permanents' replacements apply in, a permutation.
     OrderedEntries [Natural.Natural]
   | -- | CR 616.1: the index of the replacement effect a player chose to apply next.
@@ -384,7 +386,7 @@ data Response
     ChoseExilesFromGraveyard (Set.Set ObjectId.ObjectId)
   | -- | CR 702.167a: the permanents and graveyard cards exiled as a craft ability's [materials].
     ChoseMaterials (Set.Set ObjectId.ObjectId)
-  | -- | CR 702.122a: the permanents TAPPED to pay a cost measured by their total power.
+  | -- | CR 702.122a / 603.2d: the permanents TAPPED to pay a cost, or for additional triggers.
     ChoseTaps (Set.Set ObjectId.ObjectId)
   | -- | CR 118.1: the permanents RETURNED to their owners\' hands to pay a cost.
     ChoseReturns (Set.Set ObjectId.ObjectId)

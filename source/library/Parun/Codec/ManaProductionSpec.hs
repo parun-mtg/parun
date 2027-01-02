@@ -3,10 +3,12 @@
 module Parun.Codec.ManaProductionSpec where
 
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ManaProduction as ManaProduction
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
@@ -20,6 +22,8 @@ import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.NoteList as NoteList
+import qualified Parun.Types.NotePeriod as NotePeriod
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
@@ -115,3 +119,15 @@ spec s = Spec.describe s "Parun.Codec.ManaProduction" $ do
       ManaProduction.codec
       ManaProduction.Circled
       " {\"type\":\"Circled\"} "
+  Spec.it s "NotedColors, one colour" $
+    CommonSpec.assertCodec
+      s
+      ManaProduction.codec
+      (ManaProduction.NotedColors (NoteList.MkNoteList (CardName.MkCardName (Text.pack "Paliano, the High City")) NotePeriod.Draft) ColorSpread.OneColor)
+      " {\"type\":\"NotedColors\",\"value\":{\"list\":{\"card\":\"Paliano, the High City\"}}} "
+  Spec.it s "NotedColors, in any combination" $
+    CommonSpec.assertCodec
+      s
+      ManaProduction.codec
+      (ManaProduction.NotedColors (NoteList.MkNoteList (CardName.MkCardName (Text.pack "guild")) NotePeriod.Game) ColorSpread.AnyCombination)
+      " {\"type\":\"NotedColors\",\"value\":{\"list\":{\"card\":\"guild\",\"during\":\"Game\"},\"spread\":\"AnyCombination\"}} "

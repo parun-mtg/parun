@@ -124,8 +124,8 @@ import qualified Parun.Types.Links as Links
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
+import qualified Parun.Types.ManaAccess as ManaAccess
 import qualified Parun.Types.ManaCost as ManaCost
-import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -646,6 +646,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         -- CR 701.6a is about a spell or ability ALREADY on the stack.
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
@@ -791,6 +792,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -879,6 +881,7 @@ searchPortion pid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -979,6 +982,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -1121,6 +1125,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -1297,6 +1302,7 @@ exemptsFrom action oid gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -1455,6 +1461,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -1506,11 +1513,15 @@ entryTriggerings pid entrant bearer gs = moveTriggerings TriggeringMove.Entering
 -- the ability's bearer off the board paired with it. CR 109.5's "you" in either
 -- filter is `pid`, not the object's controller.
 moveTriggerings :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> [EntryTriggering.EntryTriggering]
-moveTriggerings move pid subjects (bearer, atBearer) effects board =
+moveTriggerings move pid subjects bearer effects board = fmap (EntriesTrigger.triggering . snd) (moveRules move pid subjects bearer effects board)
+
+-- `moveTriggerings`, each rule whole and beside its source.
+moveRules :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> [(RowSource.RowSource, EntriesTrigger.EntriesTrigger)]
+moveRules move pid subjects (bearer, atBearer) effects board =
   let triggering (source, effect) = case effect of
         PlayerEffect.EntriesTrigger entries ->
           if EntriesTrigger.move entries == move && admitsSubjects source entries && matchesObjectFor pid source (EntriesTrigger.bearers entries) bearer atBearer
-            then Just (EntriesTrigger.triggering entries)
+            then Just (source, entries)
             else Nothing
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.CantSetSchemesInMotion -> Nothing
@@ -1558,6 +1569,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -1628,7 +1640,17 @@ silencesDeath pid dying bearer effects before = Foldable.elem EntryTriggering.No
 -- `effects` (Yarok, the Desecrated's and Teysa Karlov's rulings on two), with
 -- each subject read off `board` and the bearer off the board paired with it.
 additionalMoveTriggers :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> Natural.Type.Natural
-additionalMoveTriggers move pid subjects bearer effects board = List.genericLength (filter (== EntryTriggering.AnAdditionalTime) (moveTriggerings move pid subjects bearer effects board))
+additionalMoveTriggers move pid subjects bearer effects board =
+  let counts (_, rule) = EntriesTrigger.triggering rule == EntryTriggering.AnAdditionalTime && Maybe.isNothing (EntriesTrigger.tapping rule)
+   in List.genericLength (filter counts (moveRules move pid subjects bearer effects board))
+
+-- CR 603.2d: what `pid` may tap for additional times as `entrant` entering
+-- makes their ability of `bearer` trigger (EntriesTrigger.tapping), one offer
+-- per effect, read off `gs` as `entryTriggerings` is.
+entryTappings :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, Filter.Type.Filter Keyword.Type.Keyword)]
+entryTappings pid entrant bearer gs =
+  let offer (source, rule) = fmap ((,) source) (EntriesTrigger.tapping rule)
+   in Maybe.mapMaybe offer (moveRules TriggeringMove.Entering pid [entrant] (bearer, gs) gs gs)
 
 -- CR 603.2d / 613.11 / 101.2: how the effects applying to `pid` change the
 -- triggering of `ability`, `pid`'s triggered ability of `bearer`, whatever its
@@ -1690,6 +1712,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -1804,6 +1827,7 @@ attackBans pid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -1891,6 +1915,7 @@ combatCostsOver pid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -2761,16 +2786,33 @@ lifeForSymbolsOf colors subject pid gs =
   if Set.null colors || prohibitsPayingLife subject pid gs then Set.empty else colors
 
 -- CR 602.2's exception granted by an effect rather than printed on the object:
--- the CR 106.6 restriction of each grant letting `pid` tap `oid` for mana
--- though they don't control it, empty where none reaches it. `effects` is the
--- player's `applying` list on `gs`. Partially applied, so a sweep over every
--- permanent shares one filter of it.
-tapForManaGrants :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> GameState.GameState -> ObjectId.ObjectId -> [Maybe ManaRestriction.ManaRestriction]
-tapForManaGrants effects gs =
-  let grants = do
-        (source, PlayerEffect.MayTapForMana grant) <- effects
-        pure (source, grant)
-   in \oid -> fmap (\(_, grant) -> TapForMana.restriction grant) (filter (\(source, grant) -> matchesObjectFrom source (TapForMana.permanents grant) oid gs) grants)
+-- each way `pid` may activate `oid`'s mana abilities though they don't control
+-- it, empty where no grant reaches it. `effects` is the player's `applying`
+-- list on `gs`. Partially applied, so a sweep over every permanent shares one
+-- filter of it.
+manaAccessGrants :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> GameState.GameState -> ObjectId.ObjectId -> [ManaAccess.ManaAccess]
+manaAccessGrants effects gs =
+  let grants = Foldable.concatMap (\(source, effect) -> fmap ((,) source) (Foldable.toList (granting effect))) effects
+      granting effect = case effect of
+        PlayerEffect.MayTapForMana grant -> Just (TapForMana.permanents grant, ManaAccess.Tapping (TapForMana.restriction grant))
+        PlayerEffect.MayActivateAsController permanents -> Just (permanents, ManaAccess.AsController)
+        _ -> Nothing
+   in \oid -> fmap (\(_, (_, access)) -> access) (filter (\(source, (permanents, _)) -> matchesObjectFrom source permanents oid gs) grants)
+
+-- CR 602.2 / 609.4: may the player whose `applying` list `effects` is activate
+-- this permanent's abilities as though they controlled it (The Fearsome Flock)?
+-- manaAccessGrants' sharing.
+activationGrants :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> GameState.GameState -> ObjectId.ObjectId -> Bool
+activationGrants effects gs =
+  let access = manaAccessGrants effects gs
+   in \oid -> Set.member oid (GameState.battlefield gs) && Foldable.elem ManaAccess.AsController (access oid)
+
+-- CR 602.2b / 609.4: does `pid` control this permanent, or activate its
+-- abilities as though they did? What a cost component naming the source itself
+-- asks of its payer (Cost.canPayComponent;
+-- docs/decisions/what-as-though-you-control-them-pays.md).
+activatesAsController :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+activatesAsController pid oid gs = Projection.controllerOf oid gs == Just pid || activationGrants (applying pid gs) gs oid
 
 -- One row of `applying`, asked whether the grant `grantOf` reads off it reaches
 -- `oid`: CR 601.3b's first sentence through matchesObjectFor, and its second
@@ -2803,6 +2845,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.KeywordRiderGrant _ -> Nothing
   PlayerEffect.LoyaltyGrant _ -> Nothing
   PlayerEffect.MayTapForMana _ -> Nothing
+  PlayerEffect.MayActivateAsController _ -> Nothing
   PlayerEffect.CastAsThoughItHadFlash {} -> Nothing
   PlayerEffect.CantCastSpells -> Nothing
   PlayerEffect.CantActivateAbilities {} -> Nothing
@@ -3071,6 +3114,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.KeywordRiderGrant _ -> Nothing
   PlayerEffect.LoyaltyGrant _ -> Nothing
   PlayerEffect.MayTapForMana _ -> Nothing
+  PlayerEffect.MayActivateAsController _ -> Nothing
   PlayerEffect.PlayAdditionalLands _ -> Nothing
   PlayerEffect.CantCastSpells -> Nothing
   PlayerEffect.CantActivateAbilities {} -> Nothing
@@ -3535,6 +3579,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.PlayLandsFrom _ -> Nothing
         PlayerEffect.PlotFrom _ -> Nothing
         PlayerEffect.PlayAdditionalLands _ -> Nothing
@@ -3628,6 +3673,7 @@ playLandPiles effects pid gs =
         PlayerEffect.KeywordRiderGrant _ -> []
         PlayerEffect.LoyaltyGrant _ -> []
         PlayerEffect.MayTapForMana _ -> []
+        PlayerEffect.MayActivateAsController _ -> []
         PlayerEffect.CantCastSpells -> []
         PlayerEffect.CantActivateAbilities {} -> []
         PlayerEffect.CantCastMoreThan {} -> []
@@ -3774,6 +3820,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         -- CR 701.6a grants no targeting immunity: a countering spell may still
         -- target a protected spell legally and still resolves.
         PlayerEffect.CantBeCountered _ -> False
@@ -3891,6 +3938,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -3992,6 +4040,7 @@ protectionCarriers gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -4078,6 +4127,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
         PlayerEffect.CantActivateAbilities {} -> Nothing
         PlayerEffect.CantCastMoreThan {} -> Nothing
@@ -4204,6 +4254,7 @@ votesAllowed pid gs =
         PlayerEffect.KeywordRiderGrant {} -> Nothing
         PlayerEffect.LoyaltyGrant {} -> Nothing
         PlayerEffect.MayTapForMana {} -> Nothing
+        PlayerEffect.MayActivateAsController {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
         PlayerEffect.SpellsYouCast {} -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -4293,6 +4344,7 @@ offeredExtras pid gs =
         PlayerEffect.KeywordRiderGrant {} -> False
         PlayerEffect.LoyaltyGrant {} -> False
         PlayerEffect.MayTapForMana {} -> False
+        PlayerEffect.MayActivateAsController {} -> False
         PlayerEffect.CantBeCountered {} -> False
         PlayerEffect.SpellsYouCast {} -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -4383,6 +4435,7 @@ cascadeActions pid gs =
         PlayerEffect.KeywordRiderGrant {} -> Nothing
         PlayerEffect.LoyaltyGrant {} -> Nothing
         PlayerEffect.MayTapForMana {} -> Nothing
+        PlayerEffect.MayActivateAsController {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
         PlayerEffect.SpellsYouCast {} -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -4472,6 +4525,7 @@ drawReveals pid nth gs =
         PlayerEffect.KeywordRiderGrant {} -> Nothing
         PlayerEffect.LoyaltyGrant {} -> Nothing
         PlayerEffect.MayTapForMana {} -> Nothing
+        PlayerEffect.MayActivateAsController {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
         PlayerEffect.SpellsYouCast {} -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -4563,6 +4617,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.KeywordRiderGrant {} -> Nothing
         PlayerEffect.LoyaltyGrant {} -> Nothing
         PlayerEffect.MayTapForMana {} -> Nothing
+        PlayerEffect.MayActivateAsController {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
         PlayerEffect.SpellsYouCast {} -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -4671,6 +4726,7 @@ maximumHandSize pid gs =
         PlayerEffect.KeywordRiderGrant _ -> current
         PlayerEffect.LoyaltyGrant _ -> current
         PlayerEffect.MayTapForMana _ -> current
+        PlayerEffect.MayActivateAsController _ -> current
         PlayerEffect.CantBeCountered _ -> current
         PlayerEffect.SpellsYouCast _ _ -> current
         PlayerEffect.AdaptIgnoringCounters _ -> current
@@ -4786,6 +4842,7 @@ unspentManaRows pid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -4879,6 +4936,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -4993,6 +5051,7 @@ forbids reaches pid live =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -5263,6 +5322,7 @@ precludes outcome pid gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         PlayerEffect.CantBeCountered _ -> False
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -5360,6 +5420,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -5545,6 +5606,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.KeywordRiderGrant _ -> False
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
+        PlayerEffect.MayActivateAsController _ -> False
         -- It binds the spell this reads, and stops nothing.
         PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -5636,6 +5698,7 @@ targetingRestrictions =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
         PlayerEffect.DamageCantBeRedirected _ -> Nothing
         PlayerEffect.DamageAsThoughSourceHad {} -> Nothing
@@ -5740,6 +5803,7 @@ hexproofExemptions =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.DamageCantBePrevented _ -> Nothing
         PlayerEffect.DamageCantBeRedirected _ -> Nothing
         PlayerEffect.DamageAsThoughSourceHad {} -> Nothing
@@ -5904,6 +5968,7 @@ unpreventable gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
    in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
 -- CR 614.17: the patterns of every "that damage can't be ... dealt instead to
@@ -5999,6 +6064,7 @@ unredirectable gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
    in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
 -- CR 120.3 / 613.11: the patterns of every "damage is dealt as though its
@@ -6087,6 +6153,7 @@ damageAsThough gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
    in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
 -- CR 705.3: every statement in force right now about a coin flip `pid` would
@@ -6136,6 +6203,7 @@ statedFlips pid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -6229,6 +6297,7 @@ rollModifiers pid gs =
         PlayerEffect.KeywordRiderGrant _ -> Nothing
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
+        PlayerEffect.MayActivateAsController _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
         PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
@@ -6419,6 +6488,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.KeywordRiderGrant _ -> pure effect
   PlayerEffect.LoyaltyGrant _ -> pure effect
   PlayerEffect.MayTapForMana _ -> pure effect
+  PlayerEffect.MayActivateAsController _ -> pure effect
   PlayerEffect.CantBeCountered _ -> pure effect
   PlayerEffect.SpellsYouCast _ _ -> pure effect
   PlayerEffect.AdaptIgnoringCounters _ -> pure effect
@@ -6535,6 +6605,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.KeywordRiderGrant _ -> pure effect
   PlayerEffect.LoyaltyGrant _ -> pure effect
   PlayerEffect.MayTapForMana _ -> pure effect
+  PlayerEffect.MayActivateAsController _ -> pure effect
   PlayerEffect.CantBeCountered _ -> pure effect
   PlayerEffect.SpellsYouCast _ _ -> pure effect
   PlayerEffect.AdaptIgnoringCounters _ -> pure effect

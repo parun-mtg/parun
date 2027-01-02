@@ -10,6 +10,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Const as Const
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -23,6 +24,7 @@ import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
@@ -39,6 +41,7 @@ import qualified Parun.Engine.NamesApart as NamesApart
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Subtype as Subtype
@@ -54,6 +57,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockStatus as BlockStatus
@@ -285,7 +289,7 @@ viewOfCardLapsed lapsed face =
           Filter.transformed = False,
           -- CR 712.1 asks about the CARD, and this builder holds one printed
           -- face of it: each reader holding the card overlays the answer
-          -- (referenceAdmits below).
+          -- (viewOfReference below).
           --
           -- Unprinted: a card asking it of a token lot (Parun.Engine.Replacement)
           -- or of CR 612.7's reference faces would need the card here.
@@ -407,11 +411,27 @@ printedAbilitiesOf face =
 -- is the bound an EnclosingAmount operand reads. The conjure asks this again of
 -- the card Parun.Interpreter.lookingUpCards hands back rather than trusting it.
 referenceAdmits :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keyword.Type.Keyword -> Card.Type.Card -> Bool
-referenceAdmits teams amount predicate card =
-  Filter.matches
-    ((Filter.contextFor teams Nothing Nothing) {Filter.slotAmount = const amount})
-    ((viewOfCard (Game.resolveFaceFor Nothing card)) {Filter.doubleFaced = Card.isDoubleFaced card})
-    predicate
+referenceAdmits teams amount predicate card = referenceViewAdmits teams amount predicate (viewOfReference card)
+
+-- CR 712.6a: is this reference card one the filter admits only for its back face
+-- (Filter.RepresentedByCard over CardSide.Back)?
+referenceAdmitsByBack :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keyword.Type.Keyword -> Card.Type.Card -> Bool
+referenceAdmitsByBack teams amount predicate card =
+  let view = viewOfReference card
+   in referenceViewAdmits teams amount predicate view
+        && not (referenceViewAdmits teams amount predicate view {Filter.representedCard = Map.delete CardSide.Back (Filter.representedCard view)})
+
+-- What the two above share.
+referenceViewAdmits :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.View -> Bool
+referenceViewAdmits teams amount predicate view =
+  Filter.matches ((Filter.contextFor teams Nothing Nothing) {Filter.slotAmount = const amount}) view predicate
+
+-- viewOfCard for a card of the reference, with what only the card answers: that
+-- it is double-faced (CR 712.1), and its back face.
+viewOfReference :: Card.Type.Card -> Filter.View
+viewOfReference card =
+  let sided face = (viewOfCard face) {Filter.doubleFaced = Card.isDoubleFaced card}
+   in (sided (Game.resolveFaceFor Nothing card)) {Filter.representedCard = foldMap (Map.singleton CardSide.Back . sided) (Card.backFace card)}
 
 -- CR 208.1's PRINTED power box, for a card off the battlefield. Nothing for a
 -- face with no power box (CR 208.3).
@@ -1285,7 +1305,21 @@ applyCopyException this own snapshot exception = case exception of
   -- CR 707.9b: every instance of it, in the snapshot, so a copy of the copy
   -- lacks it too (CR 707.2;
   -- data/scenarios/copy/inchblade-companion-s-token-makes-no-token-of-its-own.json).
+  --
+  -- Inside a reflexive ability (CR 603.12) it is the ability that created that
+  -- one, here the as-enters replacement arming it: one printed paragraph is one
+  -- ability (CR 113.2c;
+  -- mirrored-lotus-s-token-offers-no-reflect-of-its-own).
+  --
+  -- Unprinted: a triggered or activated ability's delayed one saying so, which
+  -- would take the ability arming it off those lists likewise. Parun.EffectLintSpec's
+  -- "no card's triggered or activated ability arms" keeps it out of card data.
   CopyException.LoseThisAbility -> case this of
+    Just (Source.OfTrigger triggered)
+      | Maybe.isJust (TriggeredAbilitySource.createdAt triggered) ->
+          let armsIt arm = Map.lookup (ArmDelayedTrigger.name arm) (PC.delayedAbilities snapshot) == Just (TriggeredAbilitySource.ability triggered)
+              creates printed = Foldable.any (Foldable.any armsIt . Referent.armsOf) (Const.getConst (Children.replacementEffectChildren Children.replacementLeaves {Children.replacementEffect = \armed -> Const.Const [armed]} (PrintedReplacement.effect printed)))
+           in snapshot {PC.replacementEffects = filter (not . creates) (PC.replacementEffects snapshot)}
     Just (Source.OfTrigger triggered) ->
       snapshot {PC.triggeredAbilities = filter (/= TriggeredAbilitySource.ability triggered) (PC.triggeredAbilities snapshot)}
     Just (Source.OfAbility activated) ->
