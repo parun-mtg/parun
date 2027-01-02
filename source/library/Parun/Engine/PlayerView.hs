@@ -535,7 +535,8 @@ objectView viewpoint gs oid = do
               ObjectChoices.players = if public || seen then Map.mapWithKey (\acquisition -> if Set.member acquisition secrets then Map.filterWithKey (\which _ -> not (isChosenPlayer which)) else id) (ObjectChoices.players (Object.chosen object)) else Map.empty,
               ObjectChoices.number = chosen Chosen.Number,
               ObjectChoices.numberBy = ObjectChoices.numberBy (Object.chosen object),
-              ObjectChoices.objects = chosen Chosen.Objects
+              ObjectChoices.objects = chosen Chosen.Objects,
+              ObjectChoices.keyword = chosen Chosen.Keyword
             },
         ObjectView.links = objectLinks gs oid,
         ObjectView.affectedBy = if shown then affectedBy viewpoint gs gathered (projected, decided) oid else Seq.empty,

@@ -206,6 +206,7 @@ response f answer = case answer of
   Response.ChoseDesignation _ -> pure answer
   Response.ChoseManaType _ -> pure answer
   Response.ChoseCardType _ -> pure answer
+  Response.ChoseKeyword _ -> pure answer
   Response.ChoseCardName _ -> pure answer
   Response.NamedToken _ -> pure answer
   Response.ChoseGuess _ -> pure answer

@@ -215,7 +215,8 @@ player board s =
       pid = SeatView.player s
       designated d = Value.boolean (Set.member d (SeatView.designations s))
       handSize = PlayerEffect.maximumHandSize pid gs
-      landPlays = PlayerEffect.landPlaysAllowed (PlayerEffect.applying pid gs) pid gs
+      -- CR 305.2a: less those given up, the protocol having no field for them.
+      landPlays = fmap (\allowed -> Natural.minusSaturating allowed (Map.findWithDefault 0 pid (GameState.landPlaysGivenUp gs))) (PlayerEffect.landPlaysAllowed (PlayerEffect.applying pid gs) pid gs)
       drawn = filter (\logged -> case LoggedEvent.event logged of GameEvent.Drew d -> Drew.player d == pid; _ -> False) (Foldable.toList (Turn.eventsThisTurn gs))
       controller = Decider.unwrap (Decide.deciderFor pid gs)
       yes = Just (Value.boolean True)

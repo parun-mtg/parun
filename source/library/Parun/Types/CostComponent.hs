@@ -137,6 +137,8 @@ data CostComponent keyword
     RevealSecretChoice
   | -- | CR 706.8a: a result of this value stored on this permanent stops being stored there.
     UnstoreResult Natural.Natural
+  | -- | CR 305.2a / Boulder Jockey: {D}, give up one of the payer's remaining land plays this turn.
+    GiveUpLandPlay
   | -- | CR 119.3 / 111.2 / 121.1: players other than the payer gain life, create a token or draw.
     PlayersAct PlayersActCost.PlayersActCost
   | -- | CR 106.3: the paying player adds one mana of this type; no mana ability (CR 605.5a).
@@ -163,6 +165,8 @@ data CostComponent keyword
     TapInsteadOfMana (Filter.Filter keyword)
   | -- | CR 101.1: the X announced for this cost can't be less than this; a limit and not a payment.
     VariableAtLeast Natural.Natural
+  | -- | CR 107.3: X is this number for a spell cast for this cost; a definition and not a payment.
+    VariableIs Natural.Natural
   | -- | CR 118.1: the next this-many components are one printed instruction, paid as one event.
     OneInstruction Natural.Natural
   | -- | CR 118.6 / 601.2f: pay the mana cost of the object named, folded into the mana part.

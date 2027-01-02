@@ -242,6 +242,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         Scope.OverPlayers ref -> do
           let tallied = case aggregation of
                 Aggregation.Greatest quantity -> talliesWhatHappened quantity
+                Aggregation.LongestRun quantity -> talliesWhatHappened quantity
                 Aggregation.Total quantity -> talliesWhatHappened quantity
                 Aggregation.Members -> Filter.talliesWhatHappened predicate
                 Aggregation.Distinct _ -> False
@@ -265,6 +266,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               shared = case aggregation of
                 Aggregation.Total quantity -> candidateCounters quantity
                 Aggregation.Greatest _ -> []
+                Aggregation.LongestRun _ -> []
                 Aggregation.Members -> []
                 Aggregation.Distinct _ -> []
                 Aggregation.MostSharing _ -> []
@@ -767,7 +769,7 @@ oneOfEach wanting =
    in Map.size (Foldable.foldl' grow Map.empty (Map.keys numbered))
 
 -- An InHistory member has no object, only the view of a CR 608.2i snapshot, so
--- Greatest and Total hand the reader both.
+-- Greatest, LongestRun and Total hand the reader both.
 --
 -- `evaluated` is the view of the object the surrounding quantity is evaluated
 -- against (Filter.evaluatedView), which CardTypesShared intersects with.
@@ -856,6 +858,13 @@ aggregate quantityOf evaluated aggregation members =
         Aggregation.Greatest quantity -> case memberValues quantity of
           [] -> 0
           value : rest -> Foldable.foldl' max value rest
+        -- docs/decisions/the-curve-keeper-counts-mana-values-not-permanents.md. A
+        -- member whose quantity cannot be determined adds no value.
+        Aggregation.LongestRun quantity ->
+          let values = Set.fromList (Maybe.mapMaybe (\(identity, view) -> quantityOf identity view quantity) members)
+              runFrom value = toInteger (Foldable.length (takeWhile (\x -> Set.member x values) (iterate (+ 1) value)))
+              starts = filter (\value -> Set.notMember (value - 1) values) (Set.toList values)
+           in Foldable.foldl' max 0 (fmap runFrom starts)
         -- CR 107.2: a member whose quantity cannot be determined adds 0.
         Aggregation.Total quantity -> Foldable.sum (memberValues quantity)
 
@@ -1379,6 +1388,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.Plotted _ -> Nothing
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
+  GameEvent.BandDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
   -- CR 601.2h / 608.2i: the permanent as it was tapped, off the event's
   -- snapshot (adrestia-draws-*), with this one payment as its turn's.
@@ -2255,7 +2265,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.tapped = False,
       Filter.faceDown = False,
       -- CR 708.12: a snapshot holds no printed face.
-      Filter.representedCard = Nothing,
+      Filter.representedCard = Map.empty,
       -- CR 406.3: the rider is the object's.
       Filter.exiledFaceDown = False,
       Filter.exileMarks = Set.empty,
@@ -2363,6 +2373,7 @@ characteristicsHaveAbility activated pc trait = case trait of
   Just (AbilityTrait.IsNamed name) -> characteristicsHaveNamedAbility name pc
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (PC.triggeredAbilities pc)
   Just AbilityTrait.IsNotKeyword -> characteristicsHaveNonkeywordAbility pc
+  Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (PC.activatedAbilities pc)
 
 characteristicsHaveAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveAnyAbility activated pc =

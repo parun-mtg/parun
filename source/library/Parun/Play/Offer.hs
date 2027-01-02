@@ -235,6 +235,8 @@ optionName naming view reply = case reply of
     -- A counter's kind, a mana type, or another tagged value by its tag.
     | Just kind <- decoded (Codec.CounterKind.codec Codec.Keyword.codec) reply -> Wording.counterName kind <> Text.pack " counter"
     | Just mana <- decoded Codec.ManaType.codec reply -> Text.pack "{" <> Wording.manaType mana <> Text.pack "}"
+    -- A keyword ability (Prompt.ChooseKeyword), as it is printed.
+    | Just printed <- decoded Codec.Keyword.codec reply >>= Maybe.listToMaybe . Oracle.Keyword.printed (Text.pack "this creature") -> printed
     -- A permission to cast (Parun.Codec.CastFromZone) by where it opens: CR
     -- 400.11's outside the game, a zone, or both.
     | Just places <- permissionPlaces reply -> Text.pack "from " <> Text.intercalate (Text.pack " or ") places

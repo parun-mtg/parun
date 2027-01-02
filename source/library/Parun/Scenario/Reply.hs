@@ -529,6 +529,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseManaType {} -> viaCodec Codec.ManaType.codec
   Prompt.ChooseCombatDamageMeasure {} -> viaCodec Codec.Measure.codec
   Prompt.ChooseCardType {} -> viaCodec Codec.CardType.codec
+  Prompt.ChooseKeyword {} -> viaCodec Codec.Keyword.codec
   Prompt.ChooseCardName {} -> viaCodec Codec.CardName.codec
   Prompt.NameToken {} -> viaCodec Codec.CardName.codec
   Prompt.ChooseGuess {} -> named [GuessAnswer.Holds, GuessAnswer.DoesNotHold]

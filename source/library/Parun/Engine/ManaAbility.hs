@@ -21,6 +21,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Loyalty as Loyalty
+import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -58,6 +59,8 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Meld as Meld
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
@@ -114,6 +117,13 @@ isManaAbility ab =
 abilityCosts :: Int -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [(AbilityKind.AbilityKind, Cost.Cost Keyword.Keyword)]
 abilityCosts intrinsic roster =
   List.sort (replicate intrinsic (AbilityKind.ManaAbility, Cost.MkCost Nothing [CostComponent.TapThis]) <> fmap (\ab -> (activatedKind ab, ActivatedAbility.cost ab)) roster)
+
+-- | Is this ability "Sacrifice this [permanent]: Add [one mana of this type]"
+-- and nothing more, whatever it is named? AbilityTrait.IsSacrificeForMana.
+sacrificesForMana :: ManaType.ManaType -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+sacrificesForMana manaType ab =
+  ab {ActivatedAbility.name = Nothing}
+    == (Mint.intrinsicManaAbility manaType) {ActivatedAbility.cost = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.SacrificeThis]}
 
 -- | CR 605.1a's side of one activated ability.
 activatedKind :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> AbilityKind.AbilityKind
@@ -211,6 +221,7 @@ costMovesLibraryCard component = case component of
   CostComponent.DrawCard -> True
   CostComponent.RevealSecretChoice -> False
   CostComponent.UnstoreResult _ -> False
+  CostComponent.GiveUpLandPlay -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
   CostComponent.DiscardCards {} -> False
@@ -269,6 +280,7 @@ costMovesLibraryCard component = case component of
   CostComponent.WaterbendInstead _ -> False
   CostComponent.TapInsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
+  CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
@@ -313,6 +325,7 @@ costFills component = case component of
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.UnstoreResult _ -> Nothing
+  CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Nothing
@@ -344,6 +357,7 @@ costFills component = case component of
   CostComponent.WaterbendInstead _ -> Nothing
   CostComponent.TapInsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
   CostComponent.PayManaCostOf _ -> Nothing
 
@@ -859,6 +873,7 @@ settles effect = case effect of
     ChosenQuality.Letter {} -> Nothing
     ChosenQuality.ExiledCard {} -> Nothing
     ChosenQuality.CardName {} -> Nothing
+    ChosenQuality.Keyword {} -> Nothing
   Effect.FromOutsideTheGame _ -> Nothing
   Effect.ExileThisSpell -> Nothing
   Effect.Bolster _ -> Nothing
@@ -1381,6 +1396,7 @@ refReachesLibrary ref = case ref of
   -- TRUE for its library, among the other zones it names; a regression fence
   -- for the reason above.
   ObjectRef.EachCard _ -> True
+  ObjectRef.EachAnywhere _ -> True
   ObjectRef.InSlot _ -> False
   ObjectRef.EachMatching _ -> False
   ObjectRef.EachCardInGraveyard {} -> False

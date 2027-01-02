@@ -11,6 +11,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -36,3 +37,5 @@ data Chosen a where
   NumberBy :: Chosen (Map.Map PlayerId.PlayerId Natural.Natural)
   -- | CR 607.2d: the last chosen objects (ObjectChoices.objects).
   Objects :: Chosen (Set.Set ObjectId.ObjectId)
+  -- | CR 607.2d: the last chosen keyword (ObjectChoices.keyword).
+  Keyword :: Chosen Keyword.Keyword

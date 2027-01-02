@@ -1981,6 +1981,7 @@ proposedViews view criterion oid variable gs =
       at mv = view {Filter.manaValue = Just mv}
    in case (Filter.manaValue view, variable) of
         (Just base, VariableChoice.Announced) -> view : fmap at (reachableManaValues criterion variables base)
+        (Just base, VariableChoice.FixedAt x) -> [at (base + variables * toInteger x)]
         (Just base, VariableChoice.Defined xs) -> fmap (\x -> at (base + variables * toInteger x)) (Set.toAscList xs)
         _ -> [view]
 
@@ -2281,9 +2282,8 @@ perTargetTimes peers pid source gs perTarget target = case PerTarget.each perTar
 freeCastAdmits :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> FreeCast.FreeCast -> ObjectId.ObjectId -> GameState.GameState -> Bool
 freeCastAdmits variable pid source grant oid gs =
   let views = case variable of
-        VariableChoice.Defined _ -> proposedViews (Projection.viewOfObject oid gs) (FreeCast.spells grant) oid variable gs
         VariableChoice.Announced -> [Projection.viewOfObject oid gs]
-        VariableChoice.FixedAtZero -> [Projection.viewOfObject oid gs]
+        _ -> proposedViews (Projection.viewOfObject oid gs) (FreeCast.spells grant) oid variable gs
    in Foldable.any (\view -> Filter.matches (amountFramed (targetPerspective pid source gs) source (FreeCast.amount grant) oid gs (contextFor (Just pid) source gs)) view (FreeCast.spells grant)) views
         && maybe True (nthCast pid source (FreeCast.spells grant) Nothing oid gs) (FreeCast.onlyNth grant)
 
@@ -2891,7 +2891,7 @@ prototypedReading here oid gs =
   Monad.guard (not (Foldable.null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [Projection.stampPrototyped oid gs]
 
 -- choiceCouldApply's X half: does `criterion` name `oid` in some view its
--- proposal can leave (proposedViews; CR 107.3b fixes X at 0 under FixedAtZero)?
+-- proposal can leave (proposedViews; CR 107.3b fixes X under FixedAt)?
 xCouldApply :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> Bool
 xCouldApply pid src criterion oid variable gs = Foldable.any (\view -> Filter.matches (contextFor (Just pid) src gs) view criterion) (proposedViews (Projection.viewOfObject oid gs) criterion oid variable gs)
 
@@ -3987,6 +3987,19 @@ protectionCarriers gs =
 -- CR 305.2: the number of lands a player may normally play during their turn.
 defaultLandPlays :: Natural.Type.Natural
 defaultLandPlays = 1
+
+-- CR 305.2a / 305.3: whether `pid` has a land play left now, to make (a play
+-- during a resolution included, CR 305.2b) or to give up for a
+-- CostComponent.GiveUpLandPlay, those given up counting against the allowance
+-- (Boulder Jockey's ruling).
+--
+-- CR 305.2: strictly less, since the allowance can fall below the tally
+-- (Exploration destroyed after the second land). An allowance raised without
+-- bound (Naya's "any number") refuses nothing.
+landDropOpen :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> Bool
+landDropOpen effects pid gs =
+  let used = Map.findWithDefault 0 pid (GameState.landsPlayed gs) + Map.findWithDefault 0 pid (GameState.landPlaysGivenUp gs)
+   in Turn.isActive gs pid && Foldable.all (used <) (landPlaysAllowed effects pid gs)
 
 -- CR 305.2 / 305.2a: how many lands `pid` may play this turn.
 --

@@ -553,6 +553,8 @@ data Prompt r where
   ChooseManaType :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ManaType.ManaType -> Prompt ManaType.ManaType
   -- | CR 205.2a: which of the offered card types a player chooses.
   ChooseCardType :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardType.CardType -> Prompt CardType.CardType
+  -- | CR 607.2d: which of the offered keyword abilities a player chooses.
+  ChooseKeyword :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Keyword.Keyword -> Prompt Keyword.Keyword
   -- | CR 201.4: the card name a player chooses, the Filter being CR 201.4a's restriction.
   --
   -- No candidate list: every card in the Oracle card reference is on offer,

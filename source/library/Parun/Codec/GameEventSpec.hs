@@ -345,6 +345,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.AttackersDeclared (PlayerId.MkPlayerId 7))
       " {\"type\":\"AttackersDeclared\",\"value\":7} "
+  Spec.it s "BandDeclared" $
+    CommonSpec.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.BandDeclared (Set.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 5]))
+      " {\"type\":\"BandDeclared\",\"value\":[3,5]} "
   -- Two ObjectIds and not an object and a player, unlike the sibling above: CR
   -- 509.1a's declaration pairs a blocker with the creature it blocks. Distinct
   -- numbers, so a codec that swapped the pair would fail.

@@ -533,6 +533,7 @@ riderSlots riders =
         Nothing -> Map.empty
       blocked = case EntryRiders.blocking riders of
         Just (EntryBlock.Specified slot) -> oneSlot slot
+        Just (EntryBlock.SameAs slot) -> oneSlot slot
         Just EntryBlock.Chosen -> Map.empty
         Nothing -> Map.empty
       hosted = case EntryRiders.attachedTo riders of
@@ -614,6 +615,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.EachCardInYourHand -> Map.empty
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
   ObjectRef.EachCard filter_ -> filterSlotsOf filter_
+  ObjectRef.EachAnywhere filter_ -> filterSlotsOf filter_
   ObjectRef.EachCardInExiledPile pile -> maybeFilterSlots (EachCardInExiledPile.filter pile)
   ObjectRef.EachCardEncodedOnSource filter_ -> maybeFilterSlots filter_
   ObjectRef.EachSpell filter_ -> filterSlotsOf filter_
@@ -678,6 +680,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.EachCardInYourHand -> []
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
+  ObjectRef.EachAnywhere _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
   ObjectRef.EachSpell _ -> []
@@ -716,6 +719,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.EachCardInYourHand -> []
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
+  ObjectRef.EachAnywhere _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
   ObjectRef.EachSpell _ -> []
@@ -2942,6 +2946,16 @@ departedMatching resolution gs filter_ =
       held = Count.departedHoldings (effectViewOf resolution gs) context gs Zone.Battlefield
    in Map.keys (Map.filter (\view -> Filter.matches context view filter_) (Map.unions (Maybe.mapMaybe held (Set.toList (Filter.namedHolders context filter_)))))
 
+-- Every zone at once, in ascending id, less a phased-out permanent (CR
+-- 702.26b), which stays in the objects map
+-- (data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json).
+matchingAnywhere :: Resolution.Resolution -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+matchingAnywhere resolution gs filter_ =
+  let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
+      viewOf = Projection.viewsOf gs
+      admitted oid _ = Map.notMember oid (GameState.phasedOut gs) && Filter.matches context (viewOf oid) filter_
+   in Map.keys (Map.filterWithKey admitted (GameState.objects gs))
+
 -- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into
 -- CR 608.2f's APNAP order. Shared by ObjectRef.EachMatching and
 -- chosenCandidates, so the sweep and the offer cannot disagree about what
@@ -3129,17 +3143,10 @@ objectRefObjects resolution gs ref = case ref of
           let cards = Game.cardsIn inZone pid gs
            in maybe cards (\filter_ -> Filter.amongCandidates context (Projection.viewsOf gs) filter_ cards) mFilter
      in Foldable.concatMap held (Target.zoneScopePlayers (Plane.rangePerspective (Resolution.source resolution) (Resolution.controller resolution) gs) (Just (Resolution.controller resolution)) (Resolution.legal resolution) scope gs)
-  -- Every zone at once, in ascending id. CR 108.2 keeps a token and a copy out
-  -- of "card" (Game.isCardObject;
+  -- CR 108.2 keeps a token and a copy out of "card" (Game.isCardObject;
   -- data/scenarios/static-discharge-intensifies.json).
-  --
-  -- Less a phased-out permanent (CR 702.26b), which stays in the objects map
-  -- (data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json).
-  ObjectRef.EachCard filter_ ->
-    let context = effectContext gs resolution (slotBindings (Resolution.resolving resolution) gs)
-        viewOf = Projection.viewsOf gs
-        admitted oid _ = Map.notMember oid (GameState.phasedOut gs) && Game.isCardObject oid gs && Filter.matches context (viewOf oid) filter_
-     in Map.keys (Map.filterWithKey admitted (GameState.objects gs))
+  ObjectRef.EachCard filter_ -> filter (\oid -> Game.isCardObject oid gs) (matchingAnywhere resolution gs filter_)
+  ObjectRef.EachAnywhere filter_ -> matchingAnywhere resolution gs filter_
   -- CR 607.2a's linked set: the cards Game.linkedPile files against this
   -- effect's source, which a stated Filter then narrows. `source` and not
   -- `resolving`, since CR 607.2a links two abilities of one object and for a
@@ -4160,6 +4167,7 @@ namesWithoutChoice ref = case ref of
   ObjectRef.EachCardInYourHand -> True
   ObjectRef.EachCardInHiddenZone _ -> True
   ObjectRef.EachCard _ -> True
+  ObjectRef.EachAnywhere _ -> True
   ObjectRef.EachCardInExiledPile _ -> True
   ObjectRef.EachCardEncodedOnSource _ -> True
   ObjectRef.EachSpell _ -> True
