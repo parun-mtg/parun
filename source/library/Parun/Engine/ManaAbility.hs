@@ -1252,6 +1252,7 @@ movesLibraryCard effect = case effect of
     ConjureDestination.Graveyard -> False
     ConjureDestination.Battlefield _ -> False
     ConjureDestination.Exile _ -> False
+    ConjureDestination.Command -> False
   Effect.CreateCopy {} -> False
   -- CR 707.4: the permanent remains on the battlefield.
   Effect.BecomeCopy {} -> False

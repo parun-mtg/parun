@@ -113,11 +113,18 @@ isPlanechase gs = not (Map.null (Game.sideDecksOf SideDeck.Planar gs))
 faceUp :: GameState.GameState -> [ObjectId.ObjectId]
 faceUp gs = filter (\x -> Plane.isPlanarCard x gs) (Set.toAscList (GameState.command gs))
 
+-- | Whether the planar die may be rolled and a player may planeswalk: in a
+-- Planechase game (CR 701.31a), or while a plane an effect brought in is face up
+-- outside one (the rulings of 2019-11-12 on Seek Bolas's Counsel). CR 901.9's
+-- special action is a Planechase game's alone.
+hasPlane :: GameState.GameState -> Bool
+hasPlane gs = isPlanechase gs || not (Foldable.null (faceUp gs))
+
 -- | CR 701.31a. A Two-Headed Giant teammate who is not the primary player may not
 -- (CR 901.8, 901.12b;
 -- data/scenarios/planechase/cr-901-12b-the-active-team-s-primary-player-controls-the-plane.json).
 canPlaneswalk :: PlayerId.PlayerId -> GameState.GameState -> Bool
-canPlaneswalk pid gs = isPlanechase gs && Foldable.elem pid (Plane.planarControllers gs)
+canPlaneswalk pid gs = hasPlane gs && Foldable.elem pid (Plane.planarControllers gs)
 
 -- | CR 901.14a: the Grand Melee turn marker a plane this player turns face up
 -- comes under: the marker of the turn being worked if its planar control is
@@ -142,16 +149,33 @@ controllerOfFaceUp oid gs = Game.lookupObject oid gs >>= (\x -> Plane.planarCont
 -- Proposed first as WouldPlaneswalk for this cause (CR 701.31c), so CR 614's
 -- replacements see it once.
 --
+-- One of those cards already face up is one an effect made for this planeswalk
+-- (ConjureDestination.Command), in no deck: it is planeswalked to where it is,
+-- not away from, and ceases to exist if no planeswalk happens
+-- (data/scenarios/planechase/cr-701-31a-seek-bolas-s-counsel-planeswalks-nowhere-on-another-player-s-turn.json).
+--
 -- In Grand Melee too every face-up card goes, whoever controls it
 -- (Parun.PlanechaseSpec's "CR 901.11c a Grand Melee planeswalk walks away from
 -- every face-up plane").
 planeswalk :: PlaneswalkCause.PlaneswalkCause -> PlaneswalkAway.PlaneswalkAway -> Maybe [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game ()
-planeswalk cause from to pid = proposed cause pid $ do
+planeswalk cause from to pid = do
+  made <- State.gets (\gs -> filter (\oid -> isMade oid gs) (Foldable.concat to))
+  walked <- proposed cause pid (planeswalkPast made from to pid)
+  Monad.unless walked (Foldable.traverse_ toBottom made)
+
+-- | A face-up plane no card represents: one an effect made
+-- (ConjureDestination.Command), which no deck holds.
+isMade :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isMade oid gs = Set.member oid (GameState.command gs) && maybe False (Maybe.isNothing . Object.identity) (Game.lookupObject oid gs)
+
+-- The planeswalk itself, `made` being planeswalked to and so not left.
+planeswalkPast :: [ObjectId.ObjectId] -> PlaneswalkAway.PlaneswalkAway -> Maybe [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game ()
+planeswalkPast made from to pid = do
   now <- State.get
   let leaves oid = case from of
         PlaneswalkAway.FromEveryCard -> True
         PlaneswalkAway.FromPhenomenaOnly -> maybe False Plane.isPhenomenonFace (Game.faceOf oid now)
-      away = filter leaves (faceUp now)
+      away = filter (\oid -> Foldable.notElem oid made && leaves oid) (faceUp now)
       marker = markerOf pid now
       walked = walkedFrom now away
   bottomAll away
@@ -169,13 +193,16 @@ walkedFrom gs away =
         [] -> PlaneswalkedFrom.AnyCard
         _ : _ -> PlaneswalkedFrom.APlane
 
--- CR 614.1a, CR 701.31a.
-proposed :: PlaneswalkCause.PlaneswalkCause -> PlayerId.PlayerId -> Game.Type.Game () -> Game.Type.Game ()
+-- CR 614.1a, CR 701.31a. Whether the planeswalk was performed.
+proposed :: PlaneswalkCause.PlaneswalkCause -> PlayerId.PlayerId -> Game.Type.Game () -> Game.Type.Game Bool
 proposed cause pid perform = do
   gs <- State.get
-  Monad.when (canPlaneswalk pid gs) $ do
-    outcome <- Event.applyReplacements (ProposedEvent.WouldPlaneswalk pid cause)
-    Foldable.for_ outcome (const perform)
+  if canPlaneswalk pid gs
+    then do
+      outcome <- Event.applyReplacements (ProposedEvent.WouldPlaneswalk pid cause)
+      Foldable.for_ outcome (const perform)
+      pure (Maybe.isJust outcome)
+    else pure False
 
 -- | CR 103.7. No ability triggers (CR 901.5): nothing here records an event.
 -- Bounded by the deck's size, so a deck of phenomena alone ends with none face
@@ -255,7 +282,8 @@ playersLeft before pids = do
         away = Set.fromList (left <> filter (\oid -> isPlane oid && Foldable.notElem oid ceased) (faceUp before))
     -- CR 603.8: the board their planes left, planeswalk's filing.
     State.modify' Trigger.fileBoards
-    Foldable.for_ walkers (\(walker, marker) -> proposed PlaneswalkCause.OwnerLeft walker (encounterTop marker walker (walkedFrom before (Set.toList away)) away))
+    Foldable.for_ walkers $ \(walker, marker) ->
+      Monad.void (proposed PlaneswalkCause.OwnerLeft walker (encounterTop marker walker (walkedFrom before (Set.toList away)) away))
   markerlessToBottom
 
 -- | CR 807.4g: a face-up plane or phenomenon card whose Grand Melee turn marker
@@ -344,19 +372,19 @@ turnUpTop marker pid = do
     [] -> pure Nothing
     top : _ -> (\moved -> if moved then Just top else Nothing) <$> turnUp marker pid top
 
--- turnUpTop for a card anywhere in this player's planar deck. False, and nothing
--- done, for a card not in it.
+-- turnUpTop for a card anywhere in this player's planar deck, or one made face up
+-- for the planeswalk (`isMade`). False, and nothing done, for any other.
 turnUp :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
 turnUp marker pid card = do
   gs <- State.get
   let holder = Plane.planarDeckHolder pid gs
       owned o = if GameSettings.singlePlanarDeck (MatchScope.settings (GameState.match gs)) then o {Object.owner = pid} else o
-  if Foldable.notElem card (deckOf pid gs)
+  if Foldable.notElem card (deckOf pid gs) && not (isMade card gs)
     then pure False
     else do
       ts <- State.state Game.freshTimestamp
       State.modify' $ \g ->
-        (Game.overSideDecks SideDeck.Planar (Map.insert holder (Seq.fromList (List.delete card (deckOf pid g)))) g)
+        (Game.overSideDecks SideDeck.Planar (Map.adjust (Seq.filter (/= card)) holder) g)
           { GameState.command = Set.insert card (GameState.command g),
             GameState.objects = Map.adjust (\o -> owned o {Object.timestamp = ts, Object.planarMarker = marker}) card (GameState.objects g)
           }
@@ -364,12 +392,15 @@ turnUp marker pid card = do
 
 -- CR 701.31b's first half for every face-up card at once, each owner's in the
 -- order they choose (CR 401.4, and Spatial Merging's ruling of 2012-06-01), the
--- answer read from the bottom inward as Prompt.ArrangeLibraryArrivals says.
+-- answer read from the bottom inward as Prompt.ArrangeLibraryArrivals says. One
+-- no card represents (`isMade`) goes to no deck, so is in no order.
 bottomAll :: [ObjectId.ObjectId] -> Game.Type.Game ()
 bottomAll away = do
   gs <- State.get
-  let owners = ListUtils.nubOrd (Maybe.mapMaybe (fmap Object.owner . (\x -> Game.lookupObject x gs)) away)
-      ownedBy pid = filter (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) away
+  let (made, cards) = List.partition (\oid -> isMade oid gs) away
+      owners = ListUtils.nubOrd (Maybe.mapMaybe (fmap Object.owner . (\x -> Game.lookupObject x gs)) cards)
+      ownedBy pid = filter (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) cards
+  Foldable.traverse_ toBottom made
   Foldable.for_ owners $ \owner -> do
     let batch = ownedBy owner
     ordered <- case batch of
@@ -443,11 +474,11 @@ roll perform pid = do
 -- modifiers (`throw`, Resolve.Effect.throwRecorded, which records
 -- PlayerAction.RollDice, CR 901.9d). Each reroll recorded a PlanarDieRolled with
 -- no face first. Outside a Planechase game nothing is rolled (Fractured
--- Powerstone's ruling).
+-- Powerstone's ruling), unless a plane is face up (`hasPlane`).
 rollFor :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type.Natural])) -> PlanarRollCause.PlanarRollCause -> PlayerId.PlayerId -> Game.Type.Game ()
 rollFor throw cause pid = do
-  planechase <- State.gets isPlanechase
-  Monad.when planechase $ do
+  rollable <- State.gets hasPlane
+  Monad.when rollable $ do
     settled <- Event.replacedThrow Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.ignoredAtWill = [], Throw.instead = False}
     kept <- Throwing.together [throw settled]
     -- Exactly one: a die Ichor Elixir adds comes with an ignore (CR 706.6).
@@ -465,7 +496,7 @@ rollFor throw cause pid = do
 -- roll caused it to trigger", which is each player holding it with themselves as
 -- its "you".
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
-abilities gs = if isPlanechase gs then fmap (\pid -> (pid, planeswalkingAbility)) (Map.keys (GameState.players gs)) else []
+abilities gs = if hasPlane gs then fmap (\pid -> (pid, planeswalkingAbility)) (Map.keys (GameState.players gs)) else []
 
 -- | CR 901.8.
 planeswalkingAbility :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)

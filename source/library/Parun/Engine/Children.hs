@@ -1861,6 +1861,7 @@ conjureDestinationChildren c destination = case destination of
   ConjureDestination.Library _ -> pure destination
   ConjureDestination.Graveyard -> pure destination
   ConjureDestination.Exile _ -> pure destination
+  ConjureDestination.Command -> pure destination
   ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host counters) ->
     ConjureDestination.Battlefield
       <$> ( ConjureEntry.MkConjureEntry tapped attacking

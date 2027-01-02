@@ -61,6 +61,13 @@ spec s = Spec.describe s "Parun.Codec.ConjureDestination" $ do
       ConjureDestination.codec
       (ConjureDestination.Exile True)
       " {\"type\":\"ExileFaceDown\"} "
+  -- The Archenemy's Charm's scheme in no scheme deck.
+  Spec.it s "Command" $
+    CommonSpec.assertCodec
+      s
+      ConjureDestination.codec
+      ConjureDestination.Command
+      " {\"type\":\"Command\"} "
   -- CR 110.5b's untapped is the elided default, so the arm that states nothing
   -- writes the bare tag: "conjure a card named Monastery Mentor onto the
   -- battlefield" prints no status.

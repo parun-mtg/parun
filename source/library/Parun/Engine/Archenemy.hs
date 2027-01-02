@@ -94,6 +94,9 @@ faceUp gs = filter (\x -> Scheme.isScheme x gs) (Set.toAscList (GameState.comman
 -- and
 -- docs/decisions/two-plots-that-span-centuries-set-five-schemes-in-motion.md).
 --
+-- Anyone an effect tells to may, archenemy or not (CR 101.1 over 701.32a;
+-- data/scenarios/archenemy/cr-701-32b-the-archenemy-s-charm-sets-make-yourself-useful-in-motion-outside-an-archenemy-game.json).
+--
 -- CR 101.2 / 614.17c: nothing happens, and nothing is replaced, while an effect
 -- says schemes can't be set in motion.
 setInMotion :: Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()

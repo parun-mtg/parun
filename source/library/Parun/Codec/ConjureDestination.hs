@@ -24,6 +24,7 @@ codec =
       Arm.nullary "Graveyard" ConjureDestination.Graveyard,
       Arm.nullary "Exile" (ConjureDestination.Exile False),
       Arm.nullary "ExileFaceDown" (ConjureDestination.Exile True),
+      Arm.nullary "Command" ConjureDestination.Command,
       Arm.optionalPayload
         "Battlefield"
         ConjureEntry.codec
@@ -46,3 +47,4 @@ tagOf x = case x of
   ConjureDestination.Battlefield _ -> "Battlefield"
   ConjureDestination.Exile False -> "Exile"
   ConjureDestination.Exile True -> "ExileFaceDown"
+  ConjureDestination.Command -> "Command"

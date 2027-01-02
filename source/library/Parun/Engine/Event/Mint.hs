@@ -192,6 +192,19 @@ createEmblem pid card = do
       emblemId <- State.state (Game.intern (Printing.ofCard card))
       Just <$> placeObject pid (Object.newSettled pid (Source.OfEmblem emblemId) Zone.Command) Zone.Command LibraryPosition.defaultValue
 
+-- A plane or scheme that is in no deck, face up in the command zone under this
+-- owner (CR 311.2, 314.2). Object.identity stays Nothing, no card representing it
+-- (Seek Bolas's Counsel's ruling, 2019-11-12). Turning it up is the caller's next
+-- instruction, so nothing is recorded. CR 800.4d, as in `createEmblem`.
+makeFaceUp :: PlayerId.PlayerId -> Card.Type.Card -> Game.Type.Game (Maybe ObjectId.ObjectId)
+makeFaceUp pid card = do
+  gs <- State.get
+  if Foldable.notElem pid (Game.stillPlaying gs)
+    then pure Nothing
+    else do
+      printingId <- State.state (Game.intern (Printing.ofCard card))
+      Just <$> placeObject pid (Object.newSettled pid (Source.OfCard printingId) Zone.Command) Zone.Command LibraryPosition.defaultValue
+
 -- Run `body`, a creation with these CR 508.4 / 509.4 riders, marking the lots
 -- it defers inside enteringAtOnce with them. Answers the tokens it deferred,
 -- which its caller leaves to enteringAtOnce to put into combat.

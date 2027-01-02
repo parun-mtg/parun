@@ -501,6 +501,7 @@ conjure settle resolution chosen payload =
                 -- them all as one CR 613.7m batch
                 -- (data/scenarios/swine-rebellion-*.json).
                 ConjureDestination.Battlefield entry -> conjureEach (onto entry) n
+                ConjureDestination.Command -> conjureEach (\count (card, _) -> Maybe.catMaybes <$> Monad.replicateM (Natural.toIntSaturating count) (Event.makeFaceUp owning card)) n
           _ -> pure []
    in do
         gs <- State.get
@@ -516,9 +517,10 @@ conjure settle resolution chosen payload =
         conjured <- batch (traverse (\conjurer -> (,) conjurer . Foldable.concat <$> sequenceA (conjureFor gs attached payload <$> Conjure.parts payload <*> pure conjurer <*> ownersFor conjurer)) conjurers)
         Common.bindObjects (Resolution.resolving resolution) (Conjure.slot payload) (foldMap snd conjured)
         -- One act for all an instruction had a player conjure, or draft
-        -- (docs/decisions/whether-drafting-a-card-is-conjuring-it.md).
+        -- (docs/decisions/whether-drafting-a-card-is-conjuring-it.md). A plane or
+        -- scheme made in the command zone is not conjured, no card saying so.
         Foldable.for_ conjured $ \(conjurer, made) ->
-          Monad.unless (Foldable.null made)
+          Monad.unless (Foldable.null made || Conjure.destination payload == ConjureDestination.Command)
             . State.modify'
             . Event.recordEvent
             . GameEvent.CountedAct

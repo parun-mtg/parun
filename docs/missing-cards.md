@@ -536,7 +536,6 @@ section 6 says what is out of scope and why.
 | Second Stage of Magic Design | UNK | Not yet | Whether two objects share a keyword or an ability word | #16731 |
 | Secret Base | UST | Not yet | Watermarks | #16689 |
 | Secret Lair | OUNK | Impossible | Foils |  |
-| Seek Bolas's Counsel | CMB1, CMB2 | Not yet | Planeswalking to a named plane outside a Planechase game, and an emblem that lets nonland cards be cast from the sideboard | #16678 |
 | Selfie Preservation | UST | Impossible | Its art |  |
 | Serpentine | ULST, UST | Not yet | Augment: a card combined with a host | #16624 |
 | Seventh Stage of Magic Design | UNK | Impossible | Every spell, activated ability and triggered ability of yours doubled as a static rule, mana abilities included |  |
@@ -639,7 +638,6 @@ section 6 says what is out of scope and why.
 | Temple of Khonshu | MDD | Not yet | Its release: the set is not out yet |  |
 | The Actualizer | UNK | Impossible | What a player says, does, knows or is (a lie told) |  |
 | The Ancient Dingus | UNK | Impossible | The players' surroundings or belongings (a stack of unsleeved cards brought) |  |
-| The Archenemy's Charm | UNK | Not yet | A named scheme set in motion that is in no scheme deck | #16731 |
 | The Art of Magic | OUNK | Impossible | What a player says, does, knows or is (their favorite art) |  |
 | The Asker of More Mana | UNK | Not yet | {1} more for every payment of mana, whatever asked for it | #16731 |
 | The Avenger | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
