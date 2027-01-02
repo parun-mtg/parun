@@ -3,7 +3,8 @@
 -- CR 115 / 101.2 / 613.11: the continuous effects that FORBID targeting an
 -- object with one kind of spell or ability, other than shroud, hexproof and
 -- protection, which Parun.Engine.Target.targetable reads off the projection; and
--- CR 601.2c's converse, the effects that REQUIRE one such object be chosen.
+-- CR 601.2c's converse, the effects that REQUIRE one such object or player be
+-- chosen.
 --
 -- The reader of a PRINTED Parun.Types.TargetRestriction; a resolved one riding
 -- a player effect is Parun.Engine.PlayerEffect.forbidsTargeting's.
