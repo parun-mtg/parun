@@ -80,4 +80,6 @@ data PlayerAction
     Seek
   | -- | CR 106.4 / 106.13 / 500.5: the player lost one or more unspent mana, once however many.
     LoseUnspentMana
+  | -- | In no CR rule: a spell left its controller up on cards (Parun.Engine.CardAdvantage), once as it resolved.
+    GainCardAdvantage
   deriving (Bounded, Enum, Eq, Ord, Show)

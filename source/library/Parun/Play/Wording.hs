@@ -1049,7 +1049,8 @@ faceDownPile n = Text.pack ("face-down pile " <> show n)
 -- | A player action as a sentence, or nothing for one another entry tells: a
 -- die roll (CR 706.1), by its DieResultSettled or PlanarDieRolled, a planeswalk
 -- (CR 901.11), by its TurnedUpOffDeck, a coin flip (CR 705.1), by its
--- CoinFlipped, and a discard at random (CR 701.9b), by its Discarded.
+-- CoinFlipped, a discard at random (CR 701.9b), by its Discarded, and card
+-- advantage, by what the spell did.
 playerActed :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerAction.PlayerAction -> Maybe Text.Text
 playerActed naming reader pid action =
   let does predicate = Just (acts naming reader pid predicate <> Text.pack ".")
@@ -1087,6 +1088,7 @@ playerActed naming reader pid action =
         PlayerAction.Conjure -> does "conjures"
         PlayerAction.Seek -> does "seeks"
         PlayerAction.LoseUnspentMana -> does "loses unspent mana"
+        PlayerAction.GainCardAdvantage -> Nothing
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made

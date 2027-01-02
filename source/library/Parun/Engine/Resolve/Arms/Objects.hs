@@ -959,6 +959,10 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- without asking who cast it
                           -- (data/scenarios/copy/cr-707-10-702-150a-a-copy-of-a-compleated-planeswalker-spell-enters-with-printed-loyalty.json).
                           Object.phyrexianLifePaid = 0,
+                          -- CR 707.10: a copy wasn't cast, so its casting
+                          -- changed nobody's cards
+                          -- (data/scenarios/toofers-controller-gains-card-advantage-from-a-copy-of-think-twice-alone.json).
+                          Object.cardsOverCast = Map.empty,
                           -- CR 109.5's "you" is RE-STAMPED for the copy's
                           -- controller. Only the RESERVED slots need a write,
                           -- this one and `stampSelf`'s; every other binding is

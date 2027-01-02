@@ -21,6 +21,7 @@ import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.CardAdvantage as CardAdvantage
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
@@ -4979,6 +4980,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- First, the board the spell's "as you cast this
                               -- spell" quantities read.
                               State.modify' (fileCastBoard sid)
+                              State.modify' (CardAdvantage.noteCast before sid)
                               -- CR 601.2c's object targets, snapshotted off
                               -- `pricedGs`, the board they were fixed on, so a
                               -- cost that sacrificed one still leaves it
