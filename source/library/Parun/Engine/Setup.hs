@@ -16,6 +16,7 @@ import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Archenemy as Archenemy
+import qualified Parun.Engine.Card as Card.Engine
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Commander.Designation as Designation
@@ -35,12 +36,14 @@ import qualified Parun.Engine.Mulligan as Mulligan
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PregameExile as PregameExile.Engine
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Restart as Restart
 import qualified Parun.Engine.RuleFamily as RuleFamily
 import qualified Parun.Engine.Scheme as Scheme
 import qualified Parun.Engine.Seating as Seating
 import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
@@ -51,6 +54,7 @@ import qualified Parun.Types.CardIdentity as CardIdentity
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Emperors as Emperors
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
 import qualified Parun.Types.Face as Face
@@ -77,12 +81,14 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.OutsideObject as OutsideObject
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RestartSignal as RestartSignal
+import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
@@ -219,6 +225,7 @@ gameWith settings order =
               -- CR 103.2a: createDeck's to fill.
               Player.startingDeck = Map.empty,
               Player.startingCards = Set.empty,
+              Player.beganWith = Set.empty,
               -- CR 905.1d: settled as the game begins ('notePools').
               Player.leftCardsOut = False,
               -- CR 103.2b: the reveal round runs in newGame.
@@ -689,28 +696,29 @@ toLibraryCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Library, Obj
 -- cards left the game with them (CR 800.4a) -- except their ante cards, which
 -- CR 800.4n keeps and `strandedAnte` leaves in the ante.
 --
--- `exempt` is CR 728.5's set: same object, same incarnation, still in exile.
--- Restricted to EXILE because every card CR 728.5 reaches sits there. A subgame
--- exempts nothing.
-startGameFromCards :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
-startGameFromCards perform exemptions = Restart.untilDecided $ do
+-- `exemptions` is CR 728.5's set: same object, same incarnation, still in exile
+-- or on the battlefield (`exemptFrom`). A subgame exempts nothing.
+--
+-- `aside` is how many cards each player may begin the game with on the
+-- battlefield (`setAside`), for a subgame that says so.
+startGameFromCards :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> Maybe (Settle.Settle, Natural.Type.Natural) -> Game.Type.Game ()
+startGameFromCards perform exemptions aside = Restart.untilDecided $ do
   -- CR 728.2 / CR 713.8, BEFORE `gs` is read: `commanderIds` and `vanguardIds`
   -- ask Commander.isCommander and Vanguard.isVanguard of `gs`, so a component
   -- minted outside it could not be recognised as CR 903.6's commander.
+  --
+  -- A permanent left on the battlefield is not taken apart.
   State.modify' $ \g ->
-    let (split, next) = splitComponents (Bookkeeping.nextObjectId (GameState.bookkeeping g)) (GameState.objects g)
-     in g {GameState.objects = split, GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.nextObjectId = next}}
+    let (staying, going) = Map.partitionWithKey (\oid _ -> Set.member oid (exemptFrom exemptions g)) (GameState.objects g)
+        (split, next) = splitComponents (Bookkeeping.nextObjectId (GameState.bookkeeping g)) going
+     in g {GameState.objects = Map.union staying split, GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.nextObjectId = next}}
   -- CR 728.1 / 730.1a: numbered after every game of the match begun so far.
   State.modify' $ \g ->
     let begun = 1 + MatchScope.gamesThisMatch (GameState.match g)
      in g {GameState.match = (GameState.match g) {MatchScope.gamesThisMatch = begun, MatchScope.gameNumber = begun}}
   gs <- State.get
   let owners = Game.stillPlayingInOrder gs
-      -- Filtered by `isCard`, so an exemption cannot smuggle a token or an
-      -- emblem through the rebuild (CR 111.6, CR 114.5).
-      exempt =
-        Map.keysSet
-          (Map.filter isCard (Map.restrictKeys (GameState.objects gs) (Set.intersection exemptions (GameState.exile gs))))
+      exempt = exemptFrom exemptions gs
       -- A melded permanent never reaches this: `splitComponents` above has
       -- already replaced it with its two component cards.
       isCard obj = case Object.source obj of
@@ -797,9 +805,9 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
             ),
         GameState.hand = Map.empty,
         GameState.graveyard = Map.empty,
-        GameState.battlefield = mempty,
+        GameState.battlefield = Set.intersection exempt (GameState.battlefield gs),
         GameState.phasedOut = mempty,
-        GameState.exile = exempt,
+        GameState.exile = Set.intersection exempt (GameState.exile gs),
         GameState.command = inCommandIds,
         -- CR 728.2 / 730.2: every card is rebuilt above, a seated player's ante
         -- card among the library cards, so no other old ante id survives.
@@ -828,6 +836,8 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
   -- Before the shuffle again: CR 728.1 and CR 730.2 each start a new game
   -- following rule 103.
   Mulligan.deckActions perform seated
+  -- As the decks are shuffled (Tug of War's ruling, 2022-10-07).
+  asides <- Traversable.for (foldMap (\(_, count) -> fmap ((,) count) seated) aside) (\(count, pid) -> (,) pid <$> Restart.forPlayer pid [] (setAside count pid))
   Foldable.for_ owners Event.shuffleLibrary
   -- CR 901.15c: the rebuild regrouped the planar cards by owner.
   State.modify' Planechase.gather
@@ -841,9 +851,89 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
   anteFromLibraries seated
   takeGameStartActions perform seated
   Mulligan.openingHands perform seated
+  Foldable.for_ aside (\(settle, _) -> Foldable.for_ asides (uncurry (putOutAside settle)))
   -- CR 103.7, after the opening hands (CR 901.5, 901.14a).
   Planechase.setStartingPlanes
   beginGame
+
+-- CR 728.5: which of these objects a restart leaves where they are: cards in
+-- exile, and permanents, a token among them (New Magic Game Plus;
+-- docs/decisions/what-a-permanent-a-restart-leaves-on-the-battlefield-keeps.md).
+-- Nothing else an exemption names gets through the rebuild (CR 111.6, 114.5).
+exemptFrom :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+exemptFrom exemptions gs =
+  let isCard oid = case fmap Object.source (Map.lookup oid (GameState.objects gs)) of
+        Just (Source.OfCard _) -> True
+        _ -> False
+   in Set.union
+        (Set.intersection exemptions (GameState.battlefield gs))
+        (Set.filter isCard (Set.intersection exemptions (GameState.exile gs)))
+
+-- Tug of War's "up to three permanent cards with different names": this player
+-- looks through their library and sets aside that many, which are in no opening
+-- hand or shuffle. Each stays an object of the game, so that it goes home
+-- however the subgame ends (CR 730.5), but is listed in no library until
+-- `putOutAside` runs. An answer with two cards of one name is asked again.
+setAside :: Natural.Type.Natural -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
+setAside count pid = do
+  gs <- State.get
+  let permanentCard oid = Foldable.any Card.Engine.isPermanentType (Projection.cardTypesOf oid gs)
+      offered = filter permanentCard (Game.zoneMembers Zone.Library pid gs)
+      distinct given = Event.differingKept (Target.objectDiffering (Set.singleton DifferentIn.Names) gs) given == given
+      admitted given = Natural.length given <= count && distinct given
+  Foldable.for_ offered (Event.look pid)
+  chosen <-
+    if Foldable.null offered
+      then pure []
+      else Game.chooseGroup (flip Foldable.elem) admitted offered (Prompt.Search (Decide.deciderFor pid gs) pid offered count)
+  State.modify' (beginWith pid Set.empty)
+  State.modify' (\g -> g {GameState.library = Map.adjust (Seq.filter (\oid -> Foldable.notElem oid chosen)) pid (GameState.library g)})
+  pure chosen
+
+-- Player.beganWith's one writer.
+beginWith :: PlayerId.PlayerId -> Set.Set CardIdentity.CardIdentity -> GameState.GameState -> GameState.GameState
+beginWith pid cards gs = gs {GameState.players = Map.adjust (\p -> p {Player.beganWith = cards}) pid (GameState.players gs)}
+
+-- The cards `setAside` held go onto the battlefield at once, out of the library
+-- (docs/decisions/where-the-cards-tug-of-war-puts-onto-a-battlefield-come-from.md).
+-- One that can't enter stays there (CR 101.2, 303.4g), which is shuffled again,
+-- and is none the winner may choose.
+putOutAside :: Settle.Settle -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game ()
+putOutAside settle pid chosen = Restart.forPlayer pid () $ do
+  held <- State.gets (\g -> filter (\oid -> Map.member oid (GameState.objects g)) chosen)
+  Monad.unless (Foldable.null held) $ do
+    State.modify' (\g -> g {GameState.library = Map.insertWith (flip (<>)) pid (Seq.fromList held) (GameState.library g)})
+    arrivals <- Foldable.fold <$> Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Battlefield)) held)
+    State.modify' $ \g ->
+      let entered = filter (\oid -> Set.member oid (GameState.battlefield g)) (Foldable.toList arrivals)
+       in beginWith pid (Set.fromList (Maybe.mapMaybe (\oid -> Game.lookupObject oid g >>= Object.identity) entered)) g
+    left <- State.gets (Game.zoneMembers Zone.Library pid)
+    Monad.when (Foldable.any (\oid -> Foldable.elem oid left) held) (Event.shuffleLibrary pid)
+
+-- Who won, for what an effect says of the winner (CR 730.1b); nobody, if it was
+-- a draw.
+winnersOf :: Result.Result -> GameState.GameState -> Set.Set PlayerId.PlayerId
+winnersOf result gs = case result of
+  Result.Won winners -> Set.fromList (Foldable.toList winners)
+  -- CR 104.2c.
+  Result.TeamWon team -> Map.keysSet (Map.filter (== team) (Teams.unwrap (Game.teams gs)))
+  Result.Drawn -> Set.empty
+
+-- Tug of War's reward: the winner puts one of the cards they began the subgame
+-- with on the battlefield onto this game's, out of the library the subgame
+-- returned it to and before that is shuffled, wherever it ended the subgame (its
+-- ruling of 2022-10-07). One that ended it in no library, as a commander in the
+-- command zone does, is not offered.
+putOneOut :: Settle.Settle -> ObjectId.ObjectId -> GameState.GameState -> Result.Result -> Game.Type.Game ()
+putOneOut settle resolving finalSub result = do
+  winners <- State.gets (\gs -> filter (\pid -> Set.member pid (winnersOf result gs)) (Game.stillPlayingInOrder gs))
+  chosen <- Traversable.for winners $ \pid -> do
+    gs <- State.get
+    let began = foldMap Player.beganWith (Map.lookup pid (GameState.players finalSub))
+        offered = filter (\oid -> maybe False (\x -> Set.member x began) (Game.lookupObject oid gs >>= Object.identity)) (Game.zoneMembers Zone.Library pid gs)
+    Foldable.for_ offered (Event.look pid)
+    Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who resolving) pid offered
+  Monad.void (Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Battlefield)) (Maybe.catMaybes chosen)))
 
 -- CR 315.2 / 905.4: in a game rebuilt from cards (CR 728.1, 730.2), before
 -- decks are shuffled. Each is spent from the pool as a wished-in card is (CR
@@ -1162,9 +1252,14 @@ restartGame perform exempt starter = do
             -- still true of it, and CR 728.4's additional instructions are read
             -- after the rebuild. Every other entry names a card the rebuild
             -- shuffled into a library, a different object (CR 400.7).
+            --
+            -- `enteredWith` likewise for a permanent left on the battlefield,
+            -- which never left it either (Parun.SetupSpec's "CR 400.7 a land a
+            -- restart leaves").
             GameState.links =
               (inheritedLinks (GameState.links gs))
-                { Links.exiledWith = Map.restrictKeys (Links.exiledWith (GameState.links gs)) exempt,
+                { Links.enteredWith = Map.restrictKeys (Links.enteredWith (GameState.links gs)) exempt,
+                  Links.exiledWith = Map.restrictKeys (Links.exiledWith (GameState.links gs)) exempt,
                   -- CR 406.4.
                   Links.exilePiles = Map.restrictKeys (Links.exilePiles (GameState.links gs)) exempt
                 }
@@ -1173,11 +1268,18 @@ restartGame perform exempt starter = do
   -- apply to the new game": every sticker comes off, a commander's included. A
   -- CR 728.5 card's stays:
   -- docs/decisions/whether-a-card-a-restart-leaves-in-exile-keeps-its-stickers.md.
+  --
+  -- What effects of the old game were still doing to a permanent left on the
+  -- battlefield ends by the same ruling.
   State.modify' $ \gs ->
-    let staying oid = Set.member oid exempt && Set.member oid (GameState.exile gs)
-     in gs {GameState.objects = Map.mapWithKey (\oid obj -> if staying oid then obj else obj {Object.stickers = Seq.empty}) (GameState.objects gs)}
+    let staying = exemptFrom exempt gs
+        settled oid obj
+          | Set.notMember oid staying = obj {Object.stickers = Seq.empty}
+          | Object.zone obj == Zone.Battlefield = Object.endEffects obj
+          | otherwise = obj
+     in gs {GameState.objects = Map.mapWithKey settled (GameState.objects gs)}
   State.modify' increaseStartingLife
-  startGameFromCards perform exempt
+  startGameFromCards perform exempt Nothing
 
 -- CR 730.2: build a fresh subgame state from the parent's LIBRARY cards, plus
 -- CR 730.2a's supplementary decks, CR 730.2b's vanguards and CR 730.2c's
@@ -1286,7 +1388,7 @@ subgameStateFrom starter parent =
           -- CR 902.4 / CR 730.2b / CR 103.4e: read off the PARENT, whose command
           -- zone still holds every vanguard card and whose scheme deck is the one
           -- moving in.
-          GameState.players = resetPlayers (MatchScope.settings (GameState.match parent)) (Foldable.length order) (Scratch.subgameLife (GameState.scratch parent)) (\x -> lifeModifierOf x parent) (GameState.players parent),
+          GameState.players = resetPlayers (MatchScope.settings (GameState.match parent)) (Foldable.length order) (Scratch.subgame (GameState.scratch parent) >>= PlaySubgame.startingLife . snd) (\x -> lifeModifierOf x parent) (GameState.players parent),
           GameState.outsideObjects = outside,
           -- CR 730.2c / 903.6: startGameFromCards keeps these here.
           GameState.command = cmdIds

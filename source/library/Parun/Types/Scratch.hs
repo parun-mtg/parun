@@ -24,6 +24,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OwedDraw as OwedDraw
+import qualified Parun.Types.PlaySubgame as PlaySubgame
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Removal as Removal
@@ -101,8 +102,8 @@ data Scratch = MkScratch
     thrownFor :: !(Maybe Recipient.Recipient),
     -- | CR 706.2b: the Die creatures being rerolled, each rerolled again only through `throwing`.
     rerolling :: !(Set.Set ObjectId.ObjectId),
-    -- | CR 103.4 / 730.2: the life total the subgame about to begin says its players start at.
-    subgameLife :: !(Maybe Natural.Natural),
+    -- | CR 730.2: how the subgame being played was told to begin, and the object resolving that.
+    subgame :: !(Maybe (ObjectId.ObjectId, PlaySubgame.PlaySubgame)),
     -- | CR 608.2c / 608.2e: libraries to shuffle once the open event closes, by cause (CR 609.1).
     pendingShuffles :: !(Seq.Seq (Maybe Cause.Cause, PlayerId.PlayerId)),
     -- | CR 701.23h: this resolution's library searches, each dropped as its library is shuffled.

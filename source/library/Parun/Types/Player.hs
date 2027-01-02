@@ -124,6 +124,11 @@ data Player = MkPlayer
     --
     -- Apart from the count, since a conjured card shares its printing.
     startingCards :: Set.Set CardIdentity.CardIdentity,
+    -- | CR 103.5 / 730.2: the cards this player began the subgame with on the battlefield (Tug of War).
+    --
+    -- Kept by a restart inside the subgame (CR 728.6), and read only as the
+    -- subgame that wrote it ends.
+    beganWith :: Set.Set CardIdentity.CardIdentity,
     -- | CR 905.1d: whether any of their card pool began this game outside library and command zone.
     --
     -- A snapshot: in their sideboard or exiled before the game, written as each

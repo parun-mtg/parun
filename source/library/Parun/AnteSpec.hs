@@ -176,7 +176,7 @@ spec s registry = Spec.describe s "Ante" $ do
     let parent0 = Setup.gameWith anteGame S.bothPlayers
         parent = snd (S.addLibraryCard mountain S.alice (snd (S.addLibraryCard mountain S.alice parent0)))
         sub0 = Setup.subgameStateFrom S.alice parent
-        sub = S.runPure S.identityAnswer sub0 (Setup.startGameFromCards S.performer Set.empty)
+        sub = S.runPure S.identityAnswer sub0 (Setup.startGameFromCards S.performer Set.empty Nothing)
     Spec.assertEqWith s "CR 730.2 the subgame starts with no ante of its own" (GameState.ante sub0) Set.empty
     Spec.assertEqWith s "CR 407.2 alice antes one of her two cards, bob nothing" (Foldable.length (anteOf S.alice sub), Foldable.length (anteOf S.bob sub)) (1, 0)
   -- CR 800.4n: three seats so bob's concession leaves a game to stay in, and
@@ -197,7 +197,7 @@ spec s registry = Spec.describe s "Ante" $ do
     mountain <- S.printingOf s registry "Mountain"
     let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         parent = stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers)))
-        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
+        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty Nothing)
         left = S.departs Departure.Type.Conceded S.bob sub
         back = Setup.funnelBack left parent
     Spec.assertEqWith s "CR 730.5 bob's main-game library is whole again, and not one card more" (Foldable.length (Game.zoneMembers Zone.Library S.bob back)) 9
@@ -209,7 +209,7 @@ spec s registry = Spec.describe s "Ante" $ do
     mountain <- S.printingOf s registry "Mountain"
     let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         parent = stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers)))
-        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
+        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty Nothing)
     case anteOf S.bob sub of
       [bobs] -> do
         let back = Setup.funnelBack (S.departs Departure.Type.Conceded S.bob (Game.setOwner bobs S.alice sub)) parent
@@ -223,7 +223,7 @@ spec s registry = Spec.describe s "Ante" $ do
     mountain <- S.printingOf s registry "Mountain"
     let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         parent = stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers)))
-        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
+        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty Nothing)
     case Game.zoneMembers Zone.Hand S.bob sub of
       bobs : _ -> do
         let left = S.departs Departure.Type.Conceded S.bob (S.departs Departure.Type.Conceded S.alice (Game.setOwner bobs S.alice sub))
@@ -243,7 +243,7 @@ spec s registry = Spec.describe s "Ante" $ do
         (bearsId, g1) = S.addObjectIn Zone.Hand bears S.alice (stock S.carol (stock S.bob (stock S.alice (Setup.gameWith anteGame S.threePlayers))))
         bobs obj = obj {Object.identity = fmap (\i -> i {CardIdentity.startingOwner = S.bob}) (Object.identity obj)}
         parent = g1 {GameState.objects = Map.adjust bobs bearsId (GameState.objects g1)}
-        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
+        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty Nothing)
         (_, crossed) = Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice bearsId sub
         back = Setup.funnelBack crossed (Setup.applyCrossings crossed parent)
     Spec.assertEqWith s "CR 108.3 the Bears are still bob's to begin and alice's now" (changesOf back) [(S.bob, S.alice)]
@@ -255,7 +255,7 @@ spec s registry = Spec.describe s "Ante" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let stock pid gs0 = Foldable.foldr (\_ gs -> snd (S.addLibraryCard mountain pid gs)) gs0 (replicate 9 ())
         (mainAnte, parent) = S.addObjectIn Zone.Ante piker S.alice (stock S.bob (stock S.alice (Setup.gameWith anteGame S.bothPlayers)))
-        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
+        sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty Nothing)
         back = Setup.funnelBack sub parent
     Spec.assertEqWith s "CR 730.5 each main-game library is whole again, the anted card in it" (fmap (\pid -> Foldable.length (Game.zoneMembers Zone.Library pid back)) [S.alice, S.bob]) [9, 9]
     Spec.assertEqWith s "CR 407.2 the subgame had anted one card from each library" (fmap (\pid -> Foldable.length (anteOf pid sub)) [S.alice, S.bob]) [1, 1]

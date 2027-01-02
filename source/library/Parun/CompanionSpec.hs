@@ -305,7 +305,7 @@ newGames s registry = Spec.describe s "CR 728.1 / 730.2 a new game" $ do
     (zirda, aliceDeck, _) <- decks s registry
     traveler <- S.printingOf s registry "Doomed Traveler"
     let parentOf place = snd (place traveler S.alice (setup revealingAnswer aliceDeck aliceDeck))
-        subOf parent = S.runPure revealingAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty)
+        subOf parent = S.runPure revealingAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty Nothing)
         inLibrary = parentOf S.addLibraryCard
         inHand = parentOf S.addHandCard
         idOf gs printing = Map.lookup printing (Bookkeeping.printingIds (GameState.bookkeeping gs))
@@ -334,7 +334,7 @@ mainGameCompanion s registry = Spec.describe s "CR 730.4 a subgame's companion" 
         (faceDown, onField) = S.addPermanent zirda S.alice built
         (zirdaInHand, parent) = S.addHandCard zirda S.alice onField
         hidden = parent {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.faceDown FaceDownReason.Manifested}) faceDown (GameState.objects parent)}
-        sub = S.runPure revealingAnswer (Setup.subgameStateFrom S.alice hidden) (Setup.startGameFromCards S.performer Set.empty)
+        sub = S.runPure revealingAnswer (Setup.subgameStateFrom S.alice hidden) (Setup.startGameFromCards S.performer Set.empty Nothing)
         withLands = Foldable.foldl' (\g _ -> snd (S.addPermanent mountain S.alice g)) sub [1 :: Int, 2, 3]
         ready =
           withLands
