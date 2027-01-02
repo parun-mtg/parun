@@ -3279,13 +3279,14 @@ phaseRewriteChildren c rewrite = case rewrite of
   PhaseRewrite.Skip -> pure rewrite
   PhaseRewrite.MaySkipFor effects -> PhaseRewrite.MaySkipFor <$> traverse (replacementEffect c) effects
 
--- | The tokens a token replacement adds (CR 614.1a).
-tokenPlusChildren :: (Applicative f) => ReplacementChildren card ability effect f -> TokenPlus.TokenPlus card -> f (TokenPlus.TokenPlus card)
+-- | What a token replacement adds or does instead (CR 614.1a).
+tokenPlusChildren :: (Applicative f) => ReplacementChildren card ability effect f -> TokenPlus.TokenPlus card effect -> f (TokenPlus.TokenPlus card effect)
 tokenPlusChildren c plus = case plus of
   TokenPlus.One card -> TokenPlus.One <$> replacementCard c card
   TokenPlus.ThatMany card -> TokenPlus.ThatMany <$> replacementCard c card
   TokenPlus.Instead kinds -> TokenPlus.Instead <$> traverse (replacementCard c) kinds
   TokenPlus.InsteadCopies copied -> TokenPlus.InsteadCopies <$> replacementFilter c copied
+  TokenPlus.RunEffects beyond effects -> TokenPlus.RunEffects <$> (beyond <$ Monad.when (beyond > 0) (replacementLooksBack c HistoryRead.Moves)) <*> traverse (replacementEffect c) effects
 
 -- | How a replacement resizes an event (CR 614.1a): only a quantity holds a child.
 scalingChildren :: (Applicative f) => ReplacementChildren card ability effect f -> Scaling.Scaling -> f Scaling.Scaling

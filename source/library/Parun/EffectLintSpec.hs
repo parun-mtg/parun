@@ -12,6 +12,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
+import qualified Data.Functor.Identity as Identity
 import Data.List ((\\))
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -51,6 +52,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity.Engine
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Subtype as Subtype.Engine
@@ -420,6 +422,7 @@ import qualified Parun.Types.TargetedSubject as TargetedSubject
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.TokenPlus as TokenPlus
 import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
@@ -662,10 +665,19 @@ printedBoxOffends card =
 -- control replaces the event with itself, which no printing says. The fields are
 -- elided on the wire, so the codec cannot refuse such a row; card data is held to it here.
 --
+-- Unprinted: one running effects in the tokens' place that also scales them or
+-- takes control, whose match (Replacement.sparedTokens) reads the count unscaled.
+--
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 idleTokenRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 idleTokenRowOffends replacement = case replacement of
-  ReplacementEffect.TokenR (TokenR.MkTokenR _ scaling plus underYourControl _) -> Maybe.isNothing scaling && Maybe.isNothing plus && not underYourControl
+  ReplacementEffect.TokenR (TokenR.MkTokenR _ scaling plus underYourControl _) -> case plus of
+    Nothing -> Maybe.isNothing scaling && not underYourControl
+    Just (TokenPlus.RunEffects _ _) -> Maybe.isJust scaling || underYourControl
+    Just (TokenPlus.One _) -> False
+    Just (TokenPlus.ThatMany _) -> False
+    Just (TokenPlus.Instead _) -> False
+    Just (TokenPlus.InsteadCopies _) -> False
   ReplacementEffect.DamageR {} -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
@@ -4809,6 +4821,27 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any isTokenR printed) "setup: the Queen prints a token row"
     Spec.assertBool s (not (Foldable.any idleTokenRowOffends printed)) "the real Queen appends a Soldier"
     Spec.assertBool s (Foldable.any (idleTokenRowOffends . idle) printed) "and the same row with the Soldier dropped is rejected"
+    let running replacement = case replacement of
+          ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern _ _ _ optional) -> ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern (Just (Scaling.Multiply 2)) (Just (TokenPlus.RunEffects 0 Seq.empty)) False optional)
+          _ -> replacement
+    Spec.assertBool s (Foldable.any (idleTokenRowOffends . running) printed) "and one scaling the tokens it runs effects in place of is rejected"
+  -- CR 707.9b: a delayed ability's "this ability" is the one that created it,
+  -- and Projection.View's LoseThisAbility arm looks for that among the
+  -- replacements alone.
+  Spec.it s "no card's triggered or activated ability arms a delayed ability whose copy lacks this ability" $ do
+    let lacking effect = Const.getConst (Children.effectChildren Children.effectLeaves {Children.onEffect = Const.Const . lacking, Children.onCopyException = \_ exception -> Const.Const (Monad.guard (exception == CopyException.LoseThisAbility) :: [()])} effect)
+        offends face =
+          let named = Map.keysSet (Map.filter (Foldable.any (not . Foldable.null . lacking) . Modal.allEffects . TriggeredAbility.modal) (Face.delayedAbilities face))
+              modals = fmap TriggeredAbility.modal (Face.triggeredAbilities face) <> fmap ActivatedAbility.modal (Face.activatedAbilities face)
+           in Foldable.any (Foldable.any (Foldable.any (flip Set.member named . ArmDelayedTrigger.name) . Referent.armsOf) . Modal.allEffects) modals
+    ps <- S.allPrintings s corpus
+    lotus <- S.printingOf s registry "Mirrored Lotus"
+    let face = S.combinedFace lotus
+        arming = Effect.ArmDelayedTrigger (ArmDelayedTrigger.MkArmDelayedTrigger (AbilityName.MkAbilityName (Text.pack "reflect")) Onset.Immediately Nothing Nothing Nothing)
+        armed = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = const (Identity.Identity arming)}
+        doctored = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = armed (ActivatedAbility.modal ability)}) (Face.activatedAbilities face)}
+    Spec.assertBool s (offends doctored) "the Lotus arming reflect from its mana ability is rejected"
+    Spec.assertEqWith s "and no card does" (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace offends . Printing.card) ps)) []
   -- CR 701.24a: the shuffle rider randomizes a library, so the redirect carrying
   -- it has to name one. See shufflingOutsideLibraryOffends.
   Spec.it s "no card shuffles a redirect that does not send the card into a library" $ do

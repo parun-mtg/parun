@@ -93,7 +93,6 @@ section 6 says what is out of scope and why.
 | Bucket List | CMB1, CMB2 | Not yet | Counters on a tracker list, no object, one for each of five card types | #16663 |
 | Bureaucracy | UGL | Impossible | What a player says, does, knows or is |  |
 | Bursting Beebles | UNH | Not yet | A card's artist | #16625 |
-| Buzzing Whack-a-Doodle | UST | Not yet | Two players' secret choices as a permanent enters, deciding its ability | #16689 |
 | Byode, Inverse Sun | PH21 | Impossible | Which universe a card is from |  |
 | Calmwater Mentor | NAU | Not yet | Its release: the set is not out yet |  |
 | capital offense | UST | Not yet | The capital letters in a rules text | #16626 |
@@ -158,7 +157,6 @@ section 6 says what is out of scope and why.
 | Devil K. Nevil | UNF | Impossible | A physical act or object |  |
 | Disorienting Glower | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Distract the Hydra | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Dockbreacher | UNK | Not yet | An opponent's Treasures beyond the first each turn replaced by your drawing a card | #16705 |
 | Do-It-Yourself Seraph | ULST, UST | Not yet | The whole text box of each exiled card, not only its activated abilities | #16689 |
 | Domesticated Mammoth | CMB1, CMB2 | Not yet | Enters with a token attached, at the same time (its ruling) | #16663 |
 | Don't Try This at Home | UNF | Impossible | Its art |  |
@@ -379,7 +377,6 @@ section 6 says what is out of scope and why.
 | Metagamer | CMB1, CMB2 | Impossible | The deck that won the latest major tournament |  |
 | Minnea, Planar Tourist | UNK | Impossible | Its art (a card's plane) |  |
 | Mirror Mirror | OLEP, UGL | Not yet | Two players exchange hands, libraries and graveyards | #16669 |
-| Mirrored Lotus | CMB1, CMB2 | Not yet | Reflect, a payment offered to each opponent as the permanent enters, each payment creating a token copy that lacks reflect | #16678 |
 | Mishra's Toy Workshop | HHO | Not yet | Mana spendable only on spells and abilities that put tokens onto the battlefield | #16646 |
 | Miss Demeanor | UGL | Impossible | What a player says, does, knows or is |  |
 | Mistakes Were Made | UNF | Impossible | The players' surroundings or belongings |  |
@@ -664,7 +661,6 @@ section 6 says what is out of scope and why.
 | The Multiplayer Nitpickers | UNK | Not yet | One more player or opponent wherever an effect counts them | #16731 |
 | The Mystery Booster | UNK | Not yet | A deck rule and an offered cast, both by set | #16727 |
 | The Mystery Raceway | UNK | Impossible | Which team won a race at one 2023 event |  |
-| The No Mana Bard | UNK | Not yet | A token's creation replaced by something else than tokens | #16731 |
 | The Noble Serpent | NAC | Not yet | Its release: the set is not out yet |  |
 | The Octopus Official | UNK | Not yet | Four piles of two cards kept as a bracket, and one card cast four times | #16731 |
 | The Philosopher | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |

@@ -1840,7 +1840,7 @@ replacementRowEffects re = case re of
     DestructionRewrite.UmbraArmor -> []
     DestructionRewrite.Heal _ -> []
   ReplacementEffect.CounterR _ -> []
-  ReplacementEffect.TokenR _ -> []
+  ReplacementEffect.TokenR r -> foldMap (\plus -> case plus of TokenPlus.RunEffects _ effects -> Foldable.toList effects; _ -> []) (TokenR.plus r)
   ReplacementEffect.TurnUpR _ -> []
   ReplacementEffect.AttachR _ -> []
   ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.RunEffects effects)) -> Foldable.toList effects
@@ -1929,12 +1929,13 @@ damageRewriteEffects rewrite = case rewrite of
   DamageRewrite.AlsoToSourceController -> []
   DamageRewrite.HealSourceFirst -> []
 
-tokenPlusReads :: TokenPlus.TokenPlus card -> [Filter.Type.Filter Keyword.Type.Keyword]
+tokenPlusReads :: TokenPlus.TokenPlus card effect -> [Filter.Type.Filter Keyword.Type.Keyword]
 tokenPlusReads plus = case plus of
   TokenPlus.One _ -> []
   TokenPlus.ThatMany _ -> []
   TokenPlus.Instead _ -> []
   TokenPlus.InsteadCopies copied -> [copied]
+  TokenPlus.RunEffects _ _ -> []
 
 -- No wildcard: a later rewrite describing something must answer here, or its slot
 -- reads go undeclared.

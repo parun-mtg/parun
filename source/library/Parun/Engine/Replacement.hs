@@ -105,6 +105,7 @@ import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealtDamage as DealtDamage
+import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.DestructionR as DestructionR
@@ -157,6 +158,7 @@ import qualified Parun.Types.LifeGainRewrite as LifeGainRewrite
 import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LifeLossRewrite as LifeLossRewrite
+import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaProducer as ManaProducer
@@ -968,7 +970,7 @@ matchesPrinted viewOf gs event candidate =
         -- "One or more" is any lot matching, each judged off what the creating
         -- effect gives its token (CR 111.3) since none is minted yet. An
         -- effects-only row skips a cost's lot (reachesLot).
-        (ReplacementEffect.TokenR (TokenR.MkTokenR pat _ _ _ _), ProposedEvent.WouldCreateTokens creator controller lots) ->
+        (ReplacementEffect.TokenR (TokenR.MkTokenR pat _ plus _ _), ProposedEvent.WouldCreateTokens creator controller lots) ->
           matchesPlayer gs candidate (TokenPattern.creator pat) creator
             && matchesPlayer gs candidate (TokenPattern.whose pat) controller
             -- CR 614.1a's "the first time ... each turn": any earlier creation
@@ -979,7 +981,10 @@ matchesPrinted viewOf gs event candidate =
             -- is still its first time
             -- (mirrormind-crown-under-hallowed-moonlight-reaches-every-token-of-multiversal-incursion).
             && not (TokenPattern.firstEachTurn pat && Game.wouldCreateTokensThisTurn creator gs)
-            && Foldable.any (\lot -> reachesLot pat lot && matchesTokenLot gs (candidateContext gs candidate) (TokenPattern.whatToken pat) controller lot) lots
+            && Foldable.any (tokenLotReached gs candidate pat controller) lots
+            -- CR 614.1a's "beyond the first ... each turn" asks for more tokens
+            -- than the allowance left.
+            && Foldable.all (\plus_ -> Foldable.sum (TokenLot.count <$> Seq.filter (tokenLotReached gs candidate pat controller) lots) > sparedTokens gs candidate pat plus_ creator) (Monad.mfilter runsInstead plus)
         -- CR 614.1b / 500.11: equality on the SkipWindow but for skipCovers' one
         -- widening, so a pattern naming a whole phase matches only the phase
         -- question Engine.runStep raises at that phase's first step, and one
@@ -1899,6 +1904,37 @@ kindsAmong viewOf gs candidate among =
 reachesLot :: TokenPattern.TokenPattern -> TokenLot.TokenLot -> Bool
 reachesLot pat lot = not (TokenPattern.effectsOnly pat) || TokenLot.byEffect lot
 
+-- Whether a token row's pattern matches `lot`, created under `controller`.
+tokenLotReached :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> TokenPattern.TokenPattern -> PlayerId.PlayerId -> TokenLot.TokenLot -> Bool
+tokenLotReached gs candidate pat controller lot = reachesLot pat lot && matchesTokenLot gs (candidateContext gs candidate) (TokenPattern.whatToken pat) controller lot
+
+-- CR 614.1a: how many matching tokens of this creation a TokenPlus.RunEffects
+-- row leaves alone: those it spares each turn, less those `creator` has created
+-- this turn, each as it entered (CR 111.2's owner, whoever controlled it). The
+-- tokens an unfinished CR 608.2f action has already minted are in no event yet.
+sparedTokens :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> TokenPattern.TokenPattern -> TokenPlus.TokenPlus card effect -> PlayerId.PlayerId -> Natural.Type.Natural
+sparedTokens gs candidate pat plus creator = case plus of
+  TokenPlus.RunEffects beyond _
+    | beyond > 0 ->
+        let context = candidateContext gs candidate
+            viewOf oid = Projection.viewWithLastKnown oid gs oid
+            arrival = EventShape.CardArrivedIn (CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty WhichTurn.ThisTurn)
+            entered = Maybe.mapMaybe (Count.snapshotView viewOf context gs arrival . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))
+            scratch = GameState.scratch gs
+            unlogged = foldMap (Foldable.toList . EnteringTogether.minted) (Scratch.enteringTogether scratch) <> foldMap (foldMap DeferredLot.tokens) (Scratch.deferredLots scratch)
+            created view = Filter.token view && Filter.owner view == Just creator && Filter.matches context view (TokenPattern.whatToken pat)
+         in Natural.minusSaturating beyond (Natural.length (filter created (entered <> Maybe.mapMaybe viewOf unlogged)))
+  _ -> 0
+
+-- Whether a token row runs effects in the tokens' place.
+runsInstead :: TokenPlus.TokenPlus card effect -> Bool
+runsInstead plus = case plus of
+  TokenPlus.RunEffects _ _ -> True
+  TokenPlus.One _ -> False
+  TokenPlus.ThatMany _ -> False
+  TokenPlus.Instead _ -> False
+  TokenPlus.InsteadCopies _ -> False
+
 -- A lot's token is judged off the characteristics the creating effect gives it
 -- (CR 111.3), or for a copy token the copiable values it takes (CR 707.2),
 -- under the controller the event would create it under.
@@ -2250,8 +2286,9 @@ readsApplier re = case re of
   -- CR 614.16: the player the tokens are created FOR rides the EVENT, not the
   -- candidate. CR 109.5: an optional row asks its controller, and a copying one
   -- reads its Filter against the candidate's Context (copiesPermanent). CR
-  -- 616.1b: one taking control hands the tokens to its controller.
-  ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || TokenR.optional r || TokenR.underYourControl r || copiesPermanent r
+  -- 616.1b: one taking control hands the tokens to its controller, who also
+  -- performs the effects one runs.
+  ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || TokenR.optional r || TokenR.underYourControl r || copiesPermanent r || Foldable.any runsInstead (TokenR.plus r)
   -- The inner sum is cased so each TurnUpRewrite is decided here. The chooser,
   -- where there is one, is the turning permanent's controller, read off the
   -- event (CR 303.4k, 707.4).
@@ -2450,13 +2487,14 @@ creationOrder pid gs = maybe Seq.empty (Map.findWithDefault Seq.empty pid . Ente
 
 -- CR 707.2: does this token row make copies of a permanent it names, rather
 -- than tokens whose text it gives?
-copiesPermanent :: TokenR.TokenR card -> Bool
+copiesPermanent :: TokenR.TokenR card effect -> Bool
 copiesPermanent r = case TokenR.plus r of
   Nothing -> False
   Just (TokenPlus.One _) -> False
   Just (TokenPlus.ThatMany _) -> False
   Just (TokenPlus.Instead _) -> False
   Just (TokenPlus.InsteadCopies _) -> True
+  Just (TokenPlus.RunEffects _ _) -> False
 
 -- CR 616.1: is this scaling's amount read off the board rather than printed?
 -- Two such rows may resize differently beside a doubler, so both readsApplier
@@ -2542,8 +2580,9 @@ readsSource effect = case effect of
   ReplacementEffect.CounterR r -> computedScaling (CounterR.scaling r)
   ReplacementEffect.CounterLossR {} -> False
   -- CR 707.2: the permanent copied is read relative to the source
-  -- (mirrormind-crown-on-two-creatures-asks-which-applies-first).
-  ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || copiesPermanent r
+  -- (mirrormind-crown-on-two-creatures-asks-which-applies-first), and effects
+  -- run from it.
+  ReplacementEffect.TokenR r -> Foldable.any computedScaling (TokenR.scaling r) || copiesPermanent r || Foldable.any runsInstead (TokenR.plus r)
   ReplacementEffect.TurnUpR {} -> False
   ReplacementEffect.AttachR {} -> False
   ReplacementEffect.TransformR {} -> False
@@ -2727,11 +2766,13 @@ performedSlots :: ReplacementCandidate.ReplacementCandidate -> Map.Map SlotName.
 performedSlots c = Map.restrictKeys (ReplacementCandidate.slots c) (slotsNamed (performedEffects c))
 
 -- The effects applying this row runs itself, beside its rewrite: those run in
--- the damage's, the life loss's or the draw's place, or beside a zone change.
+-- the damage's, the life loss's, the draw's or the tokens' place, or beside a
+-- zone change.
 performedEffects :: ReplacementCandidate.ReplacementCandidate -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 performedEffects c = case ReplacementCandidate.effect c of
   ReplacementEffect.ZoneChangeR r -> ZoneChangeR.riders r
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> effects
+  ReplacementEffect.TokenR r | Just (TokenPlus.RunEffects _ effects) <- TokenR.plus r -> effects
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> effects <> ifCant
   _ -> foldMap runInstead (damageRewriteOf c)
 
