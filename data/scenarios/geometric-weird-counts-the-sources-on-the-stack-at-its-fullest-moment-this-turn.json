@@ -299,6 +299,19 @@
     },
     {
       "check": {
+        "Count": {
+          "card": "Geometric Weird",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 2
+    },
+    {
+      "check": {
         "PowerToughness": {
           "object": "Geometric Weird",
           "power": 1,
