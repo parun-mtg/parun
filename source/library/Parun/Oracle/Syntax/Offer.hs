@@ -591,8 +591,8 @@ casting =
       -- halves share (CR 709.4b) and an adventurer card's Adventure does not change (CR 716.4).
       carded =
         Grammar.partial
-          (\((ref, fee), f) -> case ref of ObjectRef.InSlot slot -> Just (((CastRepetition.Once, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f)), Nothing), fee); _ -> Nothing)
-          (\(((again, ref), f), fee) -> case ref of ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot g) | again == CastRepetition.Once, Maybe.isNothing f -> Just ((ObjectRef.InSlot slot, fee), g); _ -> Nothing)
+          (\((ref, fee), f) -> case ref of ObjectRef.InSlot slot -> Just (((CastRepetition.Once, ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot f False)), Nothing), fee); _ -> Nothing)
+          (\(((again, ref), f), fee) -> case ref of ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot g False) | again == CastRepetition.Once, Maybe.isNothing f -> Just ((ObjectRef.InSlot slot, fee), g); _ -> Nothing)
           (Grammar.both (Grammar.both card (fees Oracle.Filter.Singular)) (Grammar.before " if its mana value is " (Grammar.choice (fmap (\(word, parity) -> Grammar.exactly word (Filter.MeasureParity Measure.ManaValue (ParityOperand.Printed parity))) [("odd", Parity.Odd), ("even", Parity.Even)]))))
       -- "That card without paying its mana cost if it's an instant spell".
       single = Grammar.partial (\((what, fee), f) -> Just ((what, f), fee)) (\((what, f), fee) -> Just ((what, fee), f)) (Grammar.both (Grammar.both (once card) (fees Oracle.Filter.Singular)) limited)
@@ -653,7 +653,7 @@ conceded =
 -- exiled face down: a card cast is no longer there (CR 400.7).
 uncast :: Grammar Effect
 uncast =
-  let left slot = Pile.putting (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot (Filter.IsInZone Zone.Exile))) (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))
+  let left slot = Pile.putting (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot (Filter.IsInZone Zone.Exile) False)) (Zone.Hand, (TapState.Untapped, LibraryPlacement.defaultValue))
       worded s = Grammar.choice (foldMap (\(slot, many) -> Monad.guard (not many) *> [Grammar.exactly "put the exiled card into your hand if it wasn't cast this way" (left slot)]) (Scope.hidden s))
    in Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.verbatim "put the exiled card into your hand if it wasn't cast this way", Grammar.parse = \s t -> Grammar.parse (worded s) s t, Grammar.render = \s e -> Grammar.render (worded s) s e}
 
@@ -664,7 +664,7 @@ amongst number =
   let none = Filter.And []
       among kind pile = do
         Monad.guard (Scope.left pile /= Just 1 && Scope.sought pile == (Monad.guard (kind /= none) *> Just kind))
-        Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) kind))
+        Just (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (Scope.cards pile) kind False))
       make pile ((again, f), kind) = fmap (\ref -> ((again, ref), Monad.guard (f /= none) *> Just f)) (among kind pile)
       match pile ((again, ref), f) = case ref of
         ObjectRef.EachCardFromAmong e | among (EachCardFromAmong.filter e) pile == Just ref -> Just ((again, Maybe.fromMaybe none f), EachCardFromAmong.filter e)

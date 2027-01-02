@@ -131,6 +131,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseLibraryEnd _ pid _ _ -> Just pid
   Prompt.ArrangeLibraryArrivals _ pid _ _ -> Just pid
   Prompt.ArrangeLibraryCards _ pid _ -> Just pid
+  Prompt.ArrangeHandCards _ pid _ -> Just pid
   Prompt.ArrangeGraveyardCards _ pid _ -> Just pid
   Prompt.ChooseModes _ pid _ _ _ -> Just pid
   Prompt.ChooseCopyTarget _ pid _ _ -> Just pid
@@ -344,6 +345,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseLibraryEnd decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ArrangeLibraryArrivals decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ArrangeLibraryCards decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.ArrangeHandCards decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ArrangeGraveyardCards decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseModes decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCopyTarget decider _ _ _ -> Just (Decider.unwrap decider)

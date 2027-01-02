@@ -1949,7 +1949,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           [MoveToZone.ref e]
         land = Filter.HasCardType CardType.Land
         shown = SlotName.MkSlotName (Text.pack "shown")
-        among f = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong shown f)
+        among f = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong shown f False)
     Spec.assertEqWith s "the rest" (moved "Reveal cards from the top of your library until you reveal a land card. Put that card onto the battlefield and the rest into your graveyard.") [among land, among (Filter.Not land)]
     Spec.assertEqWith s "the rest of those picked from" (drop 1 (moved "Reveal cards from the top of your library until you reveal two land cards. Put one of them into your hand and the rest into your graveyard.")) [ObjectRef.InSlot shown]
     Spec.assertEqWith s "that card" (moved "Reveal the top card of your library. ~ gets +1/+1 until end of turn. Put that card into your hand.") [ObjectRef.InSlot shown]

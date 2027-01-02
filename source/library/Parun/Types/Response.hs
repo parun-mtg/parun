@@ -480,6 +480,8 @@ data Response
     ArrangedLibraryArrivals [Natural.Natural]
   | -- | CR 401.4: the same for cards put back that never left the library.
     ArrangedLibraryCards [Natural.Natural]
+  | -- | CR 608.2d: the same for cards ordered in a hand.
+    ArrangedHandCards [Natural.Natural]
   | -- | CR 404.3 / 404.2's answer for a graveyard: the order chosen, or any.
     ArrangedGraveyardCards GraveyardArrangement.GraveyardArrangement
   | -- | CR 702.140c: which side of the target creature a mutating spell was put on.

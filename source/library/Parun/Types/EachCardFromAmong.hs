@@ -12,6 +12,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- is reached (CR 608.2c).
 data EachCardFromAmong = MkEachCardFromAmong
   { slot :: SlotName.SlotName,
-    filter :: Filter.Filter Keyword.Keyword
+    filter :: Filter.Filter Keyword.Keyword,
+    -- | Only the first member the filter admits, in the order the group was bound.
+    first :: Bool
   }
   deriving (Eq, Ord, Show)

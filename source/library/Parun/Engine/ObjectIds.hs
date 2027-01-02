@@ -287,6 +287,7 @@ response f answer = case answer of
   Response.ChoseLibraryEnd _ -> pure answer
   Response.ArrangedLibraryArrivals _ -> pure answer
   Response.ArrangedLibraryCards _ -> pure answer
+  Response.ArrangedHandCards _ -> pure answer
   Response.ArrangedGraveyardCards _ -> pure answer
   Response.ChoseMutateSide _ -> pure answer
   Response.ChoseSide _ -> pure answer

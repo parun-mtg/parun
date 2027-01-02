@@ -192,6 +192,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.OrderCostComponents _ _ components -> permutationOf components chosen
   Prompt.OrderForEach _ _ _ recipients -> permutationOf recipients chosen
   Prompt.ArrangeLibraryCards _ _ objects -> permutationOf objects chosen
+  Prompt.ArrangeHandCards _ _ objects -> permutationOf objects chosen
   Prompt.ArrangeLibraryArrivals _ _ _ objects -> permutationOf objects chosen
   Prompt.Shuffle objects -> List.sort chosen == List.sort objects
   -- A number up to a bound.

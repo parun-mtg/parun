@@ -298,6 +298,7 @@ chosen namer thing response =
         Response.ChoseLibraryEnd x -> shown x
         Response.ArrangedLibraryArrivals {} -> Nothing
         Response.ArrangedLibraryCards {} -> Nothing
+        Response.ArrangedHandCards {} -> Nothing
         Response.ArrangedGraveyardCards {} -> Nothing
         Response.ChoseMutateSide x -> shown x
         Response.ChoseSide x -> shown x

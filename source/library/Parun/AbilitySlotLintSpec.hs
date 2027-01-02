@@ -3246,7 +3246,7 @@ onMusicianGrant f face =
 
 -- The doctored reader: the filter names an ability nobody declares.
 renamedRead :: ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)
-renamedRead m = m {ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "target")) (Filter.Type.Not (Filter.Type.HasAbility (Just (AbilityTrait.IsNamed (AbilityName.MkAbilityName (Text.pack "nobody")))))))}
+renamedRead m = m {ModifyTarget.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong (SlotName.MkSlotName (Text.pack "target")) (Filter.Type.Not (Filter.Type.HasAbility (Just (AbilityTrait.IsNamed (AbilityName.MkAbilityName (Text.pack "nobody")))))) False)}
 
 -- The doctored grant: the triggered ability carries no name.
 unnamedGrant :: ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card)

@@ -4290,7 +4290,7 @@ objectRefFilters ref = case ref of
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ f _ _ onePer _ _ _ _ _ _) -> unframed (f : foldMap onePerFilters onePer) <> refFilters ref
   -- The arm above's plural: the same Filter position, saying which members are
   -- taken rather than which may be picked, and linted the same way.
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ f) -> unframed [f]
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ f _) -> unframed [f]
   -- Lumbering Lightshield's "a nonland card at random from their hand" and the
   -- Gates' "seek a nonland card"; its PlayerRef names the seats whose zones are
   -- reached, so the Filter is the whole of what there is to lint -- the chosen
