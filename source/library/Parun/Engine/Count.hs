@@ -98,6 +98,7 @@ import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -210,6 +211,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 -- cast or land play is not in this turn's log (CR 707.10).
                 EventShape.SpellCast CastWindow.BeforeEvaluated -> foldMap (fmap GameEvent.SpellCast) (Filter.evaluated context >>= \played -> Game.castsBefore played gs Applicative.<|> Game.castsBeforeLandPlay played gs)
                 EventShape.SpellCast CastWindow.OtherThanEvaluated -> List.filter (not . isEvaluatedCast) thisTurn
+                EventShape.Played -> List.filter (not . isEvaluatedCast) thisTurn
                 EventShape.SpellCast CastWindow.ThisGame -> fmap GameEvent.SpellCast (Foldable.toList (Game.castsThisGame gs))
                 EventShape.SpellCast CastWindow.SinceYourLastTurnBegan -> foldMap (\you -> fmap GameEvent.SpellCast (Foldable.toList (Game.castsSinceLastTurnBegan you gs))) (Filter.perspective context)
                 EventShape.AttackerDeclared AttackWindow.ThisCombat -> fmap GameEvent.AttackerDeclared (declaredThisCombat gs)
@@ -1073,6 +1075,7 @@ snapshotView viewOf context gs shape event = case event of
            in Just entered {Filter.faceDown = ZoneChange.to zc == Zone.Battlefield && not seenArriving, Filter.putter = putter}
         else Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
@@ -1120,6 +1123,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom {} -> Nothing
     EventShape.CardArrivedIn {} -> Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
@@ -1160,6 +1164,7 @@ snapshotView viewOf context gs shape event = case event of
           -- `caster` again
           -- (data/scenarios/count/cr-108-3-a-resolved-spell-cast-off-an-opponent-s-card-was-a.json).
           EventShape.SpellCast _ -> Just castView
+          EventShape.Played -> Just castView
           EventShape.MovedBetween {} -> Nothing
           EventShape.MovedFrom {} -> Nothing
           -- CR 601.2a moves a card to the STACK, but the Moved event the same
@@ -1223,6 +1228,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom {} -> Nothing
     EventShape.CardArrivedIn {} -> Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
@@ -1258,6 +1264,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom {} -> Nothing
     EventShape.CardArrivedIn {} -> Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
@@ -1283,6 +1290,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom {} -> Nothing
     EventShape.CardArrivedIn {} -> Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.TappedToPay -> Nothing
@@ -1316,6 +1324,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom {} -> Nothing
     EventShape.CardArrivedIn {} -> Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
@@ -1344,6 +1353,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom {} -> Nothing
     EventShape.CardArrivedIn {} -> Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.Sacrificed -> Nothing
     EventShape.TappedToPay -> Nothing
@@ -1371,7 +1381,7 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.CountedAct _ -> Nothing
   -- CR 702.26b: read by CR 903.9a alone.
   GameEvent.ArrivedUnseen _ -> Nothing
-  GameEvent.LandPlayed {} -> Nothing
+  GameEvent.LandPlayed played -> playedLandView viewOf context gs shape played
   GameEvent.LostTheGame _ -> Nothing
   GameEvent.ManifestedDread {} -> Nothing
   GameEvent.Instructed {} -> Nothing
@@ -1400,6 +1410,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedFrom {} -> Nothing
     EventShape.CardArrivedIn {} -> Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
@@ -1446,6 +1457,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.MovedBetween {} -> Nothing
     EventShape.MovedFrom {} -> Nothing
     EventShape.SpellCast _ -> Nothing
+    EventShape.Played -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
@@ -1456,6 +1468,33 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.Countered {} -> Nothing
     EventShape.Destroyed _ -> Nothing
 
+-- CR 305.1 / 608.2i: snapshotView's arm for a land played: as it entered, off its
+-- arrival's own event, or as it is or last was where a replacement stopped it
+-- (CR 614.6), under the player who played it.
+playedLandView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> LandPlayed.LandPlayed -> Maybe Filter.View
+playedLandView viewOf context gs shape played = case shape of
+  EventShape.Played ->
+    let land = LandPlayed.land played
+        arrival = EventShape.CardArrivedIn (CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty WhichTurn.ThisTurn)
+        entry event = case event of
+          GameEvent.Moved moved | ZoneChange.object (Moved.change moved) == land -> snapshotView viewOf context gs arrival event
+          _ -> Nothing
+        entered = Maybe.listToMaybe (Maybe.mapMaybe (entry . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+     in fmap (\view -> view {Filter.controller = Just (LandPlayed.player played)}) (entered Applicative.<|> orLastKnown viewOf gs land)
+  EventShape.MovedBetween {} -> Nothing
+  EventShape.MovedFrom {} -> Nothing
+  EventShape.CardArrivedIn {} -> Nothing
+  EventShape.SpellCast _ -> Nothing
+  EventShape.AttackerDeclared _ -> Nothing
+  EventShape.CountersMoved -> Nothing
+  EventShape.Sacrificed -> Nothing
+  EventShape.TappedToPay -> Nothing
+  EventShape.PermanentActed _ -> Nothing
+  EventShape.SourceDealtDamage {} -> Nothing
+  EventShape.PermanentDealtDamage -> Nothing
+  EventShape.Countered {} -> Nothing
+  EventShape.Destroyed _ -> Nothing
+
 -- CR 701.6a: snapshotView's countered-spell arm.
 counteredView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
 counteredView viewOf context gs shape event = case shape of
@@ -1464,6 +1503,7 @@ counteredView viewOf context gs shape event = case shape of
   EventShape.MovedFrom {} -> Nothing
   EventShape.CardArrivedIn {} -> Nothing
   EventShape.SpellCast _ -> Nothing
+  EventShape.Played -> Nothing
   EventShape.AttackerDeclared _ -> Nothing
   EventShape.CountersMoved -> Nothing
   EventShape.Sacrificed -> Nothing
@@ -1490,6 +1530,7 @@ actedView viewOf gs shape acted = case shape of
   EventShape.MovedFrom {} -> Nothing
   EventShape.CardArrivedIn {} -> Nothing
   EventShape.SpellCast _ -> Nothing
+  EventShape.Played -> Nothing
   EventShape.AttackerDeclared _ -> Nothing
   EventShape.CountersMoved -> Nothing
   EventShape.Sacrificed -> Nothing
@@ -1550,6 +1591,7 @@ oncePerObject shape = case shape of
   EventShape.MovedFrom {} -> False
   EventShape.CardArrivedIn {} -> False
   EventShape.SpellCast _ -> False
+  EventShape.Played -> False
   EventShape.AttackerDeclared _ -> True
   EventShape.CountersMoved -> False
   EventShape.Sacrificed -> False

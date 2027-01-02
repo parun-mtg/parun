@@ -100,7 +100,6 @@ section 6 says what is out of scope and why.
 | Bucket List | CMB1, CMB2 | Not yet | Counters on a tracker list, no object, one for each of five card types | #16663 |
 | Built Bear | MB2 | Not yet | Legacy, options circled in deck building that change the card's own text and mana cost | #16673 |
 | Bureaucracy | UGL | Impossible | What a player says, does, knows or is |  |
-| Burning Cinder Fury of Crimson Chaos Fire | UGL | Not yet | "if that player didn't tap any nonland permanents that turn" | #16669 |
 | Bursting Beebles | UNH | Not yet | A card's artist | #16625 |
 | Buzzing Whack-a-Doodle | UST | Not yet | Two players' secret choices as a permanent enters, deciding its ability | #16689 |
 | By Gnome Means | ULST, UST | Not yet | A counter of any kind a printed card refers to, an open choice | #16689 |
@@ -235,7 +234,6 @@ section 6 says what is out of scope and why.
 | Frankie Peanuts | ULST, UND, UNH | Impossible | What a player says, does, knows or is |  |
 | Fraternal Exaltation | PCEL | Impossible | What a player says, does, knows or is |  |
 | Frazzled Editor | UNH | Impossible | Printed lines of text |  |
-| Friarball | MB2 | Not yet | Coststorm, the distinct mana values among other spells cast and lands played this turn | #16673 |
 | Furnace Oriflamme | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Game Knights Live | OUNK | Impossible | What a player says, does, knows or is |  |
 | Garbage Elemental | UST | Not yet | A way to tell the variants apart (a collector number, say); one variant reads printed lines of text, and one the figures in a card's art | #16689 |
@@ -362,7 +360,7 @@ section 6 says what is out of scope and why.
 | Laughing Hyena | UNH | Impossible | What a player says, does, knows or is |  |
 | Lava, Axe | UNK | Not yet | One slug with Lava Axe, Rampant Growth and Ransack the Lab | #16705 |
 | Lazier Goblin | CMB1, CMB2 | Not yet | Motivate, a special action paid once for each controller before the creature can attack or block | #16663 |
-| Learned Learner | CMB1, CMB2 | Not yet | Whether your maximum hand size is other than seven, asked as a static ability's condition | #16663 |
+| Learned Learner | CMB1, CMB2 | Not yet | Its maximum hand size read in the condition of an ability it grants itself: `Parun.Engine.PlayerEffect.maximumHandSize` gathers the rows from the finished projection, which `Parun.Engine.Projection` and `Parun.Engine.Quantity` sit below | #16663 |
 | Leech Medic | UNK | Impossible | A token card put into a hand, as Bone Rattler and Gunk Slug want |  |
 | Letter Bomb | UNH | Impossible | A physical act or object (a signature on the card) |  |
 | Lexivore | UGL | Impossible | Printed lines of text |  |

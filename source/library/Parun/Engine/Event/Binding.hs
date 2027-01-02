@@ -598,12 +598,13 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   (TriggerCondition.Crews (CrewRole.Vehicle _), GameEvent.BecameCrewed ev) ->
     Binding.setCrewers (Crewing.crewedBy ev) Map.empty
   -- CR 701.26a's permanent, bound because the Aura may leave the battlefield
-  -- before its trigger resolves. Gated on the watched direction, so under
+  -- before its trigger resolves, and the player who tapped it, whom TappedToPay
+  -- doesn't name. Gated on the watched direction, so under
   -- CR 603.1b's AnyOf the other direction's event stamps nothing. A OneOrMore
   -- batch stamps 1 per permanent instead, summed by batchBindings (CR 603.2c).
   (TriggerCondition.BecomesTapState watched, GameEvent.BecameTapped tapped)
     | BecomesTapState.batching watched == Batching.EachOccurrence && BecomesTapState.status watched == TapState.Tapped ->
-        Binding.setTapStatePermanent TapState.Tapped (BecameTapped.permanent tapped) Map.empty
+        Binding.setTriggerPlayer (BecameTapped.tapper tapped) (Binding.setTapStatePermanent TapState.Tapped (BecameTapped.permanent tapped) Map.empty)
   (TriggerCondition.BecomesTapState watched, GameEvent.TappedToPay paid)
     | BecomesTapState.batching watched == Batching.EachOccurrence && BecomesTapState.status watched == TapState.Tapped ->
         Binding.setTapStatePermanent TapState.Tapped (TappedToPay.permanent paid) Map.empty
@@ -1526,7 +1527,9 @@ eventBindingSlots cond = case cond of
   -- and every Mentored event carries both.
   TriggerCondition.AttachedCreatureMentors -> Set.singleton Binding.mentoredCreature
   TriggerCondition.BecomesTapState watched -> case BecomesTapState.batching watched of
-    Batching.EachOccurrence -> Set.singleton (Binding.tapStatePermanent (BecomesTapState.status watched))
+    Batching.EachOccurrence
+      | BecomesTapState.status watched == TapState.Tapped && Maybe.isNothing (BecomesTapState.paying watched) -> Set.fromList [Binding.tappedPermanent, Binding.triggerPlayer]
+      | otherwise -> Set.singleton (Binding.tapStatePermanent (BecomesTapState.status watched))
     Batching.OneOrMore -> Set.singleton Binding.eventAmount
   TriggerCondition.TappedForMana t -> case TappedForManaTrigger.permanent t of
     TappedPermanent.Attached -> Set.fromList [Binding.manaSource, Binding.producedMana]

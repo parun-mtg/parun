@@ -4870,6 +4870,13 @@ wasBlockedThisTurn gs oid = Foldable.any ((== Just oid) . blockedAttacker . Logg
 timesIn :: Seq.Seq LoggedEvent.LoggedEvent -> (GameEvent.GameEvent -> Maybe ObjectId.ObjectId) -> ObjectId.ObjectId -> Integer
 timesIn events happenedTo oid = toInteger (Foldable.length (Seq.filter ((== Just oid) . happenedTo . LoggedEvent.event) events))
 
+-- CR 701.26a: who tapped a permanent that was none of these card types as it
+-- became tapped (CR 608.2i).
+tapperOf :: Set.Set CardType.CardType -> GameEvent.GameEvent -> Maybe PlayerId.PlayerId
+tapperOf excluding event = case event of
+  GameEvent.BecameTapped t | Set.disjoint excluding (BecameTapped.cardTypes t) -> Just (BecameTapped.tapper t)
+  _ -> Nothing
+
 -- CR 701.26a.
 tappedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 tappedOf event = case event of
