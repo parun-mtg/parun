@@ -299,6 +299,7 @@ withoutAnnouncement before entry between closed =
         loopInvolvement <- newest GameState.loopInvolvement
         drewFromEmpty <- setOf GameState.drewFromEmpty
         drawnModes <- newest (Bookkeeping.drawnModes . GameState.bookkeeping)
+        drawnTargets <- newest (Bookkeeping.drawnTargets . GameState.bookkeeping)
         fellShort <- newest (Bookkeeping.fellShort . GameState.bookkeeping)
         drawingFromBottom <- newest (Bookkeeping.drawingFromBottom . GameState.bookkeeping)
         loopGroups <- mapOf (Bookkeeping.loopGroups . GameState.bookkeeping)
@@ -511,6 +512,7 @@ withoutAnnouncement before entry between closed =
                     Bookkeeping.repeatPicks = repeatPicks,
                     Bookkeeping.undone = undone,
                     Bookkeeping.drawnModes = drawnModes,
+                    Bookkeeping.drawnTargets = drawnTargets,
                     Bookkeeping.fellShort = fellShort,
                     Bookkeeping.drawingFromBottom = drawingFromBottom,
                     Bookkeeping.loopGroups = loopGroups,

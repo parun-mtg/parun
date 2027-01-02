@@ -23,6 +23,7 @@ import qualified Parun.Codec.TappedPermanentSpec
 import qualified Parun.Codec.TappedToPaySpec
 import qualified Parun.Codec.TargetCountSpec
 import qualified Parun.Codec.TargetRestrictionSpec
+import qualified Parun.Codec.TargetSelectionSpec
 import qualified Parun.Codec.TargetSlotSpec
 import qualified Parun.Codec.TargetStanceSpec
 import qualified Parun.Codec.TargetedSubjectSpec
@@ -141,6 +142,7 @@ spec s = do
   Parun.Codec.TapCauseSpec.spec s
   Parun.Codec.TargetCountSpec.spec s
   Parun.Codec.TargetRestrictionSpec.spec s
+  Parun.Codec.TargetSelectionSpec.spec s
   Parun.Codec.TargetSlotSpec.spec s
   Parun.Codec.TargetStanceSpec.spec s
   Parun.Codec.TeamIdSpec.spec s

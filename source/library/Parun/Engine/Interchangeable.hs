@@ -846,6 +846,10 @@ namedByRelation oid gs =
         || maybe False (Foldable.elem oid) (Scratch.actionTops (GameState.scratch gs))
         || maybe False (Foldable.any (Set.member oid . LoopPick.picked)) (Scratch.loopPicks (GameState.scratch gs))
         || maybe False (\picks -> Foldable.any (Set.member oid) (RepeatPicks.picked picks) || Foldable.any (Set.member oid) (RepeatPicks.refused picks)) (Bookkeeping.repeatPicks (GameState.bookkeeping gs))
+        -- A reversed cast or activation of `oid`, or a target drawn for one,
+        -- tells it apart: the draw stands for the next attempt. A regression
+        -- fence: on the stack again, that attempt names its targets itself.
+        || Foldable.any (\((drawnFor, _), slots) -> drawnFor == oid || Foldable.any (Foldable.any ((== Just oid) . Recipient.objectOf) . Map.keys) slots) (Map.toList (Bookkeeping.drawnTargets (GameState.bookkeeping gs)))
         || Foldable.elem oid (GameState.revealedTops gs)
         || Set.member oid (GameState.outsideCopies gs)
         || keyed (GameState.copyStandIns gs)

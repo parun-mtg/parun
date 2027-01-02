@@ -664,6 +664,7 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -806,6 +807,7 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -838,6 +840,7 @@ searchPortion pid gs =
         PlayerEffect.HasProtectionFrom _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
@@ -934,6 +937,7 @@ prohibitsSearching pid owner causeController gs =
         -- happen.
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         -- CR 701.23's search is an action taken while FOLLOWING an instruction
@@ -1051,6 +1055,10 @@ handedBy choice effect = case effect of
 targetDecider :: PlayerId.PlayerId -> GameState.GameState -> Decider.Decider
 targetDecider pid gs = Decide.deciderFor (Maybe.fromMaybe pid (RowSource.controller . fst =<< choiceRow ((== Just Nothing) . handedBy HandedChoice.Targets) pid gs)) gs
 
+-- CR 601.2c: are the targets `pid` announces drawn at random (High Troller)?
+targetsAtRandom :: PlayerId.PlayerId -> GameState.GameState -> Bool
+targetsAtRandom pid gs = Maybe.isJust (choiceRow (== PlayerEffect.TargetsAtRandom) pid gs)
+
 -- CR 701.23: the objects whose rows have `pid` exile each card they find while
 -- searching their own library, in timestamp order. Each is a replacement of
 -- where the finds go, so where there are several the affected cards' owner
@@ -1123,6 +1131,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1235,6 +1244,7 @@ exemptsFrom action oid gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1385,6 +1395,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.StateBasedActionDoesntApply _ _ -> False
@@ -1486,6 +1497,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.StateBasedActionDoesntApply _ _ -> Nothing
@@ -1616,6 +1628,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.DrawsDuringDrawSteps _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.StateBasedActionDoesntApply _ _ -> Nothing
@@ -1732,6 +1745,7 @@ attackBans pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
@@ -1817,6 +1831,7 @@ combatCostsOver pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantCastSpells -> Nothing
@@ -2390,9 +2405,7 @@ targetQuestions effects peers pid gs =
                 let meets = perTargetMatches peers pid source gs wanted
                  in case CostModifier.subject modifier of
                       CostSubject.Spells -> meets
-                      -- An activation's criterion reads objects alone
-                      -- (activationCostAdjustments).
-                      CostSubject.Activations _ -> \r -> Maybe.isJust (Recipient.objectOf r) && meets r
+                      CostSubject.Activations _ -> meets
                       -- Refused a target criterion (Parun.Codec.CostModifier).
                       CostSubject.SpecialActions _ -> const False
                       CostSubject.KeywordCosts _ -> const False
@@ -2542,7 +2555,7 @@ alternativeKeywordRows effects pid srcId stamp gs =
 -- once before the targets exist and again after), and one that has to MEASURE
 -- the cost before that moment searches the aimings
 -- (Parun.Engine.Activatable.aimingSomewhere).
-activationCostAdjustments :: Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationCostAdjustments :: Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationCostAdjustments targets facts pid srcId gs = activationCostAdjustmentsGiven (applying pid gs) pid targets facts srcId gs
 
 -- The same gather given the effect list the CALLER has already taken:
@@ -2552,16 +2565,9 @@ activationCostAdjustments targets facts pid srcId gs = activationCostAdjustments
 -- IT MUST BE `applying pid gs`'s OWN ANSWER for the same pid and the same
 -- board; nothing in the type says so. The per-object half it lacks,
 -- ownActivationRows, is added here.
-activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationCostAdjustmentsGiven effects pid targets facts srcId gs =
-  let -- CR 601.2c's chosen targets: Dwarven Mauler's "equip abilities you
-      -- activate THAT TARGET THIS CREATURE". False on an empty set.
-      --
-      -- Asked against the TARGET's projection with the modifier's own permanent
-      -- as Parun.Engine.Filter's source, which is what makes Filter.IsSource read
-      -- "this creature" here, and with `targetPerspective`'s "you".
-      matchingTargets source wanted = filter (perTargetMatches peers pid source gs wanted . Recipient.ToObject) (Set.toList targets)
-      peers = Projection.fullView gs
+  let peers = Projection.fullView gs
       -- CR 602.1b: an instruction of the source's own ability misses one another
       -- object lent it, whatever name or keyword they share; the lent one's
       -- comes under the lender's name (Projection.lentCostRows;
@@ -2590,7 +2596,10 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
               Monad.guard (reaches source modifier)
               pure (source, modifier)
           )
-          (\source perTarget -> Foldable.sum (fmap (perTargetTimes peers pid source gs perTarget . Just) (matchingTargets source (PerTarget.matching perTarget))))
+          -- CR 601.2c's chosen targets, players included: Dwarven Mauler's "equip
+          -- abilities you activate THAT TARGET THIS CREATURE", High Troller's
+          -- "targeted". None on an empty set.
+          (\source perTarget -> perTargetCount peers targets pid source gs perTarget)
           (perEachCount pid srcId gs)
       -- CR 702.193a/b: power-up's own reduction, the rule's and not an effect's,
       -- so it is asked of the ability's stamp rather than gathered off a row.
@@ -2811,6 +2820,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.BearersTrigger _ -> Nothing
   PlayerEffect.ControlledWhileSearching -> Nothing
   PlayerEffect.BlocksFromPiles -> Nothing
+  PlayerEffect.TargetsAtRandom -> Nothing
   PlayerEffect.YouChoose _ _ -> Nothing
   PlayerEffect.ExilesFoundWhileSearching -> Nothing
   PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -3076,6 +3086,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.BearersTrigger _ -> Nothing
   PlayerEffect.ControlledWhileSearching -> Nothing
   PlayerEffect.BlocksFromPiles -> Nothing
+  PlayerEffect.TargetsAtRandom -> Nothing
   PlayerEffect.YouChoose _ _ -> Nothing
   PlayerEffect.ExilesFoundWhileSearching -> Nothing
   PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -3539,6 +3550,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -3624,6 +3636,7 @@ playLandPiles effects pid gs =
         PlayerEffect.BearersTrigger _ -> []
         PlayerEffect.ControlledWhileSearching -> []
         PlayerEffect.BlocksFromPiles -> []
+        PlayerEffect.TargetsAtRandom -> []
         PlayerEffect.YouChoose _ _ -> []
         PlayerEffect.ExilesFoundWhileSearching -> []
         PlayerEffect.CantAttackWithCreatures _ -> []
@@ -3748,6 +3761,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -3858,6 +3872,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -3957,6 +3972,7 @@ protectionCarriers gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -4066,6 +4082,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -4167,6 +4184,7 @@ votesAllowed pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -4254,6 +4272,7 @@ offeredExtras pid gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -4342,6 +4361,7 @@ cascadeActions pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -4429,6 +4449,7 @@ drawReveals pid nth gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -4518,6 +4539,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -4625,6 +4647,7 @@ maximumHandSize pid gs =
         PlayerEffect.BearersTrigger _ -> current
         PlayerEffect.ControlledWhileSearching -> current
         PlayerEffect.BlocksFromPiles -> current
+        PlayerEffect.TargetsAtRandom -> current
         PlayerEffect.YouChoose _ _ -> current
         PlayerEffect.ExilesFoundWhileSearching -> current
         PlayerEffect.CantAttackWithCreatures _ -> current
@@ -4738,6 +4761,7 @@ unspentManaRows pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -4829,6 +4853,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -4941,6 +4966,7 @@ forbids reaches pid live =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -5209,6 +5235,7 @@ precludes outcome pid gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -5304,6 +5331,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -5489,6 +5517,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.BearersTrigger _ -> False
         PlayerEffect.ControlledWhileSearching -> False
         PlayerEffect.BlocksFromPiles -> False
+        PlayerEffect.TargetsAtRandom -> False
         PlayerEffect.YouChoose _ _ -> False
         PlayerEffect.ExilesFoundWhileSearching -> False
         PlayerEffect.CantAttackWithCreatures _ -> False
@@ -5571,6 +5600,7 @@ targetingRestrictions =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -5673,6 +5703,7 @@ hexproofExemptions =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -5758,6 +5789,7 @@ unpreventable gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -5851,6 +5883,7 @@ unredirectable gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -5937,6 +5970,7 @@ damageAsThough gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -6066,6 +6100,7 @@ statedFlips pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -6157,6 +6192,7 @@ rollModifiers pid gs =
         PlayerEffect.BearersTrigger _ -> Nothing
         PlayerEffect.ControlledWhileSearching -> Nothing
         PlayerEffect.BlocksFromPiles -> Nothing
+        PlayerEffect.TargetsAtRandom -> Nothing
         PlayerEffect.YouChoose _ _ -> Nothing
         PlayerEffect.ExilesFoundWhileSearching -> Nothing
         PlayerEffect.CantAttackWithCreatures _ -> Nothing
@@ -6344,6 +6380,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.BearersTrigger _ -> pure effect
   PlayerEffect.ControlledWhileSearching -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
+  PlayerEffect.TargetsAtRandom -> pure effect
   PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures _ -> pure effect
@@ -6458,6 +6495,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.BearersTrigger _ -> pure effect
   PlayerEffect.ControlledWhileSearching -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
+  PlayerEffect.TargetsAtRandom -> pure effect
   PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures _ -> pure effect

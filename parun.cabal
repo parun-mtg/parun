@@ -2175,6 +2175,8 @@ library
     Parun.Codec.TargetedSubjectSpec
     Parun.Codec.TargetRestriction
     Parun.Codec.TargetRestrictionSpec
+    Parun.Codec.TargetSelection
+    Parun.Codec.TargetSelectionSpec
     Parun.Codec.TargetSlot
     Parun.Codec.TargetSlotSpec
     Parun.Codec.TargetStance
@@ -4377,6 +4379,7 @@ library
     Parun.Types.TargetCount
     Parun.Types.TargetedSubject
     Parun.Types.TargetRestriction
+    Parun.Types.TargetSelection
     Parun.Types.TargetSlot
     Parun.Types.TargetStance
     Parun.Types.TeamId

@@ -2702,9 +2702,9 @@ castSpell perform = castSpellWith perform CastDoor.InWindow
 -- castSpell through any door. Whether an offered cast may be offered at all is
 -- `castableWhenOffered`'s question, asked by the caller that made the offer.
 --
--- A cast reversed after its modes were drawn at random is made again, the draw
--- standing (Bookkeeping.drawnModes), until the same answers fail twice, as an
--- offered cast's do
+-- A cast reversed after its modes or targets were drawn at random is made again,
+-- the draw standing (Bookkeeping.drawnModes, Bookkeeping.drawnTargets), until
+-- the same answers fail twice, as an offered cast's do
 -- (docs/decisions/whether-a-cast-taken-back-after-its-mode-is-drawn-draws-again.md).
 --
 -- CR 601.3 / 707.2: a card cast by another card's name is stamped as that card
@@ -2718,7 +2718,7 @@ castSpellWith perform door pid oid name facing = do
   let attempt face failed = do
         ((), answered) <- Replay.recording (castSpellOnce perform door pid oid face facing)
         gs <- State.get
-        let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs))
+        let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs)) || Map.member (oid, Nothing) (Bookkeeping.drawnTargets (GameState.bookkeeping gs))
             reversed = Foldable.any ((/= Zone.Stack) . Object.zone) (Game.lookupObject oid gs)
         Monad.when (drawn && reversed && Set.notMember answered failed) (attempt face (Set.insert answered failed))
       asCopy = case door of
@@ -4059,7 +4059,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- CR 601.2e / 601.6: back to the moment before the casting was proposed,
       -- which is before CR 601.2a's move.
       reject :: Game.Type.Game ()
-      reject = State.modify' (\gs2 -> Game.keepingDrawnModes gs2 before) >> Game.noteUndoing pid Undoing.IllegalProposal
+      reject = State.modify' (\gs2 -> Game.keepingDraws gs2 before) >> Game.noteUndoing pid Undoing.IllegalProposal
   -- CR 702.42a: entwine, asked BEFORE the mode choice CR 601.2b lists first,
   -- because that rule states the widened selection and the extra payment as ONE
   -- decision. Unasked only where there is no option to offer (entwineOffer).
@@ -4488,7 +4488,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                       then Map.empty
                       else
                         -- CR 702.47d: the spliced text's targets too.
-                        Target.announcedSlots pid sid bestowedGs $
+                        Target.slotsToAnnounce pid sid bestowedGs $
                           Map.union
                             (Card.modesTargetSlotsGiven (Projection.enchantOf sid bestowedGs) (maybe False Object.mutating (Game.lookupObject sid bestowedGs)) chosenModes faceForTargets)
                             splicedHere
@@ -4674,7 +4674,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                       -- regression fence, since a lone slot is judged against
                       -- `sets`.
                       sets = Target.legalSets StackObjectKind.Spell Nothing aimRequirements (Just pid) False seed sid slots announcedBoard
-                  (chosen, drawn, seats) <- Target.chooseTargets Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
+                  standing <- State.gets (Target.standingDraws (oid, Nothing))
+                  (chosen, drawn, seats) <- Target.chooseTargets (Target.selectionAdmitted StackObjectKind.Spell Nothing aimRequirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets announcedBoard) standing Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
+                  State.modify' (Target.rememberDraws (oid, Nothing) slots chosen Map.empty)
                   -- CR 601.2e: a cast only its own flash permission let begin
                   -- is illegal at targets that do not meet its condition.
                   let missed = maybe False (not . holdsAimedAt chosen) (windowAt chosenCandidate)
@@ -4683,10 +4685,11 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                     else do
                       Target.announceChosenSubtype pid sid slots chosen
                       -- CR 601.2d.
-                      announcedDivisions <- Target.announceDivision Nothing pid sid sid seed slots seats chosen
+                      announcedDivisions <- Target.announceDivision standing Nothing pid sid sid seed slots seats chosen
                       case announcedDivisions of
                         Nothing -> reject
                         Just divisions -> do
+                          State.modify' (Target.rememberDraws (oid, Nothing) slots chosen divisions)
                           -- CR 601.2c's RECORD, stamped on `sid` itself rather
                           -- than whatever is on top of the stack now, and
                           -- before CR 601.2f prices the spell, not after CR
@@ -5001,8 +5004,8 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- samples is `pricedGs`, taken before CR
                               -- 601.2g/h's payment.
                               Event.becameTarget pricedGs sid StackObjectKind.Spell pid Nothing (Target.playerChose slots chosen) chosen
-                              -- A FENCE: no spell in the pool aims at random as it
-                              -- is cast.
+                              -- (chira-all-in's "a spell's target drawn for High
+                              -- Troller triggers").
                               Event.selectedAtRandom pricedGs (Target.drewTargets slots seats chosen)
                               -- CR 700.13.
                               Event.committedCrime pricedGs sid pid chosen

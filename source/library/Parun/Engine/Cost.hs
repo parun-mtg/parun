@@ -1748,7 +1748,7 @@ spellSentences pid oid gs = selfSentences (asSpellProjected pid oid gs) pid oid 
 --
 -- The ObjectIds are CR 601.2c's ANNOUNCED TARGETS, empty for a caller standing
 -- before that step, where a reducer naming a target does not apply.
-activationAdjustments :: Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+activationAdjustments :: Set.Set Recipient.Recipient -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationAdjustments = PlayerEffect.activationCostAdjustments
 
 -- Every way CR 118.7e's choice could resolve the reductions that apply, sharing
@@ -7567,7 +7567,7 @@ keepingLibraryActions since snapshot =
                 },
             GameState.bookkeeping = (GameState.bookkeeping snapshot) {Bookkeeping.nextEventGroup = Bookkeeping.nextEventGroup (GameState.bookkeeping since)}
           }
-   in Foldable.foldl' (\g logged -> maybe g (\x -> Event.expose x g) (shownCard logged)) (Game.keepingDrawnModes since restored) kept
+   in Foldable.foldl' (\g logged -> maybe g (\x -> Event.expose x g) (shownCard logged)) (Game.keepingDraws since restored) kept
 
 -- The restore every caller that reverts a failed payment to its own snapshot
 -- performs, never a bare State.put: `before` with what CR 734.1's last sentence

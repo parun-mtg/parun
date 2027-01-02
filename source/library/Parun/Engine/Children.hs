@@ -2863,6 +2863,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.ControlledWhileSearching -> pure effect
   PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
+  PlayerEffect.TargetsAtRandom -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
