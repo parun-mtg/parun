@@ -7,6 +7,7 @@
 module Parun.Types.Card where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Text as Text
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Layout as Layout
 
@@ -23,6 +24,8 @@ data Card = MkCard
     -- | Whether its only paper printings are silver-bordered or acorn-stamped.
     --
     -- (docs/decisions/which-cards-are-un-cards.md, script/ingest/un-cards.jq)
-    unCard :: Bool
+    unCard :: Bool,
+    -- | What tells this card from another of its name or file slug, in its key's brackets; the rules never read this.
+    variant :: Maybe Text.Text
   }
   deriving (Eq, Ord, Show)
