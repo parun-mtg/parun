@@ -77,6 +77,7 @@ import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
 import qualified Parun.Types.CoEntering as CoEntering
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -640,7 +641,7 @@ manaRewrites gs =
             -- none keeps the type.
             instead chosen produces = case produces of
               ManaInstead.OfType manaType _ -> [manaType]
-              ManaInstead.AnyColor -> fmap ManaType.Colored [minBound .. maxBound]
+              ManaInstead.AnyColor -> fmap ManaType.Colored Color.five
               ManaInstead.ChosenColor -> fmap ManaType.Colored (Set.toList chosen)
             scaled by outcome = case by of
               ManaScale.Keeps -> outcome
@@ -1320,6 +1321,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.ReadAhead -> True
   EntryRewrite.Riot -> True
   EntryRewrite.Unleash -> True
+  EntryRewrite.ChooseSide -> True
   -- CR 702.44b's own condition. Only a resolving spell arrives holding a
   -- payment, so a non-empty Parun.Engine.Projection.colorsSpentOf is the whole
   -- rule.
@@ -1403,6 +1405,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.Riot -> Nothing
   EntryRewrite.ReadAhead -> Nothing
   EntryRewrite.Unleash -> Nothing
+  EntryRewrite.ChooseSide -> Nothing
   EntryRewrite.Sunburst -> Nothing
   EntryRewrite.ModularSunburst -> Nothing
   EntryRewrite.Bloodthirst _ -> Nothing
@@ -2080,6 +2083,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ReadAhead) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Riot) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Unleash) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ChooseSide) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Sunburst) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ModularSunburst) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.Bloodthirst _)) -> ReplacementBucket.Other
@@ -2182,6 +2186,7 @@ readsApplier re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ReadAhead) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Riot) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Unleash) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ChooseSide) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.Sunburst) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.ModularSunburst) -> False
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.Bloodthirst _)) -> False
@@ -2912,6 +2917,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.Riot -> mempty
         EntryRewrite.ReadAhead -> mempty
         EntryRewrite.Unleash -> mempty
+        EntryRewrite.ChooseSide -> mempty
         EntryRewrite.Sunburst -> mempty
         EntryRewrite.ModularSunburst -> mempty
         EntryRewrite.Bloodthirst _ -> reading [Elsewhere]
@@ -3294,6 +3300,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.Riot -> False
     EntryRewrite.ReadAhead -> False
     EntryRewrite.Unleash -> False
+    EntryRewrite.ChooseSide -> True
     EntryRewrite.Sunburst -> False
     EntryRewrite.ModularSunburst -> False
     EntryRewrite.Bloodthirst _ -> False

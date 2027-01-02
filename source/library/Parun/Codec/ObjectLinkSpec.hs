@@ -8,6 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
+import qualified Parun.Types.SeatSide as SeatSide
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ObjectLink" $ do
@@ -60,6 +61,18 @@ spec s = Spec.describe s "Parun.Codec.ObjectLink" $ do
       ObjectLink.codec
       (ObjectLink.PairedWith (ObjectId.MkObjectId 3))
       " {\"type\":\"PairedWith\",\"value\":3} "
+  Spec.it s "left of" $
+    CommonSpec.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.SideOf SeatSide.Leftward (ObjectId.MkObjectId 3))
+      " {\"type\":\"LeftOf\",\"value\":3} "
+  Spec.it s "right of" $
+    CommonSpec.assertCodec
+      s
+      ObjectLink.codec
+      (ObjectLink.SideOf SeatSide.Rightward (ObjectId.MkObjectId 3))
+      " {\"type\":\"RightOf\",\"value\":3} "
   -- CR 723.3c: the permanent the prepared copy is of.
   Spec.it s "prepared copy of" $
     CommonSpec.assertCodec

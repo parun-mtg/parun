@@ -79,7 +79,7 @@ swaps families newWord =
 
 -- Every word `choosable` can accept.
 everyWord :: [TextWord.TextWord]
-everyWord = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord Subtype.Type.everyListed <> fmap TextWord.CardTypeWord [minBound ..]
+everyWord = fmap TextWord.ColorWord Color.five <> fmap TextWord.SubtypeWord Subtype.Type.everyListed <> fmap TextWord.CardTypeWord [minBound ..]
 
 -- | The subtype a table of swaps leaves this one as: an exact lookup, so the
 -- family a word is used AS is the family it belongs to (CR 612.2).

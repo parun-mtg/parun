@@ -90,6 +90,7 @@ import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Rarity as Rarity
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceLink as SourceLink
@@ -1247,6 +1248,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasDesignation Designation.Suspected)
       " {\"type\":\"HasDesignation\",\"value\":\"Suspected\"} "
+  Spec.it s "OnSideOfSource" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.OnSideOfSource SeatSide.Rightward)
+      " {\"type\":\"OnSideOfSource\",\"value\":\"Rightward\"} "
   -- CR 122.1's count read, the one Filter atom with a CounterKind payload. At
   -- least one, the presence read most printings ask, is left unsaid.
   Spec.it s "HasCounters" $

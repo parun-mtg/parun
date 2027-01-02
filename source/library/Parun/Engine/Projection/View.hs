@@ -289,6 +289,7 @@ viewOfCardLapsed lapsed face =
           Filter.paired = Nothing,
           Filter.haunted = False,
           Filter.designations = Set.empty,
+          Filter.sides = Map.empty,
           Filter.designationValues = Map.empty,
           Filter.storedResults = Map.empty,
           Filter.dieResult = Nothing,
@@ -786,6 +787,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.paired = Game.lookupObject oid gs >>= Object.paired,
       Filter.haunted = Game.isHaunted oid gs,
       Filter.designations = maybe Set.empty Object.designations (Game.lookupObject oid gs),
+      Filter.sides = foldMap Object.sides (Game.lookupObject oid gs),
       -- CR 701.37c.
       Filter.designationValues = foldMap Object.designationValues (Game.lookupObject oid gs),
       -- CR 607.5: the results stored for the abilities layer 1a leaves it, so a

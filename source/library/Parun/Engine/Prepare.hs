@@ -58,6 +58,7 @@ mayGain designation oid gs = case designation of
   Designation.Sprocket1 -> True
   Designation.Sprocket2 -> True
   Designation.Sprocket3 -> True
+  Designation.SharedFeelings -> True
 
 -- CR 723.3c, run immediately after the designation is written.
 mintOnDesignated :: Designation.Designation -> ObjectId.ObjectId -> Game.Type.Game ()

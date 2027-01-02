@@ -427,7 +427,7 @@ inIdentity brawl deck
           within extra printing = Set.isSubsetOf (deckColors printing) (foldMap Set.singleton extra <> identity)
           candidates = filter (\printing -> not (exempt printing) && not (admitted printing) && not (within Nothing printing)) (Map.keys (Deck.cards deck))
           admits matching color printing = matches printing matching && within (Just color) printing
-          choose matching = admits matching (Foldable.maximumBy (Ord.comparing (\color -> (Foldable.length (filter (admits matching color) candidates), Ord.Down color))) [minBound .. maxBound])
+          choose matching = admits matching (Foldable.maximumBy (Ord.comparing (\color -> (Foldable.length (filter (admits matching color) candidates), Ord.Down color))) Color.five)
           extraColors = do
             printing <- Map.keys (Deck.commander deck)
             DeckRule.ChosenExtraColor matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))

@@ -689,6 +689,8 @@ data View = MkView
     -- CR 701.37c: the value each of this candidate's marks was set with, off
     -- Object.designationValues.
     designationValues :: Map.Map Designation.Designation Natural.Natural,
+    -- Which side of each permanent this candidate was put to, off Object.sides.
+    sides :: Map.Map ObjectId.ObjectId SeatSide.SeatSide,
     -- CR 706.8a: the die results stored on this candidate for the abilities it
     -- has now (CR 607.5, Parun.Engine.Game.acquisitionOf), off
     -- Object.storedResults.
@@ -1023,6 +1025,7 @@ nobodyView =
       haunted = False,
       designations = Set.empty,
       designationValues = Map.empty,
+      sides = Map.empty,
       storedResults = Map.empty,
       dieResult = Nothing,
       classLevel = Nothing,
@@ -3217,6 +3220,9 @@ matches context view predicate = case predicate of
   -- is picked up. NOT the menace or the can't-block CR 701.60c hangs off
   -- `Suspected`: a permanent can have either from somewhere else.
   Filter.HasDesignation d -> Set.member d (designations view)
+  -- The side is the source's own: another Problematic Volcano's don't matter
+  -- (its ruling).
+  Filter.OnSideOfSource side -> (source context >>= \x -> Map.lookup x (sides view)) == Just side
   -- CR 122.1: the candidate's count of the kind, by Measures' comparison
   -- (relatesTo).
   Filter.HasCounters comparison operand kind -> relatesTo context view comparison operand (countersOf kind view)
@@ -3585,6 +3591,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsBlockPartnerOf anchor _ -> foldMap manaValueThresholds (anchorFilter anchor)
   Filter.BandmateOfSource -> []
   Filter.HasDesignation _ -> []
+  Filter.OnSideOfSource _ -> []
   Filter.HasCounters {} -> []
   Filter.HasCountersOfAnyKind -> []
   Filter.HasSticker _ -> []
@@ -3763,6 +3770,7 @@ statesAQuality predicate = case predicate of
   Filter.IsBlockPartnerOf _ _ -> True
   Filter.BandmateOfSource -> True
   Filter.HasDesignation _ -> True
+  Filter.OnSideOfSource _ -> True
   Filter.HasCounters {} -> True
   Filter.HasCountersOfAnyKind -> True
   Filter.HasSticker _ -> True
@@ -3959,6 +3967,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsBlockPartnerOf anchor _ -> Foldable.any readsSourceValues (anchorFilter anchor)
   Filter.BandmateOfSource -> False
   Filter.HasDesignation _ -> False
+  Filter.OnSideOfSource _ -> False
   Filter.HasCounters _ operand _ -> operandReadsSource operand
   Filter.HasCountersOfAnyKind -> False
   Filter.HasSticker _ -> False
@@ -4122,6 +4131,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.IsBlockPartnerOf {} -> False
   Filter.BandmateOfSource -> False
   Filter.HasDesignation {} -> False
+  Filter.OnSideOfSource {} -> False
   Filter.HasCounters {} -> False
   Filter.HasCountersOfAnyKind {} -> False
   Filter.HasSticker {} -> False

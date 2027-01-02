@@ -262,7 +262,7 @@ instruction asCost you acquisition oid foreseen effect =
           _ -> unjudged
         -- CR 105.4: several colors offer no type that one of them alone does not.
         Just (Settled.Colors _ among) -> do
-          color <- maybe [minBound .. maxBound] Foldable.toList among :: [Color.Color]
+          color <- maybe Color.five Foldable.toList among :: [Color.Color]
           pure (changing (Game.recordChoice Chosen.Colors acquisition (const (Just (Set.singleton color))) oid), Happens)
         Just (Settled.CountersPut put) ->
           let (own, others) = List.partition (isSource . PutCountersPart.ref) (Foldable.toList (PutCounters.parts put))
