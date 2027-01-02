@@ -1084,10 +1084,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             let noted = do
                   DraftNote.Number n <- Foldable.toList (NoteList.notesOn (GameState.players gs) pid list)
                   pure n
-                folded = case fold of
-                  NoteFold.Total -> Foldable.sum noted
-                  NoteFold.Highest -> Foldable.foldr max 0 noted
-             in Just (toInteger folded)
+                among = Set.size . Set.intersection (NoteList.colorsOn (GameState.players gs) pid list)
+             in case fold of
+                  NoteFold.Total -> Just (toInteger (Foldable.sum noted))
+                  NoteFold.Highest -> Just (toInteger (Foldable.foldr max 0 noted))
+                  NoteFold.Colors (Just colors) -> Just (toInteger (among colors))
+                  NoteFold.Colors Nothing -> fmap (toInteger . among . Filter.colors) mView
           _ -> Nothing
         -- CR 903.4 / 702.124c off Commander.commanderColorIdentity, which reads
         -- each commander's printed card (CR 903.4a); Nothing without a commander

@@ -5979,7 +5979,7 @@ manaProductionFilters production = case production of
   ManaProduction.ProducedByTapped -> []
   ManaProduction.InCommanderIdentity -> []
   ManaProduction.Circled -> []
-  ManaProduction.DraftNoted _ -> []
+  ManaProduction.NotedColors _ _ -> []
   ManaProduction.ColorAmong among -> [ColorAmong.among among]
   ManaProduction.ManaCostOf among -> [ManaCostOf.among among]
 
@@ -6098,6 +6098,7 @@ effectFilters effect = case effect of
     KeptNote.Number quantity -> frame Unframed (quantityFilters quantity)
     KeptNote.ChosenName -> []
     KeptNote.CreatureTypeOf _ -> []
+    KeptNote.TwoColors _ -> []
   -- The edict's pool is Replacement.sacrificeCandidates', matched over the
   -- resolution's slots (Fatal Grudge).
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ who f also quantity _ _ _) -> unframed (Foldable.toList who) <> fmap ((,) SlotPoolFramed) (f : also) <> frame Unframed (quantityFilters quantity)

@@ -80,6 +80,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.ChooseDamageSource as ChooseDamageSource
 import qualified Parun.Types.ChooseGroup as ChooseGroup
@@ -90,6 +91,7 @@ import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.ControlPlayer as ControlPlayer
@@ -1252,10 +1254,11 @@ noteFor resolution kind = do
     NoteKind.InGame card note -> Nothing <$ noteInGame resolution card note
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union (Resolution.source resolution) (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
 
--- One more note on the controller's list (Player.gameNotes), which whatever
--- writes it does not take along as it leaves (Champion of the Hareish's
--- 2024-11-08 ruling). An undetermined number, and a creature with no type
--- left to list, write nothing (CR 101.3).
+-- One more note on the controller's list (Player.gameNotes), or two colours in
+-- its place. Whatever writes the list does not take it along as it leaves
+-- (Champion of the Hareish's 2024-11-08 ruling). An undetermined number, a
+-- creature with no type left to list, and an object without exactly two colours
+-- write nothing (CR 101.3).
 noteInGame :: Resolution.Resolution -> CardName.CardName -> KeptNote.KeptNote -> Game.Type.Game ()
 noteInGame resolution card note = do
   gs <- State.get
@@ -1264,22 +1267,33 @@ noteInGame resolution card note = do
       -- CR 614.12 / 608.2h: an entering creature as it would exist on the
       -- battlefield, and one that has left as it last was.
       viewOf = Slots.effectViewOf resolution gs
+      context = Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)
       listed = NoteList.Engine.notesOn (GameState.players gs) pid (NoteList.MkNoteList card NotePeriod.Game)
-  noted <- case note of
-    KeptNote.Number quantity -> pure $ do
-      n <- Quantity.evaluateFor viewOf (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) gs (Resolution.resolving resolution) source quantity
+      added :: Maybe DraftNote.DraftNote -> Maybe (Seq.Seq DraftNote.DraftNote -> Seq.Seq DraftNote.DraftNote)
+      added = fmap (flip (Seq.|>))
+  rewrite <- case note of
+    KeptNote.Number quantity -> pure . added $ do
+      n <- Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) source quantity
       pure (DraftNote.Number (Integer.toNaturalSaturating n))
     KeptNote.ChosenName ->
       let chosen = Game.choiceWithLastKnown Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) source gs source) source gs
-       in pure (fmap DraftNote.Name (Set.lookupMin =<< Map.lookup pid =<< chosen))
+       in pure (added (fmap DraftNote.Name (Set.lookupMin =<< Map.lookup pid =<< chosen)))
     KeptNote.CreatureTypeOf slot -> do
       let types = foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes) (Maybe.mapMaybe viewOf (Slots.objectRefObjects resolution gs (ObjectRef.InSlot slot)))
           unlisted = filter (\x -> Foldable.notElem (DraftNote.CreatureType x) listed) (Set.toAscList types)
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who source SubtypeFamily.CreatureType (Just offered)) pid unlisted
       Foldable.for_ picked $ \subtype -> Event.announce pid source [AnnouncedChoice.MkSubtype subtype]
-      pure (fmap DraftNote.CreatureType picked)
-  Foldable.for_ noted $ \x ->
-    State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.gameNotes = Map.insertWith (flip (<>)) card (Seq.singleton x) (Player.gameNotes p)}) pid (GameState.players g)})
+      pure (added (fmap DraftNote.CreatureType picked))
+    KeptNote.TwoColors slot -> do
+      colors <- case slot of
+        Just named -> pure (Map.findWithDefault Set.empty named (Filter.slotColors context))
+        Nothing -> do
+          (picked, _) <- Event.pickColors (ChooseBetween.MkChooseBetween 2 2) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice pid source
+          Event.announce pid source [AnnouncedChoice.MkColors picked]
+          pure picked
+      pure (const (Seq.fromList (fmap DraftNote.Color (Set.toList colors))) <$ Monad.guard (Set.size colors == 2))
+  Foldable.for_ rewrite $ \f ->
+    State.modify' (\g -> g {GameState.players = Map.adjust (\p -> p {Player.gameNotes = Map.insert card (f (Map.findWithDefault Seq.empty card (Player.gameNotes p))) (Player.gameNotes p)}) pid (GameState.players g)})
 
 -- CR 728.1/728.1a: restart the game, with this ability's controller as the new
 -- starting player. CR 728.4: this resolves several frames deep, and

@@ -21,8 +21,12 @@
                         "type": "AddMana",
                         "value": {
                           "production": {
-                            "type": "DraftNoted",
-                            "value": "Paliano, the High City"
+                            "type": "NotedColors",
+                            "value": {
+                              "list": {
+                                "card": "Paliano, the High City"
+                              }
+                            }
                           }
                         }
                       }

@@ -1696,6 +1696,7 @@ effectChildren c effect = case effect of
               KeptNote.Number quantity -> KeptNote.Number <$> onQuantity c quantity
               KeptNote.ChosenName -> pure note
               KeptNote.CreatureTypeOf named -> KeptNote.CreatureTypeOf <$> onSlot c named
+              KeptNote.TwoColors named -> KeptNote.TwoColors <$> traverse (onSlot c) named
       )
   Effect.Proliferate targeted ->
     let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named
@@ -4662,7 +4663,7 @@ manaProductionChildren c production = case production of
   ManaProduction.ProducedByTapped -> production <$ manaSlot c Binding.Engine.manaSource
   ManaProduction.InCommanderIdentity -> pure production
   ManaProduction.Circled -> pure production
-  ManaProduction.DraftNoted _ -> pure production
+  ManaProduction.NotedColors _ _ -> pure production
   ManaProduction.ColorAmong (ColorAmong.MkColorAmong among spread) -> fmap ManaProduction.ColorAmong (ColorAmong.MkColorAmong <$> manaCriterion c among <*> pure spread)
   ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf among symbols) -> fmap ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf <$> manaCriterion c among <*> pure symbols)
 
