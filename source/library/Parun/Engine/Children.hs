@@ -2535,10 +2535,10 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Riot -> pure keyword_
   Keyword.Spectacle cost -> keywordLooksBack c HistoryRead.LifeLosses *> fmap Keyword.Spectacle (keywordCost c cost)
   Keyword.Escape cost -> fmap Keyword.Escape (keywordCost c cost)
-  Keyword.Companion (CompanionCondition.CardsOverMinimum _) -> pure keyword_
-  Keyword.Companion (CompanionCondition.EachCard filter_) -> fmap (Keyword.Companion . CompanionCondition.EachCard) (keywordFilter c filter_)
-  Keyword.Companion (CompanionCondition.DifferentNames filter_) -> fmap (Keyword.Companion . CompanionCondition.DifferentNames) (keywordFilter c filter_)
-  Keyword.Companion (CompanionCondition.SharedCardType filter_) -> fmap (Keyword.Companion . CompanionCondition.SharedCardType) (keywordFilter c filter_)
+  Keyword.Companion _ (CompanionCondition.CardsOverMinimum _) -> pure keyword_
+  Keyword.Companion use (CompanionCondition.EachCard filter_) -> fmap (Keyword.Companion use . CompanionCondition.EachCard) (keywordFilter c filter_)
+  Keyword.Companion use (CompanionCondition.DifferentNames filter_) -> fmap (Keyword.Companion use . CompanionCondition.DifferentNames) (keywordFilter c filter_)
+  Keyword.Companion use (CompanionCondition.SharedCardType filter_) -> fmap (Keyword.Companion use . CompanionCondition.SharedCardType) (keywordFilter c filter_)
   Keyword.Foretell (KeywordCost.Stated cost) -> fmap (Keyword.Foretell . KeywordCost.Stated) (keywordCost c cost)
   Keyword.Foretell (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Demonstrate -> pure keyword_
@@ -2939,8 +2939,8 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MayForetellDuringAnyTurn -> pure effect
   PlayerEffect.CantPlayLands filter_ -> PlayerEffect.CantPlayLands <$> playerFilter c filter_
   PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy cards original playedAs) -> fmap PlayerEffect.PlayAsCopy (PlayAsCopy.MkPlayAsCopy <$> playerFilter c cards <*> playerFilter c original <*> pure playedAs)
-  PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly) ->
-    fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours <*> pure spendOnly)
+  PlayerEffect.CastFrom (CastFromZone.MkCastFromZone from matching limit verb pool additionalCosts reduction spending alternativeCost entersWith spellEnters exiledInstead amount creatureTypes outsideTheGame asThoughYours spendOnly intoCommanderGames) ->
+    fmap PlayerEffect.CastFrom (CastFromZone.MkCastFromZone <$> traverse (playerZone c) from <*> playerFilter c matching <*> pure limit <*> pure verb <*> pure pool <*> traverse (playerCostComponent c) additionalCosts <*> pure reduction <*> pure spending <*> pure alternativeCost <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (playerQuantity c) counters) entersWith <*> pure spellEnters <*> pure exiledInstead <*> traverse (playerQuantity c) amount <*> traverseSet (playerCreatureSubtype c) creatureTypes <*> pure outsideTheGame <*> pure asThoughYours <*> pure spendOnly <*> pure intoCommanderGames)
   PlayerEffect.PlayLandsFrom from -> PlayerEffect.PlayLandsFrom <$> playerZone c from
   PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone from matching) ->
     fmap PlayerEffect.PlotFrom (PlotFromZone.MkPlotFromZone <$> playerZone c from <*> playerFilter c matching)

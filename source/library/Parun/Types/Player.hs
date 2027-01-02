@@ -135,7 +135,7 @@ data Player = MkPlayer
     -- it in. NOT taken out of `outsideTheGame` when it is chosen: CR 116.2g
     -- spends it.
     companion :: Maybe OutsideCard.OutsideCard,
-    -- | CR 116.2g: has this player already taken the companion special action this game?
+    -- | CR 116.2g: has this player already used their companion, by the special action or its cast, this game?
     --
     -- `companion` is not cleared instead: a card that reads "your chosen
     -- companion" still finds it.

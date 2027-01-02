@@ -1,0 +1,319 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Companion",
+          "value": {
+            "condition": {
+              "type": "EachCard",
+              "value": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "InSet",
+                      "value": "WOE"
+                    }
+                  },
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "InSet",
+                      "value": "WOC"
+                    }
+                  },
+                  {
+                    "type": "Printed",
+                    "value": {
+                      "type": "Marked",
+                      "value": "Playtest"
+                    }
+                  }
+                ]
+              }
+            },
+            "use": "Cast"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 5
+        }
+      ],
+      "name": "The Companion of the Wilds",
+      "oracleText": "Old Companion — Your starting deck contains only cards from WOE, WOC, and playtest cards. (You may cast this from outside the game if this is companion without paying {3} first.)\nWhen The Companion of the Wilds enters the battlefield, create a Food token, a 1/1 black Rat creature token with \"This creature can't block,\" and a Royal role token attached to a creature you control.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ChoosePermanents",
+                        "value": {
+                          "permanents": {
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "slot": "host"
+                        }
+                      },
+                      {
+                        "type": "Create",
+                        "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "Black"
+                                    ],
+                                    "combatRestrictions": [
+                                      {
+                                        "type": "CantBlock",
+                                        "value": {
+                                          "affected": {
+                                            "type": "Matching",
+                                            "value": {
+                                              "type": "IsSource"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ],
+                                    "name": "Rat Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Rat"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            },
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "enchant": [
+                                      {
+                                        "pool": {
+                                          "type": "Creatures"
+                                        }
+                                      }
+                                    ],
+                                    "name": "Royal",
+                                    "staticAbilities": [
+                                      {
+                                        "affected": {
+                                          "type": "Matching",
+                                          "value": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Creature"
+                                              },
+                                              {
+                                                "type": "HasAttached",
+                                                "value": {
+                                                  "type": "IsSource"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "modifications": [
+                                          {
+                                            "type": "ModifyPowerToughness",
+                                            "value": {
+                                              "power": {
+                                                "type": "Literal",
+                                                "value": 1
+                                              },
+                                              "toughness": {
+                                                "type": "Literal",
+                                                "value": 1
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "type": "GainKeyword",
+                                            "value": {
+                                              "type": "Ward",
+                                              "value": {
+                                                "cost": {
+                                                  "mana": [
+                                                    {
+                                                      "type": "Generic",
+                                                      "value": 1
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Aura",
+                                        "Role"
+                                      ],
+                                      "types": [
+                                        "Enchantment"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
+                          "card": {
+                            "faces": [
+                              {
+                                "activatedAbilities": [
+                                  {
+                                    "cost": {
+                                      "components": [
+                                        {
+                                          "type": "TapThis"
+                                        },
+                                        {
+                                          "type": "SacrificeThis"
+                                        }
+                                      ],
+                                      "mana": [
+                                        {
+                                          "type": "Generic",
+                                          "value": 2
+                                        }
+                                      ]
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "GainLife",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "You"
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Literal",
+                                                      "value": 3
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ],
+                                "name": "Food Token",
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Food"
+                                  ],
+                                  "types": [
+                                    "Artifact"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "riders": {
+                            "attachedTo": {
+                              "type": "Specified",
+                              "value": "host"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Beast",
+          "Noble"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

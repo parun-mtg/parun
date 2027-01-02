@@ -106699,6 +106699,8 @@
     },
     "UNK": {
       "20230510": {"card":"Shadowmoor Draw Spell","marks":"p"},
+      "20230930": {"card":"Playtest Wish","rarity":"rare","marks":"p"},
+      "20230931": {"card":"The Companion of the Wilds","rarity":"rare","marks":"rp"},
       "20250901": {"card":"17-Year Cicadas","rarity":"uncommon","marks":"p","year":2025},
       "20260506": {"card":"A Chaotic Night in Vegas","rarity":"rare","marks":"rp","year":2026},
       "20230522": {"card":"Across the Multiverse","rarity":"uncommon","marks":"rp"},

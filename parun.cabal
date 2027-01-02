@@ -593,6 +593,8 @@ library
     Parun.Codec.CommittedCrimeSpec
     Parun.Codec.CompanionCondition
     Parun.Codec.CompanionConditionSpec
+    Parun.Codec.CompanionUse
+    Parun.Codec.CompanionUseSpec
     Parun.Codec.CompanyCount
     Parun.Codec.CompanyCountSpec
     Parun.Codec.ComparedTo
@@ -3410,6 +3412,7 @@ library
     Parun.Types.Commitment
     Parun.Types.CommittedCrime
     Parun.Types.CompanionCondition
+    Parun.Types.CompanionUse
     Parun.Types.CompanyCount
     Parun.Types.ComparedTo
     Parun.Types.Compares

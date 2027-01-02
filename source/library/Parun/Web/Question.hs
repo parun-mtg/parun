@@ -2278,7 +2278,7 @@ headingOf naming shown request =
         "OfferedCast" -> Just (Text.pack "Cast " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Offer.castFacing offer <> Text.pack "?")
         "OfferedTokenCopy" -> Just (Text.pack "Create a token copy of " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Text.pack "?")
         "ChoosePlayPermission" -> Just (Text.pack "Choose the permission to play " <> self <> Text.pack " by.")
-        "ChooseCompanion" -> Just (Text.pack "Reveal a companion? It waits outside the game, and you may put it into your hand for {3}.")
+        "ChooseCompanion" -> Just (Text.pack "Reveal a companion? It waits outside the game until you use its companion ability.")
         "OpeningHandAction" -> Just (Text.pack "Before the game begins: use a card in your opening hand?")
         "DeckAction" -> Just (Text.pack "Before you shuffle your deck: use a card in it?")
         "MulliganAction" -> Just (Text.pack "Before you take a mulligan: use a card in your hand?")

@@ -5,25 +5,27 @@
         {
           "type": "Companion",
           "value": {
-            "type": "EachCard",
-            "value": {
-              "type": "Or",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Land"
-                },
-                {
-                  "type": "MeasureParity",
-                  "value": {
-                    "measure": "ManaValue",
-                    "parity": {
-                      "type": "Printed",
-                      "value": "Odd"
+            "condition": {
+              "type": "EachCard",
+              "value": {
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Land"
+                  },
+                  {
+                    "type": "MeasureParity",
+                    "value": {
+                      "measure": "ManaValue",
+                      "parity": {
+                        "type": "Printed",
+                        "value": "Odd"
+                      }
                     }
                   }
-                }
-              ]
+                ]
+              }
             }
           }
         }
