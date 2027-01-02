@@ -114,6 +114,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -2527,12 +2528,12 @@ replaySpec s registry =
       Spec.assertEqWith s "names round trip" (Replay.decode p (Replay.encode p names)) (Just names)
       Spec.assertEqWith s "a looked-up card does not decode as names" (Replay.decode p (Response.LookedUpCard Nothing)) Nothing
       Spec.assertEqWith s "a short transcript answers no names" (Replay.defaultAnswer p) []
-    Spec.it s "ReferenceWatermarks round-trips through the transcript" $ do
-      let p = Prompt.ReferenceWatermarks
-          watermarks = fmap Text.pack ["boros", "izzet"]
-      Spec.assertEqWith s "watermarks round trip" (Replay.decode p (Replay.encode p watermarks)) (Just watermarks)
-      Spec.assertEqWith s "card names do not decode as watermarks" (Replay.decode p (Response.ReferenceCardNames [])) Nothing
-      Spec.assertEqWith s "a short transcript answers none" (Replay.defaultAnswer p) []
+    Spec.it s "ReferencePrinted round-trips through the transcript" $ do
+      let p = Prompt.ReferencePrinted PrintedQuality.Set
+          sets = Map.fromList [(Text.pack "Unhinged", Text.pack "UNH"), (Text.pack "Unstable", Text.pack "UST")]
+      Spec.assertEqWith s "sets round trip" (Replay.decode p (Replay.encode p sets)) (Just sets)
+      Spec.assertEqWith s "card names do not decode as sets" (Replay.decode p (Response.ReferenceCardNames [])) Nothing
+      Spec.assertEqWith s "a short transcript answers none" (Replay.defaultAnswer p) Map.empty
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replay" $ do

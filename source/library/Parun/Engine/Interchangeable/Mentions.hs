@@ -722,7 +722,7 @@ attackingPlayersNames asking x = case x of
 
 bindingNames :: (Monoid r) => Asking r -> Binding.Binding -> r
 bindingNames asking x = case x of
-  Binding.MkBinding targets _amount _modes copy objects _sticker _votes division perMember _mana _kinds -> foldMap (foldMap (recipientNames asking)) targets <> foldMap (projectedCharacteristicsNames asking) copy <> names asking (\oid -> Foldable.any (Foldable.elem oid) objects) <> foldMap (foldMap (recipientNames asking) . Map.keys) division <> foldMap (foldMap (recipientNames asking) . Map.keys) perMember
+  Binding.MkBinding targets _amount _modes copy objects _sticker _votes division perMember _mana _kinds _names -> foldMap (foldMap (recipientNames asking)) targets <> foldMap (projectedCharacteristicsNames asking) copy <> names asking (\oid -> Foldable.any (Foldable.elem oid) objects) <> foldMap (foldMap (recipientNames asking) . Map.keys) division <> foldMap (foldMap (recipientNames asking) . Map.keys) perMember
 
 blockCostNames :: (Monoid r) => Asking r -> BlockCost.BlockCost -> r
 blockCostNames asking = Const.getConst . Children.blockCostChildren (ruleVisitors asking)
@@ -1280,6 +1280,7 @@ measureNames :: (Monoid r) => Asking r -> Measure.Measure -> r
 measureNames asking x = case x of
   Measure.CastOrdinal -> keyed asking <> history asking HistoryRead.Casts
   Measure.NameWords -> mempty
+  Measure.CollectorNumber -> mempty
   Measure.Power -> mempty
   Measure.Toughness -> mempty
   Measure.TotalPowerAndToughness -> mempty

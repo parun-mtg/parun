@@ -85,6 +85,7 @@ import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Combine as Combine
+import qualified Parun.Types.CombineAs as CombineAs
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -1762,7 +1763,7 @@ specialize spec =
 augment :: Augment.Augment Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 augment (Augment.MkAugment cost instantSpeed) =
   let slot = TargetSlot.required Pool.Creatures (Just (Filter.HasSupertype (Supertype.Unlisted UnlistedSupertype.Host)))
-      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget, Combine.origin = Nothing}
+      effect = Effect.Combine Combine.MkCombine {Combine.card = ObjectRef.InSlot Binding.triggerSource, Combine.host = ObjectRef.InSlot augmentTarget, Combine.origin = Nothing, Combine.as = CombineAs.Augmenting}
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
           ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.RevealThis]},

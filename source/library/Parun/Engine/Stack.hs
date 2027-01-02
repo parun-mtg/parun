@@ -522,7 +522,7 @@ resolveCardBacked runSubgame oid rest printingId = do
                         Just victim | Event.mergeable oid victim gs1 -> do
                           side <- Game.choose (Prompt.ChooseMutateSide (Decide.deciderFor controller gs1) controller oid victim)
                           resolved
-                          merged <- Event.merge Projection.withMergedAbilities PermanentAction.Mutate controller oid victim side
+                          merged <- Event.merge Projection.withMergedAbilities (Just (PermanentAction.Mutate, controller)) oid victim side
                           -- A FENCE: `mergeable` above asked the same two reads off
                           -- the same board, so this never fires.
                           Monad.unless merged entersOrdinarily

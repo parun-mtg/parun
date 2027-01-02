@@ -24,6 +24,8 @@ data ChooseCardName = MkChooseCardName
     -- | CR 607.2d: whether the names already chosen for the source stay chosen.
     earlier :: EarlierChoices.EarlierChoices,
     -- | CR 201.4a: what the card named must share with an object in the game.
-    likeness :: Maybe NameLikeness.NameLikeness
+    likeness :: Maybe NameLikeness.NameLikeness,
+    -- | CR 608.2c: the slot that holds the names, the source's own choices left standing.
+    bound :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)

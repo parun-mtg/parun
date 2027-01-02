@@ -19,6 +19,7 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.ExileLink as ExileLink
@@ -1525,6 +1526,9 @@ setThoseKinds = Map.insert thoseKinds . toKinds
 toKinds :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural -> Binding.Binding
 toKinds ks = Binding.empty {Binding.kinds = Just ks}
 
+toNames :: Set.Set CardName.CardName -> Binding.Binding
+toNames ns = Binding.empty {Binding.names = Just ns}
+
 kindsOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
 kindsOf slot = Binding.kinds <=< Map.lookup slot
 
@@ -1864,7 +1868,8 @@ mergeBinding a b =
       Binding.division = Foldable.asum [Binding.division a, Binding.division b],
       Binding.perMember = Foldable.asum [Binding.perMember a, Binding.perMember b],
       Binding.mana = Foldable.asum [Binding.mana a, Binding.mana b],
-      Binding.kinds = Foldable.asum [Binding.kinds a, Binding.kinds b]
+      Binding.kinds = Foldable.asum [Binding.kinds a, Binding.kinds b],
+      Binding.names = Foldable.asum [Binding.names a, Binding.names b]
     }
 
 -- CR 400.7h: `recipient` with a naming of `old` renamed to `new`, keeping its
@@ -1898,5 +1903,6 @@ renameObject old new binding =
           Binding.division = fmap (Map.mapKeys renameRecipient) (Binding.division binding),
           Binding.perMember = fmap (Map.mapKeys renameRecipient) (Binding.perMember binding),
           Binding.mana = Binding.mana binding,
-          Binding.kinds = Binding.kinds binding
+          Binding.kinds = Binding.kinds binding,
+          Binding.names = Binding.names binding
         }

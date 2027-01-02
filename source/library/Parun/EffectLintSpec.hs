@@ -582,6 +582,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.CountersMovedThisTurn {} -> False
   Quantity.Type.LettersOnNameStickers _ -> False
   Quantity.Type.LettersInName _ -> False
+  Quantity.Type.ComponentsNamed _ -> False
   Quantity.Type.NameStickers _ -> False
   Quantity.Type.PowerOfStickers -> False
   Quantity.Type.ToughnessOfStickers -> False
@@ -2158,7 +2159,7 @@ effectObjectRefs effect =
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
         Effect.Specialize into -> read_ [SpecializeInto.ref into]
-        Effect.Combine (Combine.MkCombine card host _) -> read_ [card, host]
+        Effect.Combine (Combine.MkCombine card host _ _) -> read_ [card, host]
         Effect.BecomeProtector {} -> []
         Effect.Mentor {} -> []
         Effect.Exploit -> []
