@@ -97,7 +97,7 @@ creatureCardCostOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Cost.Ty
 creatureCardCostOf oid gs = do
   (face, types) <- Event.representingCardOf oid gs
   Monad.guard (Set.member CardType.Creature types)
-  manaCost <- Face.manaCost face
+  manaCost <- Face.manaCost (Projection.statedCost (Projection.project oid gs) face)
   pure (Cost.Type.MkCost (Just manaCost) [])
 
 -- What one of CR 708.7's four procedures may cost on this permanent, empty when

@@ -31,7 +31,7 @@ data PlayerAction
     Forage
   | -- | CR 702.143c: the special action, not CR 702.143d's effect.
     Foretell
-  | -- | CR 701.59a.
+  | -- | CR 701.59a, a GameEvent.CountedAct of the cards exiled.
     CollectEvidence
   | -- | CR 702.174c.
     GiveGift

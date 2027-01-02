@@ -12,6 +12,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.DeckList as DeckList
 import qualified Parun.Play.Sideboarding as Sideboarding
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -135,9 +136,11 @@ view screen =
           pure (row (show beside) written (Monad.guard (Sideboarding.companion n > 0) *> [tag "Companion"]) (into written))
       free = fmap (\written -> row "" written [] (into written)) (filter (\written -> maybe True (\n -> Sideboarding.side n == 0) (Map.lookup written (Sideboarding.counts state))) (lands screen))
       sized n = Text.pack (show n <> (if n == 1 then " card" else " cards"))
+      -- A banked card still counts toward the minimum (Parun.Legality.inDeck).
+      inDeck = deckSize + Sideboarding.countIn DeckList.Banked state
       deckCount = case limits screen of
-        Just (least, counted, _) -> sized (if counted then deckSize + Sideboarding.commanders state else deckSize) <> Text.pack (", at least " <> show least)
-        Nothing -> sized deckSize
+        Just (least, counted, _) -> sized (inDeck + (if counted then Sideboarding.countIn DeckList.Commander state else 0)) <> Text.pack (", at least " <> show least)
+        Nothing -> sized inDeck
       sideCount = case limits screen of
         Just (_, _, Just most) -> sized sideSize <> Text.pack (", at most " <> show most)
         _ -> sized sideSize

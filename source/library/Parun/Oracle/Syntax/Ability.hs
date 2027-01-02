@@ -331,6 +331,7 @@ unqualified =
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering (Static.entering Effect.quotation),
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.arrivals,
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering PhraseBook.replacements,
+      own (\a -> case a of Static (Static.MkStatics [x] rules) | rules == mempty -> Just x; _ -> Nothing) (\x -> Static (Static.MkStatics [x] mempty)) PhraseBook.standings,
       -- "As ~ enters, choose a permanent. When the chosen permanent ..." (CR 607.2d).
       Grammar.mentioning ". when the chosen " $
         Grammar.embed

@@ -301,6 +301,7 @@ lastKnownFrom gs oid obj =
         -- CR 303.4b: what it was attached to.
         (Object.attachedTo obj)
         (Object.chosen obj)
+        (Object.tracker obj)
         -- CR 607.5: which of its abilities' links a leave trigger reads.
         (Game.acquisitionOf oid gs)
         -- CR 508.1k / 509.1g.

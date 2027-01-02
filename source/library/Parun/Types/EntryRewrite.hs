@@ -85,6 +85,8 @@ data EntryRewrite ability effect
     ExileFromGraveyard ExileFromGraveyard.ExileFromGraveyard
   | -- | CR 614.1c / 301.5e: enters attached to a matching permanent its controller chooses.
     EntersAttachedTo (Filter.Filter Keyword.Keyword)
+  | -- | It becomes part of a matching permanent its controller chooses, in place of entering (S.N.O.T.).
+    MergeInto (Filter.Filter Keyword.Keyword)
   | -- | CR 702.136a: riot, minted from the projection.
     Riot
   | -- | CR 702.155b / 715.3b: read ahead, which replaces CR 715.3a's lore counter ability.

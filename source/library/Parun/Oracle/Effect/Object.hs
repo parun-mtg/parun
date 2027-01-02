@@ -239,6 +239,7 @@ offeredCopy o
     OfferCast.repetition o == CastRepetition.AnyNumber,
     OfferCast.copied o,
     not (OfferCast.controlWhileResolving o),
+    not (OfferCast.handingChoices o),
     Maybe.isNothing (OfferCast.targeting o),
     Maybe.isNothing (OfferCast.slot o),
     CastOffer.withoutPayingManaCost (OfferCast.offer o),

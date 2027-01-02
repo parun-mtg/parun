@@ -4,6 +4,7 @@ module Parun.Types.Modification where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.CardAbilities as CardAbilities
@@ -203,6 +204,13 @@ data Modification ability
     Intensify Quantity.Quantity
   | -- | CR 601.2f / 113.12: costs this much more to cast, by no ability of its own.
     IncreaseCost ManaCost.ManaCost
+  | -- | Its mana cost becomes this, its mana value and its cost's colours following (CR 202.2, 202.3).
+    --
+    -- Unprinted: a cost with an {X}; Parun.FilterPositionLintSpec's "CR 107.3 no
+    -- card sets a mana cost with an X" keeps it out of card data.
+    SetManaCost ManaCost.ManaCost
+  | -- | Its mana value is treated as this, whatever its mana cost (Irrefutable Evidence).
+    SetManaValue Natural.Natural
   | -- | Its toughness becomes its loyalty, in no CR rule
     -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
     LoyaltyIsToughness
