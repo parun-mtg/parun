@@ -1,0 +1,147 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Aetheric Amplifier",
+            "label": "amp",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f1",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f2",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f3",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "f4",
+            "ready": true
+          }
+        ],
+        "counters": [
+          {
+            "key": "Spark",
+            "value": 2
+          },
+          {
+            "key": "Merch",
+            "value": 3
+          }
+        ],
+        "library": [
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          },
+          {
+            "card": "Colossal Dreadmaw"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Aetheric Amplifier doubles spark and merch counters",
+  "note": "The card's list of player counter kinds is written out, so a kind it left out would stay as it was.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 1,
+          "mana": [
+            "$f1",
+            "$f2",
+            "$f3",
+            "$f4",
+            null
+          ],
+          "modes": [
+            1
+          ],
+          "object": "$amp"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PlayerCounters": {
+          "count": 4,
+          "kind": "Spark",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PlayerCounters": {
+          "count": 6,
+          "kind": "Merch",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

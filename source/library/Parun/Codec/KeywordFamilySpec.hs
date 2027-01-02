@@ -111,6 +111,13 @@ spec s = Spec.describe s "Parun.Codec.KeywordFamily" $ do
       KeywordFamily.Kicker
       " \"Kicker\" "
 
+  Spec.it s "Convoke" $
+    CommonSpec.assertCodec
+      s
+      KeywordFamily.codec
+      KeywordFamily.Convoke
+      " \"Convoke\" "
+
   Spec.it s "Entwine" $
     CommonSpec.assertCodec
       s
@@ -264,6 +271,18 @@ spec s = Spec.describe s "Parun.Codec.KeywordFamily" $ do
       KeywordFamily.codec
       KeywordFamily.Augment
       " \"Augment\" "
+  Spec.it s "Motivate" $
+    CommonSpec.assertCodec
+      s
+      KeywordFamily.codec
+      KeywordFamily.Motivate
+      " \"Motivate\" "
+  Spec.it s "Ransom" $
+    CommonSpec.assertCodec
+      s
+      KeywordFamily.codec
+      KeywordFamily.Ransom
+      " \"Ransom\" "
 
   Spec.it s "Embalm" $
     CommonSpec.assertCodec

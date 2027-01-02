@@ -4230,6 +4230,7 @@ changeZoneWithCause settle seat relocation = do
               -- zone change. `arrivals` and not `newId`: a melded permanent
               -- became both cards (CR 713.8c).
               Carry.perpetuate oid arrivals
+              Carry.keepEnchanted oid arrivals
               -- CR 122.1 / 614.1a: the redirect's counters. After placeObject,
               -- which mints the object they go on, and before the Moved event,
               -- so nothing sees the card without them.

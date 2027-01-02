@@ -499,10 +499,10 @@ retaining g =
 licid :: Grammar [Effect]
 licid =
   let becoming = [Modification.LoseNamedAbility Becoming.losingItself, Modification.CardType ChangeMode.Replace CardType.Enchantment, Modification.Subtype ChangeMode.Replace (Subtype.Listed ListedSubtype.Aura), Modification.GainEnchant (TargetSlot.required Pool.Creatures Nothing)]
-      make (slot, price) = fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilPaid (UntilPaid.MkUntilPaid Reference.you price), ModifyTarget.modification = m, ModifyTarget.ref = ObjectRef.InSlot Target.selfSlot, ModifyTarget.each = Nothing}) becoming <> [Effect.Attach slot]
+      make (slot, price) = fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilPaid (UntilPaid.MkUntilPaid Reference.you (Just price) Nothing), ModifyTarget.modification = m, ModifyTarget.ref = ObjectRef.InSlot Target.selfSlot, ModifyTarget.each = Nothing}) becoming <> [Effect.Attach slot]
       match es = case es of
         Effect.ModifyTarget m : rest
-          | Duration.UntilPaid (UntilPaid.MkUntilPaid _ price) <- ModifyTarget.duration m,
+          | Duration.UntilPaid (UntilPaid.MkUntilPaid _ (Just price) Nothing) <- ModifyTarget.duration m,
             Just (_, Effect.Attach slot) <- List.unsnoc rest ->
               Just (slot, price)
         _ -> Nothing

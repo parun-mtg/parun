@@ -79,10 +79,10 @@ cardFrom spellbook pair (layout, printed) = do
   let turned = layout == Layout.Transforming
       melds (f, _, _) = Foldable.any (Text.isInfixOf (Text.pack "meld them into")) (Face.oracleText f)
       -- Card data gives it no text of its own.
-      combined f = Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton f {Face.oracleText = Nothing}}
+      combined f = Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = NonEmpty.singleton f {Face.oracleText = Nothing}}
   melded <- traverse (fmap combined . face spellbook Nothing False) (Monad.mfilter (const (Foldable.any melds printed)) pair)
   faces <- every (zipWith (face spellbook melded) (False : repeat turned) printed)
-  let whole = fmap (\each -> Card.MkCard {Card.synthetic = False, Card.layout = layout, Card.faces = each}) (NonEmpty.nonEmpty faces)
+  let whole = fmap (\each -> Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = layout, Card.faces = each}) (NonEmpty.nonEmpty faces)
   case whole of
     Just read_ | Maybe.isJust (Oracle.renderable read_) -> Right read_
     _ -> refuse "faces: not as many as its layout has"

@@ -19,6 +19,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameUnattached as BecameUnattached
@@ -181,22 +182,29 @@ countsOf gs =
 -- either state is skipped: phasing in unattached (CR 702.26i) is no event (CR
 -- 702.26j). An object in only one state is a new object (CR 400.7), which may
 -- arrive attached; its record is Parun.Engine.Event's `arrivedAttached`.
+--
+-- Commander enchantment stays on a commander that became a new object, which is
+-- no event (Parun.Engine.Event.Carry.keepEnchanted), so once the host the log
+-- names is gone, such an Aura's host is not audited.
 attaching :: GameState.GameState -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent -> [Discrepancy.Discrepancy]
 attaching before after logged =
   let move (held, idle) entry =
         let event = LoggedEvent.event entry
             to oid onto idling = case Map.lookup oid held of
-              Just from -> (Map.insert oid onto held, if idling from then idle |> Discrepancy.MkIdleEvent event else idle)
+              Just from -> (Map.insert oid onto held, if idling from && not (silent oid from) then idle |> Discrepancy.MkIdleEvent event else idle)
               Nothing -> (held, idle)
          in case event of
               GameEvent.BecameAttached a -> to (BecameAttached.attachment a) (Just (BecameAttached.host a)) (== Just (BecameAttached.host a))
               GameEvent.BecameUnattached a -> to (BecameUnattached.attachment a) Nothing (/= Just (BecameUnattached.host a))
               _ -> (held, idle)
+      silent oid host =
+        Foldable.any (\h -> Map.notMember h (GameState.objects after)) (Recipient.objectOf =<< host)
+          && Projection.hasKeyword Keyword.CommanderEnchantment oid before
       (replayed, idles) = Foldable.foldl' move (hostsOf before, Seq.empty) logged
       differing = Map.intersectionWith (,) replayed (hostsOf after)
    in Foldable.toList idles <> do
         (oid, (expected, actual)) <- Map.toList differing
-        Monad.guard (expected /= actual)
+        Monad.guard (expected /= actual && not (silent oid expected))
         pure (Discrepancy.MkAttachment oid expected actual)
 
 -- Phased-out objects left out, for `attaching`'s CR 702.26j reason.

@@ -649,7 +649,8 @@ blankScratch =
       Scratch.replacementAcquisitions = Map.empty,
       Scratch.substituting = Map.empty,
       Scratch.spentReplacements = Set.empty,
-      Scratch.bracketsAroundReplacement = 0
+      Scratch.bracketsAroundReplacement = 0,
+      Scratch.manaFrame = Nothing
     }
 
 -- | CR 702.55b: is this permanent haunted, by a card still in exile (Kaya,
@@ -979,13 +980,15 @@ zoneMembers :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectI
 zoneMembers zone pid = ownedMembers zone (Just pid)
 
 -- The objects among every permanent and, beside them, a
--- Parun.Types.PermanentPartner. A player is no object, so Players adds none.
+-- Parun.Types.PermanentPartner. A player is no object, so Players adds none, and
+-- Parun.Codec.CountersFromPermanents refuses Commanders.
 permanentsAnd :: Maybe PermanentPartner.PermanentPartner -> GameState.GameState -> [ObjectId.ObjectId]
 permanentsAnd partner gs =
   ownedMembers Zone.Battlefield Nothing gs <> case partner of
     Nothing -> []
     Just PermanentPartner.ExiledCards -> ownedMembers Zone.Exile Nothing gs
     Just PermanentPartner.Players -> []
+    Just PermanentPartner.Commanders -> []
 
 -- CR 602.2's off-battlefield candidates, whose owner activates them (CR 108.4a).
 activationZoneMembers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
@@ -3059,6 +3062,14 @@ cardsIn zone pid gs = filter (\x -> isCardObject x gs) (zoneMembers zone pid gs)
 -- (cr-108-2b-processor-assault-is-not-cast-with-only-a-token-in-exile).
 cardsInExile :: GameState.GameState -> [ObjectId.ObjectId]
 cardsInExile gs = filter (\x -> isCardObject x gs) (Set.toAscList (GameState.exile gs))
+
+-- Is this object an Un-card (Card.unCard)? Asked of the card it is and never of
+-- what it copies: no border or stamp is copiable (CR 707.2).
+isUnCard :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isUnCard oid gs = maybe False (sourceIsUnCard gs . Object.source) (lookupObject oid gs)
+
+sourceIsUnCard :: GameState.GameState -> Source.Source -> Bool
+sourceIsUnCard gs source = sourceIsCard source && maybe False Card.Type.unCard (cardOfSource gs (Just source))
 
 sourceIsCard :: Source.Source -> Bool
 sourceIsCard source = case source of

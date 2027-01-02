@@ -278,7 +278,7 @@ costMovesLibraryCard component = case component of
   CostComponent.ChooseQuality _ -> False
   CostComponent.Waterbend _ -> False
   CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
+  CostComponent.InsteadOfMana _ -> False
   CostComponent.VariableAtLeast _ -> False
   CostComponent.VariableIs _ -> False
   CostComponent.OneInstruction _ -> False
@@ -355,7 +355,7 @@ costFills component = case component of
   CostComponent.ChooseQuality _ -> Nothing
   CostComponent.Waterbend _ -> Nothing
   CostComponent.WaterbendInstead _ -> Nothing
-  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.InsteadOfMana _ -> Nothing
   CostComponent.VariableAtLeast _ -> Nothing
   CostComponent.VariableIs _ -> Nothing
   CostComponent.OneInstruction _ -> Nothing
@@ -1098,6 +1098,13 @@ slotSettled effect = case settles effect of
 gainsLife :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 gainsLife effect = case effect of
   Effect.GainLife {} -> True
+  _ -> False
+
+-- CR 119.3 / 120.3a: could this effect of a mana ability take life from someone?
+takesLife :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+takesLife effect = case effect of
+  Effect.DealDamage {} -> True
+  Effect.LoseLife {} -> True
   _ -> False
 
 -- CR 605.1a's library clause, asked of one effect: does it move a card to or

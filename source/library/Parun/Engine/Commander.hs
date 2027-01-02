@@ -32,6 +32,7 @@ import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CommanderLife as CommanderLife
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
@@ -134,6 +135,14 @@ identifiedTokens own source = do
     Source.OfToken printingId -> [MergeComponent.OfToken printingId own]
     _ -> Foldable.toList (Game.componentsOf source)
   pure (printingId, identity)
+
+-- | Is this a commander, face up in a public zone (CR 400.2), where Commander
+-- enchantment's reminder text keeps an Aura on it?
+-- docs/decisions/which-moves-commander-enchantment-follows.md
+isFaceUpCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isFaceUpCommander oid gs = case Game.lookupObject oid gs of
+  Nothing -> False
+  Just obj -> not (Game.isHiddenZone (Object.zone obj) || Facing.isFaceDown (Object.facing obj) || Object.exiledFaceDown obj) && isCommander oid gs
 
 -- | CR 903.3's designation, read off the cards representing this object: the
 -- printing and identity of each designated one.

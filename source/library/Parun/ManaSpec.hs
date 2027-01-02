@@ -564,6 +564,7 @@ isManaActivation action = case action of
   Action.Type.Unlock _ _ -> False
   Action.Type.DiscardFromHand _ -> False
   Action.Type.PerformAsASorcery _ -> False
+  Action.Type.Motivate _ -> False
   Action.Type.TurnConspiracyFaceUp _ -> False
   Action.Type.Plot {} -> False
   Action.Type.Foretell _ -> False
