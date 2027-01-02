@@ -39,6 +39,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.ChaosCause as ChaosCause
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryR as EntryR
@@ -517,7 +518,7 @@ rollFor throw cause pid = do
       -- CR 901.9b: the chaos symbol makes chaos ensue, and so does a blank roll
       -- Chaotic Aether makes a chaos roll, which stays a blank roll
       -- (docs/decisions/whether-chaotic-aethers-chaos-roll-is-still-a-blank-roll.md).
-      Monad.when chaos (State.modify' (Event.recordEvent (GameEvent.ChaosEnsued Nothing)))
+      Monad.when chaos (State.modify' (Event.recordEvent (GameEvent.ChaosEnsued ChaosCause.PlanarDie)))
 
 -- | CR 901.8: "has no source and is controlled by the player whose planar die
 -- roll caused it to trigger", which is each player holding it with themselves as

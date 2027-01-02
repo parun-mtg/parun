@@ -82,6 +82,10 @@ data Modification ability
     -- Parun.AbilitySlotLintSpec's "CR 607.2d no card writes a resolving grant of
     -- a chosen keyword" keeps it out of card data.
     GainChosenKeyword
+  | -- | Layer 6, CR 613.1f / 607.2d: has every ability of the card last chosen for the source (ObjectChoices.card).
+    --
+    -- Unprinted: a resolving grant of it, which the same lint keeps out.
+    GainAbilitiesOfChosenCard
   | -- | Layer 6, CR 613.1f / 702.1c: gains each designated keyword one of the named objects has.
     GainKeywordsAmong (KeywordDesignator.KeywordDesignator Keyword.Keyword) KeywordHolders.KeywordHolders (Filter.Filter Keyword.Keyword)
   | -- | Layer 6, CR 613.1f: has the activated (and maybe triggered) abilities of each card named.

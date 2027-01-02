@@ -711,6 +711,7 @@ objectWith before entry between closed =
         chosenObjects <- field (ObjectChoices.objects . Object.chosen)
         chosenKeyword <- field (ObjectChoices.keyword . Object.chosen)
         chosenPrinted <- field (ObjectChoices.printed . Object.chosen)
+        chosenCard <- field (ObjectChoices.card . Object.chosen)
         timestamp <- field Object.timestamp
         face <- field Object.face
         turnedOverAt <- field Object.turnedOverAt
@@ -805,7 +806,8 @@ objectWith before entry between closed =
                     ObjectChoices.numberBy = chosenNumberBy,
                     ObjectChoices.objects = chosenObjects,
                     ObjectChoices.keyword = chosenKeyword,
-                    ObjectChoices.printed = chosenPrinted
+                    ObjectChoices.printed = chosenPrinted,
+                    ObjectChoices.card = chosenCard
                   },
               Object.timestamp = timestamp,
               Object.face = face,

@@ -495,6 +495,8 @@ chosen naming view o =
           <> each ObjectChoices.keyword (foldMap (\w -> [(Text.unpack w, "Chosen keyword: " <> Text.unpack w)]) . Maybe.listToMaybe . Oracle.Keyword.printed (Text.pack "this creature"))
           <> each ObjectChoices.printed (foldMap (\(quality, w) -> [(Text.unpack w, "Chosen " <> (case quality of PrintedQuality.Watermark -> "watermark"; PrintedQuality.Set -> "set") <> ": " <> Text.unpack w)]) . Map.toList)
           <> each ObjectChoices.names named
+          -- Not implemented: the card chosen (ObjectChoices.card), whose name the view
+          -- does not carry (#17024).
           <> each ObjectChoices.players (fmap (uncurry picked) . Map.toList)
           <> each ObjectChoices.number (\ns -> let w = joined (fmap show (NonEmpty.toList ns)) in [(w, "Chosen number: " <> w)])
           <> each ObjectChoices.numberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
