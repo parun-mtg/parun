@@ -619,7 +619,7 @@ spec s registry = Spec.describe s "Bot" $ do
         votes = BallotChoice.ForObject (ObjectId.MkObjectId 8) :| [BallotChoice.ForPlayer S.bob]
     Spec.assertEqWith s "hybrid halves" (drawn (Prompt.AnnounceHybridHalf decider S.alice oid (ManaSymbol.Generic 1) (green :| [blue]))) (Set.fromList [green, blue])
     Spec.assertEqWith s "hybrid payments" (drawn (Prompt.AnnounceHybridPayment decider S.alice oid green (HybridPayment.PaysTyped :| [HybridPayment.PaysGeneric]))) (Set.fromList [HybridPayment.PaysTyped, HybridPayment.PaysGeneric])
-    Spec.assertEqWith s "phyrexian payments" (drawn (Prompt.AnnouncePhyrexianPayment decider S.alice oid (ManaSymbol.Phyrexian Color.Green) (PhyrexianPayment.PaysMana :| [PhyrexianPayment.PaysLife]))) (Set.fromList [PhyrexianPayment.PaysMana, PhyrexianPayment.PaysLife])
+    Spec.assertEqWith s "phyrexian payments" (drawn (Prompt.AnnouncePhyrexianPayment decider S.alice oid (ManaSymbol.Phyrexian (ManaType.Colored Color.Green)) (PhyrexianPayment.PaysMana :| [PhyrexianPayment.PaysLife]))) (Set.fromList [PhyrexianPayment.PaysMana, PhyrexianPayment.PaysLife])
     Spec.assertEqWith s "active players" (drawn (Prompt.ChooseActivePlayer decider S.alice players)) (every players)
     Spec.assertEqWith s "amass" (drawn (Prompt.ChooseAmass decider S.alice oid objects)) (every objects)
     Spec.assertEqWith s "attachments" (drawn (Prompt.ChooseAttachment decider S.alice oid objects)) (every objects)

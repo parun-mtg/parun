@@ -2172,7 +2172,7 @@ combatReplaySpec s =
                   decider
                   S.alice
                   oid
-                  (ManaSymbol.Phyrexian Color.Green)
+                  (ManaSymbol.Phyrexian (ManaType.Colored Color.Green))
                   (PhyrexianPayment.PaysMana :| [PhyrexianPayment.PaysLife])
           Spec.assertEqWith
             s
@@ -2339,7 +2339,7 @@ combatReplaySpec s =
                     decider
                     S.alice
                     oid
-                    (ManaSymbol.Phyrexian Color.Green)
+                    (ManaSymbol.Phyrexian (ManaType.Colored Color.Green))
                     (PhyrexianPayment.PaysLife :| [PhyrexianPayment.PaysMana])
                 )
             )
