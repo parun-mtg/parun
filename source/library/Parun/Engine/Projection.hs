@@ -320,6 +320,7 @@ layer m = case m of
   Modification.SetManaValue _ -> Layer.Text
   Modification.LoyaltyIs _ -> Layer.Rules
   Modification.NotesExiled -> Layer.Rules
+  Modification.SetPrinted {} -> Layer.Rules
   -- CR 613.11: a rule about a designation. Marked a layer early, so that it is
   -- read before any static ability's Goaded.
   Modification.CantBeGoaded -> Layer.Ability
@@ -1096,6 +1097,8 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 607.2e: a bare marker, read as a card is put into exile.
         Modification.NotesExiled ->
           pc {PC.notesExiled = True}
+        -- No characteristic (CR 109.3): read by Game.printedChanges.
+        Modification.SetPrinted {} -> pc
         -- CR 101.2: a marker, read by the Goaded arm below, `admittingKeyword`
         -- and Parun.Engine.Goad.goadable.
         Modification.CantBeGoaded ->
@@ -1346,6 +1349,7 @@ cardTypesAfter m types = case m of
   Modification.LoyaltyIs _ -> types
   Modification.ExchangeCounterBonuses -> types
   Modification.NotesExiled -> types
+  Modification.SetPrinted {} -> types
   Modification.CantBeGoaded -> types
   Modification.SharesBonuses _ -> types
   Modification.LethalDamage _ -> types
@@ -2650,6 +2654,12 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.LoyaltyIs _ -> Just m
         Modification.ExchangeCounterBonuses -> Just m
         Modification.NotesExiled -> Just m
+        -- CR 608.2h: the artist or set chosen as this resolves is locked in
+        -- (brushstroke-paintermage-keeps-each-artist-it-chose-and-the-latest-wins),
+        -- and nothing stored where none was.
+        Modification.SetPrinted quality _ ->
+          Modification.SetPrinted quality . Just
+            <$> (Map.lookup quality =<< Game.choiceWithLastKnown Chosen.Printed (Game.readingAcquisition announcedOn source gs source) source gs)
         Modification.CantBeGoaded -> Just m
         Modification.SharesBonuses _ -> Just m
         Modification.LethalDamage _ -> Just m
@@ -2728,6 +2738,7 @@ quantitiesOf m = case m of
     LoyaltyMeasure.Permanents counted -> [countedLoyalty counted]
   Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
+  Modification.SetPrinted {} -> []
   Modification.CantBeGoaded -> []
   Modification.SharesBonuses _ -> []
   Modification.LethalDamage _ -> []
@@ -2798,6 +2809,7 @@ referenceQuery m = case m of
   Modification.LoyaltyIs _ -> Nothing
   Modification.ExchangeCounterBonuses -> Nothing
   Modification.NotesExiled -> Nothing
+  Modification.SetPrinted {} -> Nothing
   Modification.CantBeGoaded -> Nothing
   Modification.SharesBonuses _ -> Nothing
   Modification.LethalDamage _ -> Nothing
@@ -2904,6 +2916,7 @@ setsLandSubtype m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.SetPrinted {} -> False
   Modification.CantBeGoaded -> False
   Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
@@ -4488,6 +4501,7 @@ removesAbilities m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.SetPrinted {} -> False
   Modification.CantBeGoaded -> False
   Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
@@ -5985,6 +5999,8 @@ modificationWrites m = case m of
   Modification.SetManaValue _ -> Set.empty
   -- PC.notesExiled, which no Filter atom reads.
   Modification.NotesExiled -> Set.empty
+  -- Nothing projected (Game.printedChanges).
+  Modification.SetPrinted {} -> Set.empty
   -- PC.cantBeGoaded, which no Filter atom reads.
   Modification.CantBeGoaded -> Set.empty
   Modification.SharesBonuses _ -> Set.empty
@@ -6072,6 +6088,7 @@ modificationReads m = case m of
     LoyaltyMeasure.Permanents counted -> quantityReads (countedLoyalty counted)
   Modification.ExchangeCounterBonuses -> Set.empty
   Modification.NotesExiled -> Set.empty
+  Modification.SetPrinted {} -> Set.empty
   Modification.CantBeGoaded -> Set.empty
   Modification.SharesBonuses _ -> Set.empty
   Modification.LethalDamage _ -> Set.empty
@@ -8323,6 +8340,7 @@ grantsKeywordWhere p m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.SetPrinted {} -> False
   Modification.CantBeGoaded -> False
   Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
@@ -8412,6 +8430,7 @@ grantsMintingType m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.SetPrinted {} -> False
   Modification.CantBeGoaded -> False
   Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False
@@ -8524,6 +8543,7 @@ grantsAbilityWhere p m = case m of
   Modification.LoyaltyIs _ -> False
   Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
+  Modification.SetPrinted {} -> False
   Modification.CantBeGoaded -> False
   Modification.SharesBonuses _ -> False
   Modification.LethalDamage _ -> False

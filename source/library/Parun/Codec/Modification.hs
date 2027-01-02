@@ -2,6 +2,8 @@
 
 module Parun.Codec.Modification where
 
+import qualified Data.Foldable as Foldable
+import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AbilityKind as AbilityKind
 import qualified Parun.Codec.AbilityName as AbilityName
@@ -32,6 +34,7 @@ import qualified Parun.Codec.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Codec.NameInsertion as NameInsertion
 import qualified Parun.Codec.NameSource as NameSource
 import qualified Parun.Codec.PlayerId as PlayerId
+import qualified Parun.Codec.PrintedQuality as PrintedQuality
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Codec.SoleDesignation as SoleDesignation
@@ -51,6 +54,7 @@ import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.PrintedQuality as PrintedQuality.Type
 
 -- | Takes the codec for the GRANTED ABILITY rather than for a card, since that is
 -- what Parun.Types.Modification is parametric in -- and because naming
@@ -113,6 +117,15 @@ codec abilityCodec =
           (,)
             <$> Fields.required "mode" ChangeMode.codec fst
             <*> Fields.required "cardType" CardType.codec snd
+      -- Unprinted: an effect changing a watermark.
+      setPrinted =
+        Fields.objectWith changeable $
+          (,)
+            <$> Fields.required "quality" PrintedQuality.codec fst
+            <*> Fields.defaulted "value" Nothing (Common.maybe Common.text) snd
+      changeable (quality, value)
+        | Foldable.elem quality [PrintedQuality.Type.Artist, PrintedQuality.Type.Set] = Right (quality, value)
+        | otherwise = Left (Text.pack "SetPrinted: no effect changes but an artist or a set")
    in Arm.tagged
         tagOf
         [ Arm.payload "GainAbility" abilityCodec Modification.GainAbility (\x -> case x of Modification.GainAbility y -> Just y; _ -> Nothing),
@@ -176,6 +189,7 @@ codec abilityCodec =
           Arm.nullary "ExchangeCounterBonuses" Modification.ExchangeCounterBonuses,
           Arm.payload "LethalDamage" LethalDamage.codec Modification.LethalDamage (\x -> case x of Modification.LethalDamage y -> Just y; _ -> Nothing),
           Arm.nullary "NotesExiled" Modification.NotesExiled,
+          Arm.payload "SetPrinted" setPrinted (uncurry Modification.SetPrinted) (\x -> case x of Modification.SetPrinted quality value -> Just (quality, value); _ -> Nothing),
           Arm.nullary "CantBeGoaded" Modification.CantBeGoaded,
           Arm.payload "SharesBonuses" (Filter.codec Keyword.codec) Modification.SharesBonuses (\x -> case x of Modification.SharesBonuses y -> Just y; _ -> Nothing),
           Arm.optionalPayload "Goaded" PlayerId.codec Modification.Goaded (\x -> case x of Modification.Goaded y -> Just y; _ -> Nothing)
@@ -243,6 +257,7 @@ tagOf x = case x of
   Modification.LoyaltyIs {} -> "LoyaltyIs"
   Modification.ExchangeCounterBonuses {} -> "ExchangeCounterBonuses"
   Modification.NotesExiled -> "NotesExiled"
+  Modification.SetPrinted {} -> "SetPrinted"
   Modification.CantBeGoaded -> "CantBeGoaded"
   Modification.SharesBonuses {} -> "SharesBonuses"
   Modification.LethalDamage {} -> "LethalDamage"

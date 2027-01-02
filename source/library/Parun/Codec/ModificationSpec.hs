@@ -2,6 +2,8 @@
 
 module Parun.Codec.ModificationSpec where
 
+import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -66,6 +68,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SoleDesignation as SoleDesignation
@@ -589,6 +592,22 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       (Modification.codec Common.text)
       Modification.NotesExiled
       " {\"type\":\"NotesExiled\"} "
+  Spec.it s "SetPrinted" $ do
+    CommonSpec.assertCodec
+      s
+      codec
+      (Modification.SetPrinted PrintedQuality.Artist Nothing)
+      " {\"type\":\"SetPrinted\",\"value\":{\"quality\":\"Artist\"}} "
+    CommonSpec.assertCodec
+      s
+      codec
+      (Modification.SetPrinted PrintedQuality.Set (Just (Text.pack "LEA")))
+      " {\"type\":\"SetPrinted\",\"value\":{\"quality\":\"Set\",\"value\":\"LEA\"}} "
+    Foldable.for_ ["Watermark", "Border", "Rarity"] $ \quality ->
+      Spec.assertBool
+        s
+        (Either.isLeft (Common.parse (Text.pack (" {\"type\":\"SetPrinted\",\"value\":{\"quality\":\"" <> quality <> "\"}} ")) >>= Codec.decode codec))
+        (quality <> " is refused")
   Spec.it s "LoyaltyIs" $
     CommonSpec.assertCodec
       s

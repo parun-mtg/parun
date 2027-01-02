@@ -320,6 +320,7 @@ viewOfCardLapsed lapsed face =
           Filter.printing = Nothing,
           -- The CARD's, all its faces counted, and likewise overlaid.
           Filter.createdTokens = [],
+          Filter.printedChanges = Map.empty,
           Filter.textBoxPrint = Nothing,
           Filter.counters = Map.empty,
           Filter.stickers = Seq.empty,
@@ -864,6 +865,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 109.3, as `doubleFaced` is; Count.lastKnownView answers over it.
       Filter.printing = Game.shownPrintingOf oid gs,
       Filter.createdTokens = foldMap (createdTokensOf . Printing.card) (Game.shownPrintingOf oid gs),
+      Filter.printedChanges = Game.printedChanges oid gs,
       Filter.textBoxPrint = textBoxPrintOf oid pc gs,
       Filter.transformed =
         Game.isTransformedPermanent oid gs,
