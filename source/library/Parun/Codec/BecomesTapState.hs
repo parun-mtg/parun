@@ -22,12 +22,12 @@ import qualified Parun.Types.TapState as TapState.Type
 
 -- | Only the status and the actor are required keys.
 --
--- Unprinted: a tapper beside an untap or a paying keyword, and a cause beside
--- any of the three or naming the declaration itself. Each is refused;
+-- Unprinted: a tapper beside a paying keyword, and a cause beside an untap or
+-- either of them or naming the declaration itself. Each is refused;
 -- Parun.Codec.BecomesTapStateSpec's "rejects" cases prove it.
 codec :: Codec.Codec BecomesTapState.BecomesTapState
 codec =
-  Fields.objectWith (tapperOnPlainTap >=> causeOnPlainTap) $
+  Fields.objectWith (tapperPayingNothing >=> causeOnPlainTap) $
     BecomesTapState.MkBecomesTapState
       <$> Fields.required "status" TapState.codec BecomesTapState.status
       <*> Fields.required "actor" ActingPermanent.codec BecomesTapState.actor
@@ -37,9 +37,9 @@ codec =
       <*> Fields.defaulted "cause" Nothing (Common.maybe TapCause.codec) BecomesTapState.cause
       <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BecomesTapState.while
 
-tapperOnPlainTap :: BecomesTapState.BecomesTapState -> Either Text.Text BecomesTapState.BecomesTapState
-tapperOnPlainTap watched
-  | Maybe.isJust (BecomesTapState.tapper watched) && (BecomesTapState.status watched == TapState.Type.Untapped || Maybe.isJust (BecomesTapState.paying watched)) = Left (Text.pack "BecomesTapState: a tapper beside an untap or a paying keyword is unprinted and not supported")
+tapperPayingNothing :: BecomesTapState.BecomesTapState -> Either Text.Text BecomesTapState.BecomesTapState
+tapperPayingNothing watched
+  | Maybe.isJust (BecomesTapState.tapper watched) && Maybe.isJust (BecomesTapState.paying watched) = Left (Text.pack "BecomesTapState: a tapper beside a paying keyword is unprinted and not supported")
   | otherwise = Right watched
 
 causeOnPlainTap :: BecomesTapState.BecomesTapState -> Either Text.Text BecomesTapState.BecomesTapState

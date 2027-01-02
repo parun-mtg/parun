@@ -578,6 +578,7 @@ blankBookkeeping =
       Bookkeeping.repeatPicks = Nothing,
       Bookkeeping.undone = Map.empty,
       Bookkeeping.drawnModes = Map.empty,
+      Bookkeeping.drawnTargets = Map.empty,
       Bookkeeping.fellShort = 0,
       Bookkeeping.drawingFromBottom = False,
       Bookkeeping.loopGroups = Map.empty,
@@ -649,7 +650,8 @@ blankScratch =
       Scratch.replacementAcquisitions = Map.empty,
       Scratch.substituting = Map.empty,
       Scratch.spentReplacements = Set.empty,
-      Scratch.bracketsAroundReplacement = 0
+      Scratch.bracketsAroundReplacement = 0,
+      Scratch.manaFrame = Nothing
     }
 
 -- | CR 702.55b: is this permanent haunted, by a card still in exile (Kaya,
@@ -874,11 +876,19 @@ drawSelection offered =
     (>>= \n -> Seq.lookup (Natural.toIntSaturating n - 1) (Seq.fromList offered))
     (drawAmong (Prompt.RandomNumber 1 . Foldable.maximum) [1 .. Natural.length offered])
 
--- | CR 734.1: the state a reversal returns to, with the modes drawn at random
--- up to `since` still known (Bookkeeping.drawnModes), so that casting the spell
--- again draws nothing anew.
-keepingDrawnModes :: GameState.GameState -> GameState.GameState -> GameState.GameState
-keepingDrawnModes since gs = gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.drawnModes = Bookkeeping.drawnModes (GameState.bookkeeping since)}}
+-- | CR 734.1: the state a reversal returns to, with the modes and targets drawn
+-- at random up to `since` still known (Bookkeeping.drawnModes and
+-- drawnTargets), so that casting the spell or activating the ability again draws
+-- nothing anew.
+keepingDraws :: GameState.GameState -> GameState.GameState -> GameState.GameState
+keepingDraws since gs =
+  gs
+    { GameState.bookkeeping =
+        (GameState.bookkeeping gs)
+          { Bookkeeping.drawnModes = Bookkeeping.drawnModes (GameState.bookkeeping since),
+            Bookkeeping.drawnTargets = Bookkeeping.drawnTargets (GameState.bookkeeping since)
+          }
+    }
 
 among :: (Eq a) => (Prompt.Prompt a -> Game.Game a) -> (NonEmpty.NonEmpty a -> Prompt.Prompt a) -> [a] -> Game.Game (Maybe a)
 among put question candidates = case candidates of
@@ -3061,6 +3071,14 @@ cardsIn zone pid gs = filter (\x -> isCardObject x gs) (zoneMembers zone pid gs)
 -- (cr-108-2b-processor-assault-is-not-cast-with-only-a-token-in-exile).
 cardsInExile :: GameState.GameState -> [ObjectId.ObjectId]
 cardsInExile gs = filter (\x -> isCardObject x gs) (Set.toAscList (GameState.exile gs))
+
+-- Is this object an Un-card (Card.unCard)? Asked of the card it is and never of
+-- what it copies: no border or stamp is copiable (CR 707.2).
+isUnCard :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isUnCard oid gs = maybe False (sourceIsUnCard gs . Object.source) (lookupObject oid gs)
+
+sourceIsUnCard :: GameState.GameState -> Source.Source -> Bool
+sourceIsUnCard gs source = sourceIsCard source && maybe False Card.Type.unCard (cardOfSource gs (Just source))
 
 sourceIsCard :: Source.Source -> Bool
 sourceIsCard source = case source of

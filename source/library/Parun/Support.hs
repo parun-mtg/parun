@@ -2045,6 +2045,7 @@ stubView table oid =
                 Filter.token = False,
                 Filter.isCard = False,
                 Filter.commander = False,
+                Filter.unCard = False,
                 Filter.startingDeckOf = Nothing,
                 Filter.activatedAbility = Nothing,
                 Filter.activationCost = Nothing,

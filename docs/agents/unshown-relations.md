@@ -30,3 +30,6 @@ and deliberately in neither. Add a line for each new one, saying why. A
 - `ReturnEnding.Planeswalked`: the plane whose leaving ends an exile (Jace's
   Thuuuuunder Junction). It is the card that exiled the object, which the
   object already shows.
+- `Bookkeeping.drawnTargets`: the targets randomness gave a cast or activation
+  since reversed (CR 734.1), kept only so the next attempt draws nothing anew
+  (High Troller).

@@ -163,6 +163,7 @@ import qualified Parun.Codec.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Codec.Tap as Tap
 import qualified Parun.Codec.TurnFaceDown as TurnFaceDown
 import qualified Parun.Codec.Undesignate as Undesignate
+import qualified Parun.Codec.Untap as Untap
 import qualified Parun.Codec.Vote as Vote
 import qualified Parun.Codec.WaiveRule as WaiveRule
 import qualified Parun.JsonCodec.Arm as Arm
@@ -170,6 +171,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Crown as Crown.Type
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Untap as Untap.Type
 
 -- Exhaustive, not over Parun.Engine.Children: the codec is an interpreter, every constructor an arm of its own.
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Effect.Effect card ability)
@@ -312,7 +314,8 @@ codec cardCodec abilityCodec =
           Arm.payload "BindObjects" BindObjects.codec Effect.BindObjects (\x -> case x of Effect.BindObjects y -> Just y; _ -> Nothing),
           Arm.payload "BindLeaders" BindLeaders.codec Effect.BindLeaders (\x -> case x of Effect.BindLeaders y -> Just y; _ -> Nothing),
           Arm.payload "Tap" Tap.codec Effect.Tap (\x -> case x of Effect.Tap y -> Just y; _ -> Nothing),
-          Arm.payload "Untap" ObjectRef.codec Effect.Untap (\x -> case x of Effect.Untap y -> Just y; _ -> Nothing),
+          Arm.payload "Untap" ObjectRef.codec (Effect.Untap . Untap.Type.plain) (\x -> case x of Effect.Untap (Untap.Type.MkUntap y Nothing) -> Just y; _ -> Nothing),
+          Arm.payload "UntapBy" Untap.codec Effect.Untap (\x -> case x of Effect.Untap y -> Just y; _ -> Nothing),
           Arm.payload "Host" ObjectRef.codec Effect.Host (\x -> case x of Effect.Host y -> Just y; _ -> Nothing),
           Arm.payload "Unattach" ObjectRef.codec Effect.Unattach (\x -> case x of Effect.Unattach y -> Just y; _ -> Nothing),
           Arm.payload "Detain" ObjectRef.codec Effect.Detain (\x -> case x of Effect.Detain y -> Just y; _ -> Nothing),
@@ -530,7 +533,8 @@ tagOf x = case x of
   Effect.BindObjects {} -> "BindObjects"
   Effect.BindLeaders {} -> "BindLeaders"
   Effect.Tap {} -> "Tap"
-  Effect.Untap {} -> "Untap"
+  Effect.Untap (Untap.Type.MkUntap _ Nothing) -> "Untap"
+  Effect.Untap {} -> "UntapBy"
   Effect.Unattach {} -> "Unattach"
   Effect.Host {} -> "Host"
   Effect.Detain {} -> "Detain"

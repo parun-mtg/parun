@@ -113,8 +113,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
     CommonSpec.assertCodec
       s
       ObjectView.codec
-      hidden {ObjectView.ringBearerFor = Just (PlayerId.MkPlayerId 1), ObjectView.protector = Just (PlayerId.MkPlayerId 0), ObjectView.classLevel = Just (ClassLevel.MkClassLevel 2), ObjectView.unlockedHalves = Set.singleton RoomHalf.LeftHalf, ObjectView.designations = Set.singleton Designation.Solved, ObjectView.ventureRoom = Just (RoomIndex.MkRoomIndex 3)}
-      (CommonSpec.withMembers hiddenJson "\"ringBearerFor\":1,\"protector\":0,\"classLevel\":2,\"unlockedHalves\":[\"LeftHalf\"],\"designations\":[\"Solved\"],\"ventureRoom\":3")
+      hidden {ObjectView.ringBearerFor = Just (PlayerId.MkPlayerId 1), ObjectView.protector = Just (PlayerId.MkPlayerId 0), ObjectView.classLevel = Just (ClassLevel.MkClassLevel 2), ObjectView.unlockedHalves = Set.singleton RoomHalf.LeftHalf, ObjectView.designations = Set.singleton Designation.Solved, ObjectView.designationValues = Map.singleton Designation.Stage 2, ObjectView.ventureRoom = Just (RoomIndex.MkRoomIndex 3)}
+      (CommonSpec.withMembers hiddenJson "\"ringBearerFor\":1,\"protector\":0,\"classLevel\":2,\"unlockedHalves\":[\"LeftHalf\"],\"designations\":[\"Solved\"],\"designationValues\":[{\"key\":\"Stage\",\"value\":2}],\"ventureRoom\":3")
   -- CR 716.3d: a card exiled as its Adventure resolved.
   Spec.it s "a card on an adventure" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.onAdventure = True} (CommonSpec.withMembers hiddenJson "\"onAdventure\":true")
@@ -176,6 +176,7 @@ hidden =
       ObjectView.classLevel = Nothing,
       ObjectView.unlockedHalves = Set.empty,
       ObjectView.designations = Set.empty,
+      ObjectView.designationValues = Map.empty,
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,

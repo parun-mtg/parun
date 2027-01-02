@@ -55,7 +55,15 @@ throughout. Rules only: the incidents behind them are in git history.
   `script/ingest/printed-texts.jq` regenerates `data/printed-texts.json`, the
   words printed on each, from the new table: the two must share a date. And
   `script/ingest/boosters.jq` rebuilds `data/boosters`, what each set's
-  boosters hold, which gains a set once the pool has its every card.
+  boosters hold, which gains a set once the pool has its every card. After
+  adding a silver-bordered or acorn card, `script/ingest/un-cards.sh` marks it
+  (`docs/decisions/which-cards-are-un-cards.md`).
+
+- The second card of a name or a file slug says what tells it apart in
+  `variant`, its set's name or `playtest`, which its file, its printings and its
+  legalities are keyed by (`Parun.Engine.Card.cardKey`): `Joven and Chandler
+  (Unknown Event)` is `joven-and-chandler-unknown-event.json`. `parun ingest`
+  stamps no text on it, so check its text by hand.
 
 - A card is read from its Oracle text before it is hand-written: `parun read
   CANDIDATES (NAME | @FILE | --set CODE)...`, CANDIDATES being the

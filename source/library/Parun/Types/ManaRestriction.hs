@@ -16,9 +16,8 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 -- the fields name the payments the mana may not pay for and leave every other
 -- open.
 --
--- Plotting (CR 116.2k), combat's toll (CR 508.1j \/ 509.1f) and CR 118.12's
--- payment are Parun.Types.PaymentSubject's ForNeither, which has no field here
--- but `keywordAbilities`; `paysCostsContaining` reaches every kind.
+-- Plotting (CR 116.2k) and combat's toll (CR 508.1j \/ 509.1f) have no field
+-- here; `paysCostsContaining` reaches every kind.
 --
 -- Every field Nothing would be mana no payment may spend, which Parun.CardSpec
 -- lints out of the pool.
@@ -44,7 +43,13 @@ data ManaRestriction = MkManaRestriction
     -- | CR 106.6: the mana may also pay any cost containing one of these symbols.
     paysCostsContaining :: Set.Set ManaSymbolKind.ManaSymbolKind,
     -- | CR 601.2i: `casts` admits only the nth spell its caster casts in the turn, whatever the others.
-    nthCast :: Maybe Natural.Natural
+    nthCast :: Maybe Natural.Natural,
+    -- | CR 106.6 / 111.1: `casts` and `activations` admit only what could create a token.
+    --
+    -- (docs/decisions/which-spells-and-abilities-put-tokens-onto-the-battlefield.md)
+    makesTokens :: Bool,
+    -- | CR 118.12: a cost paid as a spell or ability resolves, the filter asked of its source.
+    resolutions :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)
 
@@ -63,7 +68,9 @@ none =
       prohibits = False,
       paysGeneric = True,
       paysCostsContaining = Set.empty,
-      nthCast = Nothing
+      nthCast = Nothing,
+      makesTokens = False,
+      resolutions = Nothing
     }
 
 -- | CR 106.6: only casts that match this filter.

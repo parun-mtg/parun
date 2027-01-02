@@ -42,6 +42,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -125,7 +126,7 @@ object e = case e of
   Effect.MoveToZone m -> Just (MoveToZone.ref m, \r -> Effect.MoveToZone m {MoveToZone.ref = r})
   Effect.PutCounters p | [_] <- Foldable.toList (PutCounters.parts p) -> Just (PutCounters.ref p, \r -> Effect.PutCounters p {PutCounters.ref = r})
   Effect.Tap t -> Just (Tap.ref t, \r -> Effect.Tap t {Tap.ref = r})
-  Effect.Untap r -> Just (r, Effect.Untap)
+  Effect.Untap t -> Just (Untap.ref t, \r -> Effect.Untap t {Untap.ref = r})
   _ -> Nothing
 
 -- | What a pick made for an instruction is held to, that nothing it could not be

@@ -60,6 +60,7 @@ bareFace n =
       Face.circles = 0,
       Face.deckOptions = Nothing,
       Face.deckLimit = Nothing,
+      Face.banned = False,
       Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
@@ -119,6 +120,8 @@ mountainCard =
   Card.MkCard
     { Card.layout = Layout.Normal,
       Card.synthetic = False,
+      Card.unCard = False,
+      Card.variant = Nothing,
       Card.faces =
         NonEmpty.singleton
           (bareFace (CardName.MkCardName (Text.pack "Mountain")))
@@ -149,6 +152,8 @@ spec s = Spec.describe s "Parun.Codec.Card" $ do
           Card.MkCard
             { Card.layout = Layout.Normal,
               Card.synthetic = False,
+              Card.unCard = False,
+              Card.variant = Nothing,
               Card.faces = face "Wax" :| [face "Wane"]
             }
     -- assertJsonCodec rather than a bare encode-then-decode round trip: only
@@ -165,6 +170,18 @@ spec s = Spec.describe s "Parun.Codec.Card" $ do
       Card.codec
       mountainCard {Card.synthetic = True}
       " {\"faces\":[{\"name\":\"Mountain\",\"typeLine\":{\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"Mountain\"]}}],\"synthetic\":true} "
+  Spec.it s "an Un-card says so, after its faces" $
+    CommonSpec.assertCodec
+      s
+      Card.codec
+      mountainCard {Card.unCard = True}
+      " {\"faces\":[{\"name\":\"Mountain\",\"typeLine\":{\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"Mountain\"]}}],\"unCard\":true} "
+  Spec.it s "a card sharing another's name says what tells it apart, after its faces" $
+    CommonSpec.assertCodec
+      s
+      Card.codec
+      mountainCard {Card.variant = Just (Text.pack "playtest")}
+      " {\"faces\":[{\"name\":\"Mountain\",\"typeLine\":{\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"Mountain\"]}}],\"variant\":\"playtest\"} "
   -- Omission is permitted on input, never required: a file that spells the
   -- default out must still load.
   Spec.it s "a card that spells its layout out still decodes" $
