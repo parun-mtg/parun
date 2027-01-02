@@ -47,8 +47,8 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Binding as Binding.Type
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenSubtype as ChosenSubtype
@@ -100,6 +100,7 @@ import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TargetSelection as TargetSelection
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Together as Together
@@ -1846,8 +1847,11 @@ slotCapacities counting x slots sets gs =
 -- Beside the announcement, the cards CR 406.4's draws picked out of piles,
 -- which the caller reveals once paid for (drawFromPiles), and the seat that
 -- announced each slot, which announceDivision asks.
-chooseTargets :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Set.Set ObjectId.ObjectId, Map.Map SlotName.SlotName PlayerId.PlayerId)
-chooseTargets reader pid oid source seed x slots sets = do
+--
+-- `admitted` is the caller's selectionAdmitted, and `standing` what an attempt
+-- since reversed drew (standingDraws), both for drawTargets.
+chooseTargets :: (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool) -> Draws -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Set.Set ObjectId.ObjectId, Map.Map SlotName.SlotName PlayerId.PlayerId)
+chooseTargets admitted standing reader pid oid source seed x slots sets = do
   let groups = Map.fromListWith Set.union (fmap (\(name, slot) -> (fmap (\chooser -> (SlotChooser.player chooser, name)) (TargetSlot.chooser slot), Set.singleton name)) (Map.toList slots))
   Foldable.foldlM
     ( \(chosen, drawn, seats) (named, mine) -> do
@@ -1858,7 +1862,7 @@ chooseTargets reader pid oid source seed x slots sets = do
           -- 603.3d's removal).
           Nothing -> pure (chosen, drawn, seats)
           Just chooser -> do
-            (answer, cards) <- askChooser reader pid chooser oid source seed x slots sets mine
+            (answer, cards) <- askChooser admitted standing chosen reader pid chooser oid source seed x slots sets mine
             pure (Map.union chosen answer, Set.union drawn cards, Map.union seats (Map.fromSet (const chooser) mine))
     )
     (Map.empty, Set.empty, Map.empty)
@@ -1939,8 +1943,11 @@ stampChoosers slots seats =
 --
 -- The answer is NOT validated here: that is `selectionLegal`'s, asked by the
 -- callers that reverse an announcement (CR 601.2e, CR 602.2).
-askChooser :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Set.Set ObjectId.ObjectId)
-askChooser reader controller chooser oid source seed x slots sets mine = do
+--
+-- `earlier` is what the seats before this one announced, which drawTargets
+-- reads.
+askChooser :: (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool) -> Draws -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Set.Set ObjectId.ObjectId)
+askChooser admitted standing earlier reader controller chooser oid source seed x slots sets mine = do
   gs <- State.get
   let decider = PlayerEffect.targetDecider chooser gs
       counting = countingBy reader (Just controller) seed source gs
@@ -1948,7 +1955,12 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
       most slot = TargetCount.most . SlotCount.at counting x . TargetSlot.count =<< Map.lookup slot counted
       -- CR 801.5a: a chooser names only what lies in their own range as well as
       -- the controller's, which `sets` already holds to.
-      offered = Map.mapWithKey (\slot -> piledOffer (most slot) (Just chooser) gs . inChooserRange source chooser gs . chosenBySeat slot) sets
+      --
+      -- CR 406.4's piles are for a card somebody chooses: a slot filled at
+      -- random keeps each card, every legal target being equally likely.
+      offered = Map.mapWithKey (\slot -> (if atRandom slot then id else piledOffer (most slot) (Just chooser) gs) . inChooserRange source chooser gs . chosenBySeat slot) sets
+      selectionOf name = maybe TargetSelection.ByChoice TargetSlot.selection (Map.lookup name slots)
+      atRandom = TargetSelection.drawn . selectionOf
       -- CR 601.2c: a slot whose Filter reads its own chooser (SlotChooser.slot)
       -- is offered what it admits with this seat bound, out of
       -- admittedListGiven's union.
@@ -1958,18 +1970,36 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
             Just bound <- SlotChooser.slot =<< TargetSlot.chooser targetSlot ->
               Set.intersection (admittedGiven reader (wholePools gs) (Just controller) False (Map.insert bound (Binding.toPlayer chooser) seed) (Game.acquisitionFor reader source gs) source targetSlot)
         _ -> id
-      ranges = Map.restrictKeys (Map.intersectionWith (announcedRange counting (Just x)) counted (slotCapacities counting (Just x) counted offered gs)) mine
-      variable = Map.keysSet (Map.filter (uncurry (/=)) ranges)
+      everyRange = Map.intersectionWith (announcedRange counting (Just x)) counted (slotCapacities counting (Just x) counted offered gs)
+      ranges = Map.restrictKeys everyRange mine
+      -- A number drawn at random is announced by nobody.
+      numbered = Set.filter ((== TargetSelection.WithNumberAtRandom) . selectionOf) mine
+      variable = Set.difference (Map.keysSet (Map.filter (uncurry (/=)) ranges)) numbered
       offers = Map.restrictKeys (Map.intersectionWith (\targetSlot legal -> (SlotCount.at counting x (TargetSlot.count targetSlot), legal)) counted offered) variable
   announced <-
     if Map.null offers
       then pure Map.empty
       else Game.choose (Prompt.AnnounceTargets decider chooser oid offers)
+  -- CR 601.2c / 601.2d: one through the most this slot can hold, each target of a
+  -- division getting at least one, every number equally likely; none where it
+  -- can hold none. The number an attempt since reversed drew stands while it can.
+  numbers <-
+    fmap (Map.mapMaybe id)
+      . Map.traverseWithKey
+        ( \name (lo, hi) -> do
+            let most_ = maybe hi (min hi) (divisionCap counting =<< Map.lookup name slots)
+                least_ = max lo (min 1 most_)
+                before = maybe 0 Natural.length (Map.lookup name standing)
+            if before > 0 && before >= least_ && before <= most_
+              then pure (Just before)
+              else Game.drawSelection [least_ .. most_]
+        )
+      $ Map.restrictKeys ranges numbered
   let unoffered = Map.keys (Map.filter id (Map.intersectionWith (\(count, legal) n -> n < TargetCount.least count || n > TargetCount.ceilingOn (Natural.length legal) count) offers announced))
       counts =
         Map.filter (> 0) $
           Map.mapWithKey
-            (\slot (lo, hi) -> max lo (min hi (Map.findWithDefault lo slot announced)))
+            (\slot (lo, hi) -> max lo (min hi (Map.findWithDefault lo slot (Map.union numbers announced))))
             ranges
       asked = Map.intersectionWith (,) counts offered
       -- TargetSlot's `selection`: a slot randomness fills is drawn among every
@@ -1977,7 +2007,6 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
       -- Pilot's ruling: every legal target equally likely), and kept out of the
       -- chooser's prompt:
       -- data/scenarios/goblin-test-pilot-deals-2-damage-to-a-target-drawn-at-random-among-players-and-objects.json
-      atRandom name = maybe False ((== CardSelection.AtRandom) . TargetSlot.selection) (Map.lookup name slots)
       (random, decided) = Map.partitionWithKey (\name _ -> atRandom name) asked
       -- Every slot taking all it is offered admits one answer, so it is bound
       -- unasked. Should that answer fail the joint check, no other passes either.
@@ -1987,7 +2016,8 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
     []
       | Map.null asked -> pure (Map.empty, Set.empty)
       | otherwise -> do
-          picked <- traverse (\(n, legal) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n (Set.toAscList legal))) random
+          let fixed = Map.union (fmap (\picks -> let n = Natural.length picks in (n, n)) earlier) (Map.union (fmap (\(n, _) -> (n, n)) asked) (Map.union (Map.map (const (0, 0)) ranges) everyRange))
+          picked <- drawTargets admitted standing source slots fixed sets earlier random gs
           answered <-
             if forced
               then pure (fmap snd decided)
@@ -2004,7 +2034,107 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
           -- the drawn card can be one the slot's Filter refuses, and CR 601.2e is
           -- what then reverses the casting.
           drawn <- traverse (drawFromPiles (Just chooser)) (Map.union picked answer)
-          pure (fmap fst drawn, foldMap snd drawn)
+          -- A face-down card a random slot drew is revealed with them.
+          let unseen = Set.filter (\card -> not (Exile.mayChoose (Just chooser) card gs) && Maybe.isJust (Exile.pileOf card gs)) (Set.fromList (Maybe.mapMaybe Recipient.objectOf (Foldable.concatMap Set.toList picked)))
+          pure (fmap fst drawn, Set.union unseen (foldMap snd drawn))
+
+-- What randomness gave each random slot of an announcement since reversed (CR
+-- 734.1): its targets, each with its share of a division drawn beside them, zero
+-- where none was. Bookkeeping.drawnTargets' row.
+type Draws = Map.Map SlotName.SlotName (Map.Map Recipient.Recipient Natural.Type.Natural)
+
+-- CR 601.2c: one chooser's random slots (`random`, each with its number of
+-- targets and its legal ones), drawn one target at a time.
+--
+-- High Troller's rulings: the slots are drawn in the order the card specifies
+-- (drawOrder), and a target that would leave a later one no legal target
+-- can't be drawn, so each draw is among the targets that some legal
+-- announcement, as `admitted` judges it, holds beside everything drawn and
+-- announced (`earlier`) so far
+-- (high-troller-never-draws-a-first-target-that-leaves-the-second-none).
+-- `ranges` bounds how many targets every slot of the announcement takes. Where
+-- no announcement is left, the draw is among them all and selectionLegal
+-- refuses it.
+--
+-- A SEARCH, run only for an announcement with a slot judged beyond its own
+-- legal set, over the aimings aimingsBy tells apart by those slots' members, and
+-- capped at subsetBudget, past which a target is taken to be drawable: the
+-- false draw is then refused with the announcement (CR 601.2e, 603.3d).
+--
+-- A target `standing` names is taken again without a draw while it can be:
+-- docs/decisions/whether-a-cast-taken-back-after-its-mode-is-drawn-draws-again.md
+drawTargets :: (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool) -> Draws -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Natural.Type.Natural, Set.Set Recipient.Recipient) -> GameState.GameState -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
+drawTargets admitted standing source slots ranges sets earlier random gs =
+  let declared = Map.keysSet slots
+      countReads slot = Set.intersection declared (foldMap QuantitySlot.allSlots (SlotCount.quantity (TargetSlot.count slot)))
+      readsOf slot = Set.unions [siblingReads declared slot, Set.intersection declared (foldMap Set.singleton (scopeSlot (TargetSlot.pool slot))), countReads slot]
+      settlesRole slot = maybe False settlesDefendingPlayer (TargetSlot.filter slot) && Maybe.isNothing (Defender.defendingPlayerOf Projection.viewWithLastKnownAnywhere source gs)
+      judged = Map.filter (\slot -> jointlyJudged declared slot || settlesRole slot || not (Set.null (countReads slot))) slots
+      involved = Set.union (Map.keysSet judged) (foldMap readsOf judged)
+      telling = Set.unions (Map.elems (Map.restrictKeys sets involved))
+      signature recipient = if Set.member recipient telling then Just recipient else Nothing
+      completes partial =
+        let held name = Map.findWithDefault Set.empty name partial
+            remaining = Map.mapWithKey (\name legal -> Set.difference legal (held name)) sets
+            left = Map.mapWithKey (\name (lo, hi) -> let n = Natural.length (held name) in (Natural.minusSaturating lo n, Natural.minusSaturating hi n)) ranges
+            (visited, beyond) = List.genericSplitAt subsetBudget (aimingsBy id signature left remaining)
+         in Foldable.any (admitted . Map.unionWith Set.union partial) visited || not (Foldable.null beyond)
+      drawSlot picked name = case Map.lookup name random of
+        Nothing -> pure picked
+        Just (n, legal) ->
+          let go taken
+                | Natural.length taken >= n || Set.null (Set.difference legal taken) = pure taken
+                | otherwise = do
+                    let rest = Set.toAscList (Set.difference legal taken)
+                        able = if Set.null involved then rest else filter (\r -> completes (Map.insert name (Set.insert r taken) (Map.union picked earlier))) rest
+                        candidates = if Foldable.null able then rest else able
+                        kept = filter (\r -> maybe False (Map.member r) (Map.lookup name standing)) candidates
+                    next <- case kept of
+                      again : _ -> pure (Just again)
+                      [] -> drawOne name candidates
+                    maybe (pure taken) (\r -> go (Set.insert r taken)) next
+           in fmap (\taken -> Map.insert name taken picked) (go Set.empty)
+      drawOne name candidates
+        | fmap TargetSlot.selection (Map.lookup name slots) == Just TargetSelection.OfRandomController = do
+            -- docs/decisions/which-opponents-a-random-target-s-random-controller-is-drawn-from.md
+            let controlledBy r = Recipient.objectOf r >>= \oid -> Projection.controllerOf oid gs
+            who <- Game.drawAmong Prompt.RandomPlayer (Set.toAscList (Set.fromList (Maybe.mapMaybe controlledBy candidates)))
+            Game.drawAmong Prompt.RandomTarget (filter ((== who) . controlledBy) candidates)
+        | otherwise = Game.drawAmong Prompt.RandomTarget candidates
+   in Foldable.foldlM drawSlot Map.empty (drawOrder (fmap readsOf (Map.restrictKeys slots (Map.keysSet random))))
+
+-- High Troller's ruling: "in the order specified on the card". A slot map keeps
+-- no printed order, but a slot reads only those printed before it, so each
+-- slot is put after the ones it reads; the order of slots reading neither each
+-- other nor a common one makes no difference to what is drawn.
+drawOrder :: Map.Map SlotName.SlotName (Set.Set SlotName.SlotName) -> [SlotName.SlotName]
+drawOrder reading =
+  let waiting = Map.keysSet reading
+      free = Map.keys (Map.filterWithKey (\name on -> Set.null (Set.delete name (Set.intersection on waiting))) reading)
+   in case free of
+        [] -> Map.keys reading
+        _ -> free <> drawOrder (Map.withoutKeys reading (Set.fromList free))
+
+-- CR 734.1: what randomness gave an attempt at this cast or activation that was
+-- reversed (Bookkeeping.drawnTargets).
+standingDraws :: (ObjectId.ObjectId, Maybe (Acquisition.Acquisition, StackedAbility.StackedAbility)) -> GameState.GameState -> Draws
+standingDraws key = Map.findWithDefault Map.empty key . Bookkeeping.drawnTargets . GameState.bookkeeping
+
+-- standingDraws' writer: the random slots of `chosen`, with the shares of those
+-- whose division was drawn. Nothing where no slot is random.
+rememberDraws :: (ObjectId.ObjectId, Maybe (Acquisition.Acquisition, StackedAbility.StackedAbility)) -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Map.Map Recipient.Recipient Natural.Type.Natural) -> GameState.GameState -> GameState.GameState
+rememberDraws key slots chosen divisions gs =
+  let drawn = Map.filter (not . Set.null) (Map.restrictKeys chosen (drawnSlots slots))
+      shares name = if fmap TargetSlot.selection (Map.lookup name slots) == Just TargetSelection.WithNumberAtRandom then Map.findWithDefault Map.empty name divisions else Map.empty
+      row = Map.mapWithKey (\name -> Map.fromSet (\r -> Map.findWithDefault 0 r (shares name))) drawn
+      bookkeeping = GameState.bookkeeping gs
+   in if Map.null row
+        then gs
+        else gs {GameState.bookkeeping = bookkeeping {Bookkeeping.drawnTargets = Map.insert key row (Bookkeeping.drawnTargets bookkeeping)}}
+
+-- The slots randomness fills (TargetSlot.selection).
+drawnSlots :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Set.Set SlotName.SlotName
+drawnSlots = Map.keysSet . Map.filter (TargetSelection.drawn . TargetSlot.selection)
 
 -- Whether a player's choice filled any slot of an announcement
 -- (BecameTarget.chosen), which a draw at random (TargetSlot.selection) does
@@ -2015,8 +2145,7 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
 -- a target drawn at random with a chosen one" keeps it out of card data.
 playerChose :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool
 playerChose slots chosen =
-  let drawn = Map.filter ((== CardSelection.AtRandom) . TargetSlot.selection) slots
-   in not (Foldable.all Set.null (Map.withoutKeys chosen (Map.keysSet drawn)))
+  not (Foldable.all Set.null (Map.withoutKeys chosen (drawnSlots slots)))
 
 -- The players who selected one or more of an announcement's targets at random
 -- (TargetSlot.selection), `seats` being chooseTargets'. A card CR 406.4 draws
@@ -2024,8 +2153,7 @@ playerChose slots chosen =
 -- (docs/synthetic-readings/whether-a-target-drawn-from-a-face-down-pile-is-selected-at-random.md).
 drewTargets :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set PlayerId.PlayerId
 drewTargets slots seats chosen =
-  let drawn = Map.filter ((== CardSelection.AtRandom) . TargetSlot.selection) slots
-      filled = Map.filter (not . Set.null) (Map.intersection chosen drawn)
+  let filled = Map.filter (not . Set.null) (Map.restrictKeys chosen (drawnSlots slots))
    in Set.fromList (Map.elems (Map.intersection seats filled))
 
 -- CR 601.2d: each divided slot's announced division, asked once CR 601.2c's
@@ -2041,13 +2169,24 @@ drewTargets slots seats chosen =
 -- The web client's withdrawal (Parun.Play.Protocol.withdrawalOf) is such an
 -- answer (Parun.ProtocolSpec's "CR 734.1 a seat withdraws a spell at its
 -- division").
-announceDivision :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName (Map.Map Recipient.Recipient Natural.Type.Natural)))
-announceDivision reader pid oid source seed slots seats chosen = do
+--
+-- A slot whose division is random (WithNumberAtRandom) is asked of nobody: each
+-- way to give every target at least one is equally likely, the cuts between the
+-- targets' shares being drawn. The one `standing` holds stands while it still
+-- divides the total.
+announceDivision :: Draws -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName (Map.Map Recipient.Recipient Natural.Type.Natural)))
+announceDivision standing reader pid oid source seed slots seats chosen = do
   gs <- State.get
   let counting = countingBy reader (Just pid) seed source gs
-      divide bound divider total targets
+      divide slot bound divider total targets
         | Natural.length (NonEmpty.tail targets) + 1 == total = pure (Just (Map.fromList (fmap (\r -> (r, 1)) (NonEmpty.toList targets))))
         | Foldable.null (NonEmpty.tail targets), bound == DivisionBound.Exactly = pure (Just (Map.singleton (NonEmpty.head targets) total))
+        | fmap TargetSlot.selection (Map.lookup slot slots) == Just TargetSelection.WithNumberAtRandom = case Map.lookup slot standing of
+            Just shares | divides (Dividing.Total total) targets shares -> pure (Just shares)
+            _ -> do
+              cuts <- drawCuts (Natural.length (NonEmpty.tail targets)) [1 .. Natural.minusSaturating total 1]
+              let bounds = List.sort cuts
+              pure (Just (Map.fromList (zip (NonEmpty.toList targets) (zipWith Natural.minusSaturating (bounds <> [total]) (0 : bounds)))))
         | otherwise = do
             let dividing = case bound of
                   DivisionBound.Exactly -> Dividing.Total total
@@ -2058,9 +2197,15 @@ announceDivision reader pid oid source seed slots seats chosen = do
     Map.traverseMaybeWithKey
       ( \slot (quantity, bound) -> case NonEmpty.nonEmpty (Set.toList (Map.findWithDefault Set.empty slot chosen)) of
           Nothing -> pure Nothing
-          Just targets -> fmap Just (divide bound (Map.findWithDefault pid slot seats) (counting quantity) targets)
+          Just targets -> fmap Just (divide slot bound (Map.findWithDefault pid slot seats) (counting quantity) targets)
       )
       (Map.mapMaybe (\targetSlot -> fmap (\quantity -> (quantity, TargetSlot.dividedBound targetSlot)) (TargetSlot.divided targetSlot)) slots)
+
+-- Up to `count` of `places`, each equally likely and dropped before the next.
+drawCuts :: Natural.Type.Natural -> [Natural.Type.Natural] -> Game.Type.Game [Natural.Type.Natural]
+drawCuts count places
+  | count == 0 = pure []
+  | otherwise = Game.drawSelection places >>= maybe (pure []) (\cut -> fmap (cut :) (drawCuts (count - 1) (List.delete cut places)))
 
 -- CR 601.2d / 115.7f: does this answer hand out the Dividing among exactly
 -- these targets, each at least one?
@@ -2304,7 +2449,7 @@ demandsObeyed kind requirements perspective source slots sets admitted chosen gs
       b = Snapshot.whole gs
       aimerView = (Projection.viewOfObjectGiven (Snapshot.projected b) (Snapshot.grants b) source gs) {Filter.controller = perspective}
       required = TargetRestriction.demands (Snapshot.projected b) (Snapshot.grants b) rowsInForce kind requirements aimerView gs
-      own = Map.keysSet (Map.filter (\slot -> Maybe.isNothing (TargetSlot.chooser slot) && TargetSlot.selection slot /= CardSelection.AtRandom) slots)
+      own = Map.keysSet (Map.filter (\slot -> Maybe.isNothing (TargetSlot.chooser slot) && not (TargetSelection.drawn (TargetSlot.selection slot))) slots)
       met recipients = Foldable.length (filter (\demand -> Foldable.any demand (Maybe.mapMaybe Recipient.objectOf (Set.toList recipients))) required)
       score selection = met (Set.unions (Map.elems (Map.restrictKeys selection own)))
       held = score chosen
@@ -2777,6 +2922,19 @@ announcedSlots :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState 
 announcedSlots controller source gs =
   splitPerPlayer (\_ each -> List.filter (PlayerRelation.holds (Game.teams gs) (PlayerSlot.players each) controller) (Players.table (Plane.rangePerspective source controller gs) gs))
     . fmap narrowedAsCast
+
+-- announcedSlots as the announcement itself makes it, each slot drawn at random
+-- where an effect has this controller's targets chosen randomly (High Troller,
+-- PlayerEffect.targetsAtRandom). The gates before it read announcedSlots: who
+-- picks a target changes none of what is legal.
+--
+-- A copy's new targets and changed ones are not announced, so they are still
+-- chosen:
+-- docs/decisions/whether-high-troller-draws-a-copys-new-targets.md
+slotsToAnnounce :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
+slotsToAnnounce controller source gs slots
+  | Map.null slots || not (PlayerEffect.targetsAtRandom controller gs) = announcedSlots controller source gs slots
+  | otherwise = fmap (\slot -> slot {TargetSlot.selection = TargetSelection.randomized (TargetSlot.selection slot)}) (announcedSlots controller source gs slots)
 
 -- CR 601.2c: the slot with its asCast restriction in its filter. Only this
 -- announcement holds the result; CR 608.2b's re-check and a changed target read

@@ -12,8 +12,10 @@ import qualified Parun.Types.DieRollR as DieRollR
 import qualified Parun.Types.DrawCountR as DrawCountR
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.InstructionR as InstructionR
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeGainR as LifeGainR
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.ManaR as ManaR
@@ -81,5 +83,7 @@ data ReplacementEffect card ability effect
     PlaneswalkR (PlaneswalkR.PlaneswalkR effect)
   | -- | CR 106.12b / 605.3b: mana would be produced, inline, so no ProposedEvent carries it.
     ManaR ManaR.ManaR
+  | -- | CR 614.1a: a matching permanent would get +N power or toughness until end of turn; -N instead.
+    BonusR (Filter.Filter Keyword.Keyword)
   | PhaseR (PhaseR.PhaseR effect)
   deriving (Eq, Ord, Show)

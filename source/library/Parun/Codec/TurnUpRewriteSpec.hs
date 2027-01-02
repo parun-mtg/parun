@@ -19,6 +19,7 @@ import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.WithCounters as WithCounters
@@ -52,8 +53,8 @@ spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
       s
       (TurnUpRewrite.codec Common.text Common.text)
       ( TurnUpRewrite.ChoiceOf
-          [ EntryOption.MkEntryOption {EntryOption.power = 5, EntryOption.toughness = 1, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
-            EntryOption.MkEntryOption {EntryOption.power = 1, EntryOption.toughness = 5, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
+          [ EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 5 1), EntryOption.keywords = Set.empty, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty},
+            EntryOption.MkEntryOption {EntryOption.size = Just (SetPowerToughness.MkSetPowerToughness 1 5), EntryOption.keywords = Set.empty, EntryOption.abilities = [], EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
           ]
       )
-      " {\"type\":\"ChoiceOf\",\"value\":[{\"power\":5,\"toughness\":1},{\"power\":1,\"toughness\":5}]} "
+      " {\"type\":\"ChoiceOf\",\"value\":[{\"size\":{\"power\":5,\"toughness\":1}},{\"size\":{\"power\":1,\"toughness\":5}}]} "

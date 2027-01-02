@@ -474,7 +474,13 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among sel
         case likened of
           NameLikeness.SameManaCost _ -> fmap Filter.Type.HasManaCost (Filter.manaCost view)
           NameLikeness.SameManaValue _ -> fmap (Filter.Type.Measures . Measures.MkMeasures Measure.ManaValue Comparison.Exactly . Operand.Literal) (Filter.manaValue view)
-      restriction = maybe printed (\x -> Filter.Type.And [printed, x]) (alike =<< likeness)
+      apart = case earlier of
+        EarlierChoices.Distinct -> fmap (Filter.Type.Not . Filter.Type.HasName) (Common.chosenNames resolution gs)
+        EarlierChoices.Forgotten -> []
+        EarlierChoices.Kept -> []
+      restriction = case Maybe.maybeToList (alike =<< likeness) <> apart of
+        [] -> printed
+        others -> Filter.Type.And (printed : others)
   someLike <- case likeness of
     Nothing -> pure True
     Just likened
@@ -521,7 +527,9 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref printed among sel
   -- back (data/scenarios/resolve's Conundrum Sphinx scenario).
   let record standing = case earlier of
         EarlierChoices.Forgotten -> picked
-        EarlierChoices.Kept -> Map.unionWith Set.union picked (Maybe.fromMaybe Map.empty standing)
+        EarlierChoices.Kept -> joined standing
+        EarlierChoices.Distinct -> joined standing
+      joined standing = Map.unionWith Set.union picked (Maybe.fromMaybe Map.empty standing)
   -- Nor is a name an earlier resolution chose read as this one's.
   Monad.unless someLike $
     State.modify' (Game.recordChoice Chosen.Names (Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) gs (Resolution.source resolution)) (const Nothing) (Resolution.source resolution))

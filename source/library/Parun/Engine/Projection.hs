@@ -254,6 +254,9 @@ layer m = case m of
   Modification.CantHaveAbilities _ -> Layer.Ability
   Modification.SetBasePowerToughness {} -> Layer.SetPT
   Modification.ModifyPowerToughness {} -> Layer.ModifyPT
+  -- CR 613.4c is where it shows, in each counter's own part. Marked a sublayer
+  -- early so that no such part is read first; nothing between 7b and 7c can tell.
+  Modification.ExchangeCounterBonuses -> Layer.SetPT
   Modification.LandSubtype {} -> Layer.Type
   Modification.ChosenSubtype {} -> Layer.Type
   Modification.CreatureSubtype {} -> Layer.Type
@@ -1024,6 +1027,10 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- A bare marker.
         Modification.LoyaltyIsToughness ->
           pc {PC.loyaltyIsToughness = True}
+        -- A marker, read by `counterGives`. A second one exchanges nothing back
+        -- (docs/decisions/whether-two-exchanges-of-what-counters-give-cancel-out.md).
+        Modification.ExchangeCounterBonuses ->
+          pc {PC.countersExchanged = True}
         -- CR 607.2e: a bare marker, read as a card is put into exile.
         Modification.NotesExiled ->
           pc {PC.notesExiled = True}
@@ -1261,6 +1268,7 @@ cardTypesAfter m types = case m of
   Modification.Intensify _ -> types
   Modification.IncreaseCost _ -> types
   Modification.LoyaltyIsToughness -> types
+  Modification.ExchangeCounterBonuses -> types
   Modification.NotesExiled -> types
   Modification.LethalDamage _ -> types
   Modification.Goaded _ -> types
@@ -1526,9 +1534,9 @@ data Gathered = MkGathered
     -- CR 613.3: from a characteristic-defining ability, so applied before
     -- every other effect in its layer (StaticAbility.characteristicDefining).
     gDefining :: Bool,
-    -- CR 122.1 / 613.7c: from a counter, which is not an effect, so CR 613.8a
-    -- never makes it or anything else wait on it.
-    gCounter :: Bool,
+    -- CR 122.1 / 613.7c: the kind of counter it is from, which is not an effect,
+    -- so CR 613.8a never makes it or anything else wait on it.
+    gCounter :: Maybe (CounterKind.CounterKind Keyword.Type.Keyword),
     -- CR 305.7: from a static ability in a battlefield permanent's own rules
     -- text, which setting that permanent's land subtype removes.
     gRulesText :: Bool,
@@ -1543,6 +1551,18 @@ data Gathered = MkGathered
     -- unconditional effect.
     gClause :: Maybe Condition.Type.Condition
   }
+
+-- What a part does to an object standing as `pc`: its own modification, but for
+-- a +1/+1 or -1/-1 counter's on an object under ExchangeCounterBonuses, which
+-- gives what the other kind does (CR 122.1a, 613.4c). Every other kind of
+-- counter gives what it says.
+counterGives :: PC.ProjectedCharacteristics -> Gathered -> Rewrite.Modification
+counterGives pc c = case (gCounter c, gModification c) of
+  (Just kind, Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal p) (Quantity.Type.Literal t)))
+    | PC.countersExchanged pc,
+      kind == CounterKind.PlusOnePlusOne || kind == CounterKind.MinusOneMinusOne ->
+        Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal (negate p)) (Quantity.Type.Literal (negate t)))
+  _ -> gModification c
 
 -- CR 801.16: the sources of the continuous effects applying to any of these
 -- objects, each once. Read against each object's whole projection; an object no
@@ -2515,6 +2535,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
         Modification.IncreaseCost _ -> Just m
         Modification.LoyaltyIsToughness -> Just m
+        Modification.ExchangeCounterBonuses -> Just m
         Modification.NotesExiled -> Just m
         Modification.LethalDamage _ -> Just m
         -- CR 701.15b / 608.2h: the goader is the resolving ability's
@@ -2583,6 +2604,7 @@ quantitiesOf m = case m of
   Modification.Intensify n -> [n]
   Modification.IncreaseCost _ -> []
   Modification.LoyaltyIsToughness -> []
+  Modification.ExchangeCounterBonuses -> []
   Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
@@ -2645,6 +2667,7 @@ referenceQuery m = case m of
   Modification.Intensify _ -> Nothing
   Modification.IncreaseCost _ -> Nothing
   Modification.LoyaltyIsToughness -> Nothing
+  Modification.ExchangeCounterBonuses -> Nothing
   Modification.NotesExiled -> Nothing
   Modification.LethalDamage _ -> Nothing
   Modification.Goaded _ -> Nothing
@@ -2743,6 +2766,7 @@ setsLandSubtype m = case m of
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
@@ -2953,7 +2977,7 @@ storedTextCandidates gs =
                       gLowest = Layer.Text,
                       gTimestamp = ContinuousEffect.timestamp eff,
                       gDefining = False,
-                      gCounter = False,
+                      gCounter = Nothing,
                       gRulesText = False,
                       gOrder = Nothing,
                       gModification = m,
@@ -3000,7 +3024,7 @@ textChangeStaticsGiven functioning sources gs =
                       gLowest = Layer.Text,
                       gTimestamp = stamp,
                       gDefining = False,
-                      gCounter = False,
+                      gCounter = Nothing,
                       gRulesText = False,
                       gOrder = Nothing,
                       gModification = m,
@@ -3588,7 +3612,7 @@ gatherGiven typesSettled stripped waited functioning gs =
                   gLowest = layer m,
                   gTimestamp = ContinuousEffect.timestamp eff,
                   gDefining = False,
-                  gCounter = False,
+                  gCounter = Nothing,
                   gRulesText = False,
                   gOrder = Nothing,
                   gModification = m,
@@ -4220,6 +4244,7 @@ removesAbilities m = case m of
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
@@ -4462,7 +4487,7 @@ gatherStatic functioning src ts changes removed rulesText n sa =
             gLowest = lowest,
             gTimestamp = ts,
             gDefining = StaticAbility.characteristicDefining sa,
-            gCounter = False,
+            gCounter = Nothing,
             gRulesText = rulesText,
             gOrder = Nothing,
             gModification = m2,
@@ -4537,7 +4562,7 @@ stickerGathered gs =
             gLowest = lyr,
             gTimestamp = StickerPlacement.timestamp placement,
             gDefining = False,
-            gCounter = False,
+            gCounter = Nothing,
             gRulesText = False,
             gOrder = Nothing,
             gModification = m,
@@ -4616,7 +4641,7 @@ counterGathered gs =
                     gLowest = lyr,
                     gTimestamp = Map.findWithDefault (Object.timestamp obj) kind (Object.counterTimestamps obj),
                     gDefining = False,
-                    gCounter = True,
+                    gCounter = Just kind,
                     gRulesText = False,
                     gOrder = Nothing,
                     gModification = m,
@@ -4730,7 +4755,7 @@ bestowGathered gs =
                         gLowest = layer m,
                         gTimestamp = Object.timestamp obj,
                         gDefining = False,
-                        gCounter = False,
+                        gCounter = Nothing,
                         gRulesText = False,
                         gOrder = Nothing,
                         gModification = m,
@@ -4770,7 +4795,7 @@ designationGathered gs =
                 gLowest = Layer.Ability,
                 gTimestamp = Object.timestamp obj,
                 gDefining = False,
-                gCounter = False,
+                gCounter = Nothing,
                 gRulesText = False,
                 gOrder = Nothing,
                 gModification = Modification.GainKeyword keyword,
@@ -4801,7 +4826,7 @@ designationGathered gs =
 castGrantGathered :: GameState.GameState -> [Gathered]
 castGrantGathered gs =
   let fromObject oid obj =
-        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gCounter = False, gRulesText = False, gOrder = Nothing, gModification = Modification.GainKeyword keyword, gClause = Nothing})) (Object.castGrants obj)
+        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gCounter = Nothing, gRulesText = False, gOrder = Nothing, gModification = Modification.GainKeyword keyword, gClause = Nothing})) (Object.castGrants obj)
       onStack oid obj rest = if Object.zone obj == Zone.Stack then fromObject oid obj <> rest else rest
    in if Foldable.any (not . Foldable.null . Object.castGrants) (GameState.objects gs)
         then Map.foldrWithKey onStack [] (GameState.objects gs)
@@ -4831,7 +4856,7 @@ encodedGathered gs =
                     gLowest = Layer.Ability,
                     gTimestamp = Object.timestamp cardObj,
                     gDefining = False,
-                    gCounter = False,
+                    gCounter = Nothing,
                     gRulesText = False,
                     gOrder = Nothing,
                     gModification = Modification.GainAbility (GrantedAbility.Triggered (Keyword.cipherTrigger card)),
@@ -5660,6 +5685,8 @@ modificationWrites m = case m of
   -- PC.intensity, which no Filter atom reads.
   Modification.Intensify _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.singleton Keywords
+  -- PC.countersExchanged, which no Filter atom reads.
+  Modification.ExchangeCounterBonuses -> Set.empty
   -- PC.costIncreases, which no Filter atom reads.
   Modification.IncreaseCost _ -> Set.empty
   -- PC.notesExiled, which no Filter atom reads.
@@ -5736,6 +5763,7 @@ modificationReads m = case m of
   Modification.Intensify n -> quantityReads n
   Modification.IncreaseCost _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.empty
+  Modification.ExchangeCounterBonuses -> Set.empty
   Modification.NotesExiled -> Set.empty
   Modification.LethalDamage _ -> Set.empty
   Modification.Goaded _ -> Set.empty
@@ -6341,7 +6369,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                         unitTypes = Foldable.foldl' (\ts c -> cardTypesAfter (gModification c) ts) (PC.cardTypes pc) parts
                         -- A thunk: an effect that lends nothing pays nothing.
                         lenderOf other = Maybe.fromMaybe (textAt gs other) (lenders other)
-                     in Foldable.foldl' (\p c -> applyModification lenderOf viewOf (gSource c) (gTimestamp c) gs o unitTypes (gAffected c) (gModification c) p) pc parts
+                     in Foldable.foldl' (\p c -> applyModification lenderOf viewOf (gSource c) (gTimestamp c) gs o unitTypes (gAffected c) (counterGives p c) p) pc parts
                   -- A gathered effect's parts at this layer. The head part
                   -- answers for the unit's affected set and its timestamp (CR
                   -- 613.6, CR 613.7a).
@@ -6353,7 +6381,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             uAffected = gAffected c,
                             uTimestamp = gTimestamp c,
                             uDefining = gDefining c,
-                            uCounter = gCounter c,
+                            uCounter = Maybe.isJust (gCounter c),
                             uSetsLand = Foldable.any (setsLandSubtype . gModification) cs,
                             uStrippable = strippable c && gLowest c == Layer.Type,
                             uOrder = gOrder c,
@@ -7943,6 +7971,7 @@ grantsKeywordWhere p m = case m of
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
@@ -8024,6 +8053,7 @@ grantsMintingType m = case m of
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
@@ -8128,6 +8158,7 @@ grantsAbilityWhere p m = case m of
   Modification.Intensify _ -> False
   Modification.IncreaseCost _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.ExchangeCounterBonuses -> False
   Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False

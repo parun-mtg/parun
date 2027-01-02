@@ -21,6 +21,7 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.AbilityName as Codec.AbilityName
+import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.Codec.CardName as Codec.CardName
 import qualified Parun.Codec.CardType as Codec.CardType
 import qualified Parun.Codec.CombatDamageOption as Codec.CombatDamageOption
@@ -29,6 +30,7 @@ import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.EntryOption as Codec.EntryOption
 import qualified Parun.Codec.Filter as Codec.Filter
 import qualified Parun.Codec.GameEvent as Codec.GameEvent
+import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.LibraryPosition as Codec.LibraryPosition
 import qualified Parun.Codec.ManaCost as Codec.ManaCost
@@ -153,6 +155,7 @@ import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SeatSide as SeatSide
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.ShortcutAnswer as ShortcutAnswer
 import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutPick as ShortcutPick
@@ -629,7 +632,7 @@ offerOf namer gs prompt = case prompt of
   -- for a throw replaced beside whom it is for.
   Prompt.ChooseReplacement _ _ entries -> indexing namer prompt Nothing (thrownFor namer gs) (fmap (replacementEntry namer gs) entries)
   -- CR 208.2b / 614.1c: each shape's power, toughness, keywords and subtypes.
-  Prompt.ChooseEntryOption _ _ source options -> indexing namer prompt (Just source) [] (fmap (Reply.encode (Reply.viaCodec Codec.EntryOption.codec) namer) options)
+  Prompt.ChooseEntryOption _ _ source options -> indexing namer prompt (Just source) [] (fmap (Reply.encode (Reply.viaCodec (Codec.EntryOption.codec (Codec.GrantedAbility.codec Codec.Card.codec))) namer) options)
   -- CR 603.7b: each event, or null for one the seat did not witness.
   Prompt.ChooseDelayedTriggerEvent _ _ source events -> indexing namer prompt (Just source) [] (fmap (delayedEvent namer (AskedOf.deciderOf prompt)) (NonEmpty.toList events))
   -- CR 611.2: each effect by its source and what it applies to.
@@ -1032,7 +1035,7 @@ steps namer gs =
         ShortcutPick.Recipients xs -> Chosen.recipients namer chose xs
         ShortcutPick.Objects xs -> fmap R.Array (traverse chose xs)
         ShortcutPick.CostParts parts -> Just (R.Array (fmap (\part -> fields [("components", R.Array (fmap (Reply.encode (Reply.viaCodec (Codec.CostComponent.codec Codec.Keyword.codec)) namer) (NonEmpty.toList part)))]) parts))
-        ShortcutPick.Shape option -> Just (R.Text (Text.pack (show (EntryOption.power option) <> "/" <> show (EntryOption.toughness option))))
+        ShortcutPick.Shape option -> Just (R.Text (shapeName option))
         ShortcutPick.TokenKind name -> Just (R.Text (CardName.unwrap name))
         ShortcutPick.Printings printings -> Just (R.Array (fmap (R.Text . printingName gs) printings))
       -- By name, not id.
@@ -1156,6 +1159,27 @@ orNone options = fmap Just (NonEmpty.toList options) <> [Nothing]
 -- | CR 603.3b: an entry of a trigger ordering as its source (null for none, CR
 -- 113.7) and, where it renders, its ability's Oracle text, which tells apart
 -- two abilities of one source.
+-- | CR 208.2b: an entering shape (Parun.Types.EntryOption) by its power and
+-- toughness, keywords, subtypes and abilities, those it states.
+shapeName :: EntryOption.EntryOption (GrantedAbility.GrantedAbility Card.Card) -> Text.Text
+shapeName shape =
+  Text.intercalate (Text.pack ", ") . Foldable.concat $
+    [ foldMap (\pt -> [Text.pack (show (SetPowerToughness.power pt) <> "/" <> show (SetPowerToughness.toughness pt))]) (EntryOption.size shape),
+      Foldable.concatMap (take 1 . Oracle.Keyword.keywordWord Text.empty) (Set.toList (EntryOption.keywords shape)),
+      fmap Subtype.Type.subtypeWord (Set.toList (EntryOption.subtypes shape)),
+      fmap abilityName (EntryOption.abilities shape)
+    ]
+
+-- | An ability an entering shape gives (CR 614.1c), in Oracle's words where it
+-- has some: every printed one is triggered.
+abilityName :: GrantedAbility.GrantedAbility Card.Card -> Text.Text
+abilityName ability =
+  let context = Oracle.contextOf (Text.pack "this creature") []
+      worded = case ability of
+        GrantedAbility.Triggered triggered -> Oracle.triggered context True triggered
+        _ -> Oracle.grantedText context ability
+   in Maybe.fromMaybe (Text.pack "another ability") (Maybe.listToMaybe worded)
+
 triggerEntry :: Reply.Namer -> GameState.GameState -> TriggerEntry.TriggerEntry -> R.Reply
 triggerEntry namer gs entry =
   let ability = TriggerEntry.ability entry

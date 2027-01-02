@@ -163,6 +163,7 @@ import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.MonarchTarget as MonarchTarget
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NamedHosts as NamedHosts
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
@@ -506,7 +507,7 @@ conjure settle resolution chosen payload =
               _ -> id
         -- CR 303.4i's "attached to", read once ahead of the minting.
         attached <- case Conjure.destination payload of
-          ConjureDestination.Battlefield entry -> traverse (hostsNamed (Resolution.resolving resolution) (Resolution.legal resolution) chosen) (ConjureEntry.attachedTo entry)
+          ConjureDestination.Battlefield entry -> traverse (fmap (\named -> NamedHosts.MkNamedHosts named False) . hostsNamed (Resolution.resolving resolution) (Resolution.legal resolution) chosen) (ConjureEntry.attachedTo entry)
           _ -> pure Nothing
         conjured <- batch (traverse (\conjurer -> (,) conjurer . Foldable.concat <$> sequenceA (conjureFor gs attached payload <$> Conjure.parts payload <*> pure conjurer <*> ownersFor conjurer)) conjurers)
         Common.bindObjects (Resolution.resolving resolution) (Conjure.slot payload) (foldMap snd conjured)
@@ -524,11 +525,11 @@ conjure settle resolution chosen payload =
 -- Event.createTokens to judge: Nothing where the effect specified none; an
 -- empty list for the rules' undefined object; several for a CR 608.2d choice
 -- among the legal ones, made there once the token exists.
-specifiedHosts :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> EntryRiders.EntryRiders count ability -> Game.Type.Game (Maybe [Recipient.Recipient])
+specifiedHosts :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> EntryRiders.EntryRiders count ability -> Game.Type.Game (Maybe NamedHosts.NamedHosts)
 specifiedHosts resolving legal chosen entry = case EntryRiders.attachedTo entry of
   Nothing -> pure Nothing
   Just (EntryHost.Chosen {}) -> pure Nothing
-  Just (EntryHost.Specified slot) -> Just <$> hostsNamed resolving legal chosen slot
+  Just (EntryHost.Specified regardless slot) -> (\named -> Just (NamedHosts.MkNamedHosts named regardless)) <$> hostsNamed resolving legal chosen slot
 
 -- | CR 303.4i: every object or player a slot names, as hosts
 -- (selenia-the-cursed-heart-*).
@@ -538,7 +539,7 @@ hostsNamed resolving legal chosen slot = do
   pure (fmap Recipient.ToObject objects <> Common.playersIn slot legal)
 
 createCopy :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CreateCopy.CreateCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original entry mSlot exceptions creator linked linkExiled) = do
+createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original entry mSlot exceptions creator linked linkExiled zone) = do
   -- CR 108.1: a reference original is looked up, or picked, before the board is
   -- read.
   outside <- referenceOriginal resolution original
@@ -604,11 +605,9 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
                    in fmap (\card -> (card, Just copied {TokenCopy.values = except (TokenCopy.values copied), TokenCopy.turned = fmap except (TokenCopy.turned copied)}, Integer.toNaturalSaturating n)) (Event.copiedTokenCard src board)
                 -- A reference original's values are read off a counterfactual
                 -- board holding it (Event.mintOutside), thrown away with the
-                -- read. ONE pick for every creator and the whole count; no card
-                -- in data/cards/ copies a reference card more than once per
-                -- resolution.
-                counterfactual = fmap (\printingId -> Event.mintOutside (Resolution.controller resolution) printingId gs) outside
-                originals = fmap (\src -> (src, gs)) sources <> Maybe.maybeToList counterfactual
+                -- read. ONE pick for every creator and the whole count.
+                counterfactuals = fmap (\printingId -> Event.mintOutside (Resolution.controller resolution) printingId gs) outside
+                originals = fmap (\src -> (src, gs)) sources <> counterfactuals
             -- CR 303.4f's "any other applicable effects": the host is drawn at
             -- random from the Aura's own entryHostsFor off the counterfactual
             -- board, narrowed by the filter. Handed to createTokens as the one
@@ -618,14 +617,15 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
             -- Unprinted: a chosen host for an object in the game, or chosen by
             -- a player; Parun.EffectLintSpec keeps both out of card data, and a
             -- CreateCopy reads them as naming no host, Create's reading.
-            attached <- case (EntryRiders.attachedTo entry, counterfactual) of
-              (Just (EntryHost.Chosen CardSelection.AtRandom Nothing filter_), Just (subject, board)) -> do
+            attached <- case (EntryRiders.attachedTo entry, counterfactuals) of
+              (Just (EntryHost.Chosen CardSelection.AtRandom Nothing filter_), [(subject, board)]) -> do
                 let offered = Maybe.mapMaybe Recipient.objectOf (Attach.entryHostsFor creating subject board)
                 drawn <- Game.drawAmong Prompt.RandomObject (Slots.matchingFromAmong resolution gs filter_ offered)
-                pure (Just (fmap Recipient.ToObject (Maybe.maybeToList drawn)))
+                pure (Just (NamedHosts.MkNamedHosts (fmap Recipient.ToObject (Maybe.maybeToList drawn)) False))
               _ -> pure mSpecified
             case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
               Nothing -> pure []
+              Just shapes | zone == Zone.Exile -> Foldable.concat <$> Traversable.for shapes (\(card, copied, count) -> maybe (pure []) (Monad.replicateM (Natural.toIntSaturating count) . Event.mintExiledCopy creating card) copied)
               -- CR 508.4 / 509.4.
               Just shapes -> Common.creatingIntoCombat mAttack mBlocked (Event.createTokens settle creating shapes Nothing (EntryRiders.tapped entry) (EntryRiders.counters frozen) attached (Common.resolvingMarks (Resolution.resolving resolution) gs) False)
     _ -> pure []
@@ -641,21 +641,21 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
     State.modify' (\g -> g {GameState.links = (GameState.links g) {Links.exiledWith = Foldable.foldr (Map.adjust join) (Links.exiledWith (GameState.links g)) exiled}})
   Common.bindObjects (Resolution.resolving resolution) mSlot minted
 
--- | CR 108.1: the card a copy's original names outside the game, interned;
--- Nothing for an object in the game. A reference admitting nothing copies
--- nothing (CR 111.12).
-referenceOriginal :: Resolution.Resolution -> CopyOriginal.CopyOriginal Card.Type.Card -> Game.Type.Game (Maybe PrintingId.PrintingId)
+-- | CR 108.1: the cards a copy's original names outside the game, interned, one
+-- for each name chosen; none for an object in the game. A reference admitting
+-- nothing copies nothing (CR 111.12).
+referenceOriginal :: Resolution.Resolution -> CopyOriginal.CopyOriginal Card.Type.Card -> Game.Type.Game [PrintingId.PrintingId]
 referenceOriginal resolution original = case original of
-  CopyOriginal.Named name -> Game.lookUpCard name
+  CopyOriginal.Named name -> Maybe.maybeToList <$> Game.lookUpCard name
   CopyOriginal.ChosenName -> do
     names <- State.gets (Common.chosenNames resolution)
-    Monad.join <$> traverse Game.lookUpCard (Maybe.listToMaybe names)
-  CopyOriginal.Defined card -> fmap Just (State.state (Game.intern (Printing.ofCard card)))
-  CopyOriginal.OfObject _ -> pure Nothing
-  CopyOriginal.AtRandom from -> Maybe.listToMaybe <$> Common.drawReferenceCards resolution 1 from
+    Maybe.catMaybes <$> traverse Game.lookUpCard names
+  CopyOriginal.Defined card -> fmap pure (State.state (Game.intern (Printing.ofCard card)))
+  CopyOriginal.OfObject _ -> pure []
+  CopyOriginal.AtRandom from -> take 1 <$> Common.drawReferenceCards resolution 1 from
 
 becomeCopy :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> BecomeCopy.BecomeCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef duration exceptions newTargets) = do
+becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef duration exceptions newTargets exchange) = do
   -- CR 108.1: looked up before the board below is read.
   named <- referenceOriginal resolution original
   -- Asked before the board is read (CR 608.2d;
@@ -670,7 +670,10 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
       -- The copiable values, and the original's stack incarnation whose choices
       -- CR 707.2 hands on. An original outside the game is on no stack, so it
       -- hands on none.
-      outside gs = fmap (\printingId -> (Event.outsideSnapshot (Resolution.controller resolution) printingId gs, Nothing)) named
+      --
+      -- Unprinted: a permanent becoming a copy of a card chosen by several
+      -- names.
+      outside gs = fmap (\printingId -> (Event.outsideSnapshot (Resolution.controller resolution) printingId gs, Nothing)) (Maybe.listToMaybe named)
       copiedOriginal gs = case original of
         CopyOriginal.OfObject _ -> case originals of
           [oid] -> Just (Event.copiedSnapshotWithLastKnown oid gs, onStackIn gs oid)
@@ -697,23 +700,33 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
     --
     -- "This ability" is the RESOLVING object's own (thisAbilitySource), since
     -- its source may have left (CR 113.7a).
+    --
+    -- An exchange turns each side into the other off that one board, whichever
+    -- of them has left being read as it last existed (CR 608.2h) and written
+    -- nowhere (kallist-rhoka-countered-in-response-is-still-copied).
     case copiedOriginal gs of
       Just (copied, mOriginal) ->
-        let -- PER SUBJECT, because CR 707.9c's retained original value is the
+        let subjects = Slots.objectRefObjects resolution gs subjectRef
+            returned = case subjects of
+              [subject] | exchange -> fmap (\oid -> (oid, (snapshotFor (Event.copiedSnapshotWithLastKnown subject gs) oid, onStackIn gs subject))) originals
+              _ -> []
+            -- Each object that changes, with what it becomes and the stack
+            -- incarnation whose choices it takes.
+            copies = fmap (\subject -> (subject, (snapshotFor copied subject, mOriginal))) subjects <> returned
+            -- PER SUBJECT, because CR 707.9c's retained original value is the
             -- subject's own. Read off the pre-effect `gs` (CR 608.2f), so a
             -- subject written earlier in the fold does not change what a later
             -- one retains.
-            snapshotFor subject = Replacement.applyCopyExceptions (Resolution.source resolution) (Common.thisAbilitySource (Resolution.resolving resolution) gs) (Just (Event.copiedSnapshot subject gs)) settled copied
+            snapshotFor values subject = Replacement.applyCopyExceptions (Resolution.source resolution) (Common.thisAbilitySource (Resolution.resolving resolution) gs) (Just (Event.copiedSnapshot subject gs)) settled values
             settled = Common.settleCopyExceptions (Quantity.evaluateFor (Slots.effectViewOf resolution gs) (Slots.effectContext gs resolution (Slots.slotBindings (Resolution.resolving resolution) gs)) gs (Resolution.resolving resolution) (Resolution.source resolution)) exceptions
-            write subject = Map.adjust (\o -> o {Object.bindings = Binding.setCopy (snapshotFor subject) (Object.bindings o)}) subject
-            subjects = Slots.objectRefObjects resolution gs subjectRef
+            write snapshot o = o {Object.bindings = Binding.setCopy snapshot (Object.bindings o)}
             -- CR 707.2: a subject on the STACK acquires the original's choices,
             -- none when the original is not on the stack. Off the pre-effect
             -- `gs` for the reason above.
-            acquire g = Foldable.foldr acquireOne g (filter (Maybe.isJust . onStackIn gs) subjects)
-            acquireOne subject g =
-              let g1 = g {GameState.objects = Map.adjust (Common.acquireChoices (PC.spell (snapshotFor subject)) (Game.acquisitionOf subject g) mOriginal) subject (GameState.objects g)}
-               in maybe g1 (\o -> Common.rearmStackExile subject (snapshotFor subject) o g1) (Game.lookupObject subject g1)
+            acquire g = Foldable.foldr acquireOne g (filter (Maybe.isJust . onStackIn gs . fst) copies)
+            acquireOne (subject, (snapshot, chooser)) g =
+              let g1 = g {GameState.objects = Map.adjust (Common.acquireChoices (PC.spell snapshot) (Game.acquisitionOf subject g) chooser) subject (GameState.objects g)}
+               in maybe g1 (\o -> Common.rearmStackExile subject snapshot o g1) (Game.lookupObject subject g1)
          in case duration of
               -- CR 707.3: the card states no ending, so the copiable values go
               -- onto the subject itself, over any stored row already covering
@@ -724,7 +737,7 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
               Nothing ->
                 let (ts, gs1) = Game.freshTimestamp gs
                     acquired o = o {Object.acquisition = Acquisition.Copied ts}
-                 in acquire (Game.supersedeStoredCopies (Set.fromList subjects) gs1 {GameState.objects = Foldable.foldr (\subject -> Map.adjust acquired subject . write subject) (GameState.objects gs1) subjects})
+                 in acquire (Game.supersedeStoredCopies (Set.fromList (fmap fst copies)) gs1 {GameState.objects = Foldable.foldr (\(subject, (snapshot, _)) -> Map.adjust (acquired . write snapshot) subject) (GameState.objects gs1) copies})
               Just stated -> case Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) stated gs of
                 -- CR 611.2b: the duration never started, so nothing is stored.
                 Nothing -> gs
@@ -744,7 +757,7 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
                             ActiveCopy.turned = Nothing,
                             ActiveCopy.up = Nothing
                           }
-                      rows = fmap row . Map.toList . Map.fromListWith Set.union $ fmap (\subject -> (snapshotFor subject, Set.singleton subject)) subjects
+                      rows = fmap row . Map.toList . Map.fromListWith Set.union $ fmap (\(subject, (snapshot, _)) -> (snapshot, Set.singleton subject)) copies
                    in acquire gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.copyEffects = rows <> StoredEffects.copyEffects (GameState.stored gs1)}}
       Nothing -> gs
   -- CR 707.10c's "its controller may choose new targets for it": each subject

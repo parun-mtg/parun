@@ -407,13 +407,13 @@ spendableFor srcId ability gs modes =
 -- Cost.canPaySomeCompletion and not Cost.canPay: CR 601.2b's completion comes
 -- before CR 601.2f's totalling, so a {2/R} totalled while still spelled {2/R}
 -- would hide the generic reduction the announcement exposes.
-payableCostAt :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCostAt :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))] -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAt aimable x facts spendable pid srcId gs =
   let board = Snapshot.whole gs
    in payableCostAtGiven aimable (Cost.supplyManaSourcesGiven board pid) board x facts spendable pid srcId
 
 -- The same predicate on a board the caller already walked.
-payableCostAtGiven :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCostAtGiven :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAtGiven aimable sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) x facts spendable pid srcId cost =
   let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility (AbilityFacts.name facts) (AbilityFacts.keyword facts) (Cost.announcing cost spendable)
       costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
@@ -458,7 +458,7 @@ payableCostAtGiven aimable sources board@(Snapshot.MkSnapshot {Snapshot.state = 
 --
 -- `slotReading` is asked of the cost with the blind gather's components added,
 -- so a criterion arriving on an added component takes the cost search too.
-aimingSomewhere :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> (CostAdjustments.CostAdjustments -> Cost.Type.Cost Keyword.Type.Keyword) -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CostAdjustments.CostAdjustments -> Bool) -> Bool
+aimingSomewhere :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> (CostAdjustments.CostAdjustments -> Cost.Type.Cost Keyword.Type.Keyword) -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))] -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CostAdjustments.CostAdjustments -> Bool) -> Bool
 aimingSomewhere effects costWith aimable facts pid srcId gs payable =
   -- The kind is AbilityKind.NonManaAbility throughout this module:
   -- activatableGiven refuses a mana ability, and activateAbility puts the
@@ -480,18 +480,18 @@ aimingSomewhere effects costWith aimable facts pid srcId gs payable =
       reductionsCombine = Foldable.notElem (gather candidates) (blind : fmap (gather . Set.singleton) (Set.toList candidates))
       -- Targets the cost cannot tell apart are tried once (Cost.aimingSignature),
       -- no spell sentence applying to an activation.
-      key = Cost.aimingKey [] pid srcId gs (costWith blind) . Recipient.ToObject
+      key = Cost.aimingKey [] pid srcId gs (costWith blind)
    in if slotReading || increasesReadTargets || reductionsCombine
-        then Foldable.any (\(ranges, sets) -> Foldable.any (\aiming -> payable (Binding.withAnnouncedTargets (fmap (Set.map Recipient.ToObject) aiming)) (gather (Set.unions (Map.elems aiming)))) (Target.aimingsBy id key ranges sets)) aimable
+        then Foldable.any (\(ranges, sets) -> Foldable.any (\aiming -> payable (Binding.withAnnouncedTargets aiming) (gather (Set.unions (Map.elems aiming)))) (Target.aimingsBy id key ranges sets)) aimable
         else
           payable Map.empty blind
             || (gather candidates /= blind && Foldable.any (payable Map.empty . gather . Set.singleton) (Set.toList candidates))
 
--- The objects a target set names. CR 601.2c lets a player be a target too, and
--- those are dropped: a reduction's criterion is matched against an OBJECT's
--- projection.
-recipientObjects :: Set.Set Recipient.Recipient -> Set.Set ObjectId.ObjectId
-recipientObjects = Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList
+-- What a target set names, each object once however it is tagged
+-- (Cost.aimedReferent). Players stay: "targeted" is as true of an ability aimed
+-- at one (CR 115.1).
+aimedReferents :: Set.Set Recipient.Recipient -> Set.Set Recipient.Recipient
+aimedReferents = Set.map Cost.aimedReferent
 
 -- What CR 601.2c could still bind, for a gate that has to measure the cost
 -- before it asks: one slot map per selection of fillable modes (CR 700.2,
@@ -504,7 +504,7 @@ recipientObjects = Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList
 --
 -- `seed` is empty, or CR 601.2b's X alone where activatableGiven asks at an X
 -- (boundReadsX): a bound reading it then narrows as at CR 601.2c.
-candidateSlotsGiven :: Maybe AbilityName.AbilityName -> Target.Pools -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Set.Set ModeIndex.ModeIndex -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))]
+candidateSlotsGiven :: Maybe AbilityName.AbilityName -> Target.Pools -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Set.Set ModeIndex.ModeIndex -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))]
 candidateSlotsGiven reader pools pid srcId seed modal fillable =
   let gs = Snapshot.state (Target.board pools)
       -- CR 601.2c's per-player copies, as the announcement will offer them. A
@@ -518,7 +518,7 @@ candidateSlotsGiven reader pools pid srcId seed modal fillable =
       setsOf = Target.legalSetsGiven StackObjectKind.ActivatedAbility reader (Target.requirementsOf Map.empty modal) pools (Just pid) True seed srcId
       -- Before CR 601.2b, so a count reading the X admits every count, unless
       -- the seed carries one.
-      aimableOf slots = let sets = setsOf slots in (Target.aimingRanges reader (Just pid) srcId (Binding.amountOf Binding.variableX seed) slots sets gs, fmap recipientObjects sets)
+      aimableOf slots = let sets = setsOf slots in (Target.aimingRanges reader (Just pid) srcId (Binding.amountOf Binding.variableX seed) slots sets gs, fmap aimedReferents sets)
    in fmap (aimableOf . slotsOf) (Modal.selections fillable (Modal.Type.selection modal))
 
 -- | CR 101.1 / 107.3c: the least X this ability's activator may announce --
@@ -558,7 +558,7 @@ leastX pid srcId ability gs =
 --
 -- A criterion reading X makes payability non-monotone, so its greatest payable
 -- X is found among `gateXs` instead of by the climb.
-affordableX :: Maybe Natural.Type.Natural -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
+affordableX :: Maybe Natural.Type.Natural -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))] -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableX mCeiling aimable facts spendable pid srcId gs cost =
   let payableAt asked x = payableCostAt aimable x facts spendable pid srcId gs asked
    in if criterionReadsX cost

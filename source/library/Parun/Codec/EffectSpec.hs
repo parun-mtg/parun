@@ -1101,13 +1101,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Literal 1) (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing))
+      (Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Literal 1) (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield))
       " {\"type\":\"CreateCopy\",\"value\":{\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Literal 1) (CopyOriginal.OfObject (ObjectRef.EachMatching (Filter.HasKeyword Keyword.Flying))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing))
+      (Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Literal 1) (CopyOriginal.OfObject (ObjectRef.EachMatching (Filter.HasKeyword Keyword.Flying))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield))
       " {\"type\":\"CreateCopy\",\"value\":{\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}}}}} "
   -- Kicked Rite of Replication's five.
   Spec.it s "CreateCopy round-trips a count above one" $
@@ -1115,7 +1115,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Literal 5) (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing))
+      (Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Literal 5) (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield))
       " {\"type\":\"CreateCopy\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":5},\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}}}} "
   -- Twincast's second sentence and Zada, Hedron Grinder's, against CR 707.10
   -- alone. The three fixtures differ in exactly the key that carries the
@@ -1147,7 +1147,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became")))) (ObjectRef.EachMatching Filter.IsSource) Nothing [] False))
+      (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became")))) (ObjectRef.EachMatching Filter.IsSource) Nothing [] False False))
       " {\"type\":\"BecomeCopy\",\"value\":{\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}},\"subject\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}}} "
   Spec.it s "Replace" $
     CommonSpec.assertJsonCodec

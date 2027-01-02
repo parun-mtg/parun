@@ -31,7 +31,8 @@ spec s = Spec.describe s "Parun.Codec.BecomeCopy" $ do
             BecomeCopy.subject = ObjectRef.EachMatching Filter.IsSource,
             BecomeCopy.duration = Nothing,
             BecomeCopy.exceptions = [],
-            BecomeCopy.newTargets = False
+            BecomeCopy.newTargets = False,
+            BecomeCopy.exchange = False
           }
       )
       " {\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}},\"subject\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
@@ -47,7 +48,8 @@ spec s = Spec.describe s "Parun.Codec.BecomeCopy" $ do
             BecomeCopy.subject = ObjectRef.EachMatching Filter.IsSource,
             BecomeCopy.duration = Nothing,
             BecomeCopy.exceptions = [CopyException.GainThisAbility],
-            BecomeCopy.newTargets = False
+            BecomeCopy.newTargets = False,
+            BecomeCopy.exchange = False
           }
       )
       " {\"exceptions\":[{\"type\":\"GainThisAbility\"}],\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}},\"subject\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
@@ -63,7 +65,22 @@ spec s = Spec.describe s "Parun.Codec.BecomeCopy" $ do
             BecomeCopy.subject = ObjectRef.EachMatching Filter.IsSource,
             BecomeCopy.duration = Just Duration.UntilEndOfTurn,
             BecomeCopy.exceptions = [],
-            BecomeCopy.newTargets = False
+            BecomeCopy.newTargets = False,
+            BecomeCopy.exchange = False
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"copied\"}},\"subject\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
+  Spec.it s "MkBecomeCopy, an exchange" $
+    CommonSpec.assertCodec
+      s
+      (BecomeCopy.codec Common.text Common.text)
+      ( BecomeCopy.MkBecomeCopy
+          { BecomeCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))),
+            BecomeCopy.subject = ObjectRef.EachMatching Filter.IsSource,
+            BecomeCopy.duration = Nothing,
+            BecomeCopy.exceptions = [],
+            BecomeCopy.newTargets = False,
+            BecomeCopy.exchange = True
+          }
+      )
+      " {\"exchange\":true,\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"InSlot\",\"value\":\"chosen\"}},\"subject\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "

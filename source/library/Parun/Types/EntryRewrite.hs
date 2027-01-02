@@ -41,9 +41,9 @@ data EntryRewrite ability effect
   = -- | CR 707.5 / 614.1c: the permanent may or must enter as a copy, with CR 707.9's exceptions.
     AsCopy (AsCopy.AsCopy ability effect)
   | -- | CR 208.2b / 614.1c: its controller chooses one of these options, unasked at one.
-    ChoiceOf [EntryOption.EntryOption]
+    ChoiceOf [EntryOption.EntryOption ability]
   | -- | CR 614.1c / 705.2: one of two such options, picked by a winnerless coin flip.
-    ChoiceByCoinFlip EntryFlip.EntryFlip
+    ChoiceByCoinFlip (EntryFlip.EntryFlip ability)
   | -- | CR 614.1c: a player in this relation, picked by the controller, chooses this quality.
     ChooseQuality PlayerRelation.PlayerRelation (ChosenQuality.ChosenQuality Keyword.Keyword)
   | -- | CR 614.1c / 607.2d: the controller chooses a player in this relation, secretly for True.
