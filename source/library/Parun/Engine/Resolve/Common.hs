@@ -3565,7 +3565,7 @@ settlingThisAbility resolving gs armed =
            in Source.OfAbility a {ActivatedAbilitySource.ability = ability {ActivatedAbility.modal = Projection.modalCarryingDelayed (ActivatedAbility.name ability) (ActivatedAbilitySource.delayed a) (ActivatedAbility.modal ability)}}
         _ -> source
       settledException exception = case exception of
-        CopyException.GainThisAbility -> maybe exception CopyException.GainAbility (thisAbilitySource resolving gs >>= Projection.thisAbility . carried)
+        CopyException.GainThisAbility -> maybe exception CopyException.GainAbility (thisAbilitySource resolving gs >>= Maybe.listToMaybe . Projection.thisAbility . carried)
         _ -> exception
       settled = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . settled, Children.onCopyException = const (Identity.Identity . settledException)}
    in armed {TriggeredAbility.modal = Identity.runIdentity (Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . settled} (TriggeredAbility.modal armed))}
@@ -4635,7 +4635,7 @@ expandGrant resolution gs modification = case modification of
           _ -> Slots.matchingFromAmong resolution gs among (Projection.keywordHolders from (Resolution.source resolution) gs)
         noted = filter (Keyword.designates designator) (Set.toAscList (Projection.notedKeywords from (Resolution.source resolution) gs))
      in fmap Modification.GainKeyword (keywordsNamed designator gs holders <> noted)
-  Modification.GainThisAbility -> foldMap (pure . Modification.GainAbility) (thisAbilitySource (Resolution.resolving resolution) gs >>= Projection.thisAbility)
+  Modification.GainThisAbility -> fmap Modification.GainAbility (foldMap Projection.thisAbility (thisAbilitySource (Resolution.resolving resolution) gs))
   Modification.GainAbilitiesOfSource (SourceAbilities.Below above) -> sharedByBackup (Resolution.source resolution) (Slots.slotBindings (Resolution.resolving resolution) gs) above gs
   -- CR 702.165d: what the bound ability grants was settled as it was put on the
   -- stack, so one that has left it since is read as it last was (CR 608.2h).

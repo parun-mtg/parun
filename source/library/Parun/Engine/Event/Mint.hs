@@ -17,7 +17,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DeferredLot as DeferredLot
 import qualified Parun.Types.EntryRefusal as EntryRefusal
 import qualified Parun.Types.ExileLooker as ExileLooker
@@ -80,22 +79,6 @@ mintCard pid under printingId dest position tapped gs =
           gs2 {GameState.objects = Map.insert oid obj (GameState.objects gs2)}
       )
 
--- CR 707.13 / 400.11: a copy of this printing created outside the game, owned
--- by the player told to create it (CR 112.2a), in no zone's membership.
--- Object.zone holds Zone.Graveyard as a placeholder: the offer and cast road
--- must read Game.zoneOf instead.
-mintOutside :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
-mintOutside pid printingId gs =
-  let (oid, gs1) = Game.freshObjectId gs
-      (ts, gs2) = Game.freshTimestamp gs1
-      obj = Object.new pid (Source.OfCardCopy printingId) Zone.Graveyard ts
-   in ( oid,
-        gs2
-          { GameState.objects = Map.insert oid obj (GameState.objects gs2),
-            GameState.outsideCopies = Set.insert oid (GameState.outsideCopies gs2)
-          }
-      )
-
 -- CR 707.2 / 101.1: a copy created in exile, owned by its creator (CR 112.2a)
 -- and standing there while it has suspend (Prepare.copyStands;
 -- docs/decisions/what-tokens-created-in-exile-are.md).
@@ -114,21 +97,10 @@ mintExiledCopy pid card copied = do
         (Just _, Just turned) -> (turned, Just (TokenCopy.values copied))
         (_, turned) -> (TokenCopy.values copied, turned)
       stamped
-        | front == outsideSnapshot pid printingId gs = Map.empty
+        | front == Copy.outsideSnapshot pid printingId gs = Map.empty
         | otherwise = Binding.setTurnedCopy back (Binding.setOwnCopy front Map.empty)
       copy ts = (Object.new pid (Source.OfCardCopy printingId) Zone.Exile ts) {Object.bindings = stamped, Object.exiledCopy = Just ExiledCopy.Suspended}
   placeObject pid copy Zone.Exile LibraryPosition.defaultValue
-
--- CR 707.2: the copiable values of this printing, read off a counterfactual
--- board that is thrown away with the read.
-outsideSnapshot :: PlayerId.PlayerId -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
-outsideSnapshot pid printingId gs = let (oid, board) = mintOutside pid printingId gs in Copy.copiedSnapshot oid board
-
--- CR 707.2 / 712.8b: outsideSnapshot of the printing showing its face `name`.
-outsideSnapshotOf :: PlayerId.PlayerId -> CardName.CardName -> PrintingId.PrintingId -> GameState.GameState -> PC.ProjectedCharacteristics
-outsideSnapshotOf pid name printingId gs =
-  let (oid, board) = mintOutside pid printingId gs
-   in Copy.copiedSnapshot oid board {GameState.objects = Map.adjust (\o -> o {Object.face = Just name}) oid (GameState.objects board)}
 
 -- Alchemy's conjure keyword action: create the given card out of nothing and
 -- put it into the conjuring player's zone. DIGITAL-ONLY, so there is no rule to

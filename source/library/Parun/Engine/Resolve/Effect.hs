@@ -40,7 +40,6 @@ import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Event.Flip as Event
 import qualified Parun.Engine.Event.Loyalty as Event
-import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event

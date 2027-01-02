@@ -11,7 +11,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
-import qualified Parun.Engine.Event.Mint as Mint
+import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection.View as Projection
@@ -55,7 +55,7 @@ become :: ObjectId.ObjectId -> PrintingId.PrintingId -> GameState.GameState -> G
 become oid form gs = case Game.lookupObject oid gs of
   Nothing -> gs
   Just object ->
-    let snapshot = Mint.outsideSnapshot (Object.owner object) form gs
+    let snapshot = Copy.outsideSnapshot (Object.owner object) form gs
         became = specialized form snapshot oid object gs
      in Game.supersedeStoredCopies (Set.singleton oid) gs {GameState.objects = Map.insert oid became (GameState.objects gs)}
 

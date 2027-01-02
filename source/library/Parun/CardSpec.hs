@@ -4540,6 +4540,8 @@ domainFilters domain = case domain of
   CopyDomain.InPile pile -> [Filter.Type.IsExiledWithSource pile]
   CopyDomain.InSlot _ -> []
   CopyDomain.FlipHalf -> []
+  CopyDomain.Named _ -> []
+  CopyDomain.AtRandom _ -> []
 
 -- CR 601.3's pool as the atom selecting the same cards: none for the whole zone,
 -- nor for ExiledByYou or TopCard, which no Filter atom states.

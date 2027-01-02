@@ -4917,7 +4917,7 @@ copyLeaves =
     }
 
 -- | A copy rewrite's children (CR 707.5), the slot its domain reads among
--- them. Whether it enters tapped, the zone or pile it copies among, who
+-- them. Whether it enters tapped, the zone, pile or reference cards it copies among, who
 -- receives it and whether it is optional are left as they are.
 asCopyChildren :: (Applicative f) => CopyChildren ability effect f -> AsCopy.AsCopy ability effect -> f (AsCopy.AsCopy ability effect)
 asCopyChildren c (AsCopy.MkAsCopy eligible count amount clauses tapped whenYouDo among duration recipient optional) =
@@ -4925,6 +4925,8 @@ asCopyChildren c (AsCopy.MkAsCopy eligible count amount clauses tapped whenYouDo
         CopyDomain.InZone _ -> pure domain
         CopyDomain.InPile _ -> pure domain
         CopyDomain.FlipHalf -> pure domain
+        CopyDomain.Named _ -> pure domain
+        CopyDomain.AtRandom _ -> pure domain
         CopyDomain.InSlot name -> CopyDomain.InSlot <$> copySlot c name
    in AsCopy.MkAsCopy
         <$> copyFilter c eligible

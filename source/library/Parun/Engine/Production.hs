@@ -551,7 +551,8 @@ producingRoutesOfGiven activator asking pc oid gs =
             TriggeredAbilitySource.delayed = Projection.delayedSnapshotOf oid gs,
             TriggeredAbilitySource.acquisition = Game.acquisitionFor (TriggeredAbility.name ability) oid gs,
             TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility oid gs ability,
-            TriggeredAbilitySource.audience = Nothing
+            TriggeredAbilitySource.audience = Nothing,
+            TriggeredAbilitySource.asEnters = Projection.asEntersHalfOf (TriggeredAbility.name ability) oid gs
           }
       spent ability = Foldable.any (InstructionLimit.instructionSpent gs . snd) (you >>= \x -> InstructionLimit.instructionRecord x (triggeredSource ability))
       -- CR 106.7 ignores what activating costs, not what CR 118.12 has the

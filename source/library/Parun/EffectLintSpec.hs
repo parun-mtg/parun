@@ -160,6 +160,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyClause as CopyClause
+import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyPart as CopyPart
@@ -2481,23 +2482,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "control belongs on a static ability, never in a stored effect" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Unprinted: an effect making a permanent a copy of a random or chosen
-  -- reference card (CopyOriginal.AtRandom and Choosing under Effect.BecomeCopy); CreateCopy's tokens (Momir
-  -- Vig, Simic Visionary Avatar) and a card played under PlayAsCopy (Dakkon
-  -- Blackblade Avatar) copy one.
-  Spec.it s "no effect makes a permanent a copy of a picked reference card" $ do
+  -- Unprinted: an effect making a permanent a copy of a chosen reference card,
+  -- or of part of a random one (CopyOriginal.Choosing, and AtRandom's parts,
+  -- under Effect.BecomeCopy); a whole random one is The Zabulous Cosplayer's.
+  Spec.it s "no effect makes a permanent a copy of a chosen reference card or of part of one" $ do
     let becomesPicked effect = case effect of
           Effect.BecomeCopy x -> case BecomeCopy.original x of
-            CopyOriginal.AtRandom {} -> True
+            CopyOriginal.AtRandom part _ -> part /= CopyPart.Whole
             CopyOriginal.Choosing _ -> True
             _ -> False
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any becomesPicked . CardSpec.surveyedAuthoredEffects) . snd) pool)
-    Spec.assertEqWith s "BecomeCopy's original is never a reference pick" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "BecomeCopy's original is never such a pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
     let doctored original = Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False)
         any_ = FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing Nothing
-    Spec.assertBool s (Foldable.all (becomesPicked . doctored) [CopyOriginal.AtRandom CopyPart.Whole any_, CopyOriginal.Choosing any_]) "a picked BecomeCopy offends"
+    Spec.assertBool s (Foldable.all (becomesPicked . doctored) [CopyOriginal.AtRandom CopyPart.OneHalf any_, CopyOriginal.Choosing any_]) "a picked BecomeCopy offends"
   -- Unprinted: half of a card that is no Room (CopyPart.OneHalf,
   -- Parun.Engine.Resolve.Arms.Objects.chosenHalf); Blu, Mansion Prince copies
   -- half a Room.
@@ -4688,6 +4688,31 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "no printing does" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
     Spec.assertEqWith s "It Came from Planet Glurg copies several and reads none" (fmap asking several) [False]
     Spec.assertBool s (Foldable.all (\asCopy -> asking asCopy {AsCopy.clauses = [CopyClause.MkCopyClause Nothing [] Nothing True]}) several) "the lint sees it copying counters"
+  -- Unprinted: an offer to copy a card of the Oracle reference as a permanent
+  -- enters, several at once, or one whose counters or linked trigger read the
+  -- object copied, there being none; and a named one with an entry replacement
+  -- of its own, which Parun.Engine.Replacement.entryAccess would not count.
+  Spec.it s "a copy of a reference card is mandatory, of one card and reads no object" $ do
+    ps <- S.allPrintings s corpus
+    let copyOf replacement = case replacement of
+          ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) -> [asCopy]
+          ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) -> [asCopy]
+          ReplacementEffect.AttachR (AttachR.MkAttachR _ (AttachRewrite.AsCopy asCopy)) -> [asCopy]
+          _ -> []
+        entering = Set.fromList (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace (not . Foldable.null . CardSpec.cardReplacementEffects) . Printing.card) ps))
+        outside asCopy = case AsCopy.among asCopy of
+          CopyDomain.Named name -> [Set.member name entering]
+          CopyDomain.AtRandom _ -> [False]
+          _ -> []
+        offends asCopy = Foldable.any (|| AsCopy.optional asCopy || AsCopy.count asCopy /= Quantity.Type.Literal 1 || not (Seq.null (AsCopy.whenYouDo asCopy)) || Foldable.any (\c -> Maybe.isJust (CopyClause.counters c) || CopyClause.copiedCounters c) (AsCopy.clauses asCopy)) (outside asCopy)
+        copies face = Foldable.concatMap copyOf (CardSpec.cardReplacementEffects face)
+        offenders = filter (CardSpec.anyFace (Foldable.any offends . copies) . Printing.card) ps
+    inspector <- S.printingOf s registry "The Inspector Inspector"
+    let real = copies (S.combinedFace inspector)
+    Spec.assertEqWith s "no printing does otherwise" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "The Inspector Inspector's is accepted" (fmap offends real) [False]
+    Spec.assertBool s (Foldable.all (\asCopy -> offends asCopy {AsCopy.optional = True}) real) "an optional one offends"
+    Spec.assertBool s (Foldable.all (\asCopy -> offends asCopy {AsCopy.among = CopyDomain.Named (CardName.MkCardName (Text.pack "Clone"))}) real) "a named Clone offends"
   -- The sibling of the lint above, for the OTHER PlayerId the engine bakes and
   -- the codec accepts. See phasePatternOffends for why a card cannot name a
   -- player, and for why this is a lint rather than a type split (#437).

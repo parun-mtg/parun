@@ -6,8 +6,10 @@ import qualified Data.Map.Strict as Map
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerAudience as TriggerAudience
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -26,6 +28,8 @@ data TriggeredAbilitySource = MkTriggeredAbilitySource
     -- | CR 612.1: `ability` before a text change, if any, which per-turn memories are keyed by.
     printed :: !(Maybe (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))),
     -- | Who is shown the ability, where its source was hidden as it triggered; Nothing for every seat.
-    audience :: !(Maybe TriggerAudience.TriggerAudience)
+    audience :: !(Maybe TriggerAudience.TriggerAudience),
+    -- | CR 113.2c / 113.7a: the "As ~ enters" half of the ability, the source's row of its name; Nothing for most.
+    asEnters :: !(Maybe (PrintedReplacement.PrintedReplacement Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))))
   }
   deriving (Eq, Ord, Show)

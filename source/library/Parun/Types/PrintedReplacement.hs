@@ -31,7 +31,7 @@ data PrintedReplacement card ability effect = MkPrintedReplacement
     -- CR 113.6's own defaults standing (CR 113.6p, 114.4), and a stated set
     -- REPLACES them.
     functionsFrom :: Set.Set Zone.Zone,
-    -- | The name the SAME card's other clauses call this ability (CR 613.1f), or Nothing.
+    -- | The name the SAME card's other clauses call this ability (CR 613.1f); a triggered ability's too where the two are one (CR 113.2c).
     name :: Maybe AbilityName.AbilityName
   }
   deriving (Eq, Ord, Show)
