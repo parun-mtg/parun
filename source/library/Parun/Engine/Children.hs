@@ -2911,6 +2911,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.TargetsAtRandom -> pure effect
+  PlayerEffect.HasSubtype subtype -> fmap PlayerEffect.HasSubtype (playerCreatureSubtype c subtype)
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
   PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost

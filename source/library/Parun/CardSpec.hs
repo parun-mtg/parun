@@ -2510,17 +2510,18 @@ cardHandsDeclarationToDefender =
    in cardWritesPlayerEffect toDefender
 
 -- Unprinted: an exile some other player's spell or ability can't cause you to
--- perform: Parun.Engine.Event.Caused.exileProhibited takes the exiling effect's
--- controller for the player who exiles. Or a destruction or a designation, which
--- nothing asks after.
+-- perform, or a destruction: Parun.Engine.Event.Caused.ownActProhibited takes
+-- the effect's controller for the player who exiles or destroys. Or a
+-- designation, which nothing asks after.
 cardForbidsUnreadCausing :: (Surveyable a) => a -> Bool
 cardForbidsUnreadCausing =
-  let unread effect = case effect of
+  let ofAnother causing = ForbiddenCausing.cause causing /= PlayerScope.Related PlayerRelation.You
+      unread effect = case effect of
         PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> case ForbiddenCausing.act causing of
           CausedAct.Discard -> False
           CausedAct.Sacrifice -> False
-          CausedAct.Exile -> ForbiddenCausing.cause causing /= PlayerScope.Related PlayerRelation.You
-          CausedAct.Destroy -> True
+          CausedAct.Exile -> ofAnother causing
+          CausedAct.Destroy -> ofAnother causing
           CausedAct.Designate _ -> True
         _ -> False
    in cardWritesPlayerEffect unread
@@ -5056,6 +5057,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.ControlledWhileSearching -> []
   PlayerEffect.BlocksFromPiles -> []
   PlayerEffect.TargetsAtRandom -> []
+  PlayerEffect.HasSubtype _ -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures _ -> []
@@ -8745,9 +8747,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let choosing face = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCostChoices = CastingCosts.additionalCostChoices (Face.castingCosts (S.combinedFace throwdown))}}
     Spec.assertBool s (not (cardSplitsIndexedCosts card {Card.Type.faces = NonEmpty.zipWith ($) (choosing :| [id]) (Card.Type.faces card)})) "the choice on Alive alone is accepted"
     Spec.assertBool s (cardSplitsIndexedCosts card {Card.Type.faces = fmap choosing (Card.Type.faces card)}) "the choice on both halves is rejected"
-  -- CR 701.13a: the engine takes an effect's controller for who exiles.
-  Spec.it s "no card forbids an exile another player's spell or ability causes, or any destruction or designation" $ do
-    Spec.assertEqWith s "no exile forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsUnreadCausing . snd) pool)) []
+  -- CR 701.8a / 701.13a: the engine takes an effect's controller for who
+  -- destroys or exiles.
+  Spec.it s "no card forbids an exile or a destruction another player's spell or ability causes, or any designation" $ do
+    Spec.assertEqWith s "no exile or destruction forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsUnreadCausing . snd) pool)) []
     master <- S.printingOf s registry "The Master, Multiplied"
     let face = S.combinedFace master
         doctoredBy change =
@@ -8757,7 +8760,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
            in face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = changed (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (cardForbidsUnreadCausing face)) "The Master, Multiplied's own abilities are accepted"
     Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.cause = PlayerScope.Related PlayerRelation.Opponent}))) "the same row over an opponent's abilities is rejected"
-    Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Destroy}))) "the same row over a destruction is rejected"
+    Spec.assertBool s (not (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Destroy})))) "the same row over a destruction is accepted"
+    Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Destroy, ForbiddenCausing.cause = PlayerScope.Related PlayerRelation.Opponent}))) "a destruction over an opponent's abilities is rejected"
     Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Designate Designation.Suspected}))) "the same row over a designation is rejected"
     sigarda <- S.printingOf s registry "Sigarda, Host of Herons"
     Spec.assertBool s (not (cardForbidsUnreadCausing (S.combinedFace sigarda))) "Sigarda's sacrifice is accepted"
