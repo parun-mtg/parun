@@ -123,7 +123,6 @@ section 6 says what is out of scope and why.
 | Clever Combo | UST | Not yet | Whether a card has augment | #16624 |
 | Cloak of the Philosopher | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Clocknapper | ULST, UST | Not yet | One phase of another player's turn taken as your own | #16689 |
-| Collectigull // Only the Best | PH19 | Not yet | Protection from common, so rarity, and Booster Fun cards, a frame treatment the printing table doesn't hold | #16682 |
 | Collector Protector | UNH | Not yet | A cost that gives an opponent a card from outside the game | #16682 |
 | Command From the Shadows | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
 | Common Courtesy | UGL, UND | Impossible | What a player says, does, knows or is |  |
@@ -298,7 +297,6 @@ section 6 says what is out of scope and why.
 | Juggletron | UNF | Impossible | Its art |  |
 | Just Desserts | UST | Impossible | π damage; every amount is a finite whole number |  |
 | Keeper of the Sacred Word | UNH | Impossible | What a player says, does, knows or is |  |
-| Keeper of the Secret Lair | PH19 | Not yet | Secret Lair spells | #16682 |
 | Kill! Destroy! | UNH | Impossible | What a player says, does, knows or is |  |
 | Kindly Cognician | UST | Not yet | Whether a spell's rules text has a word | #16689 |
 | Kindslaver | ULST, UST | Impossible | People outside the game |  |
@@ -319,7 +317,6 @@ section 6 says what is out of scope and why.
 | Letter Bomb | UNH | Impossible | A physical act or object (a signature on the card) |  |
 | Lexivore | UGL | Impossible | Printed lines of text |  |
 | Lifening Elemental | MB2 | Not yet | Splice from a creature card, adding its keyword to the spell | #16673 |
-| Lila, Hospitality Hostess | UNF | Not yet | Rarity | #16682 |
 | Little Girl | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | LobbyCon | OUNK | Impossible | What a player says, does, knows or is |  |
 | Log Flume | UNF | Not yet | Creatures "in a log" until end of turn | #16718 |
@@ -665,7 +662,6 @@ section 6 says what is out of scope and why.
 | Toy Boat | UNH | Impossible | What a player says, does, knows or is |  |
 | Trapeze Artist | UNF | Impossible | A physical act or object |  |
 | Trash Panda | UNK | Not yet | A card put into a graveyard that isn't its owner's, and dredge for an opponent | #16731 |
-| Treizeci, Sun of Serra | PH22 | Not yet | Retro frames, which the printing table doesn't hold, in a companion condition and a cast trigger | #16682 |
 | Trial and Error | CMB1, CMB2 | Impossible | The card type Elemental with its own subtype Fire, and a trigger for a spell that is countered or doesn't resolve for want of a legal target |  |
 | Tricky Mage | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Trivia Contest | UNF | Impossible | What a player says, does, knows or is |  |
@@ -690,7 +686,6 @@ section 6 says what is out of scope and why.
 | Vitality Salve | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Volrath's Motion Sensor | UGL | Impossible | A physical act or object |  |
 | Vorthos, Steward of Myth | UNF | Impossible | Its art |  |
-| War of the Spark | PH19 | Not yet | Chapter I takes a planeswalker or Zombie card "from War of the Spark" | #16682 |
 | Water Gun Balloon Game | UND, UNF, UNH | Not yet | Counters on numbers printed on a card | #16629 |
 | Watermarket | ULST, UST | Not yet | Watermarks | #16689 |
 | Weaponized Scrap | CMB1, CMB2 | Impossible | Upgrade, a card that moves onto a permanent without entering and stays joined to it |  |

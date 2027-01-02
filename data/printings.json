@@ -70695,8 +70695,11 @@
     },
     "PH19": {
       "4": {"card":"Champions of Archery // Join the Group","rarity":"mythic"},
+      "1": {"card":"Collectigull // Only the Best","rarity":"mythic"},
       "7": {"card":"Fabled Path of Searo Point","rarity":"mythic","marks":"f"},
-      "6": {"card":"The Cinematic Phoenix","rarity":"mythic"}
+      "2": {"card":"Keeper of the Secret Lair","rarity":"mythic"},
+      "6": {"card":"The Cinematic Phoenix","rarity":"mythic"},
+      "3": {"card":"War of the Spark","rarity":"mythic","marks":"r"}
     },
     "PH20": {
       "1": {"card":"Euroakus","rarity":"mythic"},
@@ -70708,7 +70711,8 @@
     },
     "PH22": {
       "2": {"card":"Elusen, the Giving","rarity":"mythic"},
-      "4": {"card":"Svega, the Unconventional","rarity":"mythic"}
+      "4": {"card":"Svega, the Unconventional","rarity":"mythic"},
+      "1": {"card":"Treizeci, Sun of Serra","rarity":"mythic","marks":"ro"}
     },
     "PH23": {
       "1": {"card":"Mr. Monopoly, On the Go","rarity":"mythic"}
@@ -106400,6 +106404,10 @@
       "78": {"card":"Last Voyage of the _____","rarity":"uncommon"},
       "18": {"card":"Leading Performance","marks":"fa"},
       "304": {"card":"Leading Performance","marks":"fba"},
+      "170": {"card":"Lila, Hospitality Hostess","rarity":"mythic","marks":"fa"},
+      "262": {"card":"Lila, Hospitality Hostess","rarity":"mythic","watermark":"set","marks":"ba"},
+      "456": {"card":"Lila, Hospitality Hostess","rarity":"mythic","marks":"fba"},
+      "513": {"card":"Lila, Hospitality Hostess","rarity":"mythic","watermark":"set","marks":"ba"},
       "366": {"card":"Line Cutter","marks":"fb"},
       "80": {"card":"Line Cutter","marks":"f"},
       "146": {"card":"Lineprancers","rarity":"uncommon","marks":"f"},
