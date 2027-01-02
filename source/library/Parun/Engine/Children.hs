@@ -3137,8 +3137,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR onWhat kind floor_) ->
     fmap ReplacementEffect.CounterLossR (CounterLossR.MkCounterLossR <$> replacementFilter c onWhat <*> replacementCounterKind c kind <*> pure floor_)
   -- CR 504.1: "except the first in your draw step" reads the turn's log back to the step's beginning.
-  ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst firstEachTurn sourceKeyword sourceFilter rewrite) ->
-    fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure firstEachTurn <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
+  ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst firstEachTurn exceptFirstEachTurn sourceKeyword sourceFilter rewrite) ->
+    fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure firstEachTurn <*> pure exceptFirstEachTurn <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR whose atLeast rewrite) -> fmap ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR <$> replacementWhose c whose <*> pure atLeast <*> pure rewrite)
   ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose spellFilter rewrite) ->
     fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> traverse (replacementFilter c) spellFilter <*> instructionRewriteChildren c rewrite)
@@ -3262,6 +3262,7 @@ drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.Dredge _ -> pure rewrite
   DrawRewrite.YouDraw -> pure rewrite
   DrawRewrite.OthersMayPayLife _ -> pure rewrite
+  DrawRewrite.UnlessPays _ -> pure rewrite
   DrawRewrite.FromGraveyardOrLose filter_ destination -> fmap (\rewritten -> DrawRewrite.FromGraveyardOrLose rewritten destination) (replacementFilter c filter_)
   DrawRewrite.RevealUntilChosenKind _ -> pure rewrite
   DrawRewrite.DrawInstead _ -> pure rewrite

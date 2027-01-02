@@ -37,7 +37,8 @@ data PayGate = MkPayGate
     grouping :: PayerGrouping.PayerGrouping,
     -- | CR 118.12: the whole costs the payer may choose among, in printed order.
     --
-    -- NOT totalled through CR 601.2f: no increase or reduction applies. An {X}
+    -- NOT totalled through CR 601.2f: no increase or reduction applies, but for
+    -- a price on a draw in it (Parun.Engine.Cost.withDrawPrices). An {X}
     -- in it is the one announced at CR 601.2b (CR 107.3a, 118.4), unless `x`
     -- below says otherwise.
     cost :: CostChoice.CostChoice,

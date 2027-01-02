@@ -20,6 +20,7 @@ codec effectCodec =
       <$> Fields.required "whose" ControllerRelation.codec DrawR.whose
       <*> Fields.defaulted "exceptFirstInDrawStep" False Common.boolean DrawR.exceptFirstInDrawStep
       <*> Fields.defaulted "firstEachTurn" False Common.boolean DrawR.firstEachTurn
+      <*> Fields.defaulted "exceptFirstEachTurn" False Common.boolean DrawR.exceptFirstEachTurn
       <*> Fields.defaulted "sourceKeyword" Nothing (Common.maybe KeywordFamily.codec) DrawR.sourceKeyword
       <*> Fields.defaulted "sourceFilter" Nothing (Common.maybe (Filter.codec Keyword.codec)) DrawR.sourceFilter
       <*> Fields.required "rewrite" (DrawRewrite.codec effectCodec) DrawR.rewrite

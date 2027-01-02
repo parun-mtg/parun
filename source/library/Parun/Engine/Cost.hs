@@ -122,6 +122,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlightCost as BlightCost
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CandidateCost as CandidateCost
+import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
@@ -260,6 +261,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.Payment as Payment
 import qualified Parun.Types.PaymentMoment as PaymentMoment
 import qualified Parun.Types.PaymentSubject as PaymentSubject
@@ -3794,14 +3796,18 @@ plainCounterPool board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots oid cho
 -- Implementation-defined: no rule makes a cost of creating a token
 -- unpayable, so every offered player may create one; CR 111.5 refuses the
 -- token, not the payment.
-costActors :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PlayersActCost.PlayersActCost -> GameState.GameState -> Maybe [PlayerId.PlayerId]
-costActors slots pid cost gs =
+costActors :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayersActCost.PlayersActCost -> GameState.GameState -> Maybe [PlayerId.PlayerId]
+costActors slots pid oid cost gs =
   let reads' = Players.resolution (\x -> Projection.controllerOf x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (\x -> Game.acquisitionOf x gs) slots (Just pid) pid gs
       offered = Maybe.fromMaybe [] (Players.named reads' gs (PlayersActCost.players cost))
       able = case PlayersActCost.action cost of
         PlayerCostAction.GainLife _ -> filter (\player -> not (PlayerEffect.prohibitsGainingLife player gs)) offered
         PlayerCostAction.CreateToken _ -> offered
-        PlayerCostAction.DrawCards n -> filter (\player -> not (PlayerEffect.prohibitsMore LimitedAct.Draw n player gs)) offered
+        PlayerCostAction.DrawCards n -> filter (\player -> not (PlayerEffect.prohibitsMore LimitedAct.Draw n player gs) && affordsDraws n player) offered
+      -- Each drawer's own price for the draws (payPayable).
+      affordsDraws n player =
+        let prices = Replacement.drawPrices oid player n gs
+         in Foldable.null prices || canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) player oid (pricesCost prices) gs
       payable = case PlayersActCost.quantifier cost of
         GroupQuantifier.EachMember -> Foldable.length able == Foldable.length offered
         _ -> True
@@ -4362,7 +4368,7 @@ jointlyPayable beside supposed slots pid oid components gs =
         CostComponent.DrawCard -> Map.singleton pid 1
         CostComponent.PlayersAct cost
           | PlayerCostAction.DrawCards n <- PlayersActCost.action cost ->
-              Map.fromList (fmap (\player -> (player, n)) (Foldable.fold (costActors slots pid cost gs)))
+              Map.fromList (fmap (\player -> (player, n)) (Foldable.fold (costActors slots pid oid cost gs)))
         _ -> Map.empty
       draws = Map.filter (> 0) (Map.unionsWith (+) (fmap drawnFor components))
    in Claim.satisfiable (beside <> claimsUnder supposed slots pid oid components)
@@ -5305,14 +5311,44 @@ canPayToll pid oid cost gs =
           && canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost {Cost.components = rest} (Foldable.foldl' (movedToGraveyard pid) gs milled)
    in canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid oid cost gs || millsFirst
 
+-- What drawing costs the payer, added to a cost that has them draw: they can't
+-- pay the one without the other
+-- (docs/decisions/what-an-action-with-no-cost-costing-more-asks.md).
+--
+-- Unprinted: an activation or casting cost with CostComponent.DrawCard, whose
+-- total this is not added to.
+withDrawPrices :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+withDrawPrices pid oid gs cost = plus cost (pricesCost (ownDrawPrices pid oid gs cost))
+
+ownDrawPrices :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)]
+ownDrawPrices pid oid gs cost = Replacement.drawPrices oid pid (Natural.length (filter (== CostComponent.DrawCard) (Cost.components cost))) gs
+
+askedBy :: [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)] -> [(ObjectId.ObjectId, ManaCost.ManaCost)]
+askedBy = fmap (Bifunctor.first ReplacementCandidate.source)
+
+-- What these objects' prices come to, by who controls each (CR 109.5).
+pricedBy :: GameState.GameState -> [(ObjectId.ObjectId, ManaCost.ManaCost)] -> Map.Map PlayerId.PlayerId Natural.Type.Natural
+pricedBy gs prices = Map.fromListWith (+) $ do
+  (source, price) <- prices
+  Just who <- [Projection.controllerWithLastKnown source gs]
+  pure (who, Integer.toNaturalSaturating (Quantity.manaCostValue price))
+
+pricesCost :: [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)] -> Cost.Cost Keyword.Type.Keyword
+pricesCost prices = Cost.MkCost (Just (ManaCost.MkManaCost (foldMap (ManaCost.unwrap . snd) prices))) []
+
+-- The rows that price a draw made to pay a cost, already paid for (CR 614.5).
+pricedRows :: [(ReplacementCandidate.ReplacementCandidate, ManaCost.ManaCost)] -> Set.Set CandidateId.CandidateId
+pricedRows = Set.fromList . fmap (ReplacementCandidate.identity . fst)
+
 -- `canPay` with the slot map its components' criteria read, for CR 118.12's
 -- resolution-time payment: the resolving object's slots, so Calim, Djinn
 -- Emperor's "two OTHER cards named Calim" can exclude the card its own discard
 -- cost moved (Binding.discardedCard). `payReadingThen` is the payment it
 -- measures.
 canPayReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPayReading slots subject pid oid stated gs =
-  let swept = midPaymentSources pid gs
+canPayReading slots subject pid oid untaxed gs =
+  let stated = withDrawPrices pid oid gs untaxed
+      swept = midPaymentSources pid gs
       -- CR 601.2f.
       fixed = fixComputedLife pid oid gs stated
       components = Cost.components stated
@@ -7021,7 +7057,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
     Just chosen -> not (Foldable.null (plainCounterPool board slots oid chosen pid))
   -- CR 119.7: a cost that has a player gain life can't be paid toward one who
   -- can't gain life, and CR 121.2b likewise of a draw (`costActors`).
-  CostComponent.PlayersAct cost -> Maybe.isJust (costActors slots pid cost gs)
+  CostComponent.PlayersAct cost -> Maybe.isJust (costActors slots pid oid cost gs)
   -- Nothing to run short of: the payment adds mana rather than spending it.
   CostComponent.AddMana _ -> True
   -- CR 118.3: payable only while the criterion admits a permanent; a cost
@@ -7887,7 +7923,17 @@ actionPayableAt subject x pid oid cost = canPay (announcingFor cost subject) pid
 -- Split at its mana window (`paySubstitutingReadingThen`), the rest handed what
 -- other players did in between.
 payReadingThen :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game ([ManaWindow.ManaWindow] -> Game.Type.Game Payment.Payment)
-payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana (foldMap ManaPayment.units spent)) bound); Payment.Unpaid -> Payment.Unpaid))) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) Set.empty [] cost)
+payReadingThen slots perform began moment subject spending pid oid untaxed = do
+  before <- State.get
+  let prices = pricedBy before (askedBy (ownDrawPrices pid oid before untaxed))
+      cost = withDrawPrices pid oid before untaxed
+      settling (payment, _, spent) = case payment of
+        Payment.Paid bound -> do
+          let units = foldMap ManaPayment.units spent
+          State.modify' (Event.recordTaxes pid (Natural.length units) prices)
+          pure (Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana units) bound))
+        Payment.Unpaid -> pure Payment.Unpaid
+  fmap (fmap (Monad.>>= settling)) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) Set.empty [] cost)
 
 -- `pay` with CR 702.51a's, CR 702.66a's and CR 702.126a's substitution offered
 -- INSIDE the mana window, and the components it adds kept APART from the cost's
@@ -10166,8 +10212,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- (docs/decisions/each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md).
   -- Paid even where a replacement takes the draw (Psychic Vortex's ruling of
   -- 2008-04-01).
+  --
+  -- The draw's price was part of the cost (withDrawPrices), so no row asks it.
   CostComponent.DrawCard -> do
-    Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other Set.empty pid 1
+    prices <- State.gets (Replacement.drawPrices oid pid 2)
+    Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other (pricedRows prices) pid 1
     pure bindsNothing
   -- CR 701.20a: one Revealed per card, top first. Binds no slot: no card that
   -- prints this reads back what it showed.
@@ -10729,21 +10778,32 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- payable since the gate.
   CostComponent.PlayersAct cost -> do
     gs <- State.get
-    chosen <- case (costActors slots pid cost gs, PlayersActCost.quantifier cost) of
+    chosen <- case (costActors slots pid oid cost gs, PlayersActCost.quantifier cost) of
       (Nothing, _) -> pure Nothing
       (Just able, GroupQuantifier.EachMember) -> pure (Just able)
       (Just able, _) -> fmap (fmap pure) (Players.chooseOne pid oid Nothing able)
     case chosen of
       Nothing -> pure Payment.Unpaid
       Just players -> do
-        Foldable.for_ players $ \player -> case PlayersActCost.action cost of
-          PlayerCostAction.GainLife amount -> do
-            settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) player amount
-            Event.gainLifeTotal player settled
-          PlayerCostAction.DrawCards n -> Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other Set.empty player n
-          PlayerCostAction.CreateToken token ->
-            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty [] Nothing Set.empty False))
-        pure bindsNothing
+        -- Every drawer pays their draws' price, or the cost isn't paid
+        -- (docs/decisions/what-an-action-with-no-cost-costing-more-asks.md).
+        let pricesOf player = case PlayersActCost.action cost of
+              PlayerCostAction.DrawCards n -> Replacement.drawPrices oid player n gs
+              PlayerCostAction.GainLife _ -> []
+              PlayerCostAction.CreateToken _ -> []
+            charge player = Settle.payMana (ManaAbilityPerformer.settle perform) PayOffer.InsteadOfDraw player (askedBy (pricesOf player))
+        charged <- Foldable.foldlM (\sofar player -> if sofar then charge player else pure False) True players
+        if not charged
+          then pure Payment.Unpaid
+          else do
+            Foldable.for_ players $ \player -> case PlayersActCost.action cost of
+              PlayerCostAction.GainLife amount -> do
+                settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) player amount
+                Event.gainLifeTotal player settled
+              PlayerCostAction.DrawCards n -> Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other (pricedRows (pricesOf player)) player n
+              PlayerCostAction.CreateToken token ->
+                Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty [] Nothing Set.empty False))
+            pure bindsNothing
   -- CR 106.3 / 106.4: one mana of the type into the payer's pool. CR 605.5a:
   -- paid while a triggered ability resolves, which is no mana ability, so the
   -- record's cause is Resolution (data/scenarios/braid-of-fire's "each age

@@ -161,6 +161,7 @@ import qualified Parun.Types.OpenThrow as OpenThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
+import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlaySubgame as PlaySubgame
@@ -913,7 +914,16 @@ search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zo
                       SearchPlace.InZone zone <- Set.toList chosenPlaces
                       pure zone
                   )
-              searchedZones = if prohibited then Set.delete Zone.Library chosenZones else chosenZones
+          -- A price on the search, asked as it would begin; paying it moves no
+          -- library card (CR 605.1a). Unpaid, it is no search, as under a
+          -- prohibition. An instruction continuing a search begins none (CR
+          -- 701.23h):
+          -- docs/decisions/what-an-action-with-no-cost-costing-more-asks.md.
+          prices <- State.gets (PlayerEffect.searchPrices searcher owner (Resolution.controller resolution))
+          let begins = Set.member Zone.Library chosenZones && not prohibited && Maybe.isNothing continuing
+              asked = if begins then fmap (Bifunctor.first (Maybe.fromMaybe (Resolution.source resolution))) prices else []
+          unpaid <- not <$> Settle.payMana settle PayOffer.ToSearch searcher asked
+          let searchedZones = if prohibited || unpaid then Set.delete Zone.Library chosenZones else chosenZones
               -- CR 701.23h: a card the search already found answers for no
               -- later instruction of it, though it stays where it was
               -- (doubling-chant-finds-a-same-named-creature-card-for-each-creature)
