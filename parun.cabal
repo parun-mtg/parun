@@ -1167,6 +1167,7 @@ library
     Parun.Codec.HandedChoiceSpec
     Parun.Codec.Happening
     Parun.Codec.HappeningSpec
+    Parun.Codec.Held
     Parun.Codec.HeldShare
     Parun.Codec.HeldShareSpec
     Parun.Codec.HexproofExemption
@@ -2643,6 +2644,7 @@ library
     Parun.Engine.Throwing
     Parun.Engine.TimeTravel
     Parun.Engine.Turn
+    Parun.Engine.TurnEffect
     Parun.Engine.UntapRestriction
     Parun.Engine.Vanguard
     Parun.Engine.Visibility
@@ -3705,6 +3707,7 @@ library
     Parun.Types.HandSight
     Parun.Types.HandWindowCap
     Parun.Types.Happening
+    Parun.Types.Held
     Parun.Types.HeldBoard
     Parun.Types.HeldShare
     Parun.Types.HexproofExemption
@@ -4326,6 +4329,7 @@ library
     Parun.Types.StartingLifeChange
     Parun.Types.StartingLifeTotal
     Parun.Types.StateBasedAction
+    Parun.Types.StatedEffect
     Parun.Types.StatedFlip
     Parun.Types.StateDigest
     Parun.Types.StateTrigger

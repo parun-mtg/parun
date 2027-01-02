@@ -1870,6 +1870,7 @@ effectObjectRefs effect =
         Effect.Forage -> []
         Effect.Populate _ -> []
         Effect.TimeTravel -> []
+        Effect.HoldTurnEffect -> []
         Effect.Recruit -> []
         Effect.Discover {} -> []
         Effect.Learn -> []
@@ -2047,6 +2048,7 @@ effectObjectRefs effect =
         Effect.Host ref -> [(permanentQuestions, ref)]
         Effect.Detain ref -> read_ [ref]
         Effect.Goad ref -> read_ [ref]
+        Effect.TriggerAbilityOf ref -> read_ [ref]
         Effect.ChooseSides ref -> read_ [ref]
         -- One partner (CR 702.95a): a ref picking several would pair nothing.
         Effect.Pair ref -> [([OnePermanent], ref)]

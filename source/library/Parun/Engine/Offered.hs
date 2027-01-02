@@ -174,6 +174,8 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseReplacement _ _ entries -> indexInto entries chosen
   Prompt.ChooseEntryOption _ _ _ options -> indexInto options chosen
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (NonEmpty.toList events) chosen
+  Prompt.ChooseTurnEffect _ _ _ effects -> indexInto (NonEmpty.toList effects) chosen
+  Prompt.ChooseTriggeredAbility _ _ _ entries -> indexInto (NonEmpty.toList entries) chosen
   Prompt.ChooseRollModifier _ _ modifiers -> indexInto (NonEmpty.toList modifiers) chosen
   -- A permutation of the indices of what is ordered (Parun.Engine.Game.permute).
   Prompt.OrderTriggers _ _ entries -> permutationOf entries chosen

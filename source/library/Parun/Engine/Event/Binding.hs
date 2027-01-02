@@ -1598,7 +1598,8 @@ stateBindingSlots cond = case cond of
 -- The slots eventBindings stamps for SOME of a condition's events and not all.
 -- Only the card lint may read this, unioned with the floor: a card may name a
 -- slot bound for some events, and finding nothing is what CR 400.7e prescribes.
--- Every other reader wants the floor.
+-- And Parun.Engine.Event.Delayed.force, which fills both with nothing. Every
+-- other reader wants the floor.
 --
 -- The slots that turn on GAME STATE instead (an Attached Leaves' CR 400.7f
 -- arrival, a bystander Leaves' owner by CR 608.2h) the floor claims outright,

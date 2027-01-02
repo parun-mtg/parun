@@ -137,6 +137,8 @@ chosen namer thing response =
         Response.ChoseReadAheadChapter x -> number x
         Response.ChoseDamageSource x -> thing x
         Response.ChoseDelayedTriggerEvent {} -> Nothing
+        Response.ChoseTurnEffect {} -> Nothing
+        Response.ChoseTriggeredAbility {} -> Nothing
         Response.ChoseDieResult {} -> Nothing
         Response.ChoseStoredRerolls {} -> Nothing
         Response.ChoseMovedCounter x -> counter x

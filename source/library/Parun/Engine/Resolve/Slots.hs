@@ -891,6 +891,7 @@ effectPlayerRefs effect = case effect of
   Effect.Host {} -> []
   Effect.Detain {} -> []
   Effect.Goad {} -> []
+  Effect.TriggerAbilityOf {} -> []
   Effect.ChooseSides {} -> []
   Effect.Pair {} -> []
   Effect.DoesNotUntapNext {} -> []
@@ -998,6 +999,7 @@ effectPlayerRefs effect = case effect of
   Effect.Forage -> []
   Effect.Populate _ -> []
   Effect.TimeTravel -> []
+  Effect.HoldTurnEffect -> []
   Effect.Recruit -> []
   Effect.Discover (Discover.MkDiscover ref _ _) -> [ref]
   Effect.Learn -> []
@@ -1200,6 +1202,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Forage -> Map.empty
   Effect.Populate _ -> Map.empty
   Effect.TimeTravel -> Map.empty
+  Effect.HoldTurnEffect -> Map.empty
   Effect.Recruit -> Map.empty
   Effect.Discover (Discover.MkDiscover _ quantity _) -> quantitySlots quantity
   Effect.Learn -> Map.empty
@@ -1363,6 +1366,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Host _ -> Map.empty
   Effect.Detain _ -> Map.empty
   Effect.Goad _ -> Map.empty
+  Effect.TriggerAbilityOf _ -> Map.empty
   Effect.ChooseSides _ -> Map.empty
   Effect.Pair _ -> Map.empty
   Effect.GrantLookAtExiled _ -> Map.empty
@@ -2077,6 +2081,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Forage -> True
   Effect.Populate _ -> True
   Effect.TimeTravel -> True
+  Effect.HoldTurnEffect -> True
   Effect.Recruit -> True
   Effect.Discover (Discover.MkDiscover _ quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Learn -> True
@@ -2195,6 +2200,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Host _ -> True
   Effect.Detain _ -> True
   Effect.Goad _ -> True
+  Effect.TriggerAbilityOf _ -> True
   Effect.ChooseSides _ -> True
   Effect.Pair _ -> True
   Effect.GrantLookAtExiled _ -> True
@@ -2389,6 +2395,7 @@ hasRead wanted =
         Effect.Forage -> False
         Effect.Populate _ -> False
         Effect.TimeTravel -> False
+        Effect.HoldTurnEffect -> False
         Effect.Recruit -> False
         Effect.Discover (Discover.MkDiscover _ quantity _) -> Quantity.hasRead wanted quantity
         Effect.Learn -> False
@@ -2496,6 +2503,7 @@ hasRead wanted =
         Effect.Host _ -> False
         Effect.Detain _ -> False
         Effect.Goad _ -> False
+        Effect.TriggerAbilityOf _ -> False
         Effect.ChooseSides _ -> False
         Effect.Pair _ -> False
         Effect.GrantLookAtExiled _ -> False
@@ -2711,6 +2719,7 @@ boundSlots effect = case effect of
   Effect.Forage -> Set.empty
   Effect.Populate mSlot -> foldMap Set.singleton mSlot
   Effect.TimeTravel -> Set.empty
+  Effect.HoldTurnEffect -> Set.empty
   Effect.Recruit -> Set.empty
   -- CR 701.57c's discovered card, as it was in exile.
   Effect.Discover (Discover.MkDiscover _ _ mSlot) -> foldMap Set.singleton mSlot
@@ -2807,6 +2816,7 @@ boundSlots effect = case effect of
   Effect.Host _ -> Set.empty
   Effect.Detain _ -> Set.empty
   Effect.Goad _ -> Set.empty
+  Effect.TriggerAbilityOf _ -> Set.empty
   Effect.ChooseSides _ -> Set.empty
   Effect.Pair _ -> Set.empty
   Effect.GrantLookAtExiled _ -> Set.empty
@@ -4052,6 +4062,7 @@ foreseen effect = case effect of
   Effect.GainPlayerCounters {} -> Nothing
   Effect.GiveGift {} -> Nothing
   Effect.Goad {} -> Nothing
+  Effect.TriggerAbilityOf {} -> Nothing
   Effect.ChooseSides {} -> Nothing
   Effect.GrantCopyCast {} -> Nothing
   Effect.GrantLookAtExiled {} -> Nothing
@@ -4142,6 +4153,7 @@ foreseen effect = case effect of
   Effect.Tap {} -> Nothing
   Effect.TemptWithTheRing {} -> Nothing
   Effect.TimeTravel {} -> Nothing
+  Effect.HoldTurnEffect {} -> Nothing
   Effect.Transform {} -> Nothing
   Effect.TurnFaceDown {} -> Nothing
   Effect.TurnFaceUp {} -> Nothing

@@ -464,6 +464,8 @@ shapeOf prompt = case prompt of
   Prompt.ChooseReadAheadChapter {} -> natural
   Prompt.ChooseDamageSource {} -> object
   Prompt.ChooseDelayedTriggerEvent {} -> natural
+  Prompt.ChooseTurnEffect {} -> natural
+  Prompt.ChooseTriggeredAbility {} -> natural
   Prompt.ChooseCardInGraveyard {} -> object
   Prompt.ChooseCardInHand {} -> object
   Prompt.ChooseCardFromAmong {} -> object

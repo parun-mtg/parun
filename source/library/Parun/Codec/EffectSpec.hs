@@ -1860,6 +1860,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Airbend (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       )
       "Assimilate and Airbend of the same slot encode differently"
+  Spec.it s "HoldTurnEffect" $
+    CommonSpec.assertJsonCodec s toJson fromJson Effect.HoldTurnEffect " {\"type\":\"HoldTurnEffect\"} "
+  Spec.it s "TriggerAbilityOf" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.TriggerAbilityOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
+      " {\"type\":\"TriggerAbilityOf\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   -- CR 701.15a, which shares Detain's wire shape down to the field: both are a
   -- bare ObjectRef whose duration and whose actor the rulebook fixes, so the tag
   -- is the only thing telling them apart. data/cards prints the slot arm (Jeering

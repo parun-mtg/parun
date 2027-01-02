@@ -101,6 +101,7 @@ import qualified Parun.Types.ShortcutPoint as ShortcutPoint
 import qualified Parun.Types.ShortcutProposal as ShortcutProposal
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StatedEffect as StatedEffect
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.StoredResult as StoredResult
 import qualified Parun.Types.Subtype as Subtype
@@ -323,6 +324,10 @@ data Prompt r where
   --
   -- Indexed in log order, since the events may compare equal.
   ChooseDelayedTriggerEvent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty GameEvent.GameEvent -> Prompt Natural.Natural
+  -- | CR 608.2d: which "until end of turn" or "this turn" effect is kept, by index.
+  ChooseTurnEffect :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty StatedEffect.StatedEffect -> Prompt Natural.Natural
+  -- | CR 608.2d: which of a permanent's triggered abilities an effect has trigger, by index.
+  ChooseTriggeredAbility :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty TriggerEntry.TriggerEntry -> Prompt Natural.Natural
   -- | CR 608.2d: which graveyard card is taken, the PlayerId being the chooser, not the owner.
   --
   -- ONE of these per card an exact count names, in APNAP order (CR 101.4). The
