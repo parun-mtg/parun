@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#07060d">
+    <meta name="robots" content="noindex">
+    <title>Parun: the stage</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./stage/stage.css">
+    <script type="importmap">
+      { "imports": { "three": "./three/three.module.js", "three/addons/": "./three/addons/" } }
+    </script>
+    <!-- Every file another build step names by its contents
+         (script/build-web.sh), which the worker takes from here. -->
+    <script>
+      const at = (file) => new URL(file, location).href;
+      globalThis.parunFiles = {
+        engine: "./stage/engine.js",
+        inside: {
+          shim: at("./browser_wasi_shim/index.js"),
+          data: at("./data.js"),
+          glue: at("./ghc_wasm_jsffi.js"),
+          wasm: at("./parun.wasm"),
+          chunks: ["./decks.tar.gz", "./cards-0.tar.gz", "./cards-1.tar.gz", "./cards-2.tar.gz", "./cards-3.tar.gz", "./rules.tar.gz"].map(at),
+        },
+      };
+    </script>
+    <script type="module" src="./stage/main.js"></script>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="hud"><nav id="controls"></nav></div>
+    <main id="menu">
+      <h1>Parun</h1>
+      <p class="tag">The stage</p>
+      <div id="choices"></div>
+      <div id="loading"><span>Waking the engine</span></div>
+      <footer>Parun is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card art comes from <a href="https://scryfall.com">Scryfall</a>, each piece credited on its card.</footer>
+    </main>
+  </body>
+</html>
