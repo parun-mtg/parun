@@ -19,6 +19,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.ObjectId as ObjectId
@@ -42,6 +43,7 @@ ability =
           (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
           (ModeSelection.ChooseExactly 1)
           ModeMemory.NoMemory
+          ModeListing.Bulleted
           Seq.empty,
       TriggeredAbility.intervening = Nothing,
       TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,

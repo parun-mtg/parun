@@ -180,7 +180,7 @@ activateAbilityOnce instead refused perform pid srcId ability = Event.announcing
       selection =
         Modal.settleCounts
           (\quantity -> Target.countingBy (ActivatedAbility.name ability) (Just pid) Map.empty srcId gs quantity <$ Monad.guard (Set.null (QuantitySlot.slots quantity)))
-          (Modal.Type.selection (ActivatedAbility.modal ability))
+          (Modal.Type.selection (PlayerEffect.withModeEffects pid gs (ActivatedAbility.modal ability)))
       -- CR 601.2e via CR 602.2b: an illegal proposal returns to `before`.
       reject = Nothing <$ (State.modify' (\g -> Game.keepingDraws g before) >> Game.noteUndoing pid Undoing.IllegalProposal)
       stamp = ActivatedAbility.keyword ability

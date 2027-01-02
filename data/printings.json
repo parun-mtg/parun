@@ -53449,6 +53449,7 @@
       "253": {"card":"Xantcha, Sleeper Agent","rarity":"rare"},
       "94": {"card":"Yorion, Sky Nomad","rarity":"rare","border":"white"},
       "556": {"card":"You Compleat Me","rarity":"rare","marks":"p"},
+      "540": {"card":"Your Wish Is My Command","rarity":"rare","marks":"p"},
       "188": {"card":"Zombie Master","rarity":"rare","marks":"f"}
     },
     "MBC": {
@@ -106359,6 +106360,8 @@
       "423": {"card":"Embiggen","marks":"fb"},
       "331": {"card":"Exchange of Words","rarity":"rare","marks":"fb"},
       "45": {"card":"Exchange of Words","rarity":"rare","marks":"f"},
+      "294": {"card":"Far Out","rarity":"mythic","marks":"fba"},
+      "8": {"card":"Far Out","rarity":"mythic","marks":"fa"},
       "210": {"card":"Ferris Wheel","rarity":"rare","lights":[4,5,6],"marks":"fa"},
       "138": {"card":"Fight the _____ Fight","rarity":"uncommon"},
       "424": {"card":"Fight the _____ Fight","rarity":"uncommon","marks":"b"},

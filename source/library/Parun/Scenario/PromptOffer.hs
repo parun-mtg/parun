@@ -743,7 +743,7 @@ offerOf namer gs prompt = case prompt of
   -- takes, under @"sizes"@ the sizes it allows where they leave a gap ("you
   -- may choose two": zero or two), (CR 700.2d) whether one may be chosen
   -- again, and (CR 700.2i) each one's pawprints, the selection's `most` being
-  -- their budget.
+  -- their budget and the modes past it an effect allows.
   Prompt.ChooseModes _ _ source legal selection ->
     subset
       namer
