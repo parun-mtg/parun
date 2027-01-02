@@ -61,6 +61,7 @@ import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.ArrangedArrival as ArrangedArrival
+import qualified Parun.Types.ArtistInitials as ArtistInitials
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttachBound as AttachBound
@@ -999,6 +1000,7 @@ effectPlayerRefs effect = case effect of
   Effect.MarkTracker mark -> Bifoldable.bifoldMap pure (const []) (MarkTracker.place mark)
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
+  Effect.Note NoteKind.ArtistInitials {} -> []
   Effect.Note (NoteKind.InGame _ _) -> []
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
@@ -1247,6 +1249,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.MarkTracker mark -> joinSlots (fmap quantitySlots (Foldable.toList mark))
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
+  -- The second slot is boundSlots' half.
+  Effect.Note (NoteKind.ArtistInitials initials) -> oneSlot (ArtistInitials.object initials)
   Effect.Note (NoteKind.InGame _ note) -> case note of
     KeptNote.Number quantity -> quantitySlots quantity
     KeptNote.ChosenName -> Map.empty
@@ -1294,6 +1298,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
     GuessSubject.SecretNumber _ -> Map.empty
     GuessSubject.Permanent among secret _ -> insertOne secret (filterSlotsOf among)
     GuessSubject.Names _ -> Map.empty
+    GuessSubject.Artist _ -> Map.empty
     GuessSubject.Characteristic _ -> Map.empty
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> quantitySlots quantity
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> quantitySlots quantity
@@ -2153,6 +2158,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.MarkTracker mark -> Foldable.all Quantity.slotsAreExhaustive mark
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
+  Effect.Note NoteKind.ArtistInitials {} -> True
   Effect.Note (NoteKind.InGame _ note) -> case note of
     KeptNote.Number quantity -> Quantity.slotsAreExhaustive quantity
     KeptNote.ChosenName -> True
@@ -2479,6 +2485,7 @@ hasRead wanted =
         Effect.MarkTracker mark -> Foldable.any (Quantity.hasRead wanted) mark
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
+        Effect.Note NoteKind.ArtistInitials {} -> False
         Effect.Note (NoteKind.InGame _ note) -> case note of
           KeptNote.Number quantity -> Quantity.hasRead wanted quantity
           KeptNote.ChosenName -> False
@@ -2739,6 +2746,7 @@ boundSlots effect = case effect of
     GuessSubject.SecretNumber number -> Set.singleton (NumberGuess.slot number)
     GuessSubject.Permanent _ _ slot -> Set.singleton slot
     GuessSubject.Names _ -> Set.empty
+    GuessSubject.Artist _ -> Set.empty
     GuessSubject.Characteristic _ -> Set.empty
   Effect.Scry {} -> Set.empty
   -- CR 400.7: the incarnations the graveyard moves minted.
@@ -2818,7 +2826,11 @@ boundSlots effect = case effect of
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread _ _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Venture {} -> Set.empty
   Effect.ExileHandThenDraw -> Set.empty
-  Effect.Note {} -> Set.empty
+  -- How many letters were noted for the first time.
+  Effect.Note (NoteKind.ArtistInitials initials) -> Set.singleton (ArtistInitials.new initials)
+  Effect.Note NoteKind.ManaSpent -> Set.empty
+  Effect.Note NoteKind.Number {} -> Set.empty
+  Effect.Note NoteKind.InGame {} -> Set.empty
   Effect.MarkTracker {} -> Set.empty
   -- CR 701.38a: the objects tied for most votes. A word vote has one slot per
   -- word, holding its tally (CR 701.38b); a player vote one slot holding every

@@ -20,6 +20,8 @@ data GuessSubject
     Permanent (Filter.Filter Keyword.Keyword) SlotName.SlotName SlotName.SlotName
   | -- | CR 201.4: the name of each card, one guess for them all, right in any order.
     Names ObjectRef.ObjectRef
+  | -- | CR 608.2d: the artist of a card, revealed with its credit covered; any one of several is right.
+    Artist ObjectRef.ObjectRef
   | -- | CR 608.2d: a number of a card named to the guesser, as any whole number.
     Characteristic CharacteristicGuess.CharacteristicGuess
   deriving (Eq, Ord, Show)

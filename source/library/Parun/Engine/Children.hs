@@ -57,6 +57,7 @@ import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Arrange as Arrange
 import qualified Parun.Types.ArrangedArrival as ArrangedArrival
+import qualified Parun.Types.ArtistInitials as ArtistInitials
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttachBound as AttachBound
@@ -1719,6 +1720,7 @@ effectChildren c effect = case effect of
                     fmap GuessSubject.SecretNumber (NumberGuess.MkNumberGuess least most <$> onSlot c named)
                   GuessSubject.Permanent among secret named -> GuessSubject.Permanent <$> onFilter c among <*> onSlot c secret <*> onSlot c named
                   GuessSubject.Names cards -> GuessSubject.Names <$> onObjectRef c cards
+                  GuessSubject.Artist card -> GuessSubject.Artist <$> onObjectRef c card
                   GuessSubject.Characteristic (CharacteristicGuess.MkCharacteristicGuess card categories) -> fmap GuessSubject.Characteristic (CharacteristicGuess.MkCharacteristicGuess <$> onObjectRef c card <*> pure categories)
               )
           <*> onPlayer c guesser
@@ -1732,6 +1734,7 @@ effectChildren c effect = case effect of
       ( case kind of
           NoteKind.ManaSpent -> pure kind
           NoteKind.Number quantity for -> NoteKind.Number <$> onQuantity c quantity <*> traverse (onPlayer c) for
+          NoteKind.ArtistInitials (ArtistInitials.MkArtistInitials credited new) -> fmap NoteKind.ArtistInitials (ArtistInitials.MkArtistInitials <$> onSlot c credited <*> onSlot c new)
           NoteKind.InGame card note ->
             NoteKind.InGame card <$> case note of
               KeptNote.Number quantity -> KeptNote.Number <$> onQuantity c quantity

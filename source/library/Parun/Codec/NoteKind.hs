@@ -2,6 +2,7 @@
 
 module Parun.Codec.NoteKind where
 
+import qualified Parun.Codec.ArtistInitials as ArtistInitials
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.KeptNote as KeptNote
 import qualified Parun.Codec.PlayerRef as PlayerRef
@@ -22,6 +23,7 @@ codec =
     tagOf
     [ Arm.nullary "ManaSpent" NoteKind.ManaSpent,
       Arm.payload "Number" number (uncurry NoteKind.Number) (\x -> case x of NoteKind.Number y z -> Just (y, z); _ -> Nothing),
+      Arm.payload "ArtistInitials" ArtistInitials.codec NoteKind.ArtistInitials (\x -> case x of NoteKind.ArtistInitials y -> Just y; _ -> Nothing),
       Arm.payload "InGame" inGame (uncurry NoteKind.InGame) (\x -> case x of NoteKind.InGame y z -> Just (y, z); _ -> Nothing)
     ]
 
@@ -44,4 +46,5 @@ tagOf :: NoteKind.NoteKind -> String
 tagOf x = case x of
   NoteKind.ManaSpent {} -> "ManaSpent"
   NoteKind.Number {} -> "Number"
+  NoteKind.ArtistInitials {} -> "ArtistInitials"
   NoteKind.InGame {} -> "InGame"

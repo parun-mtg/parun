@@ -26,11 +26,15 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PrintedFact as PrintedFact
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.TextWord as TextWord
@@ -70,6 +74,12 @@ spec s registry = Spec.describe s "WebCard" $ do
         Html.handler (Text.pack "click") path html
       pressed label = has ("aria-pressed=\"true\">" <> label <> "</button>")
       note = "this text may be out of date"
+
+  -- As Fascist Art Director grants it.
+  Spec.it s "CR 702.16a a granted protection from an artist is rendered by the artist's name" $ do
+    let protected oid = S.withEffect oid (Modification.GainKeyword (Keyword.Protection (Protection.MkProtection (Filter.Printed (PrintedFact.ByArtist (Text.pack "Christopher Rush"))) Nothing)))
+    (reading, _) <- sheetOf "Grizzly Bears" [] protected True Nothing
+    Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "Protection from Christopher Rush"]]
 
   Spec.it s "CR 612.1 Sleight of Mind on Paladin en-Vec changes the rendered text alone" $ do
     let sleight oid = S.withEffect oid (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.ColorWord Color.Black) (TextWord.ColorWord Color.Green)))

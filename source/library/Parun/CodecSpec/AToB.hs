@@ -56,6 +56,7 @@ import qualified Parun.Codec.AnyNumberDiscardSpec
 import qualified Parun.Codec.AnyNumberMatchingSpec
 import qualified Parun.Codec.ArmDelayedTriggerSpec
 import qualified Parun.Codec.ArrangeSpec
+import qualified Parun.Codec.ArtistInitialsSpec
 import qualified Parun.Codec.AsCopySpec
 import qualified Parun.Codec.AtMostSpec
 import qualified Parun.Codec.AttachAllSpec
@@ -182,6 +183,7 @@ spec s = do
   Parun.Codec.AnyNumberMatchingSpec.spec s
   Parun.Codec.ArmDelayedTriggerSpec.spec s
   Parun.Codec.AsCopySpec.spec s
+  Parun.Codec.ArtistInitialsSpec.spec s
   Parun.Codec.AttachAllSpec.spec s
   Parun.Codec.AttachBoundSpec.spec s
   Parun.Codec.AttachedToBoundSpec.spec s

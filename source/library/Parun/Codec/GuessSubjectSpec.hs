@@ -44,6 +44,12 @@ spec s = Spec.describe s "Parun.Codec.GuessSubject" $ do
       GuessSubject.codec
       (GuessSubject.Names (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "pile"))))
       " {\"type\":\"Names\",\"value\":{\"type\":\"InSlot\",\"value\":\"pile\"}} "
+  Spec.it s "Artist" $
+    CommonSpec.assertCodec
+      s
+      GuessSubject.codec
+      (GuessSubject.Artist (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "card"))))
+      " {\"type\":\"Artist\",\"value\":{\"type\":\"InSlot\",\"value\":\"card\"}} "
   Spec.it s "Characteristic" $
     CommonSpec.assertCodec
       s

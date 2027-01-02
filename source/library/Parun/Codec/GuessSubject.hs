@@ -28,6 +28,7 @@ codec =
           Arm.payload "SecretNumber" NumberGuess.codec GuessSubject.SecretNumber (\x -> case x of GuessSubject.SecretNumber y -> Just y; _ -> Nothing),
           Arm.payload "Permanent" permanent (\(among, secret, slot) -> GuessSubject.Permanent among secret slot) (\x -> case x of GuessSubject.Permanent among secret slot -> Just (among, secret, slot); _ -> Nothing),
           Arm.payload "Names" ObjectRef.codec GuessSubject.Names (\x -> case x of GuessSubject.Names y -> Just y; _ -> Nothing),
+          Arm.payload "Artist" ObjectRef.codec GuessSubject.Artist (\x -> case x of GuessSubject.Artist y -> Just y; _ -> Nothing),
           Arm.payload "Characteristic" CharacteristicGuess.codec GuessSubject.Characteristic (\x -> case x of GuessSubject.Characteristic y -> Just y; _ -> Nothing)
         ]
 
@@ -37,4 +38,5 @@ tagOf x = case x of
   GuessSubject.SecretNumber {} -> "SecretNumber"
   GuessSubject.Permanent {} -> "Permanent"
   GuessSubject.Names {} -> "Names"
+  GuessSubject.Artist {} -> "Artist"
   GuessSubject.Characteristic {} -> "Characteristic"

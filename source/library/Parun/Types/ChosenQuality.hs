@@ -47,8 +47,8 @@ data ChosenQuality keyword
     CardName (Filter.Filter keyword)
   | -- | CR 607.2d: a keyword ability an object the Filter matches has, its payload with it (ObjectChoices.keyword).
     Keyword (Filter.Filter keyword)
-  | -- | CR 607.2d: a value of a printing's quality, one of these words if given (ObjectChoices.printed, PrintingTable.choosable).
-    Printed PrintedQuality.PrintedQuality (Maybe (NonEmpty.NonEmpty Text.Text))
+  | -- | CR 607.2d: a value of a printing's quality, one of these words if given and none of those (ObjectChoices.printed, PrintingTable.choosable).
+    Printed PrintedQuality.PrintedQuality (Maybe (NonEmpty.NonEmpty Text.Text)) [Text.Text]
   | -- | CR 108.1 / 607.2d: a random card of the Oracle reference the Filter matches, replacing the last (ObjectChoices.card).
     RandomCard (Filter.Filter keyword)
   deriving (Eq, Ord, Show)

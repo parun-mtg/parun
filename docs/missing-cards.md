@@ -20,12 +20,10 @@ section 6 says what is out of scope and why.
 | A Real Handful | UNF | Impossible | What a player says, does, knows or is |  |
 | Abbot of the Sacred Meeple | MB2 | Impossible | Another board game's rules |  |
 | Abian, Luvion Usurper | CMB1, CMB2 | Impossible | A player who is also a permanent, their life its loyalty |  |
-| Abstract Iguanart | UND | Not yet | A card's artist, and a letter noted | #16625 |
 | Abyssal Lotus | NAU | Not yet | Its release: the set is not out yet |  |
 | "Ach! Hans, Run!" | UNH | Impossible | What a player says, does, knows or is |  |
 | Acornelia, Fashionable Filcher | ULST, UND | Impossible | Its art |  |
 | Advanced Tactics | UNK | Impossible | A 5x5 grid of creatures, moved a space at a time, and blocks only between neighbours |  |
-| Aesthetic Consultation | UNH | Not yet | A card's artist | #16625 |
 | Agoraphobic Phyrexian | UNK | Impossible | The plane effects of one 2023 event, which no game has |  |
 | Alesha, Who Makes History | PUNK | Impossible | Which characters are trans, which no card data holds |  |
 | Alexander Clamilton | ULST, UND | Impossible | Printed lines of text |  |
@@ -146,7 +144,6 @@ section 6 says what is out of scope and why.
 | Faerie Dragon | PAST | Impossible | Random effects no published list names |  |
 | Falling Star | LEG | Not yet | A flip that can miss, and the creatures it lands on | #250 |
 | Farewell to Arms | UNH | Impossible | What a player says, does, knows or is |  |
-| Fascist Art Director | UNH | Not yet | A card's artist | #16625 |
 | Fat Ass | UNH | Impossible | What a player says, does, knows or is |  |
 | Fear of Going 0-2 Drop | UNK | Impossible | A player's record in an event |  |
 | Fear of Unsleeved Decks | UNK | Impossible | A physical act or object (whether the deck is sleeved) |  |
@@ -309,7 +306,6 @@ section 6 says what is out of scope and why.
 | Park Re-Entry | UNF | Impossible | Its art |  |
 | Party Crasher | UST | Not yet | An attack in an opponent's combat | #16689 |
 | Penance Stare | MDD | Not yet | Its release: the set is not out yet |  |
-| Persecute Artist | UNH | Not yet | A card's artist | #16625 |
 | Phila, Unsealed | UNK | Impossible | Which team won one 2023 event |  |
 | Phoenix Heart | PCEL | Impossible | What a player says, does, knows or is |  |
 | Phone a Friend | UNF | Impossible | People outside the game |  |
@@ -390,7 +386,6 @@ section 6 says what is out of scope and why.
 | Spuzzem Strategist | MB2 | Not yet | An ability saying only what the rules already do, its ruling says, but for a game with R&D's Secret Lair. Written with no ability, it renders as an empty text, and `Parun.IngestSpec`'s "each card that renders says what its Oracle text says" exempts no card | #16691 |
 | Spy Eye | UST | Not yet | A card in a hand that isn't its owner's | #16689 |
 | Squirrel Dealer | UST | Impossible | People outside the game |  |
-| Squirrel Farm | OLEP, UGL, UND | Not yet | A card's artist, guessed | #16625 |
 | Squirrel Stack | UNF | Impossible | A physical act or object |  |
 | Stack of Paperwork | CMB1, CMB2 | Impossible | Combat damage as an object on the stack that no player controls |  |
 | Standard Procedure | UNF | Not yet | A card that becomes another card legal in Standard | #16507 |

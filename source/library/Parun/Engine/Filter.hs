@@ -2582,6 +2582,7 @@ printedAs fact view =
           | Just box <- textBoxPrint view, inTextBox mark -> Set.member mark (TextBoxPrint.marks box)
           | otherwise -> Foldable.any (Set.member mark . PrintingFacts.marks) facts
         PrintedFact.Watermarked wanted -> maybe (not . Set.null) Set.member wanted (watermarks view)
+        PrintedFact.ByArtist artist -> Set.member artist (artists view)
         -- docs/decisions/which-spells-have-landscape-orientation.md
         PrintedFact.Landscape -> Maybe.isJust identified && (Set.member CardType.Battle (cardTypes view) || Foldable.any (flip Foldable.elem [Layout.Split, Layout.Room Nothing] . Card.layout . Printing.card) (printing view))
 

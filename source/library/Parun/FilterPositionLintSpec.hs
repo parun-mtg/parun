@@ -1936,9 +1936,22 @@ writesPrinted quality = case quality of
   ChosenQuality.Printed {} -> True
 
 -- CR 607.2d's chosen printed quality in the source-framed positions, where
--- Filter.Context.sourceChosenPrinted is filled.
+-- Filter.Context.sourceChosenPrinted is filled, and a granted bare protection
+-- quality (grantedChosen, Fascist Art Director).
 hasChosenPrintedCounts :: CardSpec.Surveyed -> (Int, Int)
-hasChosenPrintedCounts = chosenValueCounts sourceFramed writesPrinted hasChosenPrintedTag
+hasChosenPrintedCounts card =
+  let (framed, elsewhere) = chosenValueCounts sourceFramed writesPrinted hasChosenPrintedTag card
+      granted = grantedChosen barePrinted card
+   in (framed + granted, elsewhere - granted)
+
+-- grantedChosen's printed-quality atom: a bare protection quality, of the chosen
+-- artist.
+barePrinted :: Keyword.Keyword -> Bool
+barePrinted k = case k of
+  Keyword.Protection protection -> case Protection.quality protection of
+    Filter.Type.HasChosenPrinted quality -> quality == PrintedQuality.Artist
+    _ -> False
+  _ -> False
 
 -- CR 105.2's chosen colour is answerable only where Filter.Context.sourceChosenColors
 -- is filled: every source-framed position (sourceFramed), plus a static grant's
@@ -7452,6 +7465,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Umori, the Collector", hasChosenCardTypeCounts, "a player effect's cost change", (1, 0)),
         ("Serra's Emissary", hasChosenCardTypeCounts, "a player's and a static grant's protection quality", (2, 0)),
         ("Stamp of Approval", hasChosenPrintedCounts, "an affected set", (1, 0)),
+        ("Fascist Art Director", hasChosenPrintedCounts, "a resolution's granted protection quality", (1, 0)),
         ("Throne of Eldraine", hasChosenColorCounts, "a mana restriction", (1, 0)),
         ("Kindred Discovery", hasChosenSubtypeCounts, "two trigger conditions", (2, 0)),
         ("Brass Herald", hasChosenSubtypeCounts, "an affected set and a resolution's own filter", (2, 0)),
@@ -7490,6 +7504,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
         buriedGrant = (S.combinedFace emissary) {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap bury (StaticAbility.modifications a)}) (Face.staticAbilities (S.combinedFace emissary))}
     Spec.assertEqWith s "a buried granted card-type quality is rejected" (hasChosenCardTypeCounts (CardSpec.survey buriedGrant)) (1, 1)
+    -- Nor is a granted quality of a chosen set.
+    director <- S.printingOf s registry "Fascist Art Director"
+    let ofSet effect = case effect of
+          Effect.ModifyTarget modify | Modification.GainKeyword (Keyword.Protection protection) <- ModifyTarget.modification modify -> Effect.ModifyTarget modify {ModifyTarget.modification = Modification.GainKeyword (Keyword.Protection protection {Protection.quality = Filter.Type.HasChosenPrinted PrintedQuality.Set})}
+          other -> other
+        setGrant = (S.combinedFace director) {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = Mint.oneModeTargeting Map.empty (Seq.fromList (fmap ofSet (Foldable.toList (Modal.allEffects (ActivatedAbility.modal ability)))))}) (Face.activatedAbilities (S.combinedFace director))}
+    Spec.assertEqWith s "a granted quality of the chosen set is rejected" (hasChosenPrintedCounts (CardSpec.survey setGrant)) (0, 1)
     -- Nor is a granted quality reading the candidate's owner's choice.
     riders <- S.printingOf s registry "Riders of Gavony"
     let owners filter_ = case filter_ of
@@ -7574,7 +7595,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
-        (Filter.Type.HasChosenPrinted PrintedQuality.Watermark, ChosenQuality.Printed PrintedQuality.Watermark Nothing, hasChosenPrintedCounts, hasChosenPrintedTag),
+        (Filter.Type.HasChosenPrinted PrintedQuality.Watermark, ChosenQuality.Printed PrintedQuality.Watermark Nothing [], hasChosenPrintedCounts, hasChosenPrintedTag),
         (Filter.Type.NameHasChosenLetter LetterPlace.AtStart, ChosenQuality.Letter ChoiceOrdinal.First Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do

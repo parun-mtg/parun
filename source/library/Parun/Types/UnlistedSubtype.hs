@@ -43,6 +43,7 @@ data UnlistedSubtype
   | -- The creature types.
     Alicorn -- Princess Twilight Sparkle
   | Armored -- Bolshack Dragon
+  | Art -- Abstract Iguanart
   | Artist -- The Magical City, New
   | Athlete -- Jeskai Baller
   | Attendee -- Svega, the Unconventional
@@ -138,6 +139,7 @@ word subtype = case subtype of
   SecretMission -> Text.pack "Secret Mission"
   Alicorn -> Text.pack "Alicorn"
   Armored -> Text.pack "Armored"
+  Art -> Text.pack "Art"
   Artist -> Text.pack "Artist"
   Athlete -> Text.pack "Athlete"
   Attendee -> Text.pack "Attendee"
@@ -232,6 +234,7 @@ cardTypes subtype = case subtype of
   SecretMission -> Set.singleton CardType.Conspiracy
   Alicorn -> Set.fromList [CardType.Creature, CardType.Kindred]
   Armored -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Art -> Set.fromList [CardType.Creature, CardType.Kindred]
   Artist -> Set.fromList [CardType.Creature, CardType.Kindred]
   Athlete -> Set.fromList [CardType.Creature, CardType.Kindred]
   Attendee -> Set.fromList [CardType.Creature, CardType.Kindred]

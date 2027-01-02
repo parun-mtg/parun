@@ -6210,6 +6210,7 @@ effectFilters effect = case effect of
   Effect.MarkTracker mark -> frame Unframed (foldMap quantityFilters mark)
   Effect.Note (NoteKind.Number quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Note NoteKind.ManaSpent -> []
+  Effect.Note NoteKind.ArtistInitials {} -> []
   Effect.Note (NoteKind.InGame _ note) -> case note of
     KeptNote.Number quantity -> frame Unframed (quantityFilters quantity)
     KeptNote.ChosenName -> []
@@ -6268,6 +6269,7 @@ effectFilters effect = case effect of
     GuessSubject.SecretNumber _ -> []
     GuessSubject.Permanent among _ _ -> [(SlotPoolFramed, among)]
     GuessSubject.Names cards -> frame SourceHostFramed (objectRefFilters cards)
+    GuessSubject.Artist card -> frame SourceHostFramed (objectRefFilters card)
     GuessSubject.Characteristic asked -> frame SourceHostFramed (objectRefFilters (CharacteristicGuess.card asked))
   Effect.Scry (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.Surveil (Surveil.MkSurveil _ quantity _) -> frame Unframed (quantityFilters quantity)

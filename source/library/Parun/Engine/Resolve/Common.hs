@@ -4268,6 +4268,7 @@ effectIsImpossible asked resolution gs effect =
           GuessSubject.SecretNumber _ -> False
           GuessSubject.Permanent among _ _ -> choosesFromNothing (ObjectRef.ChosenPermanents (guessedAmong among (Guess.guesser guess)))
           GuessSubject.Names cards -> choosesFromNothing cards
+          GuessSubject.Artist card -> choosesFromNothing card
           GuessSubject.Characteristic characteristic -> choosesFromNothing (CharacteristicGuess.card characteristic)
         Effect.ExileHandThenDraw {} -> False
         Effect.Note {} -> False

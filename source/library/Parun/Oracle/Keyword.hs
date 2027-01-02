@@ -72,6 +72,7 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PartnerText as PartnerText
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PrintedFact as PrintedFact
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Reinforce as Reinforce
@@ -605,6 +606,8 @@ quality self f =
         Filter.Type.HasChosenCardType ChoiceOrdinal.First -> [Text.pack "the chosen card type"]
         Filter.Type.OfChosenPlayer -> [Text.pack "the chosen player"]
         Filter.Type.HasChosenName NameChooser.AnyChooser -> [Text.pack "the chosen card name"]
+        -- Fascist Art Director's, once granted.
+        Filter.Type.Printed (PrintedFact.ByArtist artist) -> [artist]
         -- CR 702.16i, CR 702.16k.
         Filter.Type.OfRelatedPlayer PlayerRelation.Opponent -> [Text.pack "each of your opponents"]
         Filter.Type.Shares Trait.Color Anchor.Evaluated -> [Text.pack "each of its colors"]

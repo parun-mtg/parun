@@ -64,6 +64,7 @@ import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
@@ -356,12 +357,19 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     found <- maybe (pure Nothing) (admittedReferenceCard cards Nothing) drawn
     Foldable.for_ found $ \printingId -> State.modify' (Game.recordChoice Chosen.Card acquisition (const (Just printingId)) oid)
     pure (fmap AnnouncedChoice.MkName (Maybe.maybeToList (drawn <* found)))
-  ChosenQuality.Printed printed among -> do
-    every <- Game.ask (Prompt.ReferencePrinted printed)
-    let known = maybe every (Map.restrictKeys every . Set.fromList . NonEmpty.toList) among
-    picked <- Game.chooseAmong (\decider who -> Prompt.ChooseWord decider who oid) chooser (Map.keys known)
-    Foldable.for_ (picked >>= flip Map.lookup known) $ \value -> State.modify' (Game.recordChoice Chosen.Printed acquisition (Just . Map.insert printed value . Maybe.fromMaybe Map.empty) oid)
-    pure (fmap AnnouncedChoice.MkWord (Maybe.maybeToList picked))
+  ChosenQuality.Printed printed among except -> do
+    picked <- askPrinted printed among except chooser oid
+    Foldable.for_ picked $ \(_, value) -> State.modify' (Game.recordChoice Chosen.Printed acquisition (Just . Map.insert printed value . Maybe.fromMaybe Map.empty) oid)
+    pure (fmap (AnnouncedChoice.MkWord . fst) (Maybe.maybeToList picked))
+
+-- | A value of a printing's quality, one of those in `among` if given and none
+-- of those in `except`, as `chooser` named it for `oid` and as a printing has it.
+askPrinted :: PrintedQuality.PrintedQuality -> Maybe (NonEmpty.NonEmpty Text.Text) -> [Text.Text] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Text.Text, Text.Text))
+askPrinted printed among except chooser oid = do
+  every <- Game.ask (Prompt.ReferencePrinted printed)
+  let known = Map.withoutKeys (maybe every (Map.restrictKeys every . Set.fromList . NonEmpty.toList) among) (Set.fromList except)
+  picked <- Game.chooseAmong (\decider who -> Prompt.ChooseWord decider who oid) chooser (Map.keys known)
+  pure (picked >>= \word -> fmap ((,) word) (Map.lookup word known))
 
 -- | CR 108.1: the reference card of this name, interned, provided the filter
 -- admits it.

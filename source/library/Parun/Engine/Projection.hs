@@ -553,7 +553,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
               (Trait.CardType among, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
-            baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (NonEmpty.last <$> Game.currentChoice Chosen.Number src gs) (Game.chosenPlayerOf src gs) (View.controllerOf src gs) already shared k
+            baked = Keyword.grantedBy src chosen (Game.currentChoice Chosen.Colorless src gs) (Game.currentChoice Chosen.Subtype src gs) (Game.currentChoice Chosen.CardType src gs) (NonEmpty.last <$> Game.currentChoice Chosen.Number src gs) (Foldable.fold (Game.currentChoice Chosen.Printed src gs)) (Game.chosenPlayerOf src gs) (View.controllerOf src gs) already shared k
          in -- CR 113.11: no effect or keyword counter adds a keyword the
             -- object can't have, whichever came first
             -- (data/scenarios/archetype-of-courage). CR 607.5a: a quality baked
@@ -2578,7 +2578,7 @@ freezeQuantities viewOf gs announcedOn source context m =
               acquisition = Game.readingAcquisition announcedOn source gs source
               chosen = Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition source gs)
               shared trait anchor = fmap (\slot -> fmap Filter.Type.HasColor (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotColors context)))) (Keyword.boundColorSlot trait anchor)
-           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition source gs) (Game.firstChosenPlayer =<< Game.choiceWithLastKnown Chosen.Players acquisition source gs) k)))
+           in Just (Modification.GainKeyword (Keyword.withBoundQualities related bound shared (Keyword.withChoices chosen (Game.choiceWithLastKnown Chosen.Colorless acquisition source gs) (Game.choiceWithLastKnown Chosen.Subtype acquisition source gs) (Game.choiceWithLastKnown Chosen.CardType acquisition source gs) (NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition source gs) (Foldable.fold (Game.choiceWithLastKnown Chosen.Printed acquisition source gs)) (Game.firstChosenPlayer =<< Game.choiceWithLastKnown Chosen.Players acquisition source gs) k)))
         -- Its cost is derived at projection time, not from a Quantity.
         Modification.GainKeywordAtManaCost _ -> Just m
         Modification.GainEnchant _ -> Just m

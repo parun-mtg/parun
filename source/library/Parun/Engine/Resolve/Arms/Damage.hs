@@ -47,6 +47,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Monarch as Monarch
+import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.NoteList as NoteList.Engine
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Planechase as Planechase
@@ -78,6 +79,7 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
+import qualified Parun.Types.ArtistInitials as ArtistInitials
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BecomesBlocked as BecomesBlocked
@@ -1338,6 +1340,10 @@ exileHandThenDraw settle controller = do
 -- total, so a repeated resolution counts too (CR 607.3). Each of those leaves
 -- the other alone (Spark Fiend), and an undetermined number changes neither.
 --
+-- ArtistInitials' letters are kept for as long as the source is that object, and
+-- a departed spell's artists are those it last had (CR 608.2h;
+-- docs/decisions/which-letter-is-an-artists-first.md).
+--
 -- InGame is no link: it goes on a list of the controller's (noteInGame).
 noteFor :: Resolution.Resolution -> NoteKind.NoteKind -> Game.Type.Game ()
 noteFor resolution kind = do
@@ -1360,6 +1366,15 @@ noteFor resolution kind = do
           numberFor pid = (,) pid <$> Common.evaluateForRecipient (viewOf gs) (contextOf gs) gs (Resolution.resolving resolution) (Resolution.source resolution) pid quantity
           numbers = Map.fromList (Maybe.mapMaybe numberFor (Slots.playerRefPlayers resolution gs ref))
       pure (if Map.null numbers then Nothing else Just (Noted.NotedNumbers latest (Map.unionWith (+) earlier numbers)))
+    NoteKind.ArtistInitials (ArtistInitials.MkArtistInitials object new) -> do
+      gs <- State.get
+      let earlier = case Game.noteUnder acquisition (Resolution.source resolution) gs of
+            Just (Noted.NotedLetters known) -> known
+            _ -> Set.empty
+          credited = foldMap Filter.artists (Maybe.mapMaybe (viewOf gs) (Slots.objectRefObjects resolution gs (ObjectRef.InSlot object)))
+          letters = foldMap (foldMap Set.singleton . NameWords.firstLetter) credited
+      State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) new (Natural.length (Set.difference letters earlier)))
+      pure (Just (Noted.NotedLetters (Set.union letters earlier)))
     NoteKind.InGame card note -> Nothing <$ noteInGame resolution card note
   Foldable.for_ noted $ \value -> State.modify' (\gs -> gs {GameState.links = (GameState.links gs) {Links.notes = Map.insertWith Map.union (Resolution.source resolution) (Map.singleton acquisition value) (Links.notes (GameState.links gs))}})
 
