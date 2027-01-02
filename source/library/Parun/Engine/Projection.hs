@@ -3524,14 +3524,15 @@ viewAsEntering base gs =
 gatherGiven :: (GameState.GameState -> [Gathered] -> [Gathered]) -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
 gatherGiven typesSettled stripped waited functioning gs =
   let -- A stored effect carries exactly one modification, and its set is CR
-      -- 611.2c's TheseObjects: every writer of StoredEffects.continuousEffects
-      -- stores that arm.
+      -- 611.2c's TheseObjects, or a class: a rules-modifying effect's, or a
+      -- game-start action's (ObjectRef.EachAnywhere).
       --
       -- grantedDefiningParts splits a devoid or a changeling in two here, as
       -- gatherStatic does for a static ability's grant (CR 604.3a). Both parts
       -- carry no effect key and their own layer as gLowest: a fixed id set
       -- answers the same question at every layer, so there is no affected-set
-      -- decision to share (CR 613.6).
+      -- decision to share (CR 613.6), and no class is stored with a
+      -- modification that splits.
       --
       -- A lingering static effect arrives already expanded by
       -- frozenStaticParts, so its keyword half is split a second time here: a

@@ -3116,7 +3116,9 @@ playSubgame = do
   -- the state the main game resumes from under CR 730.5.
   State.modify' (\g -> g {GameState.match = (GameState.match g) {MatchScope.subgamesThisMatch = 1 + MatchScope.subgamesThisMatch (GameState.match g)}})
   counted <- State.get
-  let sub0 = Setup.subgameStateFrom starter counted
+  let -- A starting life total the instruction states replaces all of it.
+      raised = if Maybe.isJust (Scratch.subgameLife (GameState.scratch counted)) then id else Setup.increaseStartingLife
+      sub0 = raised (Setup.subgameStateFrom starter counted)
   -- CR 730.1a: every question the subgame raises passes outward through this
   -- frame, the one place that knows both games, so this is where the parent is
   -- pushed onto the tag -- once per level a nested question climbs (CR 730.6).

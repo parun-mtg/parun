@@ -1394,6 +1394,7 @@ refReachesLibrary ref = case ref of
   -- TRUE for its library, among the other zones it names; a regression fence
   -- for the reason above.
   ObjectRef.EachCard _ -> True
+  ObjectRef.EachAnywhere _ -> True
   ObjectRef.InSlot _ -> False
   ObjectRef.EachMatching _ -> False
   ObjectRef.EachCardInGraveyard {} -> False
