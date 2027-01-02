@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "g",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "u1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "u2",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bear",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Panglacial Shinobi",
+            "label": "inHand"
+          }
+        ],
+        "library": [
+          {
+            "card": "Panglacial Shinobi",
+            "label": "shin"
+          },
+          {
+            "card": "Island",
+            "label": "i"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "DeclareAttackers"
+  },
+  "description": "With an unblocked attacker and the mana, a Panglacial Shinobi in alice's hand and another in her library offer her no ability at priority",
+  "note": "The mana and the attacker are those of panglacial-shinobi-enters-from-the-library-it-was-shuffled-in.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$bear"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $g",
+            "ActivateManaAbility $u1",
+            "ActivateManaAbility $u2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

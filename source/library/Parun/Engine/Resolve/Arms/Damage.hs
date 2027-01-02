@@ -24,7 +24,6 @@ import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
@@ -671,8 +670,8 @@ moveMana settle resolution (MoveMana.MkMoveMana fromRef toRef mTally) = do
   lost <- Mana.moveMana settle (Common.apnapPlayersOf fromRef resolution gs) (foldMap (\ref -> Common.apnapPlayersOf ref resolution gs) toRef)
   Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot lost)
 
-search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Search.Search -> Game.Type.Game ()
-search settle performManaAbility runSubgame resolution (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
+search :: Settle.Settle -> (Maybe OpenSearch.OpenSearch -> Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> Game.Type.Game (Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId)) -> Resolution.Resolution -> Search.Search -> Game.Type.Game ()
+search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
   -- CR 701.23a: each candidate is matched through its own CR 613 projection,
   -- under effectContext rather than Filter.contextFor so a filter naming a slot
   -- or CR 201.4's chosen names is answerable (data/scenarios/resolve's
@@ -818,15 +817,14 @@ search settle performManaAbility runSubgame resolution (Search.MkSearch searcher
           -- portion that search was replaced with
           -- (claim-jumper-s-second-search-stays-in-aven-mindcensor-s-first-top-four)
           continuing <- State.gets (Foldable.find (\x -> OpenSearch.searcher x == searcher && OpenSearch.owner x == owner) . Scratch.openSearches . GameState.scratch)
-          narrowed <- State.gets $ \g -> case continuing of
+          narrowed0 <- State.gets $ \g -> case continuing of
             Just begun -> OpenSearch.portion begun
             Nothing -> fmap (\n -> Set.fromList (List.genericTake n (Game.cardsIn Zone.Library owner g))) (PlayerEffect.searchPortion searcher g)
-          portion <- State.gets $ \g ->
+          portion0 <- State.gets $ \g ->
             let library = Game.cardsIn Zone.Library owner g
                 topOf n = Set.fromList (List.genericTake n library)
-                parts = fmap topOf (Maybe.maybeToList printedTop) <> fmap (Set.intersection (Set.fromList library)) (Maybe.maybeToList narrowed <> Maybe.maybeToList (printedAmong g))
+                parts = fmap topOf (Maybe.maybeToList printedTop) <> fmap (Set.intersection (Set.fromList library)) (Maybe.maybeToList narrowed0 <> Maybe.maybeToList (printedAmong g))
              in if Foldable.null parts then Nothing else Just (List.foldl1' Set.intersection parts)
-          let inPortion zone oid = zone /= Zone.Library || maybe True (Set.member oid) portion
           -- The printed "and/or": the searcher picks which named zones to look
           -- through, and the rest of the instruction, the shuffle included,
           -- follows the CHOICE. Filtered, not trusted, and never empty: an
@@ -894,15 +892,19 @@ search settle performManaAbility runSubgame resolution (Search.MkSearch searcher
           -- Both come AHEAD of the zero-cap shortcut below: a search for zero
           -- cards still looks and may cast
           -- (visibility/cr-701-23a-private-look-oreskos-explorer-s-search-for-none-still-looks)
+          --
+          -- CR 701.23a: recorded before the find, so a search that finds
+          -- nothing is still one, and of their own library alone (Ob Nixilis,
+          -- Unshackled's ruling, 2014-07-18). Not for an instruction
+          -- continuing a search (CR 701.23h;
+          -- clarion-ultimatum-is-one-search-to-archivist-of-oghma,
+          -- tithe-s-two-searches-are-one-to-archivist-of-oghma)
+          Monad.when (ownLibrary && Maybe.isNothing continuing) (State.modify' (Event.recordAct PlayerAction.SearchLibrary searcher))
+          followed <- if ownLibrary then whileSearching continuing portion0 searcher else pure id
+          let narrowed = fmap followed narrowed0
+              portion = fmap followed portion0
+              inPortion zone oid = zone /= Zone.Library || maybe True (Set.member oid) portion
           Monad.unless (Set.null searchedZones) $ do
-            -- CR 701.23a: recorded before the find, so a search that finds
-            -- nothing is still one, and of their own library alone (Ob Nixilis,
-            -- Unshackled's ruling, 2014-07-18). Not for an instruction
-            -- continuing a search (CR 701.23h;
-            -- clarion-ultimatum-is-one-search-to-archivist-of-oghma,
-            -- tithe-s-two-searches-are-one-to-archivist-of-oghma)
-            Monad.when (ownLibrary && Maybe.isNothing continuing) (State.modify' (Event.recordAct PlayerAction.SearchLibrary searcher))
-            Monad.when (searcher == owner && Set.member Zone.Library searchedZones) (Cast.castWhileSearching portion (performManaAbility runSubgame) searcher)
             looking <- State.get
             Foldable.for_ (Set.toAscList searchedZones) $ \zone -> Foldable.traverse_ (Event.look searcher) (filter (inPortion zone) (Game.cardsIn zone owner looking))
           Foldable.for_ searchController (State.modify' . Common.popControl searcher . searchControl)

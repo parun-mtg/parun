@@ -60,6 +60,7 @@ import qualified Parun.Engine.Event.Deal as Event
 import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Leave as Leave
+import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Propose as Event
@@ -1210,7 +1211,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                                 )
                          in CandidateCost.plain
                               (Just (Keyword.Type.BeamMeUp beamMeUp))
-                              (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) yourCreature)]})
+                              (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) yourCreature Zone.Hand)]})
                       -- CR 702.187b's cost, offered only while its "as long as
                       -- you discarded this card this turn" holds of the CASTER.
                       -- A madness card declined into the graveyard was
@@ -4153,7 +4154,7 @@ claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid componen
         -- Not the tapping axis: a permanent tapped for the mana can still be
         -- returned:
         -- cr-601-2b-infernal-harvest-pays-with-three-untapped-swamps-then-returns-them-all
-        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion) ->
+        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion _) ->
           claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidates board slots pid oid criterion)) n
         -- Nothing until CR 601.2b fixes the count.
         CostComponent.ReturnPermanents _ -> Nothing
@@ -6660,7 +6661,7 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
   --
   -- REDUNDANT with that claim on every board this pool can build. A FENCE, not
   -- proven behaviour.
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> payableAnnounced amount $ \n ->
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion _) -> payableAnnounced amount $ \n ->
     Natural.length (returnCandidates board slots pid oid criterion) >= n
   -- CR 118.3 for the exile.
   CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ _) ->
@@ -6726,10 +6727,10 @@ canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid
     Nothing -> False
     Just obj -> Object.zone obj == Zone.Hand && Object.owner obj == pid
   -- CR 701.20a: in the payer's hand, or in the command zone for commander
-  -- ninjutsu (CR 702.49d).
+  -- ninjutsu (CR 702.49d), or in the library for library ninjutsu.
   CostComponent.RevealThis -> case Game.lookupObject oid gs of
     Nothing -> False
-    Just obj -> Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Command] && Object.owner obj == pid
+    Just obj -> Foldable.elem (Object.zone obj) [Zone.Hand, Zone.Command, Zone.Library] && Object.owner obj == pid
   -- CR 118.3: payable only while the card is in the paying player's own
   -- graveyard or hand, the zone the component names (CR 113.6m).
   --
@@ -10054,14 +10055,14 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- TapPermanents is (data/scenarios/cost's "Infernal Harvest for X 0 returns
   -- no Swamp"), and reject-not-repair.
   --
-  -- CR 400.3 makes the bare Zone.Hand the owner's. The returns are ONE event on
+  -- CR 400.3 makes the bare zone the owner's. The returns are ONE event on
   -- ONE board (data/scenarios/cost's "CR 601.2h Gush's two returned Islands
   -- draw once for Synthetic Return Ledger").
   --
   -- Binds Binding.returnedPermanent, the ids as they were BEFORE the move: CR
   -- 702.49c's ninja reads what the returned creature was attacking, last known
   -- information (CR 608.2h) filed under the old id (CR 400.7).
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> paidAnnounced amount $ \n -> do
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion into) -> paidAnnounced amount $ \n -> do
     gs <- State.get
     let candidates = returnCandidates (Snapshot.each gs) slots pid oid criterion
         decider = Decide.deciderFor pid gs
@@ -10071,7 +10072,11 @@ payPayable perform moment paidFor slots pid oid component = case component of
         else Game.choose (Prompt.ChooseReturns decider pid oid candidates n)
     if Set.isSubsetOf chosen (Set.fromList candidates) && Natural.length chosen == n
       then do
-        Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\returned -> (returned, Zone.Hand)) (Set.toAscList chosen)))
+        Monad.void (Event.changeZonesTogether (ManaAbilityPerformer.settle perform) (fmap (\returned -> (returned, into)) (Set.toAscList chosen)))
+        -- CR 701.24a / 701.24c: each owner's library is shuffled, whether or
+        -- not the permanent reached it.
+        Monad.when (into == Zone.Library) $
+          Foldable.traverse_ Event.shuffleLibrary (Set.fromList (Maybe.mapMaybe (\returned -> fmap Object.owner (Game.lookupObject returned gs)) (Set.toAscList chosen)))
         pure (Payment.Paid (Binding.paidObjects Binding.returnedPermanent (Set.map Recipient.ToObject chosen)))
       else pure Payment.Unpaid
   -- CR 406.2 as a cost: the payer chooses (CR 118.1), and the exiles are ONE

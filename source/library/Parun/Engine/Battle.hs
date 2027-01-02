@@ -227,6 +227,7 @@ siegeDefeat =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
    in Mint.trigger (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) (CounterMotion.Removed Nothing) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))) (Seq.fromList [exile, offer])

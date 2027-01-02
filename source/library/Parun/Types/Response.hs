@@ -265,6 +265,8 @@ data Response
     Searched [ObjectId.ObjectId]
   | -- | CR 601.3 / 709.3 / 708.4: the card, half and facing cast while searching, if any.
     CastWhileSearched (Maybe (ObjectId.ObjectId, CardName.CardName, Facing.Facing))
+  | -- | CR 602.2: the card whose ability was activated while searching, if any.
+    ActivatedWhileSearching (Maybe ObjectId.ObjectId)
   | -- | CR 601.2b: the value of X a caster chose.
     ChoseX XDecision.XDecision
   | -- | CR 601.2b / 700.2d: the modes a caster chose, one index repeating where the card allows it.

@@ -40,6 +40,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
       )
@@ -72,6 +73,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
       )
@@ -105,6 +107,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
       )
@@ -125,6 +128,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
       )
@@ -144,12 +148,13 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = True,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
       )
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"copied\":true} "
   -- CR 400.7h's key, Storm of Memories' "that spell".
-  Spec.it s "MkOfferCast, slot written" $
+  Spec.it s "MkOfferCast, slot and targeting written" $
     CommonSpec.assertCodec
       s
       OfferCast.codec
@@ -163,10 +168,11 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.targeting = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "aimed"))),
             OfferCast.slot = Just (SlotName.MkSlotName (Text.pack "spell"))
           }
       )
-      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"slot\":\"spell\"} "
+      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"exiled\"},\"slot\":\"spell\",\"targeting\":{\"type\":\"InSlot\",\"value\":\"aimed\"}} "
   -- CR 400.11's key, Spawnsire of Ulamog's "cards you own outside the game",
   -- with no ref.
   Spec.it s "MkOfferCast, outsideTheGame written" $
@@ -183,6 +189,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.copied = False,
             OfferCast.verb = PermissionVerb.Cast,
             OfferCast.controlWhileResolving = False,
+            OfferCast.targeting = Nothing,
             OfferCast.slot = Nothing
           }
       )

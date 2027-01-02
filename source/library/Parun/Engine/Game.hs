@@ -643,6 +643,7 @@ blankScratch =
       Scratch.subgameLife = Nothing,
       Scratch.pendingShuffles = Seq.empty,
       Scratch.openSearches = Seq.empty,
+      Scratch.offeredTargets = Nothing,
       Scratch.activating = [],
       Scratch.casting = [],
       Scratch.mustCast = Set.empty,

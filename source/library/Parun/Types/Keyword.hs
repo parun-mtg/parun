@@ -499,6 +499,10 @@ data Keyword
     Harmonize (Cost.Cost Keyword)
   | -- | 702.196a: beam me up [cost], flashback also returning a creature you control to hand.
     BeamMeUp (BeamMeUp.BeamMeUp Keyword)
+  | -- | Playtest (Sunimret): cast for [cost] from the bottom of a library its owner begins to search.
+    ReverseMiracle (Cost.Cost Keyword)
+  | -- | Playtest (Biting Remark): cast for [cost] from among the cards its owner scries.
+    Scrycast (Cost.Cost Keyword)
   deriving (Eq, Ord, Show)
 
 -- Devoid takes TWO routes, decided by where the instance came from. A PRINTED

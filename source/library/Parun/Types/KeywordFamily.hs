@@ -225,4 +225,8 @@ data KeywordFamily
     ClassLevel
   | -- | CR 701.43d: exert, gated or not.
     Exert
+  | -- | Sunimret's reverse miracle [cost].
+    ReverseMiracle
+  | -- | Biting Remark's scrycast [cost].
+    Scrycast
   deriving (Bounded, Enum, Eq, Ord, Show)

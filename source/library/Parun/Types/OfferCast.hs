@@ -34,6 +34,8 @@ data OfferCast = MkOfferCast
     copied :: Bool,
     -- | CR 724.2: the resolving controller controls the caster while the spell cast resolves.
     controlWhileResolving :: Bool,
+    -- | CR 601.2c: what the cast must target, Nothing for whatever its caster chooses.
+    targeting :: Maybe ObjectRef.ObjectRef,
     -- | CR 400.7h: the slot for the spell cast, unbound if declined or reversed (CR 601.2e).
     slot :: Maybe SlotName.SlotName
   }

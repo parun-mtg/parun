@@ -428,6 +428,8 @@ data Prompt r where
   Search :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Natural.Natural -> Prompt [ObjectId.ObjectId]
   -- | CR 608.2g: the cast during a library search, one entry per half and facing (CR 709.3, 708.4).
   CastWhileSearching :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)] -> Prompt (Maybe (ObjectId.ObjectId, CardName.CardName, Facing.Facing))
+  -- | CR 602.2: the library card whose ninjutsu is activated during a search of its library, if any.
+  ActivateWhileSearching :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt (Maybe ObjectId.ObjectId)
   -- | CR 601.2b / 602.2b: the value of X, or of a count a cost announces, before targets.
   --
   -- The Naturals are the least value the card permits and the greatest legally

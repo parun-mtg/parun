@@ -109,6 +109,8 @@ data Scratch = MkScratch
     casting :: ![(PlayerId.PlayerId, ObjectId.ObjectId)],
     -- | CR 608.2g: spells of `casting` an effect makes their caster cast, with no withdrawal.
     mustCast :: !(Set.Set ObjectId.ObjectId),
+    -- | CR 601.2c / 608.2g: the only objects an offered cast may target; Nothing leaves it free.
+    offeredTargets :: !(Maybe (Set.Set ObjectId.ObjectId)),
     -- | CR 607.5: the acquisition a source's links are read under as its replacement's effects run.
     replacementAcquisitions :: !(Map.Map ObjectId.ObjectId Acquisition.Acquisition),
     -- | CR 609.1 / 614.1a: the cause of the event a source's queued effects substitute for.

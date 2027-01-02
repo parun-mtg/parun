@@ -47,6 +47,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.ChooseCardFromAmong _ _ _ cards -> Foldable.elem chosen cards
   Prompt.Search _ _ cards _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
   Prompt.CastWhileSearching _ _ offers -> Foldable.all (\y -> Foldable.elem y offers) chosen
+  Prompt.ActivateWhileSearching _ _ offers -> Foldable.all (\y -> Foldable.elem y offers) chosen
   Prompt.ChooseTimeTravel _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) (Map.keys chosen)
   Prompt.ChooseSacrifices _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
   Prompt.ChooseOfferedCastSpell _ _ offers -> Foldable.elem chosen offers

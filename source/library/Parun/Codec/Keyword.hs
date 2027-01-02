@@ -228,6 +228,8 @@ codec =
       Arm.payload "Backup" (Backup.codec codec) Keyword.Backup (\x -> case x of Keyword.Backup y -> Just y; _ -> Nothing),
       Arm.payload "Disguise" (Cost.codec codec) Keyword.Disguise (\x -> case x of Keyword.Disguise y -> Just y; _ -> Nothing),
       Arm.payload "Plot" (Cost.codec codec) Keyword.Plot (\x -> case x of Keyword.Plot y -> Just y; _ -> Nothing),
+      Arm.payload "ReverseMiracle" (Cost.codec codec) Keyword.ReverseMiracle (\x -> case x of Keyword.ReverseMiracle y -> Just y; _ -> Nothing),
+      Arm.payload "Scrycast" (Cost.codec codec) Keyword.Scrycast (\x -> case x of Keyword.Scrycast y -> Just y; _ -> Nothing),
       Arm.payload "Foretell" (KeywordCost.codec codec) Keyword.Foretell (\x -> case x of Keyword.Foretell y -> Just y; _ -> Nothing),
       Arm.nullary "Demonstrate" Keyword.Demonstrate,
       Arm.payload "Escape" (Cost.codec codec) Keyword.Escape (\x -> case x of Keyword.Escape y -> Just y; _ -> Nothing),
@@ -443,6 +445,8 @@ tagOf x = case x of
   Keyword.Backup {} -> "Backup"
   Keyword.Disguise {} -> "Disguise"
   Keyword.Plot {} -> "Plot"
+  Keyword.ReverseMiracle {} -> "ReverseMiracle"
+  Keyword.Scrycast {} -> "Scrycast"
   Keyword.Foretell {} -> "Foretell"
   Keyword.Demonstrate {} -> "Demonstrate"
   Keyword.Escape {} -> "Escape"

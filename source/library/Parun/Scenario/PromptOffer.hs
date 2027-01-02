@@ -675,6 +675,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.DeckAction _ _ actions -> choosing namer prompt "options" Nothing [("entries", handActions namer actions)] (fmap Just actions <> [Nothing])
   -- CR 608.2g: each castable half and facing as a Cast action, then none.
   Prompt.CastWhileSearching _ _ casts -> choosing namer prompt "options" Nothing [("entries", R.Array (fmap (\(oid, name, facing) -> Offer.offer namer gs (Action.Cast oid name facing)) casts))] (fmap Just casts <> [Nothing])
+  Prompt.ActivateWhileSearching _ _ candidates -> choosing namer prompt "options" Nothing [] (orNone candidates)
   -- Exactly the count, as many as there are where fewer (CR 701.21a).
   Prompt.ChooseSacrifices _ _ source candidates count earlier -> subset namer (Just source) [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player (Reply.setOf Reply.object))) namer earlier)] (exactly count candidates) (fmap (object namer) candidates)
   -- CR 118.1 / 406.2.

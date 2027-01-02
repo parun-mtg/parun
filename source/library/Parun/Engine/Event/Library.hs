@@ -126,18 +126,29 @@ topCards n pid gs =
 --
 -- Every card looked at is logged before the question, and where none is asked:
 -- the look is the rule's, the question the engine's.
-decideScry :: Integer -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId, Maybe Scried)
-decideScry n pid = do
-  gs <- State.get
-  let (looked, beneath) = topCards n pid gs
+--
+-- `scrycast` offers the casts scrycast allows among the cards looked at. Those
+-- it leaves are arranged, no further card is looked at (Biting Remark's ruling
+-- of 2019-11-12;
+-- biting-remark-is-cast-in-the-middle-of-a-scry-and-the-rest-is-arranged), and
+-- nothing is asked where none is left.
+decideScry :: (PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game ()) -> Integer -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId, Maybe Scried)
+decideScry scrycast n pid = do
+  (looked, _) <- State.gets (topCards n pid)
   Foldable.traverse_ (Reveal.look pid) looked
+  scrycast pid looked
+  gs <- State.get
+  let library = Game.zoneMembers Zone.Library pid gs
+      (left, beneath) = List.partition (\x -> Foldable.elem x looked) library
   -- A single looked-at card that is the whole library IS a decision: putting
   -- it on the bottom is seen (PlayerAction.ScryToBottom).
   if Foldable.null looked
     then pure (pid, Nothing)
     else do
-      answer <- Game.choose (Prompt.ChooseScry (Decide.deciderFor pid gs) pid looked)
-      let (toBottom, onTop) = splitLooked looked answer
+      (toBottom, onTop) <-
+        if Foldable.null left
+          then pure ([], [])
+          else splitLooked left <$> Game.choose (Prompt.ChooseScry (Decide.deciderFor pid gs) pid left)
       pure (pid, Just (MkScried looked (onTop <> beneath <> toBottom) (List.genericLength toBottom)))
 
 -- | One player's decided scry: the cards looked at, the library's new order,

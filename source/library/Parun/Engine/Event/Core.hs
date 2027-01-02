@@ -4761,7 +4761,7 @@ proposeScry :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Gam
 proposeScry settle pid n = do
   outcome <- applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPerform PlayerInstruction.Scry Nothing pid n)
   Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Scry) $ \(scryer, settled) ->
-    Library.decideScry (toInteger settled) scryer
+    Library.decideScry (Settle.scrycast settle) (toInteger settled) scryer
 
 -- CR 701.22a: one player's whole scry of a positive `n`, where nobody scries
 -- beside them. CR 701.22d's event is recorded for a scry whose move was

@@ -60,7 +60,7 @@ data CostComponent keyword
     TapForTotalPower (TapForTotalPower.TapForTotalPower keyword)
   | -- | CR 601.2f: tap, or untap, exactly this many matching permanents, exempt from CR 302.6.
     TapPermanents (TapPermanents.TapPermanents keyword)
-  | -- | CR 118.1: return exactly this many matching permanents to their owners' hands.
+  | -- | CR 118.1: return exactly this many matching permanents to their owners' hands or libraries.
     ReturnPermanents (ReturnPermanents.ReturnPermanents keyword)
   | -- | CR 118.1 / 406.2: exile exactly this many matching permanents, or spells.
     ExilePermanents (ExilePermanents.ExilePermanents keyword)

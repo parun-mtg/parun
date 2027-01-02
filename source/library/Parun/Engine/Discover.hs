@@ -85,6 +85,7 @@ afterWalk discoverer n =
                 OfferCast.repetition = CastRepetition.Once,
                 OfferCast.copied = False,
                 OfferCast.controlWhileResolving = False,
+                OfferCast.targeting = Nothing,
                 OfferCast.slot = Nothing
               },
           Effect.MoveToZone (move discovered Zone.Hand LibraryPlacement.defaultValue Nothing),

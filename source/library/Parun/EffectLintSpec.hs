@@ -2127,7 +2127,7 @@ effectObjectRefs effect =
         -- Word of Command's "choose a card from it", out of the hand it looked at.
         -- And Arcane Savant's "a card you exiled with cards named Arcane Savant",
         -- chosen in exile, and Mysterious Stranger's "choose one of them at random".
-        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer))
+        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer)) <> read_ (Maybe.maybeToList (OfferCast.targeting offer))
         Effect.GrantPlayFromExile grant -> read_ [GrantPlayFromExile.ref grant]
         -- Chandra, Pyromaster's "an instant or sorcery card exiled this way" and Sylvan Library's
         -- "choose two cards in your hand", asked by

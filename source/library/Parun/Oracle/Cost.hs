@@ -235,7 +235,7 @@ component self named c =
           p <- Filter.phrase (ExilePermanents.whichPermanents e) named
           fmap (Text.pack "Exile " <>) (some (toInteger (ExilePermanents.count e)) permanent p)
         -- Faerie Impostor's and the Lairs' "unless you return ... to its owner's hand".
-        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) f) -> do
+        CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) f Zone.Hand) -> do
           p <- Filter.phrase f named
           returned <- some (toInteger n) permanent p
           [Text.pack "Return " <> returned <> Text.pack (if n == 1 then " to its owner's hand" else " to their owner's hand")]

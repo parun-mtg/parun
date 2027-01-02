@@ -40,6 +40,7 @@ codec =
       <*> Fields.defaulted "repetition" CastRepetition.Type.Once CastRepetition.codec OfferCast.repetition
       <*> Fields.defaulted "copied" False Common.boolean OfferCast.copied
       <*> Fields.defaulted "controlWhileResolving" False Common.boolean OfferCast.controlWhileResolving
+      <*> Fields.defaulted "targeting" Nothing (Common.maybe ObjectRef.codec) OfferCast.targeting
       <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) OfferCast.slot
 
 verbIsPrinted :: OfferCast.OfferCast -> Either Text.Text OfferCast.OfferCast

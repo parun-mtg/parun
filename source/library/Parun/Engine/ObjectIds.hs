@@ -174,6 +174,7 @@ response f answer = case answer of
   Response.ChoseSearchZones _ -> pure answer
   Response.Searched x -> fmap Response.Searched (traverse f x)
   Response.CastWhileSearched x -> fmap Response.CastWhileSearched (traverse (offer f) x)
+  Response.ActivatedWhileSearching x -> fmap Response.ActivatedWhileSearching (traverse f x)
   Response.ChoseX _ -> pure answer
   Response.ChoseModes _ -> pure answer
   Response.ChoseCopyTarget x -> fmap Response.ChoseCopyTarget (traverse f x)

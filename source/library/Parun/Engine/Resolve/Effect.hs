@@ -22,6 +22,7 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
+import qualified Parun.Engine.Activate.Core as Activate
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Binding as Binding
@@ -124,6 +125,7 @@ import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.LandedThrow as LandedThrow
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaCost as ManaCost
@@ -143,6 +145,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferOutcome as OfferOutcome
 import qualified Parun.Types.OfferedCast as OfferedCast
 import qualified Parun.Types.OnePer as OnePer
+import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PayBranch as PayBranch
@@ -696,7 +699,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.AddMana payload -> Damage.addMana resolution payload
   Effect.ActivateManaAbilities payload -> Damage.activateManaAbilities performManaAbility runSubgame resolution payload
   Effect.MoveMana payload -> Damage.moveMana (settleWith runSubgame) resolution payload
-  Effect.Search payload -> Damage.search (settleWith runSubgame) performManaAbility runSubgame resolution payload
+  Effect.Search payload -> Damage.search (settleWith runSubgame) (whileSearching runSubgame) resolution payload
   Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.ExileHandThenDraw -> Damage.exileHandThenDraw (settleWith runSubgame) (Resolution.controller resolution)
   Effect.Note kind -> Damage.noteFor resolution kind
@@ -1145,8 +1148,96 @@ settleWith runSubgame =
       Settle.rollDie = rollOne runSubgame,
       Settle.reflipWindow = reflipWindow runSubgame,
       Settle.observed = Common.observeAction (settleWith runSubgame) Nothing,
-      Settle.entering = \_ -> pure ()
+      Settle.entering = \_ -> pure (),
+      Settle.scrycast = \pid looked -> do
+        offered <- keywordCasts (\keyword -> case keyword of Keyword.Type.Scrycast cost -> Just cost; _ -> Nothing) looked
+        offerKeywordCasts runSubgame pid offered
     }
+
+-- The alternative costs `costOf` reads off the keywords of these library cards
+-- (CR 613.1f), each with the keyword offering it and the cards having it.
+--
+-- Unprinted: two such costs among the cards one offer covers, whose casts the
+-- player could then order only cost by cost.
+keywordCasts :: (Keyword.Type.Keyword -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)) -> [ObjectId.ObjectId] -> Game.Type.Game [(Keyword.Type.Keyword, Cost.Type.Cost Keyword.Type.Keyword, [ObjectId.ObjectId])]
+keywordCasts costOf oids =
+  State.gets $ \gs ->
+    let having =
+          Map.fromListWith (flip (<>)) $ do
+            oid <- oids
+            keyword <- Map.keys (Projection.keywordsOf oid gs)
+            pure (keyword, [oid])
+     in Maybe.mapMaybe (\(keyword, named) -> fmap (\cost -> (keyword, cost, named)) (costOf keyword)) (Map.toAscList having)
+
+-- CR 608.2g / 118.9: offer `pid` the casts a keyword allows during what they
+-- are doing, each for the keyword's cost. Timing is waived as the offer waives
+-- it, and only `pid` is asked.
+offerKeywordCasts :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> [(Keyword.Type.Keyword, Cost.Type.Cost Keyword.Type.Keyword, [ObjectId.ObjectId])] -> Game.Type.Game ()
+offerKeywordCasts runSubgame pid offered =
+  Foldable.for_ offered $ \(keyword, cost, named) -> do
+    gs <- State.get
+    let offer =
+          CastOffer.MkCastOffer
+            { CastOffer.transformed = False,
+              CastOffer.withoutPayingManaCost = False,
+              CastOffer.payingInstead = Just (InsteadCost.Stated cost),
+              CastOffer.payingManaValue = Nothing,
+              CastOffer.spending = ManaSpending.AsProduced,
+              CastOffer.restriction = Nothing,
+              CastOffer.offeredBy = Just keyword,
+              CastOffer.faceDown = Nothing,
+              CastOffer.payableFromSpent = False,
+              CastOffer.reduction = 0,
+              CastOffer.additionalMana = Nothing
+            }
+    -- Read by CastOffer.restriction alone, which this offer leaves out.
+    Foldable.for_ (Maybe.listToMaybe named) $ \source ->
+      offerCast runSubgame (Projection.sourceContext gs (Just pid) source) (\_ _ -> Nothing) (\_ _ _ -> True) named pid CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.AnyNumber False offer
+
+-- What `pid` may do as they search their own library, `portion` of it or the
+-- whole, before finding any card: as the search begins, cast the bottom card
+-- for its reverse miracle cost (Sunimret, whatever the portion: its rulings of
+-- 2019-11-12), then cast cards (CR 601.3) and activate library ninjutsu, in any
+-- order. `continuing` is CR 701.23h's search already begun, which once it has
+-- found a card is too late for ninjutsu (Panglacial Shinobi's ruling of
+-- 2024-11-08).
+--
+-- Answers how the cards searched read once an attacker has been shuffled in: a
+-- shown card is a new object (CR 701.20d), and the attacker is among them
+-- (docs/decisions/what-a-search-covers-once-library-ninjutsu-has-shuffled-the-library.md).
+whileSearching :: Game.Type.Game Result.Result -> Maybe OpenSearch.OpenSearch -> Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> Game.Type.Game (Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId)
+whileSearching runSubgame continuing portion pid = do
+  Monad.when (Maybe.isNothing continuing) $ do
+    bottom <- State.gets (Maybe.maybeToList . Maybe.listToMaybe . reverse . Game.cardsIn Zone.Library pid)
+    offered <- keywordCasts (\keyword -> case keyword of Keyword.Type.ReverseMiracle cost -> Just cost; _ -> Nothing) bottom
+    offerKeywordCasts runSubgame pid offered
+  let activating dropped failed followed = do
+        Cast.castWhileSearching (fmap followed portion) (performManaAbility runSubgame) pid
+        before <- State.get
+        let offers = if Foldable.any (not . Set.null . OpenSearch.found) continuing then Map.empty else Map.withoutKeys (Activatable.whileSearching (fmap followed portion) pid before) dropped
+        case NonEmpty.nonEmpty (Map.keys offers) of
+          Nothing -> pure followed
+          Just candidates -> do
+            choice <- Game.choose (Prompt.ActivateWhileSearching (Decide.deciderFor pid before) pid candidates)
+            case choice >>= \oid -> fmap ((,) oid) (Map.lookup oid offers) of
+              Nothing -> pure followed
+              Just (oid, ability) -> do
+                (completed, answered) <- Replay.recording (Activate.activateAbilityPerforming (const False) (performManaAbility runSubgame) pid oid ability)
+                after <- State.get
+                case completed of
+                  Just _ -> activating dropped Set.empty (shuffledInto before after . followed)
+                  -- CR 734.1: taken back, so it may be tried again; the same
+                  -- answers failing twice drop the card.
+                  Nothing
+                    | Set.member (oid, answered) failed -> activating (Set.insert oid dropped) failed followed
+                    | otherwise -> activating dropped (Set.insert (oid, answered) failed) followed
+      -- The same cards under the ids a shuffle gave them, and the arrivals.
+      shuffledInto before after searched =
+        let cards gs = Set.fromList (Game.zoneMembers Zone.Library pid gs)
+            reminted = Maybe.mapMaybe (\x -> fmap ((,) x) (Map.lookup x (Snapshots.lastKnown (GameState.snapshots after)) >>= LastKnown.remintedAs)) (Set.toAscList (cards before))
+            arrived = Set.difference (Set.difference (cards after) (cards before)) (Set.fromList (fmap snd reminted))
+         in Set.union arrived (Set.map (\x -> Maybe.fromMaybe x (lookup x reminted)) searched)
+  activating Set.empty Set.empty id
 
 -- One queued row's effects, in printed order: for damage, one run for all of a
 -- batch it replaced, or a source's or a recipient's share

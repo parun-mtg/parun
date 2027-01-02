@@ -492,6 +492,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseSearchZones {} -> setOf searchPlace
   Prompt.Search {} -> list object
   Prompt.CastWhileSearching {} -> maybeOf (tripleOf object (viaCodec Codec.CardName.codec) (viaCodec Codec.Facing.codec))
+  Prompt.ActivateWhileSearching {} -> maybeOf object
   Prompt.ChooseX {} -> countOr XDecision.Announces (\x -> case x of XDecision.Announces n -> Just n; XDecision.Withdraws -> Nothing) XDecision.Withdraws
   Prompt.ChooseEntwine {} -> named [EntwineDecision.Declines, EntwineDecision.Entwines, EntwineDecision.Withdraws]
   Prompt.ChooseMutateSide {} -> named [MutateSide.Over, MutateSide.Under]

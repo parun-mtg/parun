@@ -308,6 +308,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.KeepHand _ _ hands -> indexInto (Asked.prompt asked) (NonEmpty.toList hands)
   -- Any of the offer, or none: each a "may", an "up to one" or a "wish to".
   Prompt.CastWhileSearching _ _ offers -> orNone offers
+  Prompt.ActivateWhileSearching _ _ offers -> Generator.pick (NonEmpty.cons Nothing (fmap Just offers))
   Prompt.ChooseAssistant _ _ _ players -> orNone (NonEmpty.toList players)
   Prompt.ChooseCompanion _ _ companions -> orNone (NonEmpty.toList companions)
   Prompt.ChooseEncode _ _ _ candidates -> orNone (NonEmpty.toList candidates)

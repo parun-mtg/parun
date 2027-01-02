@@ -1221,6 +1221,12 @@ combatReplaySpec s =
           -- response constructor, which would let a transcript answer the wrong
           -- window.
           Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseManaSource (Just a))) Nothing
+        Spec.it s "ActivateWhileSearching round-trips, and a short transcript declines it" $ do
+          let a = ObjectId.MkObjectId 7
+              p = Prompt.ActivateWhileSearching decider S.alice (a :| [ObjectId.MkObjectId 9])
+          Spec.assertEqWith s "the card round trips" (Replay.decode p (Replay.encode p (Just a))) (Just (Just a))
+          Spec.assertEqWith s "and so does declining" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
+          Spec.assertEqWith s "declines" (Replay.defaultAnswer p) Nothing
         Spec.it s "a short transcript floats nothing once the cost is covered" $
           Spec.assertEqWith
             s

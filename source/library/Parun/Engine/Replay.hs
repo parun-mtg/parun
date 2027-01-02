@@ -194,6 +194,7 @@ encode p answer = case p of
   Prompt.ChooseSearchZones {} -> Response.ChoseSearchZones answer
   Prompt.Search {} -> Response.Searched answer
   Prompt.CastWhileSearching {} -> Response.CastWhileSearched answer
+  Prompt.ActivateWhileSearching {} -> Response.ActivatedWhileSearching answer
   Prompt.ChooseX {} -> Response.ChoseX answer
   Prompt.ChooseMutateSide {} -> Response.ChoseMutateSide answer
   Prompt.ChooseForage {} -> Response.ChoseForage answer
@@ -592,6 +593,9 @@ decode p response = case p of
     _ -> Nothing
   Prompt.Search {} -> case response of
     Response.Searched found -> Just found
+    _ -> Nothing
+  Prompt.ActivateWhileSearching {} -> case response of
+    Response.ActivatedWhileSearching found -> Just found
     _ -> Nothing
   Prompt.CastWhileSearching {} -> case response of
     Response.CastWhileSearched found -> Just found
@@ -1123,6 +1127,7 @@ defaultAnswer p = case p of
   -- zone forces a find.
   Prompt.Search {} -> []
   Prompt.CastWhileSearching {} -> Nothing
+  Prompt.ActivateWhileSearching {} -> Nothing
   -- CR 601.2b: the least X the card permits (CR 101.1).
   Prompt.ChooseX _ _ _ _ least _ -> XDecision.Announces least
   -- CR 107.14: "any amount" includes zero.

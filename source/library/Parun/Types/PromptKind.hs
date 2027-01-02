@@ -120,6 +120,7 @@ data PromptKind
   | ChooseSearchZones
   | Search
   | CastWhileSearching
+  | ActivateWhileSearching
   | ChooseX
   | ChooseMutateSide
   | ChooseForage

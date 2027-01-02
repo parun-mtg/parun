@@ -90,6 +90,7 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.Scope as Scope
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
@@ -225,7 +226,12 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
           && Foldable.all (\you -> inRangeGiven grants you recipient gs) reach
           && Foldable.any (\view -> targetable kind pcs rowsOf perspective source view gs recipient) sourceViews
           && not (Foldable.any stopped (Recipient.objectOf recipient))
+          && Foldable.all (\only -> maybe False (\oid -> Set.member oid only) (Recipient.objectOf recipient)) confined
           && not (Foldable.any (\you -> Set.member you (crimeless pools) && wouldBeCrime you recipient gs) perspective)
+      -- CR 601.2c: an offered cast's own "targeting that spell"
+      -- (OfferCast.targeting;
+      -- ring-out-leaves-the-library-to-counter-the-sol-ring-and-no-other-spell).
+      confined = Monad.guard (kind == StackObjectKind.Spell) *> Scratch.offeredTargets (GameState.scratch gs)
       -- CR 101.2's printed prohibitions, asked of `kind` rather than of
       -- `source`: Dense Foliage stops a spell and not a triggered ability whose
       -- source is that spell.

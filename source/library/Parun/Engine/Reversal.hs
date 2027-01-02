@@ -378,6 +378,7 @@ withoutAnnouncement before entry between closed =
         subgameLife <- one (Scratch.subgameLife . GameState.scratch)
         pendingShuffles <- one (Scratch.pendingShuffles . GameState.scratch)
         openSearches <- one (Scratch.openSearches . GameState.scratch)
+        offeredTargets <- one (Scratch.offeredTargets . GameState.scratch)
         replacementAcquisitions <- mapOf (Scratch.replacementAcquisitions . GameState.scratch)
         substituting <- mapOf (Scratch.substituting . GameState.scratch)
         spentReplacements <- one (Scratch.spentReplacements . GameState.scratch)
@@ -485,6 +486,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.subgameLife = subgameLife,
                     Scratch.pendingShuffles = pendingShuffles,
                     Scratch.openSearches = openSearches,
+                    Scratch.offeredTargets = offeredTargets,
                     Scratch.activating = activating,
                     Scratch.casting = casting,
                     Scratch.mustCast = mustCast,

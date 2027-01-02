@@ -606,7 +606,7 @@ component =
       exiling (n, f) = CostComponent.ExilePermanents ExilePermanents.MkExilePermanents {ExilePermanents.count = n, ExilePermanents.whichPermanents = f, ExilePermanents.zone = Zone.Battlefield}
       revealing = revealingAlike . flip (,) Nothing
       revealingAlike ((n, f), alike) = CostComponent.RevealCardsFromHand CardsFromHand.MkCardsFromHand {CardsFromHand.count = ObjectCount.Exactly n, CardsFromHand.whichCards = f, CardsFromHand.sharing = alike}
-      returning (n, f) = CostComponent.ReturnPermanents ReturnPermanents.MkReturnPermanents {ReturnPermanents.count = n, ReturnPermanents.whichPermanents = f}
+      returning (n, f) = CostComponent.ReturnPermanents ReturnPermanents.MkReturnPermanents {ReturnPermanents.count = n, ReturnPermanents.whichPermanents = f, ReturnPermanents.into = Zone.Hand}
       tapping = tappingAlike . flip (,) Nothing
       tappingAlike ((n, f), alike) = CostComponent.TapPermanents TapPermanents.MkTapPermanents {TapPermanents.count = n, TapPermanents.whichPermanents = f, TapPermanents.sharing = alike, TapPermanents.becoming = TapState.Tapped}
       -- Several "that share a color" (CR 105.2).
@@ -775,7 +775,7 @@ component =
             Grammar.embed exiling (\c -> case c of CostComponent.ExilePermanents e -> Just (ExilePermanents.count e, ExilePermanents.whichPermanents e); _ -> Nothing) (Grammar.before "Exile " (certain (numbered Noun.Permanent ""))),
             Grammar.embed revealing (\c -> case c of CostComponent.RevealCardsFromHand h | ObjectCount.Exactly n <- CardsFromHand.count h -> Just (n, CardsFromHand.whichCards h); _ -> Nothing) (Grammar.before "Reveal " (Grammar.choice [numbered Noun.Card " from your hand", Scope.rarely (numbered Noun.Card " in your hand")])),
             Grammar.embed revealingAlike (\c -> case c of CostComponent.RevealCardsFromHand h | ObjectCount.Exactly n <- CardsFromHand.count h -> Just ((n, CardsFromHand.whichCards h), CardsFromHand.sharing h); _ -> Nothing) (Grammar.before "Reveal " (alikeIn Noun.Card " from your hand")),
-            Grammar.embed returning (\c -> case c of CostComponent.ReturnPermanents p -> Just (ReturnPermanents.count p, ReturnPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Return " (Grammar.choice [lone Noun.Permanent " to its owner's hand", many Noun.Permanent " to their owner's hand"])),
+            Grammar.embed returning (\c -> case c of CostComponent.ReturnPermanents p | ReturnPermanents.into p == Zone.Hand -> Just (ReturnPermanents.count p, ReturnPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Return " (Grammar.choice [lone Noun.Permanent " to its owner's hand", many Noun.Permanent " to their owner's hand"])),
             Grammar.embed tapping (\c -> case c of CostComponent.TapPermanents p -> Just (TapPermanents.count p, TapPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Tap " (Grammar.choice [numbered Noun.Permanent "", whichever tappedCount Noun.Permanent ""])),
             Grammar.embed tappingAlike (\c -> case c of CostComponent.TapPermanents p -> Just ((TapPermanents.count p, TapPermanents.whichPermanents p), TapPermanents.sharing p); _ -> Nothing) (Grammar.before "Tap " (alikeIn Noun.Permanent "")),
             Grammar.embed beholding (\c -> case c of CostComponent.Behold b -> Just (Behold.count b, Behold.whichObjects b); _ -> Nothing) (Grammar.before "Behold " (certain (numbered Noun.Permanent ""))),

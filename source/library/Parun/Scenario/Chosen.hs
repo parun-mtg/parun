@@ -184,6 +184,7 @@ chosen namer thing response =
         Response.ChoseSearchZones {} -> Nothing
         Response.Searched x -> things x
         Response.CastWhileSearched {} -> Nothing
+        Response.ActivatedWhileSearching x -> maybe (Just R.Null) thing x
         Response.ChoseX x -> case x of
           XDecision.Announces n -> number n
           XDecision.Withdraws -> Nothing

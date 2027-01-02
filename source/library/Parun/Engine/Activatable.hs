@@ -171,8 +171,9 @@ abilitiesForGiven pcs offBoard oid gs =
         -- zoneAbilitiesOf offers it none.
         Just Zone.Stack -> zoneAbilitiesOf offProjected Zone.Stack oid gs
         -- CR 113.6b: only a row stating the library functions here (1996 World
-        -- Champion).
-        Just Zone.Library -> zoneAbilitiesOf offProjected Zone.Library oid gs
+        -- Champion), and library ninjutsu, which activationSources leaves to
+        -- whileSearching.
+        Just Zone.Library -> Keyword.libraryAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Library oid gs
         _ -> []
 
 -- CR 113.6j, 113.6m, 702.178b: the AUTHORED abilities a card outside the
@@ -274,6 +275,21 @@ activationSourcesGiven grants pcs pid gs =
         Nothing -> False
         Just face -> Foldable.any (AbilityZone.functionsIn Zone.Battlefield (Face.delayedAbilities face) Zone.Library) (Face.activatedAbilities face)
    in own <> others <> Game.activationZoneMembers pid gs <> filter statesLibrary (Game.zoneMembers Zone.Library pid gs) <> spells
+
+-- Panglacial Shinobi: the library ninjutsu abilities `pid` may activate while
+-- searching their own library, by the card having each. `portion` is
+-- Cast.castableWhileSearching's. Timing is waived, by the card's ruling of
+-- 2024-11-08.
+--
+-- Unprinted: two library ninjutsu abilities on one card, whose last alone is
+-- offered.
+whileSearching :: Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> Map.Map ObjectId.ObjectId (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
+whileSearching portion pid gs =
+  Map.fromList $ do
+    oid <- filter (\oid -> maybe True (Set.member oid) portion) (Game.cardsIn Zone.Library pid gs)
+    ability <- Keyword.libraryAbilitiesOf (Map.keysSet (Projection.keywordsOf oid gs))
+    Monad.guard (activatable pid oid ability gs)
+    pure (oid, ability)
 
 -- CR 606.3, 306.5d: a loyalty ability's window and once-per-turn limit.
 -- Vacuously true for every other ability.

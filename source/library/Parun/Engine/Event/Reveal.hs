@@ -24,6 +24,8 @@ import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Visibility as Visibility
+import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.DrawReveal as DrawReveal
 import qualified Parun.Types.DrawnUnder as DrawnUnder
@@ -34,8 +36,11 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Looked as Looked
+import qualified Parun.Types.Ninjutsu as Ninjutsu
+import qualified Parun.Types.NinjutsuVariant as NinjutsuVariant
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -214,7 +219,7 @@ settleShown gs =
               Just top <- [Visibility.revealedTop printed pid gs]
               pure (pid, top)
           )
-      lapsed = fmap snd (filter (\(pid, oid) -> (Map.lookup pid now /= Just oid) && (Game.zoneOf oid gs == Just Zone.Library)) (Map.toList (GameState.revealedTops gs)))
+      lapsed = fmap snd (filter (\(pid, oid) -> (Map.lookup pid now /= Just oid) && (Game.zoneOf oid gs == Just Zone.Library) && Set.notMember oid (heldInLibrary gs)) (Map.toList (GameState.revealedTops gs)))
       reminted = Foldable.foldl' (\g oid -> snd (remint oid g)) gs lapsed
       -- Taken anew only once a remint has changed the state.
       printedReminted = if Foldable.null lapsed then printed else PlayerEffect.printedRows reminted
@@ -247,7 +252,21 @@ noteHandSights printed gs =
         else gs {GameState.snapshots = snapshots {Snapshots.handSights = Map.unionWith Map.union latest kept}}
 
 forgetAllShown :: (Foldable t) => t ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-forgetAllShown reordered gs = Foldable.foldl' (\g oid -> snd (forgetShown oid g)) gs reordered
+forgetAllShown reordered gs =
+  let held = heldInLibrary gs
+   in Foldable.foldl' (\g oid -> if Set.member oid held then g else snd (forgetShown oid g)) gs reordered
+
+-- Panglacial Shinobi's ruling of 2024-11-08, over CR 701.20d: a card whose
+-- library ninjutsu is on the stack stays revealed, and so the card its ability
+-- names, through a shuffle
+-- (panglacial-shinobi-enters-from-the-library-it-was-shuffled-in).
+heldInLibrary :: GameState.GameState -> Set.Set ObjectId.ObjectId
+heldInLibrary gs =
+  Set.fromList $ do
+    abilId <- Game.allStacks gs
+    Just (Source.OfAbility onStack) <- [fmap Object.source (Game.lookupObject abilId gs)]
+    Just (Keyword.Type.Ninjutsu (Ninjutsu.MkNinjutsu _ NinjutsuVariant.Library)) <- [ActivatedAbility.keyword (ActivatedAbilitySource.ability onStack)]
+    pure (ActivatedAbilitySource.source onStack)
 
 -- | CR 708.9: the reveals a face-down permanent's or spell's owner owes as it
 -- leaves the game, read off `asOf`, the board it is leaving; and CR 702.143f's
