@@ -219,7 +219,7 @@ siegeDefeat =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot Binding.became),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = True, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},

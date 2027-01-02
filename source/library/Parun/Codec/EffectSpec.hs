@@ -1586,7 +1586,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       ( Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer = CastOffer.defaultValue,
@@ -1606,7 +1606,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       ( Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-              OfferCast.outsideTheGame = False,
+              OfferCast.outsideTheGame = Nothing,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
               OfferCast.offer =
@@ -2962,7 +2962,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand (Filter.HasCardType CardType.Sorcery) True Set.empty Nothing))
+      (Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand (Filter.HasCardType CardType.Sorcery) True Set.empty Nothing Nothing False))
       " {\"type\":\"FromOutsideTheGame\",\"value\":{\"count\":1,\"destination\":\"Hand\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Sorcery\"},\"reveal\":true,\"upTo\":false}} "
   -- CR 608.2n: no payload at all -- the spell exiling itself is the whole of it.
   Spec.it s "ExileThisSpell" $

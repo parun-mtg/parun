@@ -1153,15 +1153,16 @@ evasionBlockerAtoms needle value = case value of
   Value.Boolean _ -> 0
   Value.Number _ -> 0
 
--- How many copies of `needle` sit in a wish's filter -- the payload of a
--- "FromOutsideTheGame" arm, an effect's or a draw rewrite's -- the position
--- Parun.Engine.Event.Outside.eligible matches (Synthetic Wishful Djinn).
+-- How many copies of `needle` sit in a filter matched against a card outside
+-- the game -- the payload of a "FromOutsideTheGame" arm, an effect's or a draw
+-- rewrite's (Synthetic Wishful Djinn), or of an offer's "Sideboard" arm --
+-- which Parun.Engine.Event.Outside.matchesPrinted answers.
 wishFilterAtoms :: Value.Value -> Value.Value -> Int
 wishFilterAtoms needle value = case value of
   Value.Object o ->
     let pairs = Object.unwrap o
         named k = fmap Pair.value (filter (\p -> String.unwrap (Pair.name p) == Text.pack k) pairs)
-        isWish = Foldable.any (\v -> case v of Value.String t -> String.unwrap t == Text.pack "FromOutsideTheGame"; _ -> False) (named "type")
+        isWish = Foldable.any (\v -> case v of Value.String t -> Foldable.elem (String.unwrap t) [Text.pack "FromOutsideTheGame", Text.pack "Sideboard"]; _ -> False) (named "type")
      in if isWish
           then Foldable.sum (fmap (occurrences needle) (named "value"))
           else Foldable.sum (fmap (wishFilterAtoms needle . Pair.value) pairs)
@@ -5191,7 +5192,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Mint.oneMode (Seq.fromList effects)
     piker <- S.printingOf s registry "Goblin Piker"
     let base = S.combinedFace piker
-        wished = base {Face.spell = spellOf [Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand buried True Set.empty Nothing)]}
+        wished = base {Face.spell = spellOf [Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand buried True Set.empty Nothing Nothing False)]}
     Spec.assertEqWith s "a planted atom in a wish's filter is an offence" (isBoundCounts (CardSpec.survey wished)) (1, 0)
     Spec.assertBool s (isBoundOffends (CardSpec.survey wished)) "and the lint says so"
     -- And the pair that differs in exactly one thing: the same face carrying the

@@ -117,7 +117,9 @@
                             },
                             "withoutPayingManaCost": true
                           },
-                          "outsideTheGame": true,
+                          "outsideTheGame": {
+                            "type": "Owned"
+                          },
                           "repetition": {
                             "type": "AnyNumber"
                           }

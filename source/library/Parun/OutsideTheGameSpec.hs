@@ -359,7 +359,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         -- it names cannot matter: no candidate outside the game is any of them.
         bind o = o {Object.bindings = Map.insert slot (Binding.toObject wishId) (Object.bindings o)}
         gs = board {GameState.objects = Map.adjust bind wishId (GameState.objects board)}
-        bringing predicate = snd (Engine.runGamePure exercising gs (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing) wishId S.alice))
+        bringing predicate = snd (Engine.runGamePure exercising gs (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing Nothing False) wishId S.alice))
         atom = Filter.And [Filter.HasCardType CardType.Sorcery, Filter.IsBound slot]
     Spec.assertEqWith s "the slot names an object before either filter runs" (fmap Object.bindings (Game.lookupObject wishId gs)) (Just (Map.singleton slot (Binding.toObject wishId)))
     -- THE BEHAVIOUR: "a sorcery that IS the bound object" admits nothing, so the
@@ -382,7 +382,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     let (bearId, parent) = S.addPermanent bear S.alice (Setup.emptyGame S.bothPlayers)
         sub = Setup.subgameStateFrom S.alice parent
         predicate = Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Land]
-        after = snd (Engine.runGamePure S.identityAnswer sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing) bearId S.alice))
+        after = snd (Engine.runGamePure S.identityAnswer sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing Nothing False) bearId S.alice))
     Spec.assertEqWith s "CR 730.4/400.11c: the main-game creature arrives in her subgame hand" (printingsIn Zone.Hand S.alice after) [bear]
     Spec.assertEqWith s "CR 730.4a: the crossing is recorded for the outer frame to apply" (Foldable.toList (GameState.broughtIn after)) [bearId]
     Spec.assertEqWith s "and it is no longer offered" (Map.member bearId (GameState.outsideObjects after)) False
@@ -405,7 +405,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         answer p = case p of
           Prompt.ChooseFromOutsideTheGame _ _ candidates _ _ -> [Maybe.fromMaybe (fst (NonEmpty.head candidates)) (Foldable.find isPool (fmap fst (NonEmpty.toList candidates)))]
           _ -> S.identityAnswer p
-        after = snd (Engine.runGamePure answer sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing) bearId S.alice))
+        after = snd (Engine.runGamePure answer sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing Nothing False) bearId S.alice))
     Spec.assertEqWith s "the pool and the main game were both on offer" (Foldable.length offered) 2
     Spec.assertEqWith s "the pool card is what arrived" (printingsIn Zone.Hand S.alice after) [dragon]
     Spec.assertEqWith s "the main-game creature is untouched: the answer did not take it" (Map.member bearId (GameState.outsideObjects after)) True
@@ -433,7 +433,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     let (bobsBearId, parent) = S.addPermanent bear S.bob (Setup.emptyGame S.bothPlayers)
         sub = Setup.subgameStateFrom S.alice parent
         predicate = Filter.Or [Filter.HasCardType CardType.Creature, Filter.HasCardType CardType.Land]
-        after = snd (Engine.runGamePure S.identityAnswer sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing) bobsBearId S.alice))
+        after = snd (Engine.runGamePure S.identityAnswer sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing Nothing False) bobsBearId S.alice))
     Spec.assertEqWith s "alice's hand stays empty: bob's creature is not hers to reach" (printingsIn Zone.Hand S.alice after) []
     Spec.assertEqWith s "and bob's card is untouched" (Map.member bobsBearId (GameState.outsideObjects after)) True
   -- CR 708.2 over CR 730.4: what a subgame's wish sees of a FACE-DOWN main-game
@@ -471,7 +471,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         preferManifest p = case p of
           Prompt.ChooseFromOutsideTheGame _ _ candidates _ _ -> [Maybe.fromMaybe (fst (NonEmpty.head candidates)) (Foldable.find (== OutsideCard.InAnotherGame manifestedId) (fmap fst (NonEmpty.toList candidates)))]
           _ -> S.identityAnswer p
-        wishing predicate = snd (Engine.runGamePure preferManifest sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing) manifestedId S.alice))
+        wishing predicate = snd (Engine.runGamePure preferManifest sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand predicate True Set.empty Nothing Nothing False) manifestedId S.alice))
         offeredOuter predicate = Maybe.mapMaybe (\card -> case card of OutsideCard.InAnotherGame oid -> Just oid; _ -> Nothing) (Event.eligible predicate manifestedId S.alice sub)
     -- CR 708.2a's 2/2 creature is what the creature-or-land wish reaches, and CR
     -- 708.9's reveal is what arrives: the card itself, not the 2/2.
@@ -549,7 +549,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         sub = Setup.subgameStateFrom S.alice melded
         township = Maybe.fromMaybe (ObjectId.MkObjectId 0) townshipId
         creature = Filter.HasCardType CardType.Creature
-        after = snd (Engine.runGamePure exercising sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand creature True Set.empty Nothing) township S.alice))
+        after = snd (Engine.runGamePure exercising sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand creature True Set.empty Nothing Nothing False) township S.alice))
     Spec.assertEqWith s "CR 713.8: both of Hanweir's cards arrive in her subgame hand" (List.sort (fmap S.nameOf (Maybe.mapMaybe (\x -> Game.cardOf x after) (Game.zoneMembers Zone.Hand S.alice after)))) (List.sort [S.nameOf (Printing.card battlements), S.nameOf (Printing.card garrison)])
     Spec.assertEqWith s "CR 713.8e: one permanent crossed, under the township's id" (Foldable.toList (GameState.broughtIn after)) [township]
     Spec.assertBool s (Maybe.isJust townshipId) "the meld happened"
@@ -568,7 +568,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         takingPiker p = case p of
           Prompt.ChooseFromOutsideTheGame _ _ candidates _ _ -> filter (== OutsideCard.InAnotherGame pikerId) (fmap fst (NonEmpty.toList candidates))
           _ -> exercising p
-        payload = FromOutsideTheGame.MkFromOutsideTheGame 2 False OutsideDestination.Hand (Filter.HasCardType CardType.Creature) True (Set.singleton DifferentIn.Names) (Just (OutsidePick.MkOutsidePick PlayerRelation.Opponent 1))
+        payload = FromOutsideTheGame.MkFromOutsideTheGame 2 False OutsideDestination.Hand (Filter.HasCardType CardType.Creature) True (Set.singleton DifferentIn.Names) (Just (OutsidePick.MkOutsidePick PlayerRelation.Opponent 1)) Nothing False
         after = snd (Engine.runGamePure takingPiker (Setup.subgameStateFrom S.alice parent) (Event.bringInto payload township S.alice))
         shown = do
           GameEvent.Revealed r <- S.eventsOf after
@@ -595,7 +595,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
           Prompt.OrderComponentCards _ _ _ offered -> order (List.genericTake (Foldable.length offered) [0 ..])
           _ -> exercising p
         topWith order =
-          let after = snd (Engine.runGamePure (arranging order) sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.LibraryTop creature False Set.empty Nothing) township S.alice))
+          let after = snd (Engine.runGamePure (arranging order) sub (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.LibraryTop creature False Set.empty Nothing Nothing False) township S.alice))
               library = Game.zoneMembers Zone.Library S.alice after
            in (fmap S.nameOf (Maybe.listToMaybe library >>= (\x -> Game.cardOf x after)), Foldable.length library)
         (asOffered, offeredCount) = topWith id
@@ -627,7 +627,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         tokenTopped = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfToken pikerPrinting :| [MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing Nothing)]))) g2
         overToken = withSource (Source.OfMerge (fmap (\c -> ShownComponent.MkShownComponent c Nothing Facing.FaceUp) (MergeComponent.OfCard (ComponentCard.MkComponentCard cubwardenPrinting Nothing Nothing Nothing) :| [MergeComponent.OfToken pikerPrinting]))) g2
         creature = Filter.HasCardType CardType.Creature
-        wishing parent = snd (Engine.runGamePure exercising (Setup.subgameStateFrom S.alice parent) (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand creature True Set.empty Nothing) mergedId S.alice))
+        wishing parent = snd (Engine.runGamePure exercising (Setup.subgameStateFrom S.alice parent) (Event.bringInto (FromOutsideTheGame.MkFromOutsideTheGame 1 False OutsideDestination.Hand creature True Set.empty Nothing Nothing False) mergedId S.alice))
     let reported = do
           c <- Foldable.toList (Ante.ownershipChanges (wishing merged))
           let oid = OwnershipChange.object c; change = (OwnershipChange.startingOwner c, OwnershipChange.owner c)

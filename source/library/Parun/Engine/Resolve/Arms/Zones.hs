@@ -168,6 +168,7 @@ import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Piling as Piling
@@ -744,15 +745,18 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
         PlayerRef.OwnersOfExiledBy _ _ -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
         _ -> True
       casters = Common.apnapPlayersOf caster resolution gs
-  -- CR 400.11: the cards outside the game are the caster's own, each stood in
-  -- by an object (Event.holdOwned) the cast brings in. CR 101.4: several
-  -- casters take their offers in APNAP order.
+  -- CR 400.11: each card outside the game is stood in by an object
+  -- (Event.holdOwned, Event.holdSideboard) the cast brings in. CR 101.4:
+  -- several casters take their offers in APNAP order.
   spells <-
     Foldable.concat
       <$> Traversable.for
         casters
         ( \pid -> do
-            outside <- if outsideTheGame then Event.holdOwned (Resolution.source resolution) pid else pure []
+            outside <- case outsideTheGame of
+              Nothing -> pure []
+              Just OutsideOffer.Owned -> Event.holdOwned (Resolution.source resolution) pid
+              Just (OutsideOffer.Sideboard whose until_) -> Foldable.concat <$> traverse (Event.holdSideboard (Resolution.source resolution) pid until_) (Common.apnapPlayersOf whose resolution gs)
             live <- State.get
             offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )

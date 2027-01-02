@@ -27,6 +27,10 @@ data FromOutsideTheGame = MkFromOutsideTheGame
     -- | A characteristic no two of the cards may share (CR 201.2b); empty where none is stated.
     differentIn :: Set.Set DifferentIn.DifferentIn,
     -- | Who chooses which revealed cards come in, and how many; Nothing where every card does.
-    pick :: Maybe OutsidePick.OutsidePick
+    pick :: Maybe OutsidePick.OutsidePick,
+    -- | CR 400.11a: how many random cards of their sideboard the player looks at and chooses among; Nothing for every card outside the game.
+    sample :: Maybe Natural.Natural,
+    -- | CR 406.3: whether `OutsideDestination.Exile` is face down; read at no other destination.
+    exiledFaceDown :: Bool
   }
   deriving (Eq, Ord, Show)

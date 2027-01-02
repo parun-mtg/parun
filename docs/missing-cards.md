@@ -145,10 +145,8 @@ section 6 says what is out of scope and why.
 | Collectigull // Only the Best | PH19 | Not yet | Protection from common, so rarity, and Booster Fun cards, a frame treatment the printing table doesn't hold | #16682 |
 | Collector Protector | UNH | Not yet | A cost that gives an opponent a card from outside the game | #16682 |
 | Command From the Shadows | UNK | Not yet | Commanders kept secret until first cast, and whether all of yours have been revealed | #16705 |
-| Command the Chaff | CMB1, CMB2 | Not yet | Looking at an opponent's sideboard and casting a card from it | #16663 |
 | Common Courtesy | UGL, UND | Impossible | What a player says, does, knows or is |  |
 | Common Curve Filler | UNK | Not yet | A name or a number chosen in deck building and written on the card | #16705 |
-| Compleated Clone Shell | UNK | Not yet | Four random cards of the sideboard looked at, one exiled face down | #16705 |
 | Consuming Rage | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Convention Maro | PF24 | Not yet | Artists, watermarks and a card's orientation | #16625 |
 | Cover the Spot | UNF | Impossible | A physical act or object |  |
@@ -842,7 +840,6 @@ section 6 says what is out of scope and why.
 | Wizened Arbiter | CMB1, CMB2 | Not yet | Exchanging a card from outside the game for one in hand | #16678 |
 | Working Stiff | UNH | Impossible | What a player says, does, knows or is |  |
 | World-Bottling Kit | UNH | Not yet | A choice of a set, and the permanents with its symbol | #16682 |
-| Wormhole Warp | MB2 | Not yet | Another player's sideboard revealed at random until a nonland card, which that player may cast | #16691 |
 | X | ULST, UST | Not yet | A card cast from an opponent's hand | #16689 |
 | X, Mystery Racer | UNK | Not yet | What a card does from an opponent's hand, abilities of their permanents activated among it | #16731 |
 | Xantcha, Contains Multitudes | PUNK | Not yet | "She is the chosen type and has the chosen name", and an ability that chooses another name | #16652 |

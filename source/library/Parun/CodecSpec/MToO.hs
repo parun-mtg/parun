@@ -105,6 +105,7 @@ import qualified Parun.Codec.OrTappedSpec
 import qualified Parun.Codec.OtherCandidatesSpec
 import qualified Parun.Codec.OutsideCardSpec
 import qualified Parun.Codec.OutsideDestinationSpec
+import qualified Parun.Codec.OutsideOfferSpec
 import qualified Parun.Codec.OutsidePickSpec
 import qualified Parun.Codec.OwnPriceSpec
 import qualified Parun.Codec.OwnedZoneSpec
@@ -205,6 +206,7 @@ spec s = do
   Parun.Codec.OrTappedSpec.spec s
   Parun.Codec.OutsideCardSpec.spec s
   Parun.Codec.OutsideDestinationSpec.spec s
+  Parun.Codec.OutsideOfferSpec.spec s
   Parun.Codec.OutsidePickSpec.spec s
   Parun.Codec.OwnPriceSpec.spec s
   Parun.Codec.OwnedZoneSpec.spec s

@@ -1556,6 +1556,8 @@ library
     Parun.Codec.OutsideCardSpec
     Parun.Codec.OutsideDestination
     Parun.Codec.OutsideDestinationSpec
+    Parun.Codec.OutsideOffer
+    Parun.Codec.OutsideOfferSpec
     Parun.Codec.OutsidePick
     Parun.Codec.OutsidePickSpec
     Parun.Codec.OwnedZone
@@ -3938,6 +3940,7 @@ library
     Parun.Types.OutsideCard
     Parun.Types.OutsideDestination
     Parun.Types.OutsideObject
+    Parun.Types.OutsideOffer
     Parun.Types.OutsidePick
     Parun.Types.OwedDraw
     Parun.Types.OwnedZone

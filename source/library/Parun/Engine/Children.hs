@@ -452,6 +452,7 @@ import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PaidCopies as PaidCopies
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PairedAction as PairedAction
@@ -1409,8 +1410,8 @@ effectChildren c effect = case effect of
   Effect.Draw (Draw.MkDraw who quantity named drawers counted among fromBottom) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted <*> traverse (onSlot c) among <*> pure fromBottom)
   Effect.Mill (Mill.MkMill who quantity tally named) -> fmap Effect.Mill (Mill.MkMill <$> onPlayer c who <*> onQuantity c quantity <*> traverse (millTallyChildren c) tally <*> traverse (onSlot c) named)
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
-  Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick) ->
-    fmap (\rewritten -> Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick)) (onFilter c filter_)
+  Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown) ->
+    fmap (\rewritten -> Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown)) (onFilter c filter_)
   Effect.ExileThisSpell -> pure effect
   Effect.LookAt (LookAt.MkLookAt ref named looker) -> fmap Effect.LookAt (LookAt.MkLookAt <$> onObjectRef c ref <*> onSlot c named <*> onPlayer c looker)
   Effect.Arrange (Arrange.MkArrange ref chooser end named selection shuffler) -> fmap Effect.Arrange (Arrange.MkArrange <$> onObjectRef c ref <*> onPlayer c chooser <*> pure end <*> traverse (onSlot c) named <*> pure selection <*> traverse (onPlayer c) shuffler)
@@ -1728,7 +1729,7 @@ effectChildren c effect = case effect of
       Effect.OfferCast
       ( OfferCast.MkOfferCast
           <$> traverse (onObjectRef c) ref
-          <*> pure outside
+          <*> traverse (outsideOfferChildren c) outside
           <*> onPlayer c caster
           <*> pure optionality
           <*> pure verb
@@ -1935,6 +1936,13 @@ voteChoicesChildren c choices = case choices of
   VoteChoices.Objects (VoteObjects.MkVoteObjects filter_ named anyVotes others graveyards) -> fmap VoteChoices.Objects (VoteObjects.MkVoteObjects <$> onFilter c filter_ <*> onSlot c named <*> pure anyVotes <*> traverse (onSlot c) others <*> pure graveyards)
   VoteChoices.Words slots -> fmap VoteChoices.Words (traverse (onSlot c) slots)
   VoteChoices.Players (VotePlayers.MkVotePlayers another named) -> fmap (VoteChoices.Players . VotePlayers.MkVotePlayers another) (onSlot c named)
+
+-- | What an offer of cards outside the game names: whose, and the filter a
+-- random reveal stops at.
+outsideOfferChildren :: (Applicative f) => EffectChildren card ability f -> OutsideOffer.OutsideOffer -> f OutsideOffer.OutsideOffer
+outsideOfferChildren c outside = case outside of
+  OutsideOffer.Owned -> pure outside
+  OutsideOffer.Sideboard owner until_ -> OutsideOffer.Sideboard <$> onPlayer c owner <*> traverse (onFilter c) until_
 
 -- | An offered cast's children: its stated cost (CR 118.9), its restriction
 -- and the keyword it is offered by.
@@ -3152,8 +3160,8 @@ damageRewriteChildren c rewrite = case rewrite of
 drawRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> DrawRewrite.DrawRewrite effect -> f (DrawRewrite.DrawRewrite effect)
 drawRewriteChildren c rewrite = case rewrite of
   DrawRewrite.GainLife _ -> pure rewrite
-  DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick) ->
-    fmap (\rewritten -> DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick)) (replacementFilter c filter_)
+  DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick sample exiledFaceDown) ->
+    fmap (\rewritten -> DrawRewrite.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination rewritten reveal differentIn pick sample exiledFaceDown)) (replacementFilter c filter_)
   DrawRewrite.Dredge _ -> pure rewrite
   DrawRewrite.YouDraw -> pure rewrite
   DrawRewrite.OthersMayPayLife _ -> pure rewrite

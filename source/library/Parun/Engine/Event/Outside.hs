@@ -35,11 +35,13 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
+import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
@@ -99,18 +101,34 @@ import qualified Parun.Types.Zone as Zone
 -- (Parun.OutsideTheGameSpec's Ring of Ma'rûf pair, Burning Wish pair and Death
 -- Wish case)
 --
--- CR 724.4: nothing while another player decides for this one, who may not see
--- these cards nor have the player choose any (the ruling on Mindslaver,
--- 2024-04-12). Every offer of a card outside the game reads this, so none names
--- one. docs/decisions/what-a-controlled-player-may-take-from-outside-the-game.md
--- (the scenarios named cr-724-4-mindslaver-s-controller-*)
+-- None while the player may not see them (`seesOutside`). Every offer of a card
+-- outside the game reads this or `admissible`.
 eligible :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
-eligible predicate source pid gs =
+eligible predicate source pid gs = if seesOutside pid gs then admissible predicate source pid gs else []
+
+-- CR 724.4: not while another player decides for this one, who may not see
+-- cards outside the game nor have the player choose any (the ruling on
+-- Mindslaver, 2024-04-12).
+-- docs/decisions/what-a-controlled-player-may-take-from-outside-the-game.md
+-- (the scenarios named cr-724-4-mindslaver-s-controller-*)
+seesOutside :: PlayerId.PlayerId -> GameState.GameState -> Bool
+seesOutside pid gs = Decide.deciderFor pid gs == Decider.MkDecider pid
+
+-- Does the filter admit this face of a card outside the game, double-faced or
+-- not?
+--
+-- CR 608.2h: the source's power is as it is now, or as it last existed, for a
+-- wish that compares against it.
+matchesPrinted :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool -> Face.Face Card.Type.Card -> Bool
+matchesPrinted predicate source pid gs =
+  let context = Projection.sourceContext gs (Just pid) source
+   in \doubleFaced face -> Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = doubleFaced}) predicate
+
+-- `eligible`, whoever is to see the cards.
+admissible :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
+admissible predicate source pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
-      -- CR 608.2h: the source's power as it is now, or as it last existed, for
-      -- a wish that compares against it.
-      context = Projection.sourceContext gs (Just pid) source
-      matchesFace doubleFaced face = Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = doubleFaced}) predicate
+      matchesFace = matchesPrinted predicate source pid gs
       admits printingId = case Game.cardOfPrinting printingId gs of
         Nothing -> False
         Just card -> let face = Game.resolveFaceFor Nothing card in not (Conspiracy.isConspiracyFace face) && not (barred card) && matchesFace (Card.isDoubleFaced card) face
@@ -132,13 +150,11 @@ eligible predicate source pid gs =
               (\(_, entry) -> OutsideObject.owner entry == pid && admitsOutside entry)
               (Map.toAscList (GameState.outsideObjects gs))
           )
-      -- CR 903.11: no effect in the pool specifically brings a card into a
+   in -- CR 903.11: no effect in the pool specifically brings a card into a
       -- Commander game, so a wish brings in nothing there. One that does
       -- (Playtest Wish) needs a classification on its payload, and still meets
       -- `commanderAdmits`.
-      inCommander = Commander.isCommanderGame gs
-      controlled = Decide.deciderFor pid gs /= Decider.MkDecider pid
-   in if inCommander || controlled then [] else fromPool <> fromOuter
+      if Commander.isCommanderGame gs then [] else fromPool <> fromOuter
 
 -- CR 903.11a: may this player bring this card into a Commander game from
 -- outside it? Its colour identity is held to CR 903.4 and 702.124c, and the
@@ -183,12 +199,18 @@ commanderAdmits pid card gs
 -- With no eligible card the library a destination shuffles is shuffled all the
 -- same (CR 701.24d). The reveal is logged as the card ARRIVES, which nothing can
 -- tell from before the move.
+--
+-- Under `sample` the offer is what `lookAtSample` showed the player, and a card
+-- exiled face down is one they looked at, so they may go on looking (CR 406.3).
 bringInto :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 bringInto payload source pid = do
+  offer <- case FromOutsideTheGame.sample payload of
+    Nothing -> State.gets (outsideOffer (FromOutsideTheGame.filter payload) source pid)
+    Just size -> lookAtSample (FromOutsideTheGame.filter payload) source pid size
   gs0 <- State.get
   let arrival = FromOutsideTheGame.destination payload
       axes = FromOutsideTheGame.differentIn payload
-      (available, most) = outsideAvailable payload source pid gs0
+      (available, most) = availableAmong payload offer gs0
       kept = differingKept (\card -> outsideDiffering axes card gs0)
       atMost = min (FromOutsideTheGame.count payload) most
       atLeast = if FromOutsideTheGame.upTo payload then 0 else atMost
@@ -206,7 +228,11 @@ bringInto payload source pid = do
           pure (settleOutside kept available atLeast atMost answer)
   picked <- maybe (pure chosen) (pickOutside source pid chosen) (FromOutsideTheGame.pick payload)
   Monad.when (FromOutsideTheGame.reveal payload) (revealOutside pid (chosen List.\\ picked))
-  _ <- bringChosen (arrivalOf arrival) (FromOutsideTheGame.reveal payload) pid picked
+  brought <- bringUnlogged (arrivalOf arrival) (FromOutsideTheGame.reveal payload) pid picked
+  -- Before the arrival is logged, so no watcher sees the card face up.
+  Monad.when (FromOutsideTheGame.exiledFaceDown payload && arrival == OutsideDestination.Exile) $
+    Foldable.for_ brought (State.modify' . Mint.conceal (Set.singleton pid))
+  Record.recordPlaced False (fst (arrivalOf arrival)) brought
   Monad.when (arrivalShuffles arrival) (Library.shuffleLibrary pid)
 
 -- CR 701.20a: show cards that stay outside the game, each through a `standIn`
@@ -223,13 +249,61 @@ revealOutside pid cards = do
     Reveal.reveal RevealCause.Ordinary pid oid
     State.modify' (forgetFound oid)
 
+-- CR 400.11a: a player's sideboard, one entry per copy. A game on hold's cards
+-- are outside a subgame but in no sideboard (CR 730.4), and a Commander game
+-- uses none (CR 903.5f). Unlike `eligible` it holds cards that can't be brought
+-- in, such as a conspiracy, which a look or a random reveal still meets.
+sideboardOf :: PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
+sideboardOf pid gs
+  | Commander.isCommanderGame gs = []
+  | otherwise = Foldable.concatMap (\(printingId, n) -> List.genericReplicate n (OutsideCard.InPool printingId)) (Map.toAscList (foldMap Player.outsideTheGame (Map.lookup pid (GameState.players gs))))
+
+-- One of these cards at random, each copy equally likely, and the rest.
+drawOutside :: [OutsideCard.OutsideCard] -> Game.Type.Game (Maybe (OutsideCard.OutsideCard, [OutsideCard.OutsideCard]))
+drawOutside cards =
+  let placed = zip [0 :: Natural.Type.Natural ..] cards
+      without place = fmap snd (filter ((/= place) . fst) placed)
+   in fmap (\(place, card) -> (card, without place)) <$> Game.drawSelection placed
+
+-- CR 701.20e: `pid` looks at `size` cards of their sideboard at random, or at
+-- all of them where it holds no more; answers those an effect may bring in,
+-- with how many copies of each were seen. Nothing while `seesOutside` bars it.
+lookAtSample :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Map.Map OutsideCard.OutsideCard Natural.Type.Natural)
+lookAtSample predicate source pid size = do
+  gs <- State.get
+  let draw n cards
+        | n >= List.genericLength cards = pure cards
+        | n == 0 = pure []
+        | otherwise = drawOutside cards >>= maybe (pure []) (\(card, rest) -> (card :) <$> draw (n - 1) rest)
+  if seesOutside pid gs
+    then do
+      seen <- draw size (sideboardOf pid gs)
+      held <- lookOutside pid pid seen
+      State.modify' (\g -> Foldable.foldl' (flip forgetFound) g held)
+      let admitted = Set.fromList (admissible predicate source pid gs)
+      pure (Map.restrictKeys (Map.fromListWith (+) (fmap (\card -> (card, 1)) seen)) admitted)
+    else pure Map.empty
+
+-- CR 701.20e: `looker` looks at these cards of `owner`'s outside the game, each
+-- through a `standInLone`, which is answered.
+lookOutside :: PlayerId.PlayerId -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
+lookOutside looker owner cards = do
+  held <- Maybe.catMaybes <$> traverse (State.state . standInLone owner) cards
+  Foldable.traverse_ (Reveal.look looker) held
+  pure held
+
 -- The cards `bringInto` offers, and how many of them can come together (CR
--- 609.3). A card no group admits (CR 201.2b's nameless one) is not offered.
+-- 609.3).
 outsideAvailable :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Map.Map OutsideCard.OutsideCard Natural.Type.Natural, Natural.Type.Natural)
-outsideAvailable payload source pid gs =
+outsideAvailable payload source pid gs = availableAmong payload (outsideOffer (FromOutsideTheGame.filter payload) source pid gs) gs
+
+-- `outsideAvailable` among these cards. A card no group admits (CR 201.2b's
+-- nameless one) is not offered.
+availableAmong :: FromOutsideTheGame.FromOutsideTheGame -> Map.Map OutsideCard.OutsideCard Natural.Type.Natural -> GameState.GameState -> (Map.Map OutsideCard.OutsideCard Natural.Type.Natural, Natural.Type.Natural)
+availableAmong payload offer gs =
   let axes = FromOutsideTheGame.differentIn payload
       valuesOf card = outsideDiffering axes card gs
-      available = Map.filterWithKey (\card _ -> Maybe.isJust (valuesOf card)) (outsideOffer (FromOutsideTheGame.filter payload) source pid gs)
+      available = Map.filterWithKey (\card _ -> Maybe.isJust (valuesOf card)) offer
       most = if Set.null axes then Foldable.sum (Map.elems available) else mostDifferingOf (FromOutsideTheGame.count payload) (fmap valuesOf (Map.keys available))
    in (available, most)
 
@@ -371,6 +445,39 @@ holdOwned source pid = do
   gs <- State.get
   let copies = Map.toAscList (outsideOffer (Filter.Type.And []) source pid gs)
   Maybe.catMaybes <$> traverse (State.state . standInLone pid) (Foldable.concatMap (\(card, n) -> List.genericReplicate n card) copies)
+
+-- CR 400.11a / 608.2g: `holdOwned` for the cards of `owner`'s sideboard `caster`
+-- may be offered. Without a filter the caster looks at them all, so `seesOutside`
+-- is asked of the caster. With one the owner reveals them at random until one
+-- matches, and that card alone is held: every player has seen it, so who
+-- decides for the caster is not asked. A card that can't be brought in
+-- (`admissible`) is seen and not held.
+--
+-- The card keeps the owner whose sideboard it is in:
+-- docs/decisions/who-owns-a-card-cast-from-another-players-sideboard.md.
+holdSideboard :: ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
+holdSideboard source caster until_ owner = do
+  gs <- State.get
+  let admitted = admissible (Filter.Type.And []) source owner gs
+      stops predicate card = case card of
+        OutsideCard.InPool printingId -> maybe False (\x -> matchesPrinted predicate source caster gs (Card.isDoubleFaced x) (Game.resolveFaceFor Nothing x)) (Game.cardOfPrinting printingId gs)
+        OutsideCard.InAnotherGame _ -> False
+      revealUntil predicate cards =
+        drawOutside cards >>= \drawn -> case drawn of
+          Nothing -> pure Nothing
+          Just (card, rest) -> do
+            revealOutside owner [card]
+            if stops predicate card then pure (Just card) else revealUntil predicate rest
+  case until_ of
+    Nothing
+      | seesOutside caster gs -> do
+          held <- lookOutside caster owner (sideboardOf owner gs)
+          finds <- State.gets GameState.outsideFinds
+          pure (filter (\oid -> Foldable.any (\card -> Foldable.elem card admitted) (Map.lookup oid finds)) held)
+      | otherwise -> pure []
+    Just predicate -> do
+      found <- revealUntil predicate (sideboardOf owner gs)
+      Maybe.catMaybes <$> traverse (State.state . standInLone owner) (filter (\card -> Foldable.elem card admitted) (Maybe.maybeToList found))
 
 -- CR 601.2a / 305.1: a `standIn` for a card `pid` may cast or play from outside
 -- the game, its id hidden as `offerOutside` says. A main-game card's keeps its

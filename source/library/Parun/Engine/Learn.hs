@@ -46,7 +46,9 @@ lessonFromOutside =
       FromOutsideTheGame.filter = Filter.HasSubtype (Subtype.Listed ListedSubtype.Lesson) :: Filter.Filter Keyword.Keyword,
       FromOutsideTheGame.reveal = True,
       FromOutsideTheGame.differentIn = Set.empty,
-      FromOutsideTheGame.pick = Nothing
+      FromOutsideTheGame.pick = Nothing,
+      FromOutsideTheGame.sample = Nothing,
+      FromOutsideTheGame.exiledFaceDown = False
     }
 
 -- | CR 701.48a / 614.1a, once per time the proposal's outcome names. A replaced

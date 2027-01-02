@@ -43,7 +43,9 @@ spec s = Spec.describe s "Parun.Codec.DrawRewrite" $ do
               FromOutsideTheGame.filter = Filter.And [],
               FromOutsideTheGame.reveal = False,
               FromOutsideTheGame.differentIn = Set.empty,
-              FromOutsideTheGame.pick = Nothing
+              FromOutsideTheGame.pick = Nothing,
+              FromOutsideTheGame.sample = Nothing,
+              FromOutsideTheGame.exiledFaceDown = False
             }
       )
       " {\"type\":\"FromOutsideTheGame\",\"value\":{\"count\":1,\"destination\":\"Hand\",\"filter\":{\"type\":\"And\",\"value\":[]},\"reveal\":false,\"upTo\":false}} "
