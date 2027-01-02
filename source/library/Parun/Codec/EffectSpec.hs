@@ -19,6 +19,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
@@ -429,13 +430,21 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (ManaProduction.OfType (ManaType.Colored Color.Green)) (Quantity.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False))
       " {\"type\":\"AddMana\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"production\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Green\"}}}} "
+  -- CR 602.2: The Kinnan Hirer's "activate the ability".
+  Spec.it s "ActivateWithoutPaying" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 5])) []) (Filter.HasCardType CardType.Creature)))
+      " {\"type\":\"ActivateWithoutPaying\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":5}]},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   -- CR 605.3 / CR 106.13: Drain Power's two clauses.
   Spec.it s "ActivateManaAbilities" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Filter.HasCardType CardType.Land)))
+      (Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) (Filter.HasCardType CardType.Land) Nothing))
       " {\"type\":\"ActivateManaAbilities\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
   Spec.it s "MoveMana" $
     CommonSpec.assertJsonCodec

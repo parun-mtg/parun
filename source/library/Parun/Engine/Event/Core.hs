@@ -4585,7 +4585,13 @@ sacrificeAllReturning settle = sacrificeIn settle SacrificeCause.Ordinary Nothin
 -- sacrifice from a destruction (CR 603.10a, 700.4). Before the zone change and
 -- by the pre-move id: a redirect does not un-sacrifice the permanent.
 sacrificeIn :: Settle.Settle -> SacrificeCause.SacrificeCause -> Maybe GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
-sacrificeIn settle cause asOf victims = Record.simultaneously $ do
+sacrificeIn = sacrificeWhere (\pid oid gs -> Projection.controllerOf oid gs == Just pid)
+
+-- sacrificeIn where `controls` says who may sacrifice what: CR 701.21a's
+-- controller, or a player paying to activate the permanent's own ability as
+-- though they were (Parun.Engine.Event.Action.sacrificeToActivate).
+sacrificeWhere :: (PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool) -> Settle.Settle -> SacrificeCause.SacrificeCause -> Maybe GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
+sacrificeWhere controls settle cause asOf victims = Record.simultaneously $ do
   began <- State.get
   -- A sacrifice among what replaced a destruction, or one member's of a loop's
   -- action, is part of that event (asPartOf).
@@ -4599,7 +4605,7 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
         -- CR 701.21a. Enforced at the funnel, since an edict's victim is a
         -- permanent a player named.
         Zone.Battlefield
-          | Projection.controllerOf oid gs /= Just pid -> pure []
+          | not (controls pid oid gs) -> pure []
           -- CR 101.2 / 101.3. Gated here as well as on the candidate lists:
           -- Effect.Sacrifice names its victims through an ObjectRef and
           -- consults none

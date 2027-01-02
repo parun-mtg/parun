@@ -3,6 +3,7 @@
 module Parun.Types.Effect where
 
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.AddPhases as AddPhases
 import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.Amass as Amass
@@ -179,6 +180,8 @@ data Effect card ability
     AddMana ManaAddition.ManaAddition
   | -- | CR 605.3: the players named activate a mana ability of each match they control.
     ActivateManaAbilities ActivateManaAbilities.ActivateManaAbilities
+  | -- | CR 602.2: you activate the ability with this cost of each match, its cost unpaid.
+    ActivateWithoutPaying ActivateWithoutPaying.ActivateWithoutPaying
   | -- | CR 106.13: some players lose all their unspent mana and others add it, as whole units.
     MoveMana MoveMana.MoveMana
   | -- | CR 701.23: players search zones for matching cards, put them somewhere, then shuffle.

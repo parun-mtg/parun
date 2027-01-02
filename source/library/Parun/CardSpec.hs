@@ -71,6 +71,7 @@ import qualified Parun.Types.AbilityWatch as AbilityWatch
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Types.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -414,6 +415,7 @@ import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LentKeyword as LentKeyword
+import qualified Parun.Types.LevelUp as LevelUp
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeGainR as LifeGainR
@@ -3742,7 +3744,7 @@ keywordPayloadFilters keyword = case keyword of
   -- into the keyword.
   Keyword.BattleCry -> []
   -- CR 702.107a's payload is a COST, and a cost's Filters are its components'.
-  Keyword.LevelUp cost -> costFilters cost
+  Keyword.LevelUp x -> costFilters (LevelUp.cost x)
   Keyword.Unearth cost -> costFilters cost
   Keyword.Embalm cost -> costFilters cost
   Keyword.Eternalize cost -> costFilters cost
@@ -5006,6 +5008,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.LoyaltyGrant grant -> [LoyaltyGrant.permanents grant]
   -- CR 602.2's names the permanents it reaches (Piracy's are lands), and CR
   -- 106.6's restriction on the mana names what it may pay for.
+  PlayerEffect.MayActivateAsController permanents -> [permanents]
   PlayerEffect.MayTapForMana grant -> TapForMana.permanents grant : Foldable.concatMap restrictionFilters (Maybe.maybeToList (TapForMana.restriction grant))
   -- CR 701.6a's "a spell or ability", narrowed by the victim's own qualities
   -- exactly as a cost modifier's is (Spider-Punk's is `And []`, Prowling
@@ -6124,9 +6127,10 @@ effectFilters effect = case effect of
     VoteChoices.Players _ -> []
   -- Unframed: the filter names permanents on the battlefield, judged by the
   -- ordinary projection.
-  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ f) -> unframed [f]
+  Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities _ f _) -> unframed [f]
   -- No filter: CR 106.13 moves a pool, and a pool is not a set of objects.
   Effect.MoveMana _ -> []
+  Effect.ActivateWithoutPaying (ActivateWithoutPaying.MkActivateWithoutPaying cost f) -> unframed (f : costFilters cost)
   -- CR 728.5's exemption is an ObjectRef like every other, and Karn Liberated's
   -- "all non-Aura permanent cards exiled with Karn" states characteristics in it
   -- -- so an empty list here took a Filter a card author writes out of the lint.

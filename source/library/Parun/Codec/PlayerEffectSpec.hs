@@ -376,6 +376,12 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       (PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant LoyaltyClause.Window Filter.IsSource Nothing))
       " {\"type\":\"LoyaltyGrant\",\"value\":{\"relaxes\":{\"type\":\"Window\"},\"permanents\":{\"type\":\"IsSource\"}}} "
   -- CR 602.2 / Piracy: "you may tap lands you don't control for mana".
+  Spec.it s "MayActivateAsController" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.MayActivateAsController (Filter.HasCardType CardType.Artifact))
+      " {\"type\":\"MayActivateAsController\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Artifact\"}} "
   Spec.it s "MayTapForMana, Piracy's" $
     CommonSpec.assertCodec
       s

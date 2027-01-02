@@ -712,6 +712,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.ChangeText payload -> Damage.changeText resolution payload
   Effect.AddMana payload -> Damage.addMana resolution payload
   Effect.ActivateManaAbilities payload -> Damage.activateManaAbilities performManaAbility runSubgame resolution payload
+  Effect.ActivateWithoutPaying payload -> Damage.activateWithoutPaying performManaAbility runSubgame resolution payload
   Effect.MoveMana payload -> Damage.moveMana (settleWith runSubgame) resolution payload
   Effect.Search payload -> Damage.search (settleWith runSubgame) performManaAbility runSubgame resolution payload
   Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)

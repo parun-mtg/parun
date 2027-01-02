@@ -3807,6 +3807,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.AddMana {} -> False
         Effect.Firebend {} -> False
         Effect.ActivateManaAbilities {} -> False
+        Effect.ActivateWithoutPaying {} -> False
         Effect.MoveMana {} -> False
         -- CR 101.2 / 608.2d: nobody can choose a search an effect forbids. Only
         -- where the library is the one place named: the search arm still looks

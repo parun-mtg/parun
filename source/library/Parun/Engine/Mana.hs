@@ -60,6 +60,7 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activations as Activations
@@ -101,6 +102,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
+import qualified Parun.Types.ManaAccess as ManaAccess
 import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -300,13 +302,13 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- the route, so such yields are one choice of at most one of them per
 -- activation.
 --
--- `borrowed` is PlayerEffect.tapForManaGrants' answer for this permanent,
+-- `borrowed` is PlayerEffect.manaAccessGrants' answer for this permanent,
 -- `watch` is `board`'s watchOf and `readings` is Production.readingsOf of its
 -- state, all handed in so a sweep over every source reads each once.
 --
 -- `xCeiling` is the largest X a route announcing one is priced at (`announcing`
 -- below); payableResolutionsGiven says why its bound is exact.
-manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> Production.Readings -> Snapshot.Snapshot -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> Production.Readings -> Snapshot.Snapshot -> PlayerId.PlayerId -> [ManaAccess.ManaAccess] -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
 manaSuppliesGiven xCeiling capacity watch readings board@(Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs}) pid borrowed oid =
   let -- Forcing ForSupply twice is forcing it once, so a caller that has
       -- already wrapped its own copy loses nothing.
@@ -409,6 +411,9 @@ manaSuppliesGiven xCeiling capacity watch readings board@(Snapshot.MkSnapshot {S
                         narrowed candidates = activations {Activations.claims = fmap (\other -> if other == claim then other {Claim.Type.pool = candidates} else other) (Activations.claims activations)}
                      in fmap (\((yield, gone), candidates) -> (gone, (activations, plainYield yield, manaCost, narrowed candidates))) (filter (\((yield, _), _) -> not (readsSlot option slot) || not (Foldable.null (Production.unitsOf yield))) (Map.toList byYield))
               _ -> fmap ((,) Set.empty) $ case removable option of
+                _
+                  | taps : _ <- lentTaps option ->
+                      fmap (\(yield, claims) -> (activations, plainYield yield, manaCost, activations {Activations.claims = Activations.claims activations <> claims})) (lentYields taps)
                 Just amounts ->
                   fmap
                     (\(n, yield) -> (activations, plainYield yield, manaCost, activations {Activations.takes = Activations.takes (measuredRemoving option n)}))
@@ -448,6 +453,38 @@ manaSuppliesGiven xCeiling capacity watch readings board@(Snapshot.MkSnapshot {S
                       )
                   | Just yields <- revealed option -> fmap (\yield -> (activations, plainYield yield, manaCost, activations)) yields
                   | otherwise -> [(activations, share, manaCost, activations)]
+      -- CR 605.1a on the supply side: an ability tapping other permanents for
+      -- mana (Trampled Lotus) is one supply per mana the most of them it may tap
+      -- could add, each claiming the permanents it taps, so none is counted
+      -- twice. One whose own mana ability charges more than {T} is left out,
+      -- which only refuses a payment.
+      lentTaps option = Maybe.mapMaybe ManaAbility.tapsOthers (Foldable.concatMap (Foldable.toList . Clause.effects . fst) (ManaOption.steps option))
+      lentYields taps =
+        let context = Projection.sourceContext gs (Just pid) oid
+            viewOf = Projection.viewsOf gs
+            bare (activations, own) = not (eatsMana activations) && Foldable.all (\each -> Activations.life each == 0 && Activations.harms each == 0 && Activations.energy each == 0 && Foldable.null (Activations.takes each) && Foldable.all ((==) ClaimAxis.Tapping . Claim.Type.axis) (Activations.claims each)) [activations, own]
+            byYield =
+              Map.fromListWith
+                Set.union
+                ( do
+                    land <- filter (\candidate -> Filter.matches context (viewOf candidate) (ActivateManaAbilities.filter taps)) (Set.toList (GameState.battlefield gs))
+                    -- One that does the same would be priced by what it taps, itself among them.
+                    Monad.guard (not (Foldable.any (Foldable.any (Maybe.isJust . ManaAbility.tapsOthers) . Modal.allEffects . ActivatedAbility.modal) (foldMap PC.activatedAbilities (Map.lookup land pcs))))
+                    (activations, yield, _, own) <- manaSuppliesGiven 0 capacity watch readings board pid [ManaAccess.Tapping Nothing] land
+                    Monad.guard (bare (activations, own) && Map.null (yieldDoubling yield) && not (Foldable.null (Production.unitsOf (yieldMana yield))))
+                    pure (yieldMana yield, Set.singleton land)
+                )
+            claimOn lands = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = lands, Claim.Type.count = 1, Claim.Type.selection = Nothing}
+            -- Each way to take `n` of them, the yields in order, so none repeats.
+            picks n yields
+              | n == (0 :: Natural.Type.Natural) = [[]]
+              | otherwise = do
+                  each : rest <- List.tails yields
+                  more <- picks (n - 1) (each : rest)
+                  pure (each : more)
+            payable n = filter (Claim.satisfiable . snd) (fmap (\picked -> (Mana.MkMana (List.sort (Foldable.concatMap (Production.unitsOf . fst) picked)), fmap (claimOn . snd) picked)) (picks n (Map.toList byYield)))
+            most = min (Maybe.fromMaybe 0 (ActivateManaAbilities.tapping taps)) (Natural.length (Set.unions (Map.elems byYield)))
+         in Maybe.fromMaybe [] (Foldable.find (not . Foldable.null) (fmap payable (reverse [0 .. most])))
       -- Could a candidate of this choice change the yield by leaving? The probe is
       -- two of every type, the most a ManaR row asks for (Parun.CardSpec).
       leavingMatters option claim =
@@ -1158,7 +1195,7 @@ manaSourcesGiven inFlight capacity board@(Snapshot.MkSnapshot {Snapshot.state = 
       measured = capacity board pid ForOffer
       -- CR 602.2's permission past control: the {T} routes an effect lets
       -- this player tap for mana (`borrowed`, Piracy).
-      borrowed = PlayerEffect.tapForManaGrants (Snapshot.playerRowsOf board pid) gs
+      borrowed = PlayerEffect.manaAccessGrants (Snapshot.playerRowsOf board pid) gs
       MkCandidates own others offBoard routesBoard = candidatesGiven board pid
       mine = Set.fromList own
       owned = Set.fromList offBoard
@@ -1201,10 +1238,10 @@ candidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
         }
 
 -- CR 602.2's permission over one mana route: whoever its ability's activator
--- admits (`mayTake`; CR 602.1b) or, where an effect lets them tap the permanent
--- for mana (`borrowed`, PlayerEffect.tapForManaGrants), anyone taking one whose
--- cost includes {T} (CR 106.12, Piracy). CR 305.6's intrinsic route has no
--- ability and costs {T}.
+-- admits (`mayTake`; CR 602.1b) or, where an effect lets them past control
+-- (`borrowed`, PlayerEffect.manaAccessGrants), anyone taking one whose cost
+-- includes {T} (CR 106.12, Piracy) or any its controller could (The Fearsome
+-- Flock). CR 305.6's intrinsic route has no ability and costs {T}.
 --
 -- Nothing where the route is refused; otherwise the CR 106.6 restriction the
 -- permission adds to the mana, kept beside its producer's (`restrictUnit`).
@@ -1212,14 +1249,15 @@ candidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
 -- Unprinted: a choice between two grants whose restrictions differ; the first
 -- is taken. Parun.CardSpec's "CR 106.6 no card writes a second tap-for-mana
 -- restriction" keeps it out of card data.
-routeAccess :: (Activator.Activator -> Bool) -> [Maybe ManaRestriction.ManaRestriction] -> Cost.Cost Keyword.Keyword -> Maybe (ActivatedAbility.ActivatedAbility c g) -> Maybe (Maybe ManaRestriction.ManaRestriction)
-routeAccess mayTake borrowed cost ability
-  | mayTake (maybe (Activator.Related PlayerRelation.You) ActivatedAbility.activator ability) = Just Nothing
-  | Foldable.elem CostComponent.TapThis (Cost.components cost) = case borrowed of
-      grants | Foldable.any Maybe.isNothing grants -> Just Nothing
-      grant : _ -> Just grant
-      [] -> Nothing
-  | otherwise = Nothing
+routeAccess :: (Activator.Activator -> Bool) -> [ManaAccess.ManaAccess] -> Cost.Cost Keyword.Keyword -> Maybe (ActivatedAbility.ActivatedAbility c g) -> Maybe (Maybe ManaRestriction.ManaRestriction)
+routeAccess mayTake borrowed cost ability =
+  let restrictions = Maybe.mapMaybe (\access -> case access of ManaAccess.Tapping restriction -> Just restriction; ManaAccess.AsController -> Nothing) borrowed
+      grant
+        | Foldable.any Maybe.isNothing restrictions = Just Nothing
+        | otherwise = Maybe.listToMaybe restrictions
+   in if mayTake (maybe (Activator.Related PlayerRelation.You) ActivatedAbility.activator ability) || (Foldable.elem ManaAccess.AsController borrowed && not (namesAnother ability))
+        then Just Nothing
+        else if Foldable.elem CostComponent.TapThis (Cost.components cost) then grant else Nothing
 
 -- CR 106.6 / 106.6a: every unit of the yield also carries this restriction.
 restrictMana :: ManaRestriction.ManaRestriction -> Mana.Mana -> Mana.Mana
@@ -3752,7 +3790,7 @@ sweepGiven :: Capacity -> Snapshot.Snapshot -> PlayerId.PlayerId -> Sweep
 sweepGiven capacity board@(Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs}) pid =
   let effects = Snapshot.playerRowsOf board pid
       swept = manaSourcesGiven Set.empty (supplyCapacity capacity) board pid
-      borrowed = PlayerEffect.tapForManaGrants effects gs
+      borrowed = PlayerEffect.manaAccessGrants effects gs
       watch = watchOf board
       readings = Production.readingsOf gs (Just pid)
       colors = PlayerEffect.lifeForSymbols effects
@@ -3898,7 +3936,7 @@ supplySourcesGiven capacity board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pi
       counting = countingOn sweep gs
       suppliesAt limit oid = counting limit oid (sweepRoutes sweep limit oid)
       measured = zipWith (counting 0) ids (sweepMeasured sweep)
-      borrowed = PlayerEffect.tapForManaGrants effects gs
+      borrowed = PlayerEffect.manaAccessGrants effects gs
       colors = PlayerEffect.lifeForSymbols effects
       rows = PlayerEffect.spendManaAsThoughRows pid gs
       clauses = PlayerEffect.spendManaAsThoughEvery rows

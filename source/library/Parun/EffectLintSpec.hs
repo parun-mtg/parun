@@ -1454,6 +1454,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.KeywordRiderGrant _ -> False
   PlayerEffect.LoyaltyGrant _ -> False
   PlayerEffect.MayTapForMana _ -> False
+  PlayerEffect.MayActivateAsController _ -> False
   PlayerEffect.CantBeCountered _ -> False
   PlayerEffect.SpellsYouCast _ _ -> False
   PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -1542,6 +1543,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.KeywordRiderGrant _ -> False
   PlayerEffect.LoyaltyGrant _ -> False
   PlayerEffect.MayTapForMana _ -> False
+  PlayerEffect.MayActivateAsController _ -> False
   PlayerEffect.CantBeCountered _ -> False
   PlayerEffect.SpellsYouCast _ _ -> False
   PlayerEffect.AdaptIgnoringCounters _ -> False
@@ -1862,6 +1864,7 @@ effectObjectRefs effect =
         Effect.AddMana {} -> []
         Effect.Firebend {} -> []
         Effect.ActivateManaAbilities {} -> []
+        Effect.ActivateWithoutPaying {} -> []
         Effect.MoveMana {} -> []
         Effect.Search {} -> []
         Effect.ExileAllGraveyards -> []

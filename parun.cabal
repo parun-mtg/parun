@@ -158,6 +158,8 @@ library
     Parun.Codec.ActivatedAbilitySpec
     Parun.Codec.ActivateManaAbilities
     Parun.Codec.ActivateManaAbilitiesSpec
+    Parun.Codec.ActivateWithoutPaying
+    Parun.Codec.ActivateWithoutPayingSpec
     Parun.Codec.Activation
     Parun.Codec.ActivationCriteria
     Parun.Codec.ActivationProhibition
@@ -1292,6 +1294,8 @@ library
     Parun.Codec.LetterCount
     Parun.Codec.LetterPlace
     Parun.Codec.LetterPlaceSpec
+    Parun.Codec.LevelUp
+    Parun.Codec.LevelUpSpec
     Parun.Codec.LibraryDeparture
     Parun.Codec.LibraryDepartureSpec
     Parun.Codec.LibraryDepth
@@ -2448,6 +2452,7 @@ library
     Parun.Engine.Action
     Parun.Engine.Activatable
     Parun.Engine.Activate
+    Parun.Engine.Activate.Announce
     Parun.Engine.ActivationProhibition
     Parun.Engine.ActivationRestriction
     Parun.Engine.AddedPhases
@@ -3105,6 +3110,7 @@ library
     Parun.Types.ActivatedAbility
     Parun.Types.ActivatedAbilitySource
     Parun.Types.ActivateManaAbilities
+    Parun.Types.ActivateWithoutPaying
     Parun.Types.Activation
     Parun.Types.ActivationCriteria
     Parun.Types.ActivationProhibition
@@ -3818,6 +3824,7 @@ library
     Parun.Types.LethalDamage
     Parun.Types.LetterCount
     Parun.Types.LetterPlace
+    Parun.Types.LevelUp
     Parun.Types.LibraryDeparture
     Parun.Types.LibraryDepth
     Parun.Types.LibraryPlacement
@@ -3864,6 +3871,7 @@ library
     Parun.Types.Mana
     Parun.Types.ManaAbilityPerformer
     Parun.Types.ManaAbilityResolved
+    Parun.Types.ManaAccess
     Parun.Types.ManaActivation
     Parun.Types.ManaAdded
     Parun.Types.ManaAddedCause

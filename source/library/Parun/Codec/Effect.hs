@@ -15,6 +15,7 @@ module Parun.Codec.Effect where
 
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.ActivateManaAbilities as ActivateManaAbilities
+import qualified Parun.Codec.ActivateWithoutPaying as ActivateWithoutPaying
 import qualified Parun.Codec.AddPhases as AddPhases
 import qualified Parun.Codec.AffectPlayers as AffectPlayers
 import qualified Parun.Codec.Amass as Amass
@@ -195,6 +196,7 @@ codec cardCodec abilityCodec =
           Arm.payload "ChangeText" ChangeText.codec Effect.ChangeText (\x -> case x of Effect.ChangeText y -> Just y; _ -> Nothing),
           Arm.payload "AddMana" ManaAddition.codec Effect.AddMana (\x -> case x of Effect.AddMana y -> Just y; _ -> Nothing),
           Arm.payload "ActivateManaAbilities" ActivateManaAbilities.codec Effect.ActivateManaAbilities (\x -> case x of Effect.ActivateManaAbilities y -> Just y; _ -> Nothing),
+          Arm.payload "ActivateWithoutPaying" ActivateWithoutPaying.codec Effect.ActivateWithoutPaying (\x -> case x of Effect.ActivateWithoutPaying y -> Just y; _ -> Nothing),
           Arm.payload "MoveMana" MoveMana.codec Effect.MoveMana (\x -> case x of Effect.MoveMana y -> Just y; _ -> Nothing),
           Arm.payload "Search" Search.codec Effect.Search (\x -> case x of Effect.Search y -> Just y; _ -> Nothing),
           Arm.nullary "ExileAllGraveyards" Effect.ExileAllGraveyards,
@@ -414,6 +416,7 @@ tagOf x = case x of
   Effect.ChangeText {} -> "ChangeText"
   Effect.AddMana {} -> "AddMana"
   Effect.ActivateManaAbilities {} -> "ActivateManaAbilities"
+  Effect.ActivateWithoutPaying {} -> "ActivateWithoutPaying"
   Effect.MoveMana {} -> "MoveMana"
   Effect.Search {} -> "Search"
   Effect.ExileAllGraveyards {} -> "ExileAllGraveyards"
