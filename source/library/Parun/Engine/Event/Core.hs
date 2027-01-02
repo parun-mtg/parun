@@ -241,7 +241,6 @@ import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TokenKinds as TokenKinds
 import qualified Parun.Types.TokenLot as TokenLot
-import qualified Parun.Types.TokenPattern as TokenPattern
 import qualified Parun.Types.TokenPlus as TokenPlus
 import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.TransformR as TransformR
@@ -2811,6 +2810,11 @@ apply settle batch applied batchPrevented candidate event =
     -- creates under and leaves its creator, who owns what it makes, every token
     -- a later row adds included:
     -- docs/decisions/who-owns-and-controls-a-token-added-to-a-creation-crafty-cutpurse-took.md.
+    --
+    -- Dockbreacher and The No Mana Bard run their effects once for each token
+    -- replaced, QUEUED for DamageRewrite.RunEffects' reason, and the rest of the
+    -- creation stands:
+    -- docs/decisions/a-token-replaced-by-something-else-is-replaced-one-at-a-time.md.
     (ReplacementEffect.TokenR (TokenR.MkTokenR pat scaling plus underYourControl optional), ProposedEvent.WouldCreateTokens creator controller lots) -> do
       asked <- State.get
       let identity_ = ReplacementCandidate.identity candidate
@@ -2824,6 +2828,7 @@ apply settle batch applied batchPrevented candidate event =
             Just (TokenPlus.One _) -> Nothing
             Just (TokenPlus.ThatMany _) -> Nothing
             Just (TokenPlus.Instead _) -> Nothing
+            Just (TokenPlus.RunEffects _ _) -> Nothing
             Nothing -> Nothing
           answered = Scratch.enteringTogether (GameState.scratch asked) >>= Map.lookup identity_ . EnteringTogether.substitutions
           ask = do
@@ -2852,7 +2857,7 @@ apply settle batch applied batchPrevented candidate event =
         OptionalDecision.Exercises -> do
           Replacement.consume identity_
           gs <- State.get
-          let matched lot = Replacement.reachesLot pat lot && Replacement.matchesTokenLot gs (Replacement.candidateContext gs candidate) (TokenPattern.whatToken pat) controller lot
+          let matched = Replacement.tokenLotReached gs candidate pat controller
               -- Each token of a scaled lot is its own die:
               -- docs/decisions/whether-die-creatures-a-doubled-creation-makes-share-a-die.md.
               scaleLot factor lot
@@ -2886,12 +2891,48 @@ apply settle batch applied batchPrevented candidate event =
                 Just (TokenPlus.InsteadCopies _) -> case picked >>= \src -> (,) src <$> Copy.copiedTokenCard src gs of
                   Just (src, card) -> fmap (swapFor card (Just (Copy.copiedToken src gs))) scaled
                   Nothing -> scaled
+                Just (TokenPlus.RunEffects _ _) -> Seq.filter ((> 0) . TokenLot.count) kept
+              -- How many matched tokens a TokenPlus.RunEffects row replaces, and
+              -- the lots it leaves.
+              --
+              -- Implementation-defined: of matched tokens of several kinds, the
+              -- earliest lot's are the first created.
+              (replaced, kept) = case plus of
+                Just running@(TokenPlus.RunEffects _ _) ->
+                  let spend (spared, n) lot
+                        | matched lot =
+                            let left = min spared (TokenLot.count lot)
+                             in ((Natural.minusSaturating spared left, n + Natural.minusSaturating (TokenLot.count lot) left), lot {TokenLot.count = left})
+                        | otherwise = ((spared, n), lot)
+                      ((_, total), lots') = Traversable.mapAccumL spend (Replacement.sparedTokens gs candidate pat running creator, 0) scaled
+                   in (total, lots')
+                _ -> (0, scaled)
               took lot = lot {TokenLot.byEffect = True}
               event' =
                 if underYourControl
                   then ProposedEvent.WouldCreateTokens creator who (fmap took appended)
                   else ProposedEvent.WouldCreateTokens creator controller appended
-          pure (Just event')
+          case plus of
+            Just (TokenPlus.RunEffects _ effects) -> do
+              Foldable.for_ (ReplacementCandidate.controller candidate) $ \performer ->
+                let pending =
+                      PendingReplacementEffect.MkPendingReplacementEffect
+                        { PendingReplacementEffect.effects = effects,
+                          PendingReplacementEffect.ifCant = Seq.empty,
+                          PendingReplacementEffect.targets =
+                            Map.insert Binding.triggerPlayer (Set.singleton (Recipient.ToPlayer creator))
+                              . Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate)))
+                              $ ReplacementCandidate.slots candidate,
+                          PendingReplacementEffect.controller = performer,
+                          PendingReplacementEffect.source = ReplacementCandidate.source candidate,
+                          PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+                          PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch gs),
+                          PendingReplacementEffect.amount = Nothing,
+                          PendingReplacementEffect.spent = Step.spentWith candidate applied
+                        }
+                 in State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored g) <> Seq.replicate (Natural.toIntSaturating replaced) pending}})
+              pure (if Seq.null appended then Nothing else Just event')
+            _ -> pure (Just event')
     -- Unreachable: `applies` admits TokenR only against WouldCreateTokens.
     (ReplacementEffect.TokenR {}, _) -> pure (Just event)
     -- CR 614.1b / 614.10. CR 614.10a: `consume` spends one floating row and

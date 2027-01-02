@@ -2037,7 +2037,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.RunEffects effects)) -> Foldable.toList effects
   ReplacementEffect.DestructionR (DestructionR.MkDestructionR _ (DestructionRewrite.Regenerate rider)) -> Foldable.toList rider
   ReplacementEffect.DestructionR _ -> []
-  ReplacementEffect.TokenR {} -> []
+  ReplacementEffect.TokenR r -> foldMap (\plus -> case plus of TokenPlus.RunEffects _ effects -> Foldable.toList effects; _ -> []) (TokenR.plus r)
   -- The same linked trigger, on the copy a turning face up makes.
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) -> Foldable.toList (AsCopy.whenYouDo asCopy)
   ReplacementEffect.TurnUpR {} -> []
@@ -5424,12 +5424,14 @@ damageRewriteFilters rewrite = case rewrite of
 
 -- CR 707.2: the permanent a copying token row names (Mirrormind Crown's
 -- "equipped creature"); a written token's own Filters are the minted object's.
-tokenPlusFilters :: TokenPlus.TokenPlus card -> [Filter.Type.Filter Keyword.Keyword]
+tokenPlusFilters :: TokenPlus.TokenPlus card effect -> [Filter.Type.Filter Keyword.Keyword]
 tokenPlusFilters plus = case plus of
   TokenPlus.One _ -> []
   TokenPlus.ThatMany _ -> []
   TokenPlus.Instead _ -> []
   TokenPlus.InsteadCopies copied -> [copied]
+  -- The effects' own are reached through replacementRewriteEffects.
+  TokenPlus.RunEffects _ _ -> []
 
 scalingFilters :: Scaling.Scaling -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 scalingFilters scaling = case scaling of
