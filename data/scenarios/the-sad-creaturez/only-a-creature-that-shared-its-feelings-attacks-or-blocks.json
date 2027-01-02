@@ -147,20 +147,6 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
-      "check": {
-        "View": {
-          "of": "Designations",
-          "object": "$bears",
-          "is": [
-            "SharedFeelings"
-          ]
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": "Pass"
     },
     {
@@ -191,6 +177,20 @@
         "Life": {
           "player": "bob",
           "life": 17
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "EndOfCombat",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Designations",
+          "object": "$bears",
+          "is": [
+            "SharedFeelings"
+          ]
         }
       }
     },
