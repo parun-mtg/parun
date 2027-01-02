@@ -12,6 +12,8 @@ import qualified Parun.Types.Rarity as Rarity
 data PrintedFact
   = -- | It was printed in the set of this code, as MTGJSON writes it (upper case).
     InSet Text.Text
+  | -- | Its card was originally printed in the set of this code (PrintingFacts.originally).
+    OriginallyIn Text.Text
   | -- | It was printed at this rarity.
     AtRarity Rarity.Rarity
   | -- | It has this border.

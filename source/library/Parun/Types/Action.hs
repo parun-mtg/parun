@@ -28,6 +28,8 @@ data Action
     -- the card data were reordered (CR 709.4a). Face down, it still names the
     -- half underneath (CR 702.37e).
     Cast ObjectId.ObjectId CardName.CardName Facing.Facing
+  | -- | CR 201.4 / 601.3: cast or play this card as another to be named, as this permanent allows.
+    CastAsAnother ObjectId.ObjectId ObjectId.ObjectId
   | -- | CR 602: activate this permanent's ability, by its VALUE and never an index.
     Activate ObjectId.ObjectId (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
   | -- | CR 605.3a: activate a mana ability of this permanent with no payment in flight (CR 605.3b).

@@ -12,7 +12,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Codec.CardSpec as CardSpec
+import qualified Parun.Codec.PrintingSpec as PrintingSpec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Filter as Filter
@@ -92,8 +92,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PrintedQuality as PrintedQuality
-import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
@@ -227,6 +225,7 @@ blackCreature =
       Filter.doubleFaced = False,
       Filter.combined = False,
       Filter.printing = Nothing,
+      Filter.createdTokens = [],
       Filter.textBoxPrint = Nothing,
       Filter.counters = Map.empty,
       Filter.stickers = Seq.empty,
@@ -371,6 +370,7 @@ devoidBigCreature =
       Filter.doubleFaced = False,
       Filter.combined = False,
       Filter.printing = Nothing,
+      Filter.createdTokens = [],
       Filter.textBoxPrint = Nothing,
       Filter.counters = Map.empty,
       Filter.stickers = Seq.empty,
@@ -613,7 +613,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
                 Filter.cardTypes = Set.fromList [CardType.Creature, CardType.Planeswalker],
                 Filter.modesChosen = Just 2,
                 Filter.countersSpell = False,
-                Filter.printing = Just (Printing.ofCard CardSpec.mountainCard) {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack "LEA") (Text.pack "292"))},
+                Filter.printing = Just PrintingSpec.printedMountain,
                 Filter.castOrdinal = Just 1
               }
       Spec.assertEq s (Map.keysSet (Filter.measuresOf view)) (Set.fromList Measure.every)

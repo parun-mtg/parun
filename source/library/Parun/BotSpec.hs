@@ -27,6 +27,7 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.Offered as Offered
 import qualified Parun.Engine.PlayerView as PlayerView
@@ -674,7 +675,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "roll modifiers" (drawn (Prompt.ChooseRollModifier decider S.alice ((Just oid, Nothing) :| [(Nothing, Nothing)]))) (Set.fromList [0, 1])
     Spec.assertEqWith s "opening hands" (drawn (Prompt.KeepHand decider S.alice ([oid] :| [[], [oid]]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "sticker keepers" (drawn (Prompt.ChooseStickerKeeper decider S.alice (PrintingId.MkPrintingId 3 :| [PrintingId.MkPrintingId 4]))) (Set.fromList [0, 1])
-    Spec.assertEqWith s "token kinds" (drawn (Prompt.ChooseTokenKind decider S.alice oid (CardName.MkCardName (Text.pack "Cat Token") :| [CardName.MkCardName (Text.pack "Dog Token")]))) (Set.fromList [0, 1])
+    Spec.assertEqWith s "token kinds" (drawn (Prompt.ChooseTokenKind decider S.alice oid (Keyword.Engine.foodToken :| [Keyword.Engine.treasureToken]))) (Set.fromList [0, 1])
 
   -- Each is a "may", an "up to one" or a "wish to", so declining is an
   -- answer beside every candidate.

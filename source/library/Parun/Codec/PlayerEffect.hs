@@ -149,6 +149,7 @@ codec =
           Arm.payload "MultiplyCommanderDamage" Common.natural PlayerEffect.MultiplyCommanderDamage (\x -> case x of PlayerEffect.MultiplyCommanderDamage y -> Just y; _ -> Nothing),
           Arm.nullary "OneCommanderInCommandZone" PlayerEffect.OneCommanderInCommandZone,
           Arm.nullary "BargainsAnyPermanent" PlayerEffect.BargainsAnyPermanent,
+          Arm.nullary "KeepsJumpStartSpells" PlayerEffect.KeepsJumpStartSpells,
           Arm.nullary "MayChooseOneOrMoreModes" PlayerEffect.MayChooseOneOrMoreModes,
           Arm.payload "SacrificesInterchangeably" (Common.set CardType.codec) PlayerEffect.SacrificesInterchangeably (\x -> case x of PlayerEffect.SacrificesInterchangeably y -> Just y; _ -> Nothing),
           Arm.payload "MaximumLifeTotal" Common.natural PlayerEffect.MaximumLifeTotal (\x -> case x of PlayerEffect.MaximumLifeTotal y -> Just y; _ -> Nothing),
@@ -191,6 +192,7 @@ codec =
           Arm.nullary "BlocksFromPiles" PlayerEffect.BlocksFromPiles,
           Arm.nullary "TargetsAtRandom" PlayerEffect.TargetsAtRandom,
           Arm.payload "HasSubtype" Subtype.codec PlayerEffect.HasSubtype (\x -> case x of PlayerEffect.HasSubtype y -> Just y; _ -> Nothing),
+          Arm.nullary "DeletesNameInitial" PlayerEffect.DeletesNameInitial,
           Arm.payload "YouChoose" handedChoice (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.payload "CantAttackWithCreatures" attackBan PlayerEffect.CantAttackWithCreatures (\x -> case x of PlayerEffect.CantAttackWithCreatures y -> Just y; _ -> Nothing),
@@ -235,6 +237,7 @@ tagOf x = case x of
   PlayerEffect.MultiplyCommanderDamage {} -> "MultiplyCommanderDamage"
   PlayerEffect.OneCommanderInCommandZone -> "OneCommanderInCommandZone"
   PlayerEffect.BargainsAnyPermanent -> "BargainsAnyPermanent"
+  PlayerEffect.KeepsJumpStartSpells -> "KeepsJumpStartSpells"
   PlayerEffect.MayChooseOneOrMoreModes -> "MayChooseOneOrMoreModes"
   PlayerEffect.SacrificesInterchangeably {} -> "SacrificesInterchangeably"
   PlayerEffect.MaximumLifeTotal {} -> "MaximumLifeTotal"
@@ -277,6 +280,7 @@ tagOf x = case x of
   PlayerEffect.BlocksFromPiles {} -> "BlocksFromPiles"
   PlayerEffect.TargetsAtRandom {} -> "TargetsAtRandom"
   PlayerEffect.HasSubtype {} -> "HasSubtype"
+  PlayerEffect.DeletesNameInitial -> "DeletesNameInitial"
   PlayerEffect.YouChoose {} -> "YouChoose"
   PlayerEffect.ExilesFoundWhileSearching {} -> "ExilesFoundWhileSearching"
   PlayerEffect.CantAttackWithCreatures {} -> "CantAttackWithCreatures"

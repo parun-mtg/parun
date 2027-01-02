@@ -14,7 +14,8 @@ codec =
     tagOf
     [ Arm.payload "WithinSlot" SlotName.codec ControlSides.WithinSlot (\x -> case x of ControlSides.WithinSlot y -> Just y; _ -> Nothing),
       Arm.payload "WithSource" SlotName.codec ControlSides.WithSource (\x -> case x of ControlSides.WithSource y -> Just y; _ -> Nothing),
-      Arm.payload "BetweenSlots" ControlSlots.codec ControlSides.BetweenSlots (\x -> case x of ControlSides.BetweenSlots y -> Just y; _ -> Nothing)
+      Arm.payload "BetweenSlots" ControlSlots.codec ControlSides.BetweenSlots (\x -> case x of ControlSides.BetweenSlots y -> Just y; _ -> Nothing),
+      Arm.payload "AllWithController" SlotName.codec ControlSides.AllWithController (\x -> case x of ControlSides.AllWithController y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: ControlSides.ControlSides -> String
@@ -22,3 +23,4 @@ tagOf x = case x of
   ControlSides.WithinSlot {} -> "WithinSlot"
   ControlSides.WithSource {} -> "WithSource"
   ControlSides.BetweenSlots {} -> "BetweenSlots"
+  ControlSides.AllWithController {} -> "AllWithController"

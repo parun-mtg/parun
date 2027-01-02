@@ -66,6 +66,7 @@ import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Room as Room
 import qualified Parun.Engine.SourceContext as SourceContext
+import qualified Parun.Engine.TokenMaking as TokenMaking
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -651,7 +652,11 @@ createCopy settle resolution chosen (CreateCopy.MkCreateCopy quantity original e
                 drawn <- Game.drawAmong Prompt.RandomObject (Slots.matchingFromAmong resolution gs filter_ offered)
                 pure (Just (NamedHosts.MkNamedHosts (fmap Recipient.ToObject (Maybe.maybeToList drawn)) False))
               _ -> pure mSpecified
-            case NonEmpty.nonEmpty (Maybe.mapMaybe shapeOf originals) of
+            let shapesMade = case original of
+                  -- CR 111.1: a token the picked card creates is no copy.
+                  CopyOriginal.AtRandom CopyPart.CreatedToken _ -> fmap (\card -> (card, Nothing, 1)) (Maybe.mapMaybe (\printingId -> Game.cardOfPrinting printingId gs) outside)
+                  _ -> Maybe.mapMaybe shapeOf originals
+            case NonEmpty.nonEmpty shapesMade of
               Nothing -> pure []
               Just shapes | zone == Zone.Exile -> Foldable.concat <$> Traversable.for shapes (\(card, copied, count) -> maybe (pure []) (Monad.replicateM (Natural.toIntSaturating count) . Event.mintExiledCopy creating card) copied)
               -- CR 508.4 / 509.4.
@@ -687,6 +692,7 @@ referenceOriginals counted resolution original = case original of
     case part of
       CopyPart.Whole -> pure drawn
       CopyPart.OneHalf -> Maybe.catMaybes <$> traverse (chosenHalf resolution) drawn
+      CopyPart.CreatedToken -> Maybe.catMaybes <$> traverse (chosenToken resolution) drawn
   CopyOriginal.Choosing from -> Common.chooseReferenceCard resolution from
 
 -- | CR 608.2d / 709.5b: the half of this card the resolving controller chooses,
@@ -701,6 +707,29 @@ chosenHalf resolution printingId = do
   let halves = filter (\name -> Maybe.isJust (Card.halfAlone name =<< found)) (foldMap (fmap Face.name . Foldable.toList . Card.Type.faces) found)
   picked <- Game.chooseAmong (\decider who -> Prompt.ChooseHalf decider who (Resolution.source resolution)) (Resolution.controller resolution) halves
   traverse (State.state . Game.intern . Printing.ofCard) (picked >>= \name -> Card.halfAlone name =<< found)
+
+-- | CR 608.2d: the token the resolving controller chooses among the kinds this
+-- card creates, interned.
+--
+-- CR 111.3: its size is settled first, so an X is 0 and two that X alone tells
+-- apart are one kind (docs/decisions/which-tokens-a-card-creates.md).
+chosenToken :: Resolution.Resolution -> PrintingId.PrintingId -> Game.Type.Game (Maybe PrintingId.PrintingId)
+chosenToken resolution printingId = do
+  found <- State.gets (Game.cardOfPrinting printingId)
+  gs <- State.get
+  let sized quantity = case quantity of
+        Quantity.Type.Literal n -> Just n
+        _ -> Nothing
+      kinds = ListUtils.nubOrd (fmap (Common.bakeTokenCharacteristics sized Seq.empty) (Maybe.catMaybes (foldMap TokenMaking.cardTokens found)))
+      pid = Resolution.controller resolution
+  picked <- case kinds of
+    [] -> pure Nothing
+    [only] -> pure (Just only)
+    first : more -> do
+      index <- Game.choose (Prompt.ChooseTokenKind (Decide.deciderFor pid gs) pid (Resolution.source resolution) (first NonEmpty.:| more))
+      pure (Just (Maybe.fromMaybe first (Maybe.listToMaybe (List.genericDrop index kinds))))
+  -- CR 201.5a, as `create` writes it.
+  traverse (State.state . Game.intern . Printing.ofCard . Projection.bakeCreator (Resolution.source resolution)) picked
 
 -- CR 707.8a: a reference card outside the game, on its counterfactual board,
 -- with its back face up where that face is what a reference pick admitted.

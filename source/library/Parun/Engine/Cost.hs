@@ -251,6 +251,8 @@ import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.Morph as Morph
+import qualified Parun.Types.MorphVariant as MorphVariant
 import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
@@ -521,10 +523,26 @@ permitsFromZone zone permission = case permission of
   CastingPermission.CastAsThoughItHadFlash {} -> False
 
 -- CR 601.3 / 109.5: does a permission the card carries for itself open `zone`
--- to `pid`, its owner?
+-- to `pid`, its owner, whatever the cast costs? One naming a family
+-- (flashforward's) opens it to that family's cost alone: familyPermissionOpens.
 ownPermissionOpens :: Zone.Zone -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
 ownPermissionOpens zone pid oid face gs =
-  fmap Object.owner (Game.lookupObject oid gs) == Just pid && Foldable.any (permitsFromZone zone) (permissionsOf pid (Projection.project oid gs) oid face gs)
+  fmap Object.owner (Game.lookupObject oid gs) == Just pid && Foldable.any (\permission -> permitsFromZone zone permission && Maybe.isNothing (familyOfPermission permission)) (permissionsOf pid (Projection.project oid gs) oid face gs)
+
+-- CR 601.3: does a permission the card carries open `zone` for the cost of a
+-- keyword of `family` alone? Whose card it is is the caller's question:
+-- flashforward's is its owner, spellmorph's the permanent's controller.
+familyPermissionOpens :: KeywordFamily.KeywordFamily -> Zone.Zone -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Bool
+familyPermissionOpens family zone pid oid face gs =
+  Foldable.any (\permission -> permitsFromZone zone permission && familyOfPermission permission == Just family) (permissionsOf pid (Projection.project oid gs) oid face gs)
+
+-- CR 601.3: the family a permission confines its cast's cost to, if it does.
+familyOfPermission :: CastingPermission.CastingPermission -> Maybe KeywordFamily.KeywordFamily
+familyOfPermission permission = case permission of
+  CastingPermission.CastFrom own -> ZonePermission.using own
+  CastingPermission.PlayFromGraveyard -> Nothing
+  CastingPermission.CastFromLibraryWhileSearching -> Nothing
+  CastingPermission.CastAsThoughItHadFlash {} -> Nothing
 
 -- CR 118.8 / 118.9 / 614.1d: a graveyard permission the card carries for itself
 -- that prices or adds to a cast made under it, and so is a way of its own
@@ -608,7 +626,7 @@ withOffering onStack pid oid gs candidate =
             Nothing
             candidate
               { CandidateCost.cost = (CandidateCost.cost candidate) {Cost.components = Cost.components (CandidateCost.cost candidate) <> [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.IsObject vid) Set.empty)]},
-                CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (Maybe.fromMaybe (ManaCost.MkManaCost []) (Filter.manaCost (Projection.viewOfObject vid gs))) 0 Nothing],
+                CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (Maybe.fromMaybe (ManaCost.MkManaCost []) (Filter.manaCost (Projection.viewOfObject vid gs))) 0 Nothing []],
                 CandidateCost.additional = True
               }
         )
@@ -1061,7 +1079,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       CandidateCost.MkCandidateCost
                         (Just (Keyword.Type.Emerge emerge))
                         (withAdditional (Emerge.cost emerge) {Cost.components = Cost.components (Emerge.cost emerge) <> [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) (Filter.Type.IsObject vid) Set.empty)]})
-                        [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing]
+                        [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing []]
                         False
                         Nothing
                         Nothing
@@ -1194,6 +1212,17 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   offer@(price, _, _, asThoughFlash) <- PlayerEffect.ratherThanManaCost (castChoice pid oid gs) pid oid gs
                   let free = permissionCost price face
                   pure ((untagged (free {Cost.components = grantedComponents (Just offer) <> Cost.components free})) {CandidateCost.granted = Just offer, CandidateCost.instantSpeed = asThoughFlash})
+              -- Flashforward is the OWNER's, and never part of a cast an effect
+              -- offers (CR 608.2g), for `yours`' reason
+              -- (a-boltfire-ragavan-exiles-from-bob-is-not-cast-for-its-flashforward-cost).
+              flashforwarded =
+                if not permitted && fmap Object.owner (Game.lookupObject oid gs) == Just pid
+                  then fmap (\cost -> CandidateCost.plain (Just (Keyword.Type.Flashforward cost)) (withAdditional cost)) (Keyword.flashforwardCosts keywords)
+                  else []
+              spellmorphed =
+                fmap
+                  (\cost -> CandidateCost.plain (Just (Keyword.Type.Morph (Morph.MkMorph cost MorphVariant.Spell))) (withAdditional cost))
+                  (Keyword.spellmorphCosts keywords)
               ordinary = untagged printed : alternatives <> bestowed <> mutated <> evoked <> emerged <> surged <> spectacled <> prowled <> freerun <> freeCast
            in -- CR 118.8 / 601.2b: every candidate below owes this face's choice
               -- costs, so the expansion wraps the whole list. The zone is
@@ -1274,7 +1303,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                               CandidateCost.MkCandidateCost
                                 (Just (Keyword.Type.Harmonize cost))
                                 (withAdditional cost {Cost.components = Cost.components cost <> [CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed 1) (criterion vid) Nothing TapState.Tapped)]})
-                                [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing]
+                                [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (Integer.toNaturalSaturating n)]) 0 Nothing []]
                                 False
                                 Nothing
                                 Nothing
@@ -1347,7 +1376,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 -- or on an adventure, never both.
                 Just Zone.Exile
                   | permitsCastPlotted pid oid gs ->
-                      (untagged (withoutPayingManaCost face)) {CandidateCost.alternative = True} : (if opensAnyCost face then ordinary else [])
+                      (untagged (withoutPayingManaCost face)) {CandidateCost.alternative = True} : (if opensAnyCost face then ordinary else []) <> flashforwarded
                 -- CR 702.143a: a FORETOLD card is cast for its foretell cost
                 -- INSTEAD of the printed cost, and only while CR 702.143a
                 -- permits the cast. That gate is a regression fence: every
@@ -1383,6 +1412,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                           pure (CandidateCost.plain (Just (Keyword.Type.Foretell payload)) (withAdditional cost))
                       )
                         <> (if opensAnyCost face then ordinary else [])
+                        <> flashforwarded
                 -- CR 118.9b: a CR 601.3 permission stating an alternative cost
                 -- REPLACES the printed cost, being the only thing making this
                 -- cast legal.
@@ -1395,7 +1425,15 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                 Just Zone.Exile
                   | permission : _ <- openHeld,
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
-                      [(untagged (permissionCost alternative face)) {CandidateCost.alternative = True}]
+                      (untagged (permissionCost alternative face)) {CandidateCost.alternative = True} : flashforwarded
+                -- Where flashforward alone opens the card, the printed cost is
+                -- withheld by Parun.Engine.Cast.candidatesWithWays
+                -- (a-boltfire-in-exile-is-not-cast-for-one-red-mana).
+                Just Zone.Exile -> ordinary <> flashforwarded
+                -- Cast from the battlefield where an effect offers it
+                -- (animate-spell-leaving-lets-the-owner-cast-the-animated-card),
+                -- and otherwise for its spellmorph cost alone.
+                Just Zone.Battlefield -> if permitted then ordinary else spellmorphed
                 -- CR 702.185a: warp names "your hand" (the scenario
                 -- sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand).
                 Just Zone.Hand | Game.pileHolderOf oid gs == Just pid -> ordinary <> warped
@@ -1486,7 +1524,7 @@ spellAdjustments spell cost aiming pid oid gs =
               CostAdjustments.reductions adjustments
                 <> do
                   (CostDirection.Less, amount, _) <- self
-                  pure (AppliedReduction.MkAppliedReduction amount 0 Nothing),
+                  pure (AppliedReduction.MkAppliedReduction amount 0 Nothing []),
             CostAdjustments.increases =
               CostAdjustments.increases adjustments
                 <> do
@@ -1828,6 +1866,11 @@ adjustmentResolutions adjustments =
 -- The search branches over DISTINCT remaining reductions, so two copies of one
 -- reducer cost nothing, and the uniform-restriction prune ends every tail.
 --
+-- A reduction by one of several amounts (AppliedReduction.orElse) branches over
+-- them first, each combination once: the amount is the payer's as a hybrid
+-- symbol's half is (CR 118.7e), and a color the cost lacks comes off its
+-- generic mana (CR 118.7b), so the amounts reaching one total are one option.
+--
 -- An order reaches one total per way `confineX` spends the X (Emblazoned
 -- Golem's colors), each an entry; none where no way does (`splitX`).
 reductionOrders :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> [(CostAdjustments.CostAdjustments, ManaCost.ManaCost)]
@@ -1840,11 +1883,13 @@ reductionOrders confinement x adjustments manaCost =
         if uniform rs
           then [rs]
           else Foldable.concatMap (\r -> fmap (r :) (orders (List.delete r rs))) (ListUtils.nubOrd rs)
+      amounts r = fmap (\amount -> r {AppliedReduction.amount = amount, AppliedReduction.orElse = []}) (AppliedReduction.amount r : AppliedReduction.orElse r)
+      chosen = ListUtils.nubOrdOn List.sort (traverse amounts (CostAdjustments.reductions adjustments))
       withTotal order =
         let reordered = adjustments {CostAdjustments.reductions = order}
          in fmap ((,) reordered) (confineX confinement x reordered manaCost (CostAdjustments.Engine.applyAdjustments reordered manaCost))
       manaValue (_, ManaCost.MkManaCost symbols) = Foldable.sum (fmap Quantity.symbolValue symbols)
-   in ListUtils.nubOrdOn snd (List.sortOn manaValue (Foldable.concatMap withTotal (orders (CostAdjustments.reductions adjustments))))
+   in ListUtils.nubOrdOn snd (List.sortOn manaValue (Foldable.concatMap withTotal (Foldable.concatMap orders chosen)))
 
 -- The same totalling over adjustments the CALLER already has: CR 118.7e's
 -- answers (`announceReductions`) have to reach applyAdjustments rather than

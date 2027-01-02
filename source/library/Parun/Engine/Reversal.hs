@@ -172,6 +172,7 @@ withoutAnnouncement before entry between closed =
         outsideObjects <- mapOf GameState.outsideObjects
         broughtIn <- seqOf GameState.broughtIn
         departedCards <- mapOf GameState.departedCards
+        loanedCards <- mapOf GameState.loanedCards
         manaPool <- pools (GameState.manaPool before) (GameState.manaPool entry) (GameState.manaPool closed)
         combat <- combatWith (TurnRegisters.combat (GameState.turn before)) (TurnRegisters.combat (GameState.turn entry)) (TurnRegisters.combat (GameState.turn closed))
         loggedEvents <- rebaseCounters before entry . Event.restampLifeChanges . withoutIdleTaps =<< eventsOf (TurnRegisters.events . GameState.turn)
@@ -333,6 +334,7 @@ withoutAnnouncement before entry between closed =
         castPermissionsUsedThisTurn <- mapOfSets (TurnRegisters.castPermissionsUsedThisTurn . GameState.turn)
         rollModifiersUsedThisTurn <- mapOfSets (TurnRegisters.rollModifiersUsedThisTurn . GameState.turn)
         freeCastsUsedThisTurn <- mapOfSets (TurnRegisters.freeCastsUsedThisTurn . GameState.turn)
+        playsAsCopyUsedThisTurn <- mapOfSets (TurnRegisters.playsAsCopyUsedThisTurn . GameState.turn)
         instructionsTakenThisTurn <- seqOf (TurnRegisters.instructionsTakenThisTurn . GameState.turn)
         rollsThisTurn <- seqOf (TurnRegisters.rollsThisTurn . GameState.turn)
         notedThisTurn <- mapOfSets (TurnRegisters.notedThisTurn . GameState.turn)
@@ -458,6 +460,7 @@ withoutAnnouncement before entry between closed =
                     TurnRegisters.castPermissionsUsedThisTurn = castPermissionsUsedThisTurn,
                     TurnRegisters.rollModifiersUsedThisTurn = rollModifiersUsedThisTurn,
                     TurnRegisters.freeCastsUsedThisTurn = freeCastsUsedThisTurn,
+                    TurnRegisters.playsAsCopyUsedThisTurn = playsAsCopyUsedThisTurn,
                     TurnRegisters.instructionsTakenThisTurn = instructionsTakenThisTurn,
                     TurnRegisters.rollsThisTurn = rollsThisTurn,
                     TurnRegisters.notedThisTurn = notedThisTurn,
@@ -470,6 +473,7 @@ withoutAnnouncement before entry between closed =
               GameState.outsideObjects = outsideObjects,
               GameState.broughtIn = broughtIn,
               GameState.departedCards = departedCards,
+              GameState.loanedCards = loanedCards,
               GameState.manaPool = manaPool,
               GameState.scratch =
                 Scratch.MkScratch

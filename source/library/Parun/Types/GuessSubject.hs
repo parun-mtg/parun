@@ -6,6 +6,7 @@ import qualified Parun.Types.CardGuess as CardGuess
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.NumberGuess as NumberGuess
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SlotName as SlotName
 
 -- | What a Parun.Types.Guess is about.
@@ -16,4 +17,6 @@ data GuessSubject
     SecretNumber NumberGuess.NumberGuess
   | -- | CR 608.2d: which of the matching permanents the first slot secretly holds; the second binds the guess.
     Permanent (Filter.Filter Keyword.Keyword) SlotName.SlotName SlotName.SlotName
+  | -- | CR 201.4: the name of each card, one guess for them all, right in any order.
+    Names ObjectRef.ObjectRef
   deriving (Eq, Ord, Show)

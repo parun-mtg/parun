@@ -1,0 +1,136 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Stet, Draconic Proofreader",
+            "label": "stet",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Bog Imp",
+            "label": "imp"
+          }
+        ],
+        "manaPool": ""
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Bog Wraith",
+            "label": "wraith"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "Stet's 4 damage goes to a player by what they are called",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$stet"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "refuse": {
+        "ChooseTargets": {
+          "victim": [
+            "$stet"
+          ]
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "victim": [
+            "$bob"
+          ]
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Life": {
+          "player": "bob",
+          "life": 16
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    }
+  ]
+}

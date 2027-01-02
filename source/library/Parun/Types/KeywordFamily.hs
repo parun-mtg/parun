@@ -8,7 +8,8 @@ module Parun.Types.KeywordFamily where
 --
 -- One constructor per payload-carrying Keyword constructor, whether or not a
 -- card names it yet, and none for the nullary ones but Trample, whose variant
--- is a second nullary keyword (CR 702.19c): any other nullary family would give
+-- is a second nullary keyword (CR 702.19c), and JumpStart, which
+-- Parun.Types.ZonePermission.using names: any other nullary family would give
 -- "a creature with flying" two spellings.
 data KeywordFamily
   = -- | CR 702.6a: equip [cost].
@@ -41,6 +42,8 @@ data KeywordFamily
     Kicker
   | -- | CR 702.34a: flashback [cost].
     Flashback
+  | -- | Flashforward [cost] (Boltfire).
+    Flashforward
   | -- | CR 702.196a: beam me up [cost].
     BeamMeUp
   | -- | CR 702.37a: morph [cost].
@@ -101,6 +104,8 @@ data KeywordFamily
     Devour
   | -- | CR 702.84a: unearth [cost].
     Unearth
+  | -- | Fossilize [cost] (Sue, Everlasting Dinosaur).
+    Fossilize
   | -- | CR 702.128a: embalm [cost].
     Embalm
   | -- | CR 702.129a: eternalize [cost].
@@ -153,6 +158,8 @@ data KeywordFamily
     Spectacle
   | -- | CR 702.173a: freerunning [cost].
     Freerunning
+  | -- | CR 702.133a: jump-start, named by a permission to cast a card using it (Jiffy, Vehicle Repairer).
+    JumpStart
   | -- | CR 702.170a: plot [cost].
     Plot
   | -- | CR 702.171a: saddle N.

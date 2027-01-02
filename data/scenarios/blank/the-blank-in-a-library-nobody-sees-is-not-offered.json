@@ -1,0 +1,60 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "_____",
+            "label": "top"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "C"
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "description": "_____ on top of a library its owner can't see is not offered, which would tell them where it is",
+  "timeline": [
+    {
+      "refuse": {
+        "Activate": {
+          "object": "$top"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1,
+      "player": "alice"
+    }
+  ]
+}

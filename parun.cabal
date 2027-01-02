@@ -1046,6 +1046,8 @@ library
     Parun.Codec.ExchangeCardZones
     Parun.Codec.ExchangedValue
     Parun.Codec.ExchangedValueSpec
+    Parun.Codec.ExchangedZones
+    Parun.Codec.ExchangedZonesSpec
     Parun.Codec.ExchangeOwnership
     Parun.Codec.ExchangeSides
     Parun.Codec.ExchangeSidesSpec
@@ -2274,8 +2276,10 @@ library
     Parun.Codec.TotalPowerActSpec
     Parun.Codec.Toughness
     Parun.Codec.ToughnessSpec
+    Parun.Codec.Tracker
     Parun.Codec.TrackerPlace
     Parun.Codec.TrackerPlaceSpec
+    Parun.Codec.TrackerSpec
     Parun.Codec.Trait
     Parun.Codec.TraitSpec
     Parun.Codec.Transformed
@@ -3713,6 +3717,7 @@ library
     Parun.Types.ExchangeBlocks
     Parun.Types.ExchangeCardZones
     Parun.Types.ExchangedValue
+    Parun.Types.ExchangedZones
     Parun.Types.ExchangeOwnership
     Parun.Types.ExchangeSides
     Parun.Types.ExchangeValues
@@ -4540,6 +4545,7 @@ library
     Parun.Types.TotalCap
     Parun.Types.TotalPowerAct
     Parun.Types.Toughness
+    Parun.Types.Tracker
     Parun.Types.TrackerPlace
     Parun.Types.Trait
     Parun.Types.Transformed

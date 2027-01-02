@@ -18,7 +18,7 @@ data CopyOriginal card
     ChosenName
   | -- | A card the effect itself defines, whose characteristics are the copiable values.
     Defined card
-  | -- | CR 108.1 / 707.2: a random card of the Oracle reference the filter admits, or one half of it.
+  | -- | CR 108.1 / 707.2: a random card of the Oracle reference the filter admits, or this part of it.
     --
     -- CreateCopy's tokens each copy a different one (the-disciple-of-nissa-*).
     -- One the filter admits for its back face is copied with that face up

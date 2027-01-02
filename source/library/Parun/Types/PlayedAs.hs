@@ -8,4 +8,8 @@ data PlayedAs
     LandAtRandom
   | -- | CR 601.3: a cast, as an admitted card of the player's choice.
     SpellOfChoice
+  | -- | CR 201.4 / 601.3: a cast, as a card of its mana cost the player names, none twice.
+    SpellNamed
+  | -- | CR 201.4 / 601.1a: SpellNamed, or a land play where the card named is a land.
+    CardNamed
   deriving (Bounded, Enum, Eq, Ord, Show)

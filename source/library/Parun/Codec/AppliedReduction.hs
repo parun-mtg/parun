@@ -24,6 +24,7 @@ codec =
       <$> Fields.required "amount" ManaCost.codec AppliedReduction.amount
       <*> Fields.defaulted "atLeast" 0 Common.natural AppliedReduction.atLeast
       <*> Fields.defaulted "reducesOnly" Nothing (Common.maybe ManaFilter.codec) AppliedReduction.reducesOnly
+      <*> Fields.defaulted "orElse" [] (Common.list ManaCost.codec) AppliedReduction.orElse
 
 typesOnly :: AppliedReduction.AppliedReduction -> Either Text.Text AppliedReduction.AppliedReduction
 typesOnly reduction = case AppliedReduction.reducesOnly reduction of

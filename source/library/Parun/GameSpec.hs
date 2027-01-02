@@ -1582,6 +1582,7 @@ isPlayerRecipient r = case r of
   Recipient.ToBattle _ -> False
   Recipient.ToObject _ -> False
   Recipient.ToPile _ -> False
+  Recipient.ToTracker _ -> False
 
 isCastAction :: A.Action -> Bool
 isCastAction a = case a of

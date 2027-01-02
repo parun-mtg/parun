@@ -17,12 +17,14 @@ import qualified Parun.Types.Zone as Zone
 -- Unprinted: another zone than a graveyard or exile, exile beside a condition,
 -- a family, a cost, an alternative cost, counters or an exile rider, or a
 -- rider's relation other than You. Parun.Codec.ZonePermission refuses each.
+-- Parun.Engine.Keyword mints two of them: flashforward's exile and spellmorph's
+-- battlefield, each beside its own family.
 data ZonePermission = MkZonePermission
   { -- | A graveyard or, by its owner, exile.
     from :: Zone.Zone,
     -- | What the permission holds under, asked of the player casting the card (CR 109.5).
     condition :: Maybe Condition.Condition,
-    -- | In a graveyard, the family whose keyword offers the only alternative costs usable.
+    -- | The family whose keyword offers the only alternative costs usable.
     --
     -- Nothing where the keyword granting the permission prices the cast itself,
     -- or where the printed cost and its alternatives are admitted.
