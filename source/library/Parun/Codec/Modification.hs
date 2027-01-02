@@ -154,6 +154,7 @@ codec abilityCodec =
           Arm.payload "HasFullText" (FullText.codec abilityCodec) Modification.HasFullText (\x -> case x of Modification.HasFullText y -> Just y; _ -> Nothing),
           Arm.payload "SetName" NameSource.codec Modification.SetName (\x -> case x of Modification.SetName y -> Just y; _ -> Nothing),
           Arm.payload "InsertNameWords" NameInsertion.codec Modification.InsertNameWords (\x -> case x of Modification.InsertNameWords y -> Just y; _ -> Nothing),
+          Arm.nullary "DeleteNameInitial" Modification.DeleteNameInitial,
           Arm.nullary "SwitchPowerToughness" Modification.SwitchPowerToughness,
           Arm.payload "FixPowerToughness" fixed (uncurry Modification.FixPowerToughness) (\x -> case x of Modification.FixPowerToughness p t -> Just (p, t); _ -> Nothing),
           Arm.payload "AssignCombatDamage" CombatDamageAmount.codec Modification.AssignCombatDamage (\x -> case x of Modification.AssignCombatDamage y -> Just y; _ -> Nothing),
@@ -216,6 +217,7 @@ tagOf x = case x of
   Modification.HasFullText {} -> "HasFullText"
   Modification.SetName {} -> "SetName"
   Modification.InsertNameWords {} -> "InsertNameWords"
+  Modification.DeleteNameInitial -> "DeleteNameInitial"
   Modification.SwitchPowerToughness {} -> "SwitchPowerToughness"
   Modification.FixPowerToughness {} -> "FixPowerToughness"
   Modification.AssignCombatDamage {} -> "AssignCombatDamage"

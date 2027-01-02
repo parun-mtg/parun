@@ -656,6 +656,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       (PlayerEffect.HasSubtype (Subtype.Listed ListedSubtype.Flagbearer))
       " {\"type\":\"HasSubtype\",\"value\":\"Flagbearer\"} "
+  -- Stet, Draconic Proofreader.
+  Spec.it s "DeletesNameInitial" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      PlayerEffect.DeletesNameInitial
+      " {\"type\":\"DeletesNameInitial\"} "
   -- CR 701.23 / Opposition Agent.
   Spec.it s "ExilesFoundWhileSearching" $
     CommonSpec.assertCodec

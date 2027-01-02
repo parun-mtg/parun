@@ -314,8 +314,10 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
         --
         -- Count.playerView rather than Filter.playerView, so that CR 120.1's
         -- "was this seat dealt damage this turn" is read off the board rather
-        -- than going vacuously False.
-        Recipient.ToPlayer pid -> Just (Count.playerView gs pid)
+        -- than going vacuously False. What a player is called is read here and
+        -- nowhere else, a target being all a card asks it of (Stet, Draconic
+        -- Proofreader).
+        Recipient.ToPlayer pid -> Just (Count.playerView gs pid) {Filter.names = PlayerEffect.namesOf (Snapshot.playerRowsOf (board pools) pid) pid gs}
         Recipient.ToCreature oid -> Just (Projection.viewOfObjectGiven pcs grants oid gs)
         Recipient.ToPlaneswalker oid -> Just (Projection.viewOfObjectGiven pcs grants oid gs)
         Recipient.ToBattle oid -> Just (Projection.viewOfObjectGiven pcs grants oid gs)
@@ -328,7 +330,7 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
         Just view <- [viewOf recipient]
         pure (recipient, view)
       -- CR 109.5 / 115.1: a PLAYER candidate is judged through
-      -- Count.playerMatches, which bakes the board-shaped player atoms
+      -- Count.bakePerspective, which bakes the board-shaped player atoms
       -- (Controls, CardsInZone, HasLife, ...) against that candidate first.
       isPlayerCandidate (recipient, _) = Maybe.isJust (Recipient.playerOf recipient)
       (players, objects) = List.partition isPlayerCandidate offered
@@ -336,7 +338,7 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
       -- it last existed:
       -- data/scenarios/lucy-maclean-copies-a-token-already-gone-but-not-for-its-last-controller.json
       objectView = Count.orLastKnown (\oid -> Just (Projection.viewOfObjectGiven pcs grants oid gs)) gs
-      admitsPlayer f (recipient, _) = Foldable.any (Count.playerMatches objectView context gs f) (Recipient.playerOf recipient)
+      admitsPlayer f (recipient, view) = Foldable.any (\pid -> Filter.matches context view (Count.bakePerspective objectView context gs pid f)) (Recipient.playerOf recipient)
       -- Back to the offer's ascending order, which the partition broke.
       inOfferOrder kept = let keep = Set.fromList (fmap fst kept) in filter (\(recipient, _) -> Set.member recipient keep) offered
    in fmap fst $ case narrowing of

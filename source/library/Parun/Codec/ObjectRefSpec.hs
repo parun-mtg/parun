@@ -220,7 +220,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing))
+      (ObjectRef.TopOfLibraryUntil (TopOfLibraryUntil.MkTopOfLibraryUntil (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1) (Quantity.Literal 1) Nothing Nothing LibraryPosition.Top))
       " {\"type\":\"TopOfLibraryUntil\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"count\":{\"type\":\"Literal\",\"value\":1}}} "
   -- The graveyard twin: TopOfLibrary's player and depth, no side deck key.
   -- Phyrexian Grimoire's "the top two cards of your graveyard".

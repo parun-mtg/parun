@@ -43,6 +43,7 @@ data UnlistedSubtype
   | Autobot -- Optimus Prime, Inspiring Leader
   | Booster -- The Mystery Booster
   | Brainiac -- Painiac
+  | Bureaucrat -- Stet, Draconic Proofreader
   | Cephalid -- Khod, Etlan Shiis Envoy
   | Chef -- The Master of Cuisine
   | Chicken -- Robot Chicken
@@ -125,6 +126,7 @@ word subtype = case subtype of
   Autobot -> Text.pack "Autobot"
   Booster -> Text.pack "Booster"
   Brainiac -> Text.pack "Brainiac"
+  Bureaucrat -> Text.pack "Bureaucrat"
   Cephalid -> Text.pack "Cephalid"
   Chef -> Text.pack "Chef"
   Chicken -> Text.pack "Chicken"

@@ -1787,6 +1787,23 @@ guess resolution chosen (Guess.MkGuess subject guesser right) = do
         Common.bindObjects (Resolution.resolving resolution) (Just slot) [oid]
         secretly <- State.gets (\gs -> Slots.objectRefObjects resolution gs (ObjectRef.InSlot secret))
         outcome (secretly == [oid])
+    -- CR 201.4: one name for each card, told only how many there are. Right
+    -- where the names and the cards pair off, in any order, so two cards of one
+    -- name want it twice (Memory Test's ruling of 2022-10-07); a card with
+    -- several names answers to any. No card is no guess (CR 609.3).
+    GuessSubject.Names cards -> do
+      named <- State.gets (\gs -> Slots.objectRefObjects resolution gs cards)
+      asked <- if Foldable.null named then pure Nothing else Common.askedChooser resolution guesser
+      Foldable.for_ asked $ \pid -> do
+        State.modify' (guessed (Just pid))
+        before <- State.get
+        let ask made _ = do
+              name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor pid before) pid (Resolution.source resolution) (Filter.Type.And []) made) >>= Game.lookUpChosenName
+              pure (made Seq.|> (pid, name))
+        answers <- fmap (fmap snd . Foldable.toList) (Foldable.foldlM ask Seq.empty named)
+        Event.announce pid (Resolution.source resolution) (fmap AnnouncedChoice.MkName answers)
+        gs <- State.get
+        outcome (Claim.fillable (\name -> Natural.length (filter (== name) answers)) (fmap (\oid -> (Game.namesOf oid gs, 1)) named))
 
 arrange :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Arrange.Arrange -> Game.Type.Game ()
 arrange resolution chosen (Arrange.MkArrange ref chooser end slot selection shuffler) = do

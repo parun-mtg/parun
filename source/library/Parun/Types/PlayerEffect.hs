@@ -224,6 +224,8 @@ data PlayerEffect
     -- Read by Parun.Engine.TargetRestriction.demands alone: such a player is no
     -- creature, and no other rule asks a player's subtype.
     HasSubtype Subtype.Subtype
+  | -- | This player's name loses its first letter, as Modification.DeleteNameInitial's do.
+    DeletesNameInitial
   | -- | CR 701.23 / 601.3 / 609.4b: exiles each card found while searching their own library.
     --
     -- The row's "you" may play those cards, spending mana as though it were

@@ -40,6 +40,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.NameWords as NameWords
 import qualified Parun.Engine.NamesApart as NamesApart
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Projection.Rewrite as Rewrite
@@ -182,7 +183,7 @@ viewOfCardLapsed lapsed face =
         { -- CR 201.1. A multi-faced card's combined view carries the halves
           -- joined for rendering; CR 709.4a's set is viewOfCharacteristics',
           -- which has an id to ask Game.namesOf about.
-          Filter.names = Set.singleton (Face.name face),
+          Filter.names = NameWords.printed (Face.name face),
           Filter.countsAsNamedFor = Face.countsAsNamedFor face,
           Filter.cardTypes = TypeLine.types typeLine,
           Filter.supertypes = TypeLine.supertypes typeLine,

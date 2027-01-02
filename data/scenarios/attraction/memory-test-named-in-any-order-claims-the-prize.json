@@ -1,0 +1,290 @@
+{
+  "board": {
+    "active": "alice",
+    "step": "BeginningOfCombat",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "The Most Dangerous Gamer",
+            "label": "gamer",
+            "ready": true
+          }
+        ],
+        "sideDecks": [
+          {
+            "key": "Attraction",
+            "value": [
+              {
+                "card": "Memory Test",
+                "label": "test",
+                "lights": [
+                  4,
+                  6
+                ]
+              },
+              {
+                "card": "Bumper Cars",
+                "lights": [
+                  2,
+                  5,
+                  6
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Ogre Warrior"
+          },
+          {
+            "card": "Bog Imp"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Ornithopter"
+          }
+        ],
+        "battlefield": []
+      }
+    ]
+  },
+  "description": "Memory Test exiles from the bottom until five nonland cards, and naming them in any order, a card exiled twice named twice, claims the prize",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$gamer"
+        ]
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$bob"
+          ]
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Ornithopter",
+          "count": 1,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "RollDie",
+          "with": 4
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Ornithopter"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Grizzly Bears"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Hill Giant"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Grizzly Bears"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Bog Imp"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Balloon Token",
+          "count": 3,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Memory Test",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Ogre Warrior",
+          "count": 1,
+          "player": "bob",
+          "zone": "Library"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "count": 2,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 2,
+          "player": "bob",
+          "zone": "Exile"
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 3,
+      "player": "alice"
+    }
+  ]
+}

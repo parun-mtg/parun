@@ -2,9 +2,11 @@
 
 module Parun.Codec.GameSettings where
 
+import qualified Data.Map.Strict as Map
 import qualified Parun.Codec.AttackOption as AttackOption
 import qualified Parun.Codec.Emperors as Emperors
 import qualified Parun.Codec.Format as Format
+import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Codec.Teams as Teams
 import qualified Parun.JsonCodec.Codec as Codec
@@ -33,3 +35,5 @@ codec =
       <*> Fields.required "ante" Common.boolean GameSettings.ante
       <*> Fields.required "singlePlanarDeck" Common.boolean GameSettings.singlePlanarDeck
       <*> Fields.required "format" (Common.maybe Format.codec) GameSettings.format
+      -- Emitted only for a game whose host names its players.
+      <*> Fields.defaulted "playerNames" Map.empty (Common.naturalMap PlayerId.codec Common.text) GameSettings.playerNames

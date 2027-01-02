@@ -35,3 +35,9 @@ spec s = Spec.describe s "Parun.Codec.GuessSubject" $ do
       GuessSubject.codec
       (GuessSubject.Permanent (Filter.And []) (SlotName.MkSlotName (Text.pack "culprit")) (SlotName.MkSlotName (Text.pack "guess")))
       " {\"type\":\"Permanent\",\"value\":{\"among\":{\"type\":\"And\",\"value\":[]},\"secret\":\"culprit\",\"slot\":\"guess\"}} "
+  Spec.it s "Names" $
+    CommonSpec.assertCodec
+      s
+      GuessSubject.codec
+      (GuessSubject.Names (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "pile"))))
+      " {\"type\":\"Names\",\"value\":{\"type\":\"InSlot\",\"value\":\"pile\"}} "

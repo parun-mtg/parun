@@ -1425,6 +1425,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
   PlayerEffect.HasSubtype _ -> False
+  PlayerEffect.DeletesNameInitial -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1520,6 +1521,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
   PlayerEffect.HasSubtype _ -> False
+  PlayerEffect.DeletesNameInitial -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1958,6 +1960,7 @@ effectObjectRefs effect =
           GuessSubject.Cards cards -> [([CardInHand], CardGuess.cards cards)]
           GuessSubject.SecretNumber _ -> []
           GuessSubject.Permanent {} -> []
+          GuessSubject.Names _ -> []
         Effect.Scry {} -> []
         Effect.Surveil {} -> []
         Effect.Fateseal {} -> []

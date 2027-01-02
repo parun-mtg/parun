@@ -380,7 +380,7 @@ data Effect card ability
     Meld (Meld.Meld card ability)
   | -- | CR 702.26b: phase out the permanents named, until CR 702.26a or CR 610.4's stated event.
     PhaseOut PhaseOut.PhaseOut
-  | -- | CR 708.2: turn the permanents named face down, with the values listed or CR 708.2a's 2/2.
+  | -- | CR 708.2 / 406.3: turn the permanents, as listed or a 2/2, or exiled cards named face down.
     TurnFaceDown (TurnFaceDown.TurnFaceDown ability)
   | -- | CR 708 / 406.3: turn the permanents or exiled cards named face up, at no cost.
     TurnFaceUp ObjectRef.ObjectRef

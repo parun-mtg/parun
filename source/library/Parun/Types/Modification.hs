@@ -165,6 +165,8 @@ data Modification ability
     SetName NameSource.NameSource
   | -- | Layer 3, CR 123.6 / 612.9: a name sticker's word in its names; no card authors it.
     InsertNameWords NameInsertion.NameInsertion
+  | -- | Layer 3, CR 612.1: each of its names loses its first letter (NameWords.deleteInitial).
+    DeleteNameInitial
   | -- | Layer 2, CR 613.1b: sets its controller, baked at effect creation (CR 608.2h).
     --
     -- Runtime-only: card JSON could author one, so Parun.CardSpec lints the

@@ -466,6 +466,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       (Modification.InsertNameWords (NameInsertion.MkNameInsertion (Text.pack "Hot Dog") 2))
       " {\"type\":\"InsertNameWords\",\"value\":{\"word\":\"Hot Dog\",\"after\":2}} "
+  Spec.it s "DeleteNameInitial" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Modification.DeleteNameInitial
+      " {\"type\":\"DeleteNameInitial\"} "
   Spec.it s "HasFullText carries its graveyard and extra text" $
     CommonSpec.assertCodec
       s
