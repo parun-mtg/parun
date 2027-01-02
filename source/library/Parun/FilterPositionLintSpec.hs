@@ -822,6 +822,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.WouldDestroy {} -> True
   Filter.Type.IsBound {} -> False
   Filter.Type.IsTarget {} -> False
+  Filter.Type.AmountBound {} -> False
   Filter.Type.CouldBeTargetedBy {} -> False
   Filter.Type.ControllerRelatesToBound {} -> False
   Filter.Type.HasChosenName {} -> False
@@ -1225,6 +1226,14 @@ isTargetStrays value = case value of
 -- Does this face ask IsTarget where no announcement stamps the targets?
 isTargetOffends :: CardSpec.Surveyed -> Bool
 isTargetOffends = (/= 0) . CardSpec.surveyedWalk isTargetTag isTargetStrays
+
+-- Does this face ask AmountBound anywhere but in its own spell's target slots?
+amountBoundOffends :: CardSpec.Surveyed -> Bool
+amountBoundOffends card =
+  let tag = Text.pack "AmountBound"
+      slots = Modal.allTargetSlots (Face.spell (CardSpec.surveyedFace card))
+      aimed slot = maybe 0 (jsonAtoms tag . atomJson) (TargetSlot.filter slot)
+   in CardSpec.surveyedAtoms tag card /= Foldable.sum (fmap aimed slots)
 
 -- The CR 202.3 computed-bound operand's tag, spelled once.
 enclosingAmountTag :: Text.Text
@@ -5228,6 +5237,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let planted = (S.combinedFace piker) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.Not Filter.Type.IsTarget)) Regenerability.Regenerable Nothing Nothing Nothing)))}
     Spec.assertBool s (isTargetOffends (CardSpec.survey planted)) "the same atom in an effect's filter is an offence"
+  -- Filter.AmountBound is a passage a payment drops from what a spell targets
+  -- (CR 601.2c). A filter stored past its resolution would need it baked first
+  -- (Parun.Engine.Filter.bakeBound).
+  Spec.it s "CR 601.2c no card asks AmountBound outside its spell's target slots" $ do
+    Spec.assertEqWith s "no card asks AmountBound elsewhere" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any amountBoundOffends . snd) pool)) []
+    blow <- S.printingOf s registry "Cleaver Blow"
+    Spec.assertEqWith s "Cleaver Blow asks it thrice" (jsonAtoms (Text.pack "AmountBound") (CardSpec.encodeFace (S.combinedFace blow))) 3
+    let planted = (S.combinedFace blow) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.AmountBound (SlotName.MkSlotName (Text.pack "thatOptionalCost1")))) Regenerability.Regenerable Nothing Nothing Nothing)))}
+    Spec.assertBool s (amountBoundOffends (CardSpec.survey planted)) "the same atom in an effect's filter is an offence"
   -- CR 115.10a's Filter.IsBound is unanswerable in CR 400.11c's wish filter,
   -- whose candidates are printed faces rather than objects in the game. See
   -- isBoundOffends for the two offences.

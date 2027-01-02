@@ -4,6 +4,7 @@ module Parun.Codec.EffectSpec where
 
 import qualified Data.Either as Either
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -157,6 +158,7 @@ import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -221,6 +223,7 @@ import qualified Parun.Types.OfferNamedCopy as OfferNamedCopy
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PaidResource as PaidResource
+import qualified Parun.Types.Pair as Pair
 import qualified Parun.Types.PayAny as PayAny
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
@@ -1894,6 +1897,13 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Airbend (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       )
       "Assimilate and Airbend of the same slot encode differently"
+  Spec.it s "ResolveSpell" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ResolveSpell (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))))
+      " {\"type\":\"ResolveSpell\",\"value\":{\"type\":\"InSlot\",\"value\":\"spell\"}} "
   Spec.it s "HoldTurnEffect" $
     CommonSpec.assertJsonCodec s toJson fromJson Effect.HoldTurnEffect " {\"type\":\"HoldTurnEffect\"} "
   Spec.it s "TriggerAbilityOf" $
@@ -1933,29 +1943,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChooseSides (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
       " {\"type\":\"ChooseSides\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  -- CR 702.95a, which shares Goad's wire shape for Goad's reason: a bare
-  -- ObjectRef, the rulebook fixing everything else. data/cards prints the chosen
-  -- arm (Wolfir Silverheart's soulbond mints it); the slot arm is the second
-  -- ability's.
-  Spec.it s "Pair round-trips both ObjectRef arms, and is not Goad" $ do
+  -- CR 702.95a's second ability, over the entrant's slot.
+  Spec.it s "Pair" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Pair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
-      " {\"type\":\"Pair\",\"value\":{\"type\":\"InSlot\",\"value\":\"became\"}} "
-    CommonSpec.assertJsonCodec
-      s
-      toJson
-      fromJson
-      (Effect.Pair (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)))
-      " {\"type\":\"Pair\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-    Spec.assertBool
-      s
-      ( toJson (Effect.Pair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))))
-          /= toJson (Effect.Goad (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))) Nothing)
-      )
-      "Pair and Goad of the same slot encode differently"
+      (Effect.Pair (Pair.MkPair (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "became"))) CardType.Creature))
+      " {\"type\":\"Pair\",\"value\":{\"partner\":{\"type\":\"InSlot\",\"value\":\"became\"},\"partnerType\":\"Creature\"}} "
   -- CR 502.3's one-shot prohibition, which must not collapse into Tap or
   -- Untap: a card printing "tap target creature. That creature doesn't untap
   -- ..." writes two effects over the same slot.
@@ -2404,6 +2399,20 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.ChangeCommander (ChangeCommander.MkChangeCommander (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "chosen"))) CommanderChange.Ends))
       " {\"type\":\"ChangeCommander\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"chosen\"},\"change\":\"Ends\"}} "
+  Spec.it s "GiveFromOutsideTheGame" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.GiveFromOutsideTheGame (GiveFromOutsideTheGame.MkGiveFromOutsideTheGame (Filter.And []) (SlotName.MkSlotName (Text.pack "recipient")) (SlotName.MkSlotName (Text.pack "gift"))))
+      " {\"type\":\"GiveFromOutsideTheGame\",\"value\":{\"filter\":{\"type\":\"And\",\"value\":[]},\"player\":\"recipient\",\"slot\":\"gift\"}} "
+  Spec.it s "AddCompanions" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.AddCompanions (CardName.MkCardName (Text.pack "Helm of Kaldra") NonEmpty.:| []))
+      " {\"type\":\"AddCompanions\",\"value\":[\"Helm of Kaldra\"]} "
   Spec.it s "ResetCommanderTax" $
     CommonSpec.assertJsonCodec
       s

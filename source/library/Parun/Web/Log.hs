@@ -211,7 +211,7 @@ resolving event = case event of
 
 -- | A turn's events, each with the deed it is part of: whatever is logged
 -- while a spell or ability resolves (CR 608), a cast or a mana ability then
--- included; and in a combat damage step the damage dealt as one event (CR
+-- included, but not what another spell it makes resolve does; and in a combat damage step the damage dealt as one event (CR
 -- 510.2) with the life lifelink gains from it, which is logged after (CR
 -- 702.15e). A state-based action or a trigger that follows is part of neither.
 deeds :: [LoggedEvent.LoggedEvent] -> [(Maybe Deed, LoggedEvent.LoggedEvent)]
@@ -223,21 +223,26 @@ deeds logged =
       gains e = case e of
         GameEvent.LifeGained _ -> True
         _ -> False
-      -- The deed under way, and whether it is a combat damage step, before an
-      -- event and after it, beside the deed the event is part of.
-      step (current, striking) l =
-        let part next deed = ((next, striking), (deed, l))
+      -- The deed under way, the resolutions it is within, and whether it is a
+      -- combat damage step, before an event and after it, beside the deed the
+      -- event is part of.
+      step (current, around, striking) l =
+        let part next deed = ((next, around, striking), (deed, l))
          in case LoggedEvent.event l of
               GameEvent.Resolving r ->
-                let deed = Just (MkResolution (Resolving.object r))
-                 in part (if Resolving.moment r == ResolutionMoment.Ends then Nothing else deed) deed
-              GameEvent.StepBegan began -> ((Nothing, StepBegan.phase began == Phase.Combat CombatStep.CombatDamage), (Nothing, l))
+                let deed = MkResolution (Resolving.object r)
+                    after = case (Resolving.moment r, current) of
+                      (ResolutionMoment.Ends, _) -> (Maybe.listToMaybe around, drop 1 around, striking)
+                      (ResolutionMoment.Begins, Just outer@(MkResolution _)) -> (Just deed, outer : around, striking)
+                      _ -> (Just deed, around, striking)
+                 in (after, (Just deed, l))
+              GameEvent.StepBegan began -> ((Nothing, [], StepBegan.phase began == Phase.Combat CombatStep.CombatDamage), (Nothing, l))
               event -> case current of
                 Just (MkResolution _) -> part current current
                 Just (MkCombatDamage group) | LoggedEvent.group l == group || gains event -> part current current
                 _ | striking && damages event -> let deed = Just (MkCombatDamage (LoggedEvent.group l)) in part deed deed
                 _ -> part Nothing Nothing
-   in snd (Traversable.mapAccumL step (Nothing, False) logged)
+   in snd (Traversable.mapAccumL step (Nothing, [], False) logged)
 
 -- | Minor: a resolving spell's move off the stack, which the board shows as
 -- it lands.

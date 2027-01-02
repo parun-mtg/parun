@@ -2999,6 +2999,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "Cancel withdraws" cancel (Just (Question.Web.MkAnswer withdrawal))
     Spec.assertBool s (not (Text.isInfixOf (Text.pack ">Cancel</button>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)))) "no Cancel without a withdrawal"
 
+  Spec.it s "CR 118.8b a printed optional cost is asked about by its place on the card" $ do
+    let request = asking (Text.pack "ChooseKicker") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "printed", R.Number 2), (Text.pack "least", R.Number 0), (Text.pack "greatest", R.Number 1)])
+    Spec.assertBool s (Text.isInfixOf (Text.pack "How many times do you pay optional cost 3 for object 9?") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "the third"
+
   Spec.it s "a player offered as a target is labelled with their life total" $ do
     let bob = R.Array [R.Text (Text.pack "Player"), R.Text (Text.pack "1")]
         request = asking (Text.pack "ChooseTargets") (R.Object [(Text.pack "source", R.Text (Text.pack "$9")), (Text.pack "slots", R.Array [R.Array [R.Text (Text.pack "target"), R.Array [R.Number 1, R.Array [bob]]]])])
@@ -3582,6 +3586,24 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         "Festering Goblin's ability targets Goblin Piker.",
         "Your Festering Goblin's ability",
         "Goblin Piker is put into your graveyard from the battlefield."
+      ]
+    tells
+      "CR 608.1 a spell another makes resolve is its own, and the rest of the other's is the other's"
+      "nah-yeah-resolves-a-spell-beneath-others-before-they-do"
+      [5]
+      [ "Turn 1: your turn",
+        "You get mana from Forest and Forest.",
+        "You cast Grizzly Bears.",
+        "You get mana from Mountain.",
+        "You cast Shock.",
+        "Shock targets Player 2.",
+        "You get mana from Island.",
+        "You cast Nah Yeah.",
+        "Nah Yeah targets Grizzly Bears.",
+        "Your Nah Yeah",
+        "  Nah Yeah is put into your graveyard from the stack.",
+        "Your Grizzly Bears",
+        "  Grizzly Bears moves from the stack to the battlefield."
       ]
     tells
       "CR 608.2b no legal target"

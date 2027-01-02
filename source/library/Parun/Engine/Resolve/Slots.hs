@@ -214,6 +214,7 @@ import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.GiveFromOutsideTheGame as GiveFromOutsideTheGame
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
@@ -860,6 +861,8 @@ effectPlayerRefs effect = case effect of
   Effect.LoseGame ref -> [ref]
   Effect.WinGame ref -> [ref]
   Effect.ResetCommanderTax ref -> [ref]
+  Effect.AddCompanions {} -> []
+  Effect.GiveFromOutsideTheGame {} -> []
   Effect.BecomeStartingPlayer ref -> [ref]
   Effect.RemoveCommanderDamage x -> [RemoveCommanderDamage.from x]
   Effect.RemoveFromGame x -> case x of
@@ -1003,6 +1006,7 @@ effectPlayerRefs effect = case effect of
   -- CR 701.65a names the owner of each exiled card, whom no slot can hold.
   Effect.Airbend {} -> []
   Effect.Assimilate {} -> []
+  Effect.ResolveSpell {} -> []
   Effect.TemptWithTheRing -> []
   Effect.OpenAttraction -> []
   Effect.RollToVisit -> []
@@ -1208,6 +1212,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> quantitySlots quantity
   Effect.Airbend {} -> Map.empty
   Effect.Assimilate {} -> Map.empty
+  Effect.ResolveSpell {} -> Map.empty
   Effect.TemptWithTheRing -> Map.empty
   Effect.OpenAttraction -> Map.empty
   Effect.RollToVisit -> Map.empty
@@ -1302,6 +1307,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.LoseGame {} -> Map.empty
   Effect.WinGame {} -> Map.empty
   Effect.ResetCommanderTax {} -> Map.empty
+  Effect.AddCompanions {} -> Map.empty
+  Effect.GiveFromOutsideTheGame {} -> Map.empty
   Effect.BecomeStartingPlayer {} -> Map.empty
   Effect.RemoveCommanderDamage {} -> Map.empty
   Effect.RemoveFromGame {} -> Map.empty
@@ -2098,6 +2105,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Airbend {} -> True
   Effect.Assimilate {} -> True
+  Effect.ResolveSpell {} -> True
   Effect.TemptWithTheRing -> True
   Effect.OpenAttraction -> True
   Effect.RollToVisit -> True
@@ -2174,6 +2182,8 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.LoseGame {} -> True
   Effect.WinGame {} -> True
   Effect.ResetCommanderTax {} -> True
+  Effect.AddCompanions {} -> True
+  Effect.GiveFromOutsideTheGame {} -> True
   Effect.BecomeStartingPlayer {} -> True
   Effect.RemoveCommanderDamage {} -> True
   Effect.RemoveFromGame {} -> True
@@ -2417,6 +2427,7 @@ hasRead wanted =
         Effect.Earthbend (Earthbend.MkEarthbend quantity _) -> Quantity.hasRead wanted quantity
         Effect.Airbend {} -> False
         Effect.Assimilate {} -> False
+        Effect.ResolveSpell {} -> False
         Effect.TemptWithTheRing -> False
         Effect.OpenAttraction -> False
         Effect.RollToVisit -> False
@@ -2493,6 +2504,8 @@ hasRead wanted =
         Effect.LoseGame {} -> False
         Effect.WinGame {} -> False
         Effect.ResetCommanderTax {} -> False
+        Effect.AddCompanions {} -> False
+        Effect.GiveFromOutsideTheGame {} -> False
         Effect.BecomeStartingPlayer {} -> False
         Effect.RemoveCommanderDamage {} -> False
         Effect.RemoveFromGame {} -> False
@@ -2748,6 +2761,7 @@ boundSlots effect = case effect of
   -- The reserved slots Parun.Engine.Assimilate's instructions name live in the
   -- arm's own `legal` and are never stored.
   Effect.Assimilate _ -> Set.empty
+  Effect.ResolveSpell _ -> Set.empty
   Effect.TemptWithTheRing -> Set.empty
   Effect.OpenAttraction -> Set.empty
   Effect.RollToVisit -> Set.empty
@@ -2815,6 +2829,8 @@ boundSlots effect = case effect of
   Effect.LoseGame {} -> Set.empty
   Effect.WinGame {} -> Set.empty
   Effect.ResetCommanderTax {} -> Set.empty
+  Effect.AddCompanions {} -> Set.empty
+  Effect.GiveFromOutsideTheGame given -> Set.fromList [GiveFromOutsideTheGame.player given, GiveFromOutsideTheGame.slot given]
   Effect.BecomeStartingPlayer {} -> Set.empty
   Effect.RemoveCommanderDamage {} -> Set.empty
   Effect.RemoveFromGame {} -> Set.empty
@@ -4024,6 +4040,7 @@ foreseen effect = case effect of
   Effect.AsYouCascade {} -> Nothing
   Effect.Assemble {} -> Nothing
   Effect.Assimilate {} -> Nothing
+  Effect.ResolveSpell {} -> Nothing
   Effect.Attach {} -> Nothing
   Effect.AttachAll {} -> Nothing
   Effect.AttachAsThoughCreature {} -> Nothing
@@ -4221,6 +4238,8 @@ foreseen effect = case effect of
   Effect.Vote {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.AddCompanions {} -> Nothing
+  Effect.GiveFromOutsideTheGame {} -> Nothing
   Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing

@@ -584,6 +584,7 @@ statics quotation =
         Grammar.choice
           [ Grammar.partial (\a -> Just (a, Nothing)) (\(a, c) -> maybe (Just a) (const Nothing) c) plain,
             gated (swapped (Grammar.both opening plain)),
+            gated (swapped (battlebonded quotation)),
             gated (Grammar.both plain closing)
           ]
       -- "Enchanted creature gets +X/+X, where X is the number of cards in your
@@ -1030,6 +1031,19 @@ bonded quotation =
       pair = Affected.Matching (Filter.And [creature, Filter.IsPaired, Filter.Or [Filter.IsSource, Filter.IsPairedWith Anchor.Source]])
       said number = Grammar.chunked (Grammar.word " and ") (part quotation number)
    in Grammar.partial (Just . (,) pair) (\(who, ms) -> Monad.guard (who == pair) *> Just ms) (Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both (Reference.noting (const (Reference.bearing [creature])) (Grammar.word ("As long as " <> Reference.self <> " is paired with another creature, "))) (Grammar.choice [Grammar.before "each of those creatures " (said Oracle.Filter.Singular), Scope.rarely (Grammar.before "both creatures " (said Oracle.Filter.Plural))])))
+
+-- | "As long as ~ is paired with a battle, each of those permanents has", of
+-- battlebond, whose source may be paired with a creature instead.
+battlebonded :: Grammar [Modification] -> Grammar (Gate, (Affected.Affected, [Either Modification Rule]))
+battlebonded quotation =
+  let paired = Filter.IsPairedWith Anchor.Source
+      battle = Filter.And [Filter.HasCardType CardType.Battle, paired]
+      gate = While (Condition.Type.Compares (Compares.MkCompares (Quantity.Count (Count.members Zone.Battlefield Count.anyone battle)) Comparison.AtLeast (Quantity.Literal 1)))
+      both_ = Affected.Matching (Filter.And [Filter.IsPaired, Filter.Or [Filter.IsSource, paired]])
+   in Grammar.partial
+        (\ms -> Just (gate, (both_, ms)))
+        (\(g, (who, ms)) -> Monad.guard (g == gate && who == both_) *> Just ms)
+        (Grammar.before ("As long as " <> Reference.self <> " is paired with a battle, each of those permanents ") (Grammar.chunked (Grammar.word " and ") (part quotation Oracle.Filter.Singular)))
 
 -- | "As long as equipped creature is a Human, it gets +1/+0", "enchanted creature
 -- has flying as long as it's blue": a rule on what the source is attached to,

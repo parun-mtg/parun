@@ -82,13 +82,17 @@ data CandidateCost = MkCandidateCost
     -- | CR 118.9: is it an alternative cost no other field here says, one a permission states?
     --
     -- Such a cost can equal the mana cost, so `cost` alone doesn't tell.
-    alternative :: Bool
+    alternative :: Bool,
+    -- | CR 118.8: does `cost` hold an additional cost the candidate's own route brought?
+    --
+    -- Not one the face prints, nor one announced after it (Parun.Engine.Cast).
+    additional :: Bool
   }
   deriving (Eq, Ord, Show)
 
 -- | A candidate bringing nothing but its keyword and its cost.
 plain :: Maybe Keyword.Keyword -> Cost.Cost Keyword.Keyword -> CandidateCost
-plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing [] [] False
+plain k c = MkCandidateCost k c [] False Nothing Nothing Nothing Nothing [] [] Nothing [] Nothing Nothing [] [] False False
 
 -- | CR 601.2b: what announcing this candidate makes of the spell.
 castAs :: CandidateCost -> CastAs.CastAs

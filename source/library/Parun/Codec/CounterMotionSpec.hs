@@ -31,3 +31,10 @@ spec s = Spec.describe s "Parun.Codec.CounterMotion" $ do
       CounterMotion.codec
       (CounterMotion.Removed Nothing)
       " {\"type\":\"Removed\"} "
+  -- A Control Point's "when an opponent defeats it".
+  Spec.it s "TakenOff" $
+    CommonSpec.assertCodec
+      s
+      CounterMotion.codec
+      (CounterMotion.TakenOff PlayerRelation.Opponent)
+      " {\"type\":\"TakenOff\",\"value\":\"Opponent\"} "

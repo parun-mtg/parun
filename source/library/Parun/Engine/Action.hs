@@ -37,6 +37,7 @@ import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Companion as Companion.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
@@ -256,9 +257,9 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- CR 116.2f / 702.62a: whenever they could begin to cast the card, asked
       -- inside Suspend.canSuspend.
       suspends = fmap Action.Suspend (Suspend.suspendable offBoard pid gs)
-      -- CR 116.2g / 702.139a: sorcery timing, once per game, both asked inside
-      -- Companion.canTake. At most one, CR 103.2b's.
-      companions = if Companion.canTake pid gs then [Action.PutCompanionIntoHand] else []
+      -- CR 116.2g / 702.139a: sorcery timing, once per game for each, both asked
+      -- inside Companion.takeable.
+      companions = fmap (Action.PutCompanionIntoHand . Companion.Type.card) (Companion.takeable pid gs)
       -- CR 116.2i / 901.9: asked inside Planechase.canRoll.
       planarRolls = if Planechase.canRoll pid gs then [Action.RollPlanarDie] else []
       -- Pippa, Duchess of Dice's ruling: a die-roll modifier's reroll taken on
