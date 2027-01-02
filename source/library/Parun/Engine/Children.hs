@@ -2834,7 +2834,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.TurnEffectsDontEnd -> pure effect
   PlayerEffect.StackReversed -> pure effect
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
-  PlayerEffect.DrawsFromBottom -> pure effect
+  PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger entrants bearers move triggering) ->
@@ -3041,8 +3041,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst firstEachTurn sourceKeyword sourceFilter rewrite) ->
     fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure firstEachTurn <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR whose atLeast rewrite) -> fmap ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR <$> replacementWhose c whose <*> pure atLeast <*> pure rewrite)
-  ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose rewrite) ->
-    fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> instructionRewriteChildren c rewrite)
+  ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose spellFilter rewrite) ->
+    fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> traverse (replacementFilter c) spellFilter <*> instructionRewriteChildren c rewrite)
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR whose rewrite) -> fmap ReplacementEffect.DieRollR (DieRollR.MkDieRollR <$> replacementWhose c whose <*> pure rewrite)
   ReplacementEffect.PerformerR (PerformerR.MkPerformerR instruction performer rewrite) ->
     fmap ReplacementEffect.PerformerR (PerformerR.MkPerformerR instruction <$> replacementFilter c performer <*> instructionRewriteChildren c rewrite)
@@ -3201,12 +3201,13 @@ untapRewriteChildren c rewrite = case rewrite of
   UntapRewrite.RunEffects effects -> UntapRewrite.RunEffects <$> traverse (replacementEffect c) effects
 
 -- | What a life loss replacement does (CR 614.1a).
-lifeLossRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> LifeLossRewrite.LifeLossRewrite -> f LifeLossRewrite.LifeLossRewrite
+lifeLossRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> LifeLossRewrite.LifeLossRewrite effect -> f (LifeLossRewrite.LifeLossRewrite effect)
 lifeLossRewriteChildren c rewrite = case rewrite of
   LifeLossRewrite.LeaveAtLeast _ -> pure rewrite
   LifeLossRewrite.Scaled scaling -> LifeLossRewrite.Scaled <$> scalingChildren c scaling
   LifeLossRewrite.ExileFromTopOfYourLibrary -> pure rewrite
   LifeLossRewrite.GainInstead -> pure rewrite
+  LifeLossRewrite.RunEffects effects ifCant -> LifeLossRewrite.RunEffects <$> traverse (replacementEffect c) effects <*> traverse (replacementEffect c) ifCant
   LifeLossRewrite.TransformSourceOrLose _ -> pure rewrite
 
 -- | What a life gain replacement does (CR 614.1a).

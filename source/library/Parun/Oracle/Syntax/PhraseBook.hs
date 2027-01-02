@@ -1447,6 +1447,7 @@ entries =
         InstructionR.MkInstructionR
           { InstructionR.instruction = PlayerInstruction.EmpowerJace,
             InstructionR.whose = ControllerRelation.Related PlayerRelation.You,
+            InstructionR.spellFilter = Nothing,
             InstructionR.rewrite = InstructionRewrite.PutCountersInstead CountersInstead.MkCountersInstead {CountersInstead.kind = CounterKind.Loyalty, CountersInstead.filter = Filter.And [Filter.HasSubtype (Subtype.Listed ListedSubtype.Jace), yours]}
           },
     entry "loyalty abilities of ~ cost an additional [+1] to activate" . Governed . forbidding PlayerRelation.AnyPlayer $

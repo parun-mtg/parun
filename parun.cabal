@@ -911,6 +911,8 @@ library
     Parun.Codec.DrawCountRSpec
     Parun.Codec.DrawnUnder
     Parun.Codec.DrawnUnderSpec
+    Parun.Codec.DrawPlace
+    Parun.Codec.DrawPlaceSpec
     Parun.Codec.DrawR
     Parun.Codec.DrawReveal
     Parun.Codec.DrawRevealSpec
@@ -3520,6 +3522,7 @@ library
     Parun.Types.DrawCountRewrite
     Parun.Types.DrawKind
     Parun.Types.DrawnUnder
+    Parun.Types.DrawPlace
     Parun.Types.DrawR
     Parun.Types.DrawReveal
     Parun.Types.DrawRewrite
