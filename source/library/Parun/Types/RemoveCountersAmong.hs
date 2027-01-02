@@ -4,6 +4,7 @@ module Parun.Types.RemoveCountersAmong where
 
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -16,6 +17,10 @@ data RemoveCountersAmong = MkRemoveCountersAmong
   { count :: RemovalCount.RemovalCount,
     from :: ObjectRef.ObjectRef,
     kind :: WhichCounters.WhichCounters Keyword.Keyword,
-    tally :: Maybe SlotName.SlotName
+    tally :: Maybe SlotName.SlotName,
+    -- | CR 101.4: each of these players takes that many off those of them they control, all at once.
+    --
+    -- Nothing is the resolving controller, off any of them.
+    removers :: Maybe PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)

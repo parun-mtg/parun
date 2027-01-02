@@ -2309,7 +2309,7 @@ entries =
     -- CR 121.2b: how many are drawn is not known as the removal is offered.
     entry "you may remove up to three stun counters from among all permanents. draw cards equal to the number of stun counters removed this way" $
       Told
-        [ (clause [Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.UpTo (Quantity.Literal 3), RemoveCountersAmong.from = ObjectRef.EachMatching (Filter.And []), RemoveCountersAmong.kind = WhichCounters.OfKind CounterKind.Stun, RemoveCountersAmong.tally = Just (slot "removed")}]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
+        [ (clause [Effect.RemoveCountersAmong RemoveCountersAmong.MkRemoveCountersAmong {RemoveCountersAmong.count = RemovalCount.UpTo (Quantity.Literal 3), RemoveCountersAmong.from = ObjectRef.EachMatching (Filter.And []), RemoveCountersAmong.kind = WhichCounters.OfKind CounterKind.Stun, RemoveCountersAmong.tally = Just (slot "removed"), RemoveCountersAmong.removers = Nothing}]) {Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
           clause [drawing you (Quantity.InSlot (slot "removed"))]
         ],
     after [slot "removed"] "you draw cards and lose life equal to the number of counters removed this way" $

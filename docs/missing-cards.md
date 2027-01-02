@@ -104,7 +104,6 @@ section 6 says what is out of scope and why.
 | Burning Cinder Fury of Crimson Chaos Fire | UGL | Not yet | "if that player didn't tap any nonland permanents that turn" | #16669 |
 | Bursting Beebles | UNH | Not yet | A card's artist | #16625 |
 | Buzzing Whack-a-Doodle | UST | Not yet | Two players' secret choices as a permanent enters, deciding its ability | #16689 |
-| By Gnome Means | ULST, UST | Not yet | A counter of any kind a printed card refers to, an open choice | #16689 |
 | Byode, Inverse Sun | PH21 | Impossible | Which universe a card is from |  |
 | Calmwater Mentor | NAU | Not yet | Its release: the set is not out yet |  |
 | capital offense | UST | Not yet | The capital letters in a rules text | #16626 |
@@ -248,7 +247,6 @@ section 6 says what is out of scope and why.
 | Geometric Weird | CMB1, CMB2 | Not yet | The most different sources the stack held at once this turn, which nothing records | #16663 |
 | Get Your Head in the Game | UNF | Impossible | What a player says, does, knows or is |  |
 | Ghazbán Ogress | UGL | Impossible | Games won that day |  |
-| Giant Fan | UGL | Not yet | A moved counter becomes a kind "the second permanent refers to" | #16669 |
 | Gift Shop | UNF | Not yet | A pink token | #16628 |
 | Gimme Five | UST | Impossible | What a player says, does, knows or is |  |
 | Glade of the Pump Spells | MB2 | Not yet | A land whose mana cost is paid to play it | #16673 |
@@ -360,7 +358,6 @@ section 6 says what is out of scope and why.
 | Ladies' Knight | UNH | Impossible | What a player says, does, knows or is |  |
 | Land Aid '04 | UNH | Impossible | What a player says, does, knows or is |  |
 | Landfill | UGL | Impossible | A physical act or object |  |
-| Largepox | CMB1, CMB2 | Not yet | Each player removes a counter from a permanent they control | #16663 |
 | Lash of the Tyrant | THP3 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Last-Minute Chopping | HHO | Impossible | What a player says, does, knows or is |  |
 | Laughing Hyena | UNH | Impossible | What a player says, does, knows or is |  |
@@ -814,7 +811,6 @@ section 6 says what is out of scope and why.
 | Urza, Academy Headmaster | UST | Impossible | The players' surroundings or belongings (abilities on a website) |  |
 | Urza's Contact Lenses | UGL | Impossible | What a player says, does, knows or is |  |
 | Urza's Fun House | UNF | Impossible | The players' surroundings or belongings (effects on a website) |  |
-| Vamping Vampire | UNK | Not yet | Counters on a card in exile, read by the permanent it became | #16731 |
 | Vedalken Squirrel-Whacker | UNF | Not yet | After a roll of d6s, exchange one result with its base power or toughness (CR 706.7 names such an exchange): a `RollModifier` arm beside `Shift`, with a prompt of its own, one exchange a roll however many dice | #16726 |
 | Very Cryptic Command | UST | Not yet | A way to tell the variants apart (a collector number, say); variants read an artist, a border, watermarks and a number in a card's text | #16689 |
 | Vile Bile | UNH | Impossible | What a player says, does, knows or is |  |

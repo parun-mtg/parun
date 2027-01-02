@@ -512,3 +512,7 @@ data Keyword
 -- CR 604.3a's copy-effect clause: Projection.View.applyCopyException writes CR
 -- 707.9a's gained keyword into the copiable snapshot, which the printed route
 -- reads (Omni-Changeling).
+
+-- | CR 122.1b: the keywords a keyword counter can be of, their variants aside.
+counters :: [Keyword]
+counters = [Flying, FirstStrike, DoubleStrike, Deathtouch, Decayed, Exalted, Haste, Hexproof Nothing, Indestructible, Lifelink, Menace, Reach, Shadow, Trample, Vigilance]

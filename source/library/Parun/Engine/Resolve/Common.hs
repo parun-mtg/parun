@@ -36,6 +36,7 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.CounterKinds as CounterKinds
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
@@ -4019,7 +4020,9 @@ effectIsImpossible asked resolution gs effect =
         -- other counts always are. A player the slot names counts too
         -- (CR 122.1;
         -- etched-slith-removes-the-chosen-kind-of-counter-from-an-opponent).
-        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which _) -> case count of
+        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count fromRef which _ removers) -> case count of
+          -- Unprinted: several players' removal as an option of its own.
+          _ | Maybe.isJust removers -> False
           RemovalCount.Exactly quantity -> case Quantity.evaluateFor viewOf context gs (Resolution.resolving resolution) (Resolution.source resolution) quantity of
             Just n | n > 0 -> toInteger (Foldable.sum (fmap Foldable.sum (removableAmong gs which (Slots.objectRefObjects resolution gs fromRef))) + Foldable.sum (fmap Foldable.sum (removableFromPlayers gs (Resolution.legal resolution) which fromRef))) < n
             _ -> False
@@ -4030,13 +4033,13 @@ effectIsImpossible asked resolution gs effect =
         -- nothing, as a phased-out self does (CR 702.26b), leaves no pair; a
         -- chooser's ref answers nothing here for another reason
         -- (objectRefObjects) and stays open.
-        Effect.MoveCounters (MoveCounters.MkMoveCounters fromRef kinds _ toRef) ->
+        Effect.MoveCounters (MoveCounters.MkMoveCounters fromRef kinds _ becoming toRef) ->
           let named = Slots.objectRefObjects resolution gs
               pairs = do
                 from <- named fromRef
                 to <- named toRef
                 pure (from, to)
-              crosses (from, to) = movablePair gs from to && kindsCanCross gs from to kinds
+              crosses (from, to) = movablePair gs from to && kindsCanCross gs from to becoming kinds
               emptySlot ref = case ref of
                 ObjectRef.InSlot _ -> Foldable.null (named ref)
                 _ -> False
@@ -4359,17 +4362,30 @@ countersHad viewOf resolving legal gs fromSlot kind =
         Nothing -> foldMap had (Slots.legalOne fromSlot legal >>= Recipient.objectOf)
 
 -- The kinds on the first object that can cross: present and removable, and not
--- refused by the second (CR 122.5's second and third impossibilities).
-movableCounters :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
-movableCounters gs from to =
+-- refused by the second (CR 122.5's second and third impossibilities), as
+-- itself or as every kind it could become.
+movableCounters :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
+movableCounters gs from to becoming =
   Map.filterWithKey
-    (\kind _ -> not (CounterRestriction.prohibited CounterAct.Put to kind gs))
+    (\kind _ -> not (Foldable.null (landingKinds gs to becoming kind)))
     (CounterRestriction.removable gs from)
 
+-- CR 122.5: the kinds a moved counter of this kind can land on the object as:
+-- its own, or where the move changes it, each kind the object refers to, else
+-- the one named. None it can't be given (CR 101.2).
+landingKinds :: GameState.GameState -> ObjectId.ObjectId -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> CounterKind.CounterKind Keyword.Type.Keyword -> [CounterKind.CounterKind Keyword.Type.Keyword]
+landingKinds gs to becoming kind =
+  let kinds = case becoming of
+        Nothing -> [kind]
+        Just otherwise_ -> case Set.toList (CounterKinds.referredTo (Projection.project to gs)) of
+          [] -> [otherwise_]
+          referred -> referred
+   in filter (\landing -> not (CounterRestriction.prohibited CounterAct.Put to landing gs)) kinds
+
 -- Whether any kind the MovedKinds arm would move is among movableCounters.
-kindsCanCross :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> MovedKinds.MovedKinds -> Bool
-kindsCanCross gs from to kinds =
-  let onFrom = movableCounters gs from to
+kindsCanCross :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword) -> MovedKinds.MovedKinds -> Bool
+kindsCanCross gs from to becoming kinds =
+  let onFrom = movableCounters gs from to becoming
    in case kinds of
         MovedKinds.Named wanted _ -> Map.member wanted onFrom
         MovedKinds.EveryOfKind wanted -> Map.member wanted onFrom

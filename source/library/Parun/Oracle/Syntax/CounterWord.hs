@@ -4,7 +4,6 @@
 module Parun.Oracle.Syntax.CounterWord where
 
 import qualified Control.Monad as Monad
-import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -15,55 +14,13 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.CounterKind as CounterKind
-import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Operand as Operand
 
 -- | The counters read so far, with every keyword counter (CR 122.1b).
 counterKinds :: [CounterKind.CounterKind Keyword.Keyword]
-counterKinds =
-  [ CounterKind.PlusOnePlusOne,
-    CounterKind.MinusOneMinusOne,
-    CounterKind.Time,
-    CounterKind.Fade,
-    CounterKind.Stun,
-    CounterKind.Shield,
-    CounterKind.Lore,
-    CounterKind.Loyalty,
-    CounterKind.Finality,
-    CounterKind.Age,
-    CounterKind.Level,
-    CounterKind.Hone,
-    CounterKind.Defense
-  ]
-    <> fmap (CounterKind.Named . CounterName.UnsafeMkCounterName) counterNames
-    <> fmap CounterKind.Keyword [Keyword.Flying, Keyword.FirstStrike, Keyword.DoubleStrike, Keyword.Deathtouch, Keyword.Decayed, Keyword.Exalted, Keyword.Haste, Keyword.Hexproof Nothing, Keyword.Indestructible, Keyword.Lifelink, Keyword.Menace, Keyword.Reach, Keyword.Shadow, Keyword.Trample, Keyword.Vigilance]
-    <> resizing
-
--- | The names cards print for counters no rule reads (CR 122.1).
-counterNames :: [Text.Text]
-counterNames =
-  Text.pack "acquired taste"
-    : Text.words
-      ( Text.pack
-          "acorn aegis aim arrow arrowhead art awakening bait bargle blaze blessing blight blood bloodline bloodstain \
-          \book bore bounty brain brick bribery burden cage carrion cell charge chip chorus coin collection component \
-          \conqueror contested contract corpse corruption credit croak crystal cube currency curse day death deceit delay \
-          \depletion descent despair devotion discovery divinity doom dread dream duty echo egg elixir ember enlightened \
-          \eon eruption everything exposure eyeball eyestalk fate feather feeding fellowship fetch filibuster film fire \
-          \flame flood foreshadow fungus funk fury fuse gem ghostform glass globe glyph gold gravy growth hack harmony \
-          \hatching hatchling healing hit hole hoofprint hope hour hourglass hunger husk ice impostor incarnation \
-          \incubation infection influence ingenuity ingredient intel intervention invasion invitation isolation javelin \
-          \judgment ki kick knickknack knowledge landmark loot luck magnet mana manabond manifestation mannequin matrix \
-          \memory midway milk mine mining mire music muster necrodermis nest net night odor oil omen ore page pain \
-          \palliation paralyzation pause peace petal petrification phylactery phyresis pin plague plan plot point polyp \
-          \possession pressure prey primeval promotion pupa quest rally rebuilding recording refine rejection release \
-          \reprieve resonance rev revival ribbon ritual rope rust saurian scream scroll shell shoe shred shy silver sin \
-          \skewer sleep sleight slime slumber soot soul spite spooky spore stall stash storage story strife stroopwafel \
-          \study style supply suspect takeover task theft third-degree-burn tide tower traffic training transformation \
-          \trap treasure unity unlock valor velocity verse vitality void vortex vow voyage wage winch wind wish wreck"
-      )
+counterKinds = CounterKind.printed Keyword.counters
 
 -- | The word a kind of counter goes by.
 counterWord :: CounterKind.CounterKind Keyword.Keyword -> Text.Text
@@ -71,15 +28,6 @@ counterWord = Text.toLower . Text.concat . take 1 . Cost.counterWord (Oracle.Key
 
 counterKind :: Grammar.Grammar s (CounterKind.CounterKind Keyword.Keyword)
 counterKind = Grammar.spelled (fmap (\k -> (counterWord k, k)) counterKinds)
-
--- | The +X/+Y counters (CR 122.1a) but the two with names of their own.
-resizing :: [CounterKind.CounterKind Keyword.Keyword]
-resizing = do
-  sign <- [1, -1]
-  p <- [0 .. 2]
-  t <- [0 .. 2]
-  Monad.guard (Foldable.notElem (p, t) [(0, 0), (1, 1)])
-  pure (CounterKind.powerToughness (sign * p) (sign * t))
 
 -- | "Seven or more", "two or fewer", "no".
 quantifier :: Grammar.Grammar s (Comparison.Comparison, Integer)

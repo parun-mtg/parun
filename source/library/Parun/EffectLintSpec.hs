@@ -626,6 +626,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.StationMeasure -> False
   Quantity.Type.ControllerGranted _ -> False
   Quantity.Type.AsCast {} -> False
+  Quantity.Type.AsLastIn {} -> False
   Quantity.Type.AgainstSlot {} -> False
   -- AgainstSlot's answer: CR 607.2a's linked pile is read off the board, which
   -- a printed box (CR 208.2) cannot name.
@@ -2015,9 +2016,9 @@ effectObjectRefs effect =
         -- and a chooser-shaped ref written on either side would name nothing. WHICH
         -- counters go to which recipient IS a choice, and it is asked of the answer
         -- rather than of the ref (Prompt.ChooseDistributedMovedCounters).
-        Effect.MoveCounters (MoveCounters.MkMoveCounters from _ _ to) -> read_ [from, to]
+        Effect.MoveCounters (MoveCounters.MkMoveCounters from _ _ _ to) -> read_ [from, to]
         Effect.RemoveCounters x -> read_ [RemoveCounters.ref x]
-        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong _ from _ _) -> read_ [from]
+        Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong _ from _ _ _) -> read_ [from]
         Effect.GainPlayerCounters {} -> []
         Effect.RemovePlayerCounters {} -> []
         Effect.PayAny {} -> []
@@ -2987,7 +2988,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let self = SlotName.MkSlotName (Text.pack "self")
         many = SlotName.MkSlotName (Text.pack "many")
         group = ObjectRef.EachMatching (Filter.Type.And [])
-        moveOnto kinds to = Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot self) kinds Nothing to)
+        moveOnto kinds to = Effect.MoveCounters (MoveCounters.MkMoveCounters (ObjectRef.InSlot self) kinds Nothing Nothing to)
         moving kinds to = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (moveOnto kinds to))}
         targeting slot kinds = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneModeTargeting (Map.singleton many slot) (Seq.singleton (moveOnto kinds (ObjectRef.InSlot many)))}
         binding kinds = (CardSpec.vanillaFace "Mover" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList [Effect.Tap (Tap.MkTap group (Just many) Nothing), moveOnto kinds (ObjectRef.InSlot many)])}
@@ -7070,7 +7071,7 @@ cardMovesOntoGroupUnasked face =
         ObjectRef.InSlot slot -> Set.member slot plural
         _ -> not (movesAtMostOne to)
       offends effect = case effect of
-        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ to) -> unasked kinds && ontoGroup to
+        Effect.MoveCounters (MoveCounters.MkMoveCounters _ kinds _ becoming to) -> (unasked kinds || Maybe.isJust becoming) && ontoGroup to
         _ -> False
    in Foldable.any offends effects
 
