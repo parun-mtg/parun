@@ -487,9 +487,12 @@ supertype = Text.toLower . supertypeWord
 supertypeWord :: Supertype.Supertype -> Text.Text
 supertypeWord s = Text.pack $ case s of
   Supertype.Listed ListedSupertype.Basic -> "Basic"
+  Supertype.Unlisted UnlistedSupertype.Continuous -> "Continuous"
   Supertype.Unlisted UnlistedSupertype.Host -> "Host"
   Supertype.Listed ListedSupertype.Legendary -> "Legendary"
+  Supertype.Unlisted UnlistedSupertype.Mono -> "Mono"
   Supertype.Listed ListedSupertype.Ongoing -> "Ongoing"
+  Supertype.Unlisted UnlistedSupertype.Poly -> "Poly"
   Supertype.Listed ListedSupertype.Snow -> "Snow"
   Supertype.Listed ListedSupertype.World -> "World"
 

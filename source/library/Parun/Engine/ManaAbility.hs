@@ -76,6 +76,7 @@ import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
+import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
@@ -306,7 +307,7 @@ costFills component = case component of
   CostComponent.PutExiledIntoGraveyard _ -> Just Zone.Graveyard
   -- CR 400.3 puts the card into its owner's hand.
   CostComponent.ReturnThis -> Just Zone.Hand
-  CostComponent.ReturnPermanents {} -> Just Zone.Hand
+  CostComponent.ReturnPermanents returned -> Monad.guard (ReturnPermanents.into returned == Zone.Hand) *> Just Zone.Hand
   -- A hand, a library or exile: CostDestination names no graveyard.
   CostComponent.MoveCardsFromGraveyard move -> intoHand (MoveCardsFromGraveyard.destination move)
   CostComponent.MoveThisFrom move -> intoHand (MoveThisFrom.destination move)
@@ -495,6 +496,7 @@ manaProduced effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
@@ -541,7 +543,7 @@ manaProduced effect = case effect of
   Effect.Unattach _ -> Nothing
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
-  Effect.Goad _ -> Nothing
+  Effect.Goad {} -> Nothing
   Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -729,6 +731,7 @@ playerChoice effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
@@ -772,7 +775,7 @@ playerChoice effect = case effect of
   Effect.Unattach _ -> Nothing
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
-  Effect.Goad _ -> Nothing
+  Effect.Goad {} -> Nothing
   Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -976,6 +979,7 @@ settles effect = case effect of
   Effect.LoseGame {} -> Nothing
   Effect.WinGame {} -> Nothing
   Effect.ResetCommanderTax {} -> Nothing
+  Effect.BecomeStartingPlayer {} -> Nothing
   Effect.RemoveCommanderDamage {} -> Nothing
   Effect.RemoveFromGame {} -> Nothing
   Effect.DrawGame {} -> Nothing
@@ -1019,7 +1023,7 @@ settles effect = case effect of
   Effect.Unattach _ -> Nothing
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
-  Effect.Goad _ -> Nothing
+  Effect.Goad {} -> Nothing
   Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -1270,6 +1274,7 @@ movesLibraryCard effect = case effect of
   Effect.LoseGame {} -> False
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
+  Effect.BecomeStartingPlayer {} -> False
   Effect.RemoveCommanderDamage {} -> False
   Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False
@@ -1332,7 +1337,7 @@ movesLibraryCard effect = case effect of
   Effect.Unattach _ -> False
   Effect.Host _ -> False
   Effect.Detain _ -> False
-  Effect.Goad _ -> False
+  Effect.Goad {} -> False
   Effect.TriggerAbilityOf _ -> False
   Effect.ChooseSides _ -> False
   Effect.Pair _ -> False

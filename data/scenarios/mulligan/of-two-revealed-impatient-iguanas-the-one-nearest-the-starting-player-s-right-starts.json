@@ -1,0 +1,312 @@
+{
+  "description": "Impatient Iguana's ruling (2019-11-12), CR 103.1, 103.6: bob and then carol reveal Impatient Iguana, and carol, the closest to the right of alice, the original starting player, takes the first turn; turn order goes on from her to alice",
+  "game": [
+    {
+      "deck": [
+        "Impatient Iguana",
+        "20 Mountain"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Impatient Iguana",
+        "20 Island"
+      ],
+      "name": "bob"
+    },
+    {
+      "deck": [
+        "Impatient Iguana",
+        "20 Swamp"
+      ],
+      "name": "carol"
+    }
+  ],
+  "note": "alice holds an Impatient Iguana too and is never asked, being the starting player.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "RandomPlayer",
+          "with": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Impatient Iguana",
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Impatient Iguana#2",
+            "Island",
+            "Island#2",
+            "Island#3",
+            "Island#4",
+            "Island#5",
+            "Island#6",
+            "Island#7",
+            "Island#8",
+            "Island#9",
+            "Island#10",
+            "Island#11",
+            "Island#12",
+            "Island#13",
+            "Island#14",
+            "Island#15",
+            "Island#16",
+            "Island#17",
+            "Island#18",
+            "Island#19",
+            "Island#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Impatient Iguana#3",
+            "Swamp",
+            "Swamp#2",
+            "Swamp#3",
+            "Swamp#4",
+            "Swamp#5",
+            "Swamp#6",
+            "Swamp#7",
+            "Swamp#8",
+            "Swamp#9",
+            "Swamp#10",
+            "Swamp#11",
+            "Swamp#12",
+            "Swamp#13",
+            "Swamp#14",
+            "Swamp#15",
+            "Swamp#16",
+            "Swamp#17",
+            "Swamp#18",
+            "Swamp#19",
+            "Swamp#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "carol",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Impatient Iguana#2",
+            0
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": [
+            "Impatient Iguana#3",
+            0
+          ]
+        }
+      },
+      "player": "carol",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "carol",
+          "of": "ActivePlayer"
+        }
+      },
+      "player": "carol",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              null,
+              "RandomPlayer"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              "alice",
+              "DeclareMulligan"
+            ],
+            [
+              "bob",
+              "DeclareMulligan"
+            ],
+            [
+              "carol",
+              "DeclareMulligan"
+            ],
+            [
+              "bob",
+              "OpeningHandAction"
+            ],
+            [
+              "carol",
+              "OpeningHandAction"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "carol",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Impatient Iguana",
+            "Impatient Iguana"
+          ],
+          "of": "Witnessed",
+          "player": "alice"
+        }
+      },
+      "player": "carol",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Swamp#20"
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "of": "ActivePlayer"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "do": {
+        "PlayLand": "Mountain#20"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "of": "ActivePlayer"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 3
+    }
+  ]
+}

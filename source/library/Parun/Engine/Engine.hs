@@ -1536,7 +1536,7 @@ settlePasses = Restart.from $ do
   -- Before placePendingTriggers, whose CR 603.3b order is the turn order.
   -- Stamp-only, and a departure the SBA pass makes is seen on the pass it
   -- forces.
-  State.modify' PlayerEffect.sampleTurnOrder
+  State.modify' PlayerEffect.sampleStatics
   -- Unlike the other samples here it MAKES WORK: a GameEvent.ControlChanged
   -- it mints has to be scanned, so it runs before placePendingTriggers and joins
   -- the recursion guard below.
@@ -1614,7 +1614,8 @@ settlePasses = Restart.from $ do
 --
 -- What a projection can read is compared:
 --
--- - Bookkeeping.turnOrderReversedByStatic (PlayerEffect.sampleTurnOrder)
+-- - Bookkeeping.turnOrderReversedByStatic and Bookkeeping.librariesTurnedOver,
+--   without which no library changed (PlayerEffect.sampleStatics)
 -- - Snapshots.controlBarred and Snapshots.controlSample (Event.sampleControl).
 --   An equal sample also means no Object.controlClock was opened and no
 --   GameEvent.ControlChanged logged, each taking a permanent whose sampled
@@ -1627,6 +1628,7 @@ projectsLike taken now =
   let alike :: (Eq a) => (GameState.GameState -> a) -> Bool
       alike field = field taken == field now
    in alike (Bookkeeping.turnOrderReversedByStatic . GameState.bookkeeping)
+        && alike (Bookkeeping.librariesTurnedOver . GameState.bookkeeping)
         && alike (Snapshots.controlBarred . GameState.snapshots)
         && alike (Snapshots.controlSample . GameState.snapshots)
         && alike GameState.revealedTops
@@ -1641,7 +1643,7 @@ projectsLike taken now =
 -- reads it.
 readsLike :: GameState.GameState -> GameState.GameState -> Bool
 readsLike taken now =
-  let unscoped gs = (GameState.scratch gs) {Scratch.causing = Nothing, Scratch.arrivals = Nothing}
+  let unscoped gs = (GameState.scratch gs) {Scratch.causing = Nothing, Scratch.rollCause = Nothing, Scratch.arrivals = Nothing}
    in unscoped taken == unscoped now
         && StoredEffects.delayedTriggers (GameState.stored taken) == StoredEffects.delayedTriggers (GameState.stored now)
         && Game.stillPlaying taken == Game.stillPlaying now
@@ -2187,7 +2189,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         Action.Type.EndEffect _ resolution -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ EndEffect.endEffect performManaAbility p resolution
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
-                        -- CR 116.2c: a payment that leaves the offer in place.
+                        -- CR 116.2c: a payment that ends no effect.
                         Action.Type.MakeLaterPayment _ createdAt -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ do
                             paid <- LaterPayment.pay performManaAbility p createdAt
@@ -2201,6 +2203,11 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         -- Lazier Goblin's ruling: a special action.
                         Action.Type.Motivate oid -> do
                           Restart.forPlayer p () . Event.takingSpecialAction $ Motivate.motivate performManaAbility p oid
+                          (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
+                        -- Rocket-Powered Turbo Slug's reminder text: no stack
+                        -- and no cast.
+                        Action.Type.SuperHaste oid -> do
+                          Restart.forPlayer p () . Event.takingSpecialAction $ Resolve.runSuperHaste playSubgame p oid
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         -- CR 116.2c / 116.3: Channel's life for mana.
                         Action.Type.PayLifeForMana life mana -> do

@@ -114,6 +114,7 @@ faceDownFace listed =
           Face.pregameExile = Nothing,
           Face.draftAbilities = [],
           Face.countsAsNamedFor = Set.empty,
+          Face.countsAsCreatures = Nothing,
           Face.keywords = Map.fromSet (const 1) (FaceDownCharacteristics.keywords listed),
           Face.colorIndicator = Set.empty,
           Face.characteristicPT = Nothing,

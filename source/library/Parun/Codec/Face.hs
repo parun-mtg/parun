@@ -156,6 +156,7 @@ codec cardCodec =
       <*> Fields.defaulted "draftAbilities" [] (Common.list DraftAbility.codec) Face.draftAbilities
       -- CR 113.6b: empty is the absence of a "count it as a card named" line.
       <*> Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) Face.countsAsNamedFor
+      <*> Fields.defaulted "countsAsCreatures" Nothing (Common.maybe Common.natural) Face.countsAsCreatures
       -- ONE ARRAY ENTRY PER INSTANCE (Common.repeats), which is how Apex Devastator
       -- prints it: "Cascade, cascade, cascade, cascade". A card naming each keyword
       -- once reads and writes exactly as it did when this was a set.

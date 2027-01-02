@@ -22,6 +22,7 @@ import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Activatable as Activatable
+import qualified Parun.Engine.Activate.Announce as Activate
 import qualified Parun.Engine.ActivationRestriction as ActivationRestriction
 import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Binding as Binding
@@ -65,6 +66,7 @@ import qualified Parun.Engine.Resolve.Arms.Zones as Zones
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
+import qualified Parun.Engine.SuperHaste as SuperHaste
 import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -125,6 +127,7 @@ import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.LandedThrow as LandedThrow
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaCost as ManaCost
@@ -144,6 +147,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferOutcome as OfferOutcome
 import qualified Parun.Types.OfferedCast as OfferedCast
 import qualified Parun.Types.OnePer as OnePer
+import qualified Parun.Types.OpenSearch as OpenSearch
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PayBranch as PayBranch
@@ -176,6 +180,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
@@ -186,6 +191,7 @@ import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RiderObligation as RiderObligation
 import qualified Parun.Types.RollAdjustment as RollAdjustment
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollShift as RollShift
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -653,8 +659,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
 caused :: Resolution.Resolution -> Game.Type.Game a -> Game.Type.Game a
 caused resolution body = do
   cause <- State.gets (Common.causeOf resolution)
+  rolls <- State.gets (Common.rollCauseOf resolution)
   -- Forced, as the log keeps it and a thunk of it would hold the state.
-  seq cause (Event.causedBy (Just cause) body)
+  seq cause (Event.causedBy (Just cause) (Event.rollingFor rolls body))
 
 -- One effect, applied, wrapped in the window CR 607.2a's link is filed from.
 --
@@ -689,9 +696,10 @@ applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ 
   runReplacementEffects runSubgame
   -- CR 608.2c: what this instruction ended or returned.
   Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
-  -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
-  -- battlefield, observed before the next one reads the turn order.
-  State.modify' PlayerEffect.sampleTurnOrder
+  -- CR 101.4 / 401.2 / 611.3a: a Topsy Turvy or a Welcome to Australia this
+  -- instruction put onto or took off the battlefield, observed before the next
+  -- one reads the turn order or a library.
+  State.modify' PlayerEffect.sampleStatics
   -- CR 401.6: a revealed top card this instruction covered, re-minted before
   -- the next one can uncover it.
   State.modify' Event.settleShown
@@ -714,7 +722,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.ActivateManaAbilities payload -> Damage.activateManaAbilities performManaAbility runSubgame resolution payload
   Effect.ActivateWithoutPaying payload -> Damage.activateWithoutPaying performManaAbility runSubgame resolution payload
   Effect.MoveMana payload -> Damage.moveMana (settleWith runSubgame) resolution payload
-  Effect.Search payload -> Damage.search (settleWith runSubgame) performManaAbility runSubgame resolution payload
+  Effect.Search payload -> Damage.search (settleWith runSubgame) (whileSearching runSubgame) resolution payload
   Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
   Effect.ExileHandThenDraw -> Damage.exileHandThenDraw (settleWith runSubgame) (Resolution.controller resolution)
   Effect.Note kind -> Damage.noteFor resolution kind
@@ -790,6 +798,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.LoseGame payload -> Zones.loseGame resolution payload
   Effect.WinGame payload -> Zones.winGame resolution payload
   Effect.ResetCommanderTax payload -> Zones.resetCommanderTax resolution payload
+  Effect.BecomeStartingPlayer payload -> Damage.becomeStartingPlayer resolution payload
   Effect.RemoveCommanderDamage payload -> Zones.removeCommanderDamage resolution payload
   Effect.RemoveFromGame payload -> Zones.removeFromGame resolution payload
   Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
@@ -903,7 +912,7 @@ applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.Tap payload -> Counters.tap resolution chosen payload
   Effect.Untap payload -> Counters.untap resolution chosen payload
   Effect.Detain payload -> Counters.detain resolution payload
-  Effect.Goad payload -> Counters.goad resolution payload
+  Effect.Goad ref named -> Counters.goad resolution ref named
   Effect.TriggerAbilityOf payload -> Objects.triggerAbilityOf resolution payload
   Effect.ChooseSides payload -> Counters.chooseSides resolution payload
   Effect.Pair payload -> Counters.pair resolution chosen payload
@@ -1030,6 +1039,19 @@ runSorcerySpeedAction runSubgame pid source = do
        ) of
     effects : _ -> Monad.void (runCarrying runSubgame source pid Map.empty Map.empty effects)
     [] -> pure ()
+
+-- Keyword.SuperHaste's special action, without the stack (CR 116.1). The debt is
+-- "if you do": a card that reached no battlefield, by a replacement or a
+-- prohibition, owes nothing.
+runSuperHaste :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+runSuperHaste runSubgame pid card = do
+  before <- State.get
+  Monad.when (SuperHaste.canEnter Map.empty pid card before) $ do
+    bound <- runCarrying runSubgame card pid Map.empty (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject card))) [Keyword.superHasteEntry]
+    after <- State.get
+    let entered = filter (\oid -> Set.member oid (GameState.battlefield after)) (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Keyword.superHasteSlot bound)))
+    Foldable.for_ entered $ \oid ->
+      runCarrying runSubgame oid pid Map.empty Map.empty (Keyword.superHasteDebt (ProjectedCharacteristics.manaCost (Projection.project card before)))
 
 -- CR 707.10: a StoredEffects.copyCasts row's "if you cast a spell this way,
 -- copy this ability if ...", run as the spell it allowed becomes cast
@@ -1176,8 +1198,98 @@ settleWith runSubgame =
       Settle.reflipWindow = reflipWindow runSubgame,
       Settle.observed = Common.observeAction (settleWith runSubgame) Nothing,
       Settle.entering = \_ -> pure (),
+      Settle.scrycast = \pid looked -> do
+        offered <- keywordCasts (\keyword -> case keyword of Keyword.Type.Scrycast cost -> Just cost; _ -> Nothing) looked
+        offerKeywordCasts runSubgame pid offered,
       Settle.proliferate = \source pid times -> Monad.void (Common.inTurn (List.genericReplicate times (Common.proliferate source pid)))
     }
+
+-- The alternative costs `costOf` reads off the keywords of these library cards
+-- (CR 613.1f), each with the keyword offering it and the cards having it.
+--
+-- Unprinted: two such costs among the cards one offer covers, whose casts the
+-- player could then order only cost by cost.
+keywordCasts :: (Keyword.Type.Keyword -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)) -> [ObjectId.ObjectId] -> Game.Type.Game [(Keyword.Type.Keyword, Cost.Type.Cost Keyword.Type.Keyword, [ObjectId.ObjectId])]
+keywordCasts costOf oids =
+  State.gets $ \gs ->
+    let having =
+          Map.fromListWith (flip (<>)) $ do
+            oid <- oids
+            keyword <- Map.keys (Projection.keywordsOf oid gs)
+            pure (keyword, [oid])
+     in Maybe.mapMaybe (\(keyword, named) -> fmap (\cost -> (keyword, cost, named)) (costOf keyword)) (Map.toAscList having)
+
+-- CR 608.2g / 118.9: offer `pid` the casts a keyword allows during what they
+-- are doing, each for the keyword's cost. Timing is waived as the offer waives
+-- it, and only `pid` is asked.
+offerKeywordCasts :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> [(Keyword.Type.Keyword, Cost.Type.Cost Keyword.Type.Keyword, [ObjectId.ObjectId])] -> Game.Type.Game ()
+offerKeywordCasts runSubgame pid offered =
+  Foldable.for_ offered $ \(keyword, cost, named) -> do
+    gs <- State.get
+    let offer =
+          CastOffer.MkCastOffer
+            { CastOffer.transformed = False,
+              CastOffer.withoutPayingManaCost = False,
+              CastOffer.payingInstead = Just (InsteadCost.Stated cost),
+              CastOffer.payingManaValue = Nothing,
+              CastOffer.spending = ManaSpending.AsProduced,
+              CastOffer.restriction = Nothing,
+              CastOffer.offeredBy = Just keyword,
+              CastOffer.faceDown = Nothing,
+              CastOffer.payableFromSpent = False,
+              CastOffer.reduction = 0,
+              CastOffer.additionalMana = Nothing,
+              CastOffer.x = Nothing,
+              CastOffer.withoutExtraTurns = False
+            }
+    -- Read by CastOffer.restriction alone, which this offer leaves out.
+    Foldable.for_ (Maybe.listToMaybe named) $ \source ->
+      offerCast runSubgame (Projection.sourceContext gs (Just pid) source) (\_ _ -> Nothing) (\_ _ _ -> True) named pid CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.AnyNumber False offer
+
+-- What `pid` may do as they search their own library, `portion` of it or the
+-- whole, before finding any card: as the search begins, cast the bottom card
+-- for its reverse miracle cost (Sunimret, whatever the portion: its rulings of
+-- 2019-11-12), then cast cards (CR 601.3) and activate library ninjutsu, in any
+-- order. `continuing` is CR 701.23h's search already begun, which once it has
+-- found a card is too late for ninjutsu (Panglacial Shinobi's ruling of
+-- 2024-11-08).
+--
+-- Answers how the cards searched read once an attacker has been shuffled in: a
+-- shown card is a new object (CR 701.20d), and the attacker is among them
+-- (docs/decisions/what-a-search-covers-once-library-ninjutsu-has-shuffled-the-library.md).
+whileSearching :: Game.Type.Game Result.Result -> Maybe OpenSearch.OpenSearch -> Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> Game.Type.Game (Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId)
+whileSearching runSubgame continuing portion pid = do
+  Monad.when (Maybe.isNothing continuing) $ do
+    bottom <- State.gets (Maybe.maybeToList . Maybe.listToMaybe . reverse . Game.cardsIn Zone.Library pid)
+    offered <- keywordCasts (\keyword -> case keyword of Keyword.Type.ReverseMiracle cost -> Just cost; _ -> Nothing) bottom
+    offerKeywordCasts runSubgame pid offered
+  let activating dropped failed followed = do
+        Cast.castWhileSearching (fmap followed portion) (performManaAbility runSubgame) pid
+        before <- State.get
+        let offers = if Foldable.any (not . Set.null . OpenSearch.found) continuing then Map.empty else Map.withoutKeys (Activatable.whileSearching (fmap followed portion) pid before) dropped
+        case NonEmpty.nonEmpty (Map.keys offers) of
+          Nothing -> pure followed
+          Just candidates -> do
+            choice <- Game.choose (Prompt.ActivateWhileSearching (Decide.deciderFor pid before) pid candidates)
+            case choice >>= \oid -> fmap ((,) oid) (Map.lookup oid offers) of
+              Nothing -> pure followed
+              Just (oid, ability) -> do
+                (completed, answered) <- Replay.recording (Activate.activateAbility Nothing (const False) (performManaAbility runSubgame) pid oid ability)
+                after <- State.get
+                case completed of
+                  Just _ -> activating dropped Set.empty (shuffledInto before after . followed)
+                  -- CR 734.1: taken back, so it may be tried again; the same
+                  -- answers failing twice drop the card.
+                  Nothing
+                    | Set.member (oid, answered) failed -> activating (Set.insert oid dropped) failed followed
+                    | otherwise -> activating dropped (Set.insert (oid, answered) failed) followed
+      -- The same cards under the ids a shuffle gave them, and the arrivals.
+      shuffledInto before after searched =
+        let cards gs = Set.fromList (Game.zoneMembers Zone.Library pid gs)
+            reminted = Maybe.mapMaybe (\x -> fmap ((,) x) (Map.lookup x (Snapshots.lastKnown (GameState.snapshots after)) >>= LastKnown.remintedAs)) (Set.toAscList (cards before))
+            arrived = Set.difference (Set.difference (cards after) (cards before)) (Set.fromList (fmap snd reminted))
+         in Set.union arrived (Set.map (\x -> Maybe.fromMaybe x (lookup x reminted)) searched)
+  activating Set.empty Set.empty id
 
 -- One queued row's effects, in printed order: for damage, one run for all of a
 -- batch it replaced, or a source's or a recipient's share
@@ -1272,10 +1384,12 @@ performHandAction runSubgame source player =
 -- | CR 701.52a: roll a six-sided die to visit this player's Attractions.
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
-  rolled <- rollOne runSubgame pid 6
+  -- The visit and not what called for it:
+  -- docs/decisions/what-caused-a-die-an-ability-rolls-to-visit.md.
+  rolled <- Event.rollingFor (Just RollCause.Visiting) (rollOne runSubgame pid 6)
   Foldable.for_ rolled $ \result -> do
     visited <- State.gets (Attraction.visited pid result)
-    let settled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing}
+    let settled = DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing, DieResult.cause = Just RollCause.Visiting}
     -- CR 610.4: "until you roll a 3 or less while rolling to visit".
     State.modify' (MoveDuration.markRolled settled)
     State.modify' (Event.recordEvent (GameEvent.RolledToVisit VisitRoll.MkVisitRoll {VisitRoll.rolled = settled, VisitRoll.visited = visited}))

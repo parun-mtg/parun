@@ -340,7 +340,7 @@ mode context printed =
       goading = do
         [(_, c)] <- [clauses']
         Monad.guard (c == unridden c)
-        [Effect.Goad (ObjectRef.InSlot s)] <- [Foldable.toList (Clause.effects c)]
+        [Effect.Goad (ObjectRef.InSlot s) Nothing] <- [Foldable.toList (Clause.effects c)]
         Monad.guard (Map.keys (Mode.targetSlots m) == [s])
         Prose.sentence . (Text.pack "goad " <>) . Target.wording <$> Target.target inner s
    in named' <> chosen <> goading
@@ -1644,6 +1644,7 @@ effect context e = case e of
   Effect.LoseGame who -> Player.lostGame context who
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
+  Effect.BecomeStartingPlayer {} -> []
   Effect.RemoveCommanderDamage {} -> []
   Effect.RemoveFromGame {} -> []
   Effect.DrawGame {} -> []

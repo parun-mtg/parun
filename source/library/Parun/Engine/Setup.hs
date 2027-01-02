@@ -961,17 +961,24 @@ claimStartingPlayer = do
   -- so a face-down conspiracy claims nothing (CR 315.5, 315.5b).
   let claims pid = Foldable.any (maybe False Face.claimsStartingPlayer . (\x -> Game.faceOf x gs)) (Game.zoneMembers Zone.Command pid gs)
   starter <- Game.drawAmong Prompt.RandomFirstPlayer (filter claims (Game.stillPlayingInOrder gs))
-  Foldable.for_ starter $ \pid ->
-    State.modify'
-      ( \g ->
-          g
-            { GameState.seating = Game.rotateTo pid (GameState.seating g),
-              GameState.turn =
-                (GameState.turn g)
-                  { TurnRegisters.activePlayer = pid
-                  }
-            }
-      )
+  Foldable.for_ starter (State.modify' . startWith)
+
+-- The seats rotated so that this player takes the first turn.
+startWith :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+startWith pid gs =
+  gs
+    { GameState.seating = Game.rotateTo pid (GameState.seating gs),
+      GameState.turn = (GameState.turn gs) {TurnRegisters.activePlayer = pid}
+    }
+
+-- CR 103.1, once the starting player was already determined: the seats rotate as
+-- claimStartingPlayer's do, and what newGame read off the first one is read
+-- again (CR 807.4b, 103.8).
+changeStartingPlayer :: PlayerId.PlayerId -> Game.Type.Game ()
+changeStartingPlayer pid = do
+  State.modify' (GrandMelee.handOut . startWith pid)
+  countFirstTurn
+  State.modify' (Event.recordEvent (GameEvent.StartingPlayerDetermined pid))
 
 -- CR 806.3 / 807.3: a Free-for-All or Grand Melee game, which is any game on no
 -- teams (every other variant has them, CR 808.1, 809.1, 810.1, 811.1); a team's
@@ -998,17 +1005,7 @@ randomEmperorFirst = do
   gs <- State.get
   let emperors = GameSettings.emperors (MatchScope.settings (GameState.match gs))
   drawn <- Game.drawAmong Prompt.RandomFirstPlayer (filter (Emperors.isEmperor emperors) (GameState.seating gs))
-  Foldable.for_ drawn $ \starter ->
-    State.modify'
-      ( \g ->
-          g
-            { GameState.seating = Game.rotateTo starter (GameState.seating g),
-              GameState.turn =
-                (GameState.turn g)
-                  { TurnRegisters.activePlayer = starter
-                  }
-            }
-      )
+  Foldable.for_ drawn (State.modify' . startWith)
 
 -- CR 808.4. Team vs. Team is a game between teams that is no other team variant
 -- -- CR 800.2 allows one -- and CR 103.1b replaces the determination in an
@@ -1029,17 +1026,7 @@ randomTeamFirst = do
           && not (Foldable.any (\x -> Archenemy.isArchenemy x gs) order)
   Monad.when teamVsTeam $ do
     drawn <- Game.drawAmong Prompt.RandomFirstPlayer (teamStarters (GameSettings.teams settings) order)
-    Foldable.for_ drawn $ \starter ->
-      State.modify'
-        ( \g ->
-            g
-              { GameState.seating = Game.rotateTo starter (GameState.seating g),
-                GameState.turn =
-                  (GameState.turn g)
-                    { TurnRegisters.activePlayer = starter
-                    }
-              }
-        )
+    Foldable.for_ drawn (State.modify' . startWith)
 
 -- CR 808.4: each team's starting seat, in turn order. A team's seats run left
 -- from its first seat after a non-teammate (Seating.openings), wrapping the turn

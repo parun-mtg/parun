@@ -193,6 +193,7 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KeywordTally as KeywordTally
+import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
@@ -1192,6 +1193,8 @@ expansionOf keyword = case keyword of
      in mempty {KeywordExpansion.combatRestrictions = [CombatRestriction.CantAttack unpaid, CombatRestriction.CantBlock unpaid]}
   -- A price alone, which Parun.Engine.EndEffect reads.
   Keyword.Ransom _ -> mempty
+  -- Its special action is Parun.Engine.SuperHaste's.
+  Keyword.SuperHaste -> mempty
   Keyword.Craft spec ->
     mempty
       { -- CR 702.167a states an ACTIVATED ability and no triggered one, so
@@ -1215,6 +1218,10 @@ expansionOf keyword = case keyword of
         -- state (Object.plotted) that Cast.permitsCastFromExile reads.
         KeywordExpansion.permissions = const []
       }
+  -- Each is an alternative cost offered by the action it waits on
+  -- (Parun.Engine.Resolve.Effect.offerKeywordCasts), and no ability here.
+  Keyword.ReverseMiracle _ -> mempty
+  Keyword.Scrycast _ -> mempty
   Keyword.Saddle n ->
     mempty
       { -- CR 702.171a, one ability per instance.
@@ -1521,9 +1528,10 @@ mintedBy :: Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (Gran
 mintedBy keyword ability = ability {ActivatedAbility.keyword = Just keyword}
 
 -- CR 602.1 / 113.6b: the ACTIVATED abilities rule 702 gives a card while it
--- sits in its owner's hand. The keyword set handed in is the projection's.
+-- sits in its owner's hand, so not library ninjutsu. The keyword set handed in
+-- is the projection's.
 handAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
-handAbilitiesOf = Foldable.concatMap handAbilitiesFor . Set.toAscList
+handAbilitiesOf = Foldable.concatMap handAbilitiesFor . filter (Set.notMember Zone.Library . statedZones) . Set.toAscList
 
 handAbilitiesFor :: Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 handAbilitiesFor keyword = fmap (mintedBy keyword) (KeywordExpansion.fromHand (expansionOf keyword))
@@ -1826,7 +1834,7 @@ searchForSameManaValue cost filter_ destination =
 -- there as the cost is paid (CR 118.3): it can't be exiled to Cadaverous Bloom
 -- for the mana. Paying it reveals nothing more, the card having been revealed
 -- as the ability was announced (CR 602.2a,
--- Parun.Engine.Activate.revealIfHidden). (data/scenarios/activate's
+-- Parun.Engine.Activate.Announce.revealIfHidden). (data/scenarios/activate's
 -- cr-702-49a-a-ninja-can-t-be-exiled-for-its-own-ninjutsu-s-mana.)
 --
 -- FOUR conjuncts: CR 509.1h makes unblocked its own question, since a creature
@@ -1851,6 +1859,13 @@ ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
         NinjutsuVariant.Plain -> Just Zone.Hand
         NinjutsuVariant.Commander -> Nothing
         NinjutsuVariant.FixedCommander -> Nothing
+        NinjutsuVariant.Library -> Just Zone.Library
+    )
+    ( case variant of
+        NinjutsuVariant.Plain -> Zone.Hand
+        NinjutsuVariant.Commander -> Zone.Hand
+        NinjutsuVariant.FixedCommander -> Zone.Hand
+        NinjutsuVariant.Library -> Zone.Library
     )
 
 -- Reverse Ninja's ustujnin, built as ninjutsu is: a blocking creature you
@@ -1863,12 +1878,13 @@ ustujnin cost =
     [Filter.IsBlocking Nothing]
     EntryRiders.defaultValue {EntryRiders.blocking = Just (EntryBlock.SameAs Binding.returnedPermanent)}
     (Just Zone.Hand)
+    Zone.Hand
 
 -- "[Cost], Reveal this card, Return a creature you control, which `fighting`
--- describes, to its owner's hand: Put this card onto the battlefield from
--- `origin`", with these riders.
-swappingIn :: Cost.Cost Keyword.Keyword -> [Filter.Filter Keyword.Keyword] -> EntryRiders.EntryRiders Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card) -> Maybe Zone.Zone -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-swappingIn cost fighting riders origin =
+-- describes, to its owner's hand or library as `into` says: Put this card onto
+-- the battlefield from `origin`", with these riders.
+swappingIn :: Cost.Cost Keyword.Keyword -> [Filter.Filter Keyword.Keyword] -> EntryRiders.EntryRiders Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card) -> Maybe Zone.Zone -> Zone.Zone -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+swappingIn cost fighting riders origin into =
   let returned =
         ReturnPermanents.MkReturnPermanents
           { ReturnPermanents.count = CostAmount.Fixed 1,
@@ -1878,7 +1894,8 @@ swappingIn cost fighting riders origin =
                     Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
                   ]
                     <> fighting
-                )
+                ),
+            ReturnPermanents.into = into
           }
       effect =
         Effect.MoveToZone
@@ -1914,6 +1931,11 @@ swappingIn cost fighting riders origin =
 -- each once (activatedAbilitiesOf below).
 commandZoneAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 commandZoneAbilitiesOf = handAbilitiesOf . Set.filter (Set.member Zone.Command . statedZones)
+
+-- CR 113.6b: library ninjutsu, off the same table: what a card in a library has
+-- while its owner searches it (Activatable.whileSearching).
+libraryAbilitiesOf :: Set.Set Keyword.Keyword -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
+libraryAbilitiesOf = Foldable.concatMap handAbilitiesFor . Set.filter (Set.member Zone.Library . statedZones)
 
 -- CR 602.1: the ACTIVATED abilities rule 702 gives a card in a GRAVEYARD.
 --
@@ -2393,6 +2415,8 @@ numberOf keyword = case keyword of
   Keyword.Prototype _ -> Nothing
   Keyword.Disguise _ -> Nothing
   Keyword.Plot _ -> Nothing
+  Keyword.ReverseMiracle _ -> Nothing
+  Keyword.Scrycast _ -> Nothing
   Keyword.Ravenous -> Nothing
   Keyword.Squad _ -> Nothing
   Keyword.Offspring _ -> Nothing
@@ -2527,6 +2551,7 @@ numberOf keyword = case keyword of
   Keyword.Assist -> Nothing
   Keyword.Exhaust -> Nothing
   Keyword.Spark -> Nothing
+  Keyword.SuperHaste -> Nothing
   Keyword.Boast -> Nothing
   Keyword.Forecast -> Nothing
   Keyword.PowerUp -> Nothing
@@ -3291,7 +3316,7 @@ castOverloaded castUsing = case castUsing of
 plainAlternativeCosts :: Set.Set Keyword.Keyword -> [(Keyword.Keyword, Cost.Cost Keyword.Keyword)]
 plainAlternativeCosts keywords =
   let withReturn criterion cost =
-        cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) criterion)]}
+        cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed 1) criterion Zone.Hand)]}
       costOf keyword = case keyword of
         Keyword.Evoke cost -> Just (keyword, cost)
         Keyword.Dash cost -> Just (keyword, cost)
@@ -4562,6 +4587,7 @@ statedZones keyword = case keyword of
     NinjutsuVariant.Plain -> Set.singleton Zone.Hand
     NinjutsuVariant.Commander -> Set.fromList [Zone.Hand, Zone.Command]
     NinjutsuVariant.FixedCommander -> Set.fromList [Zone.Hand, Zone.Command]
+    NinjutsuVariant.Library -> Set.singleton Zone.Library
   Keyword.Ustujnin _ -> Set.singleton Zone.Hand
   Keyword.Specialize spec | Specialize.fromGraveyard spec -> Set.fromList [Zone.Battlefield, Zone.Graveyard]
   _ -> Set.empty
@@ -4793,6 +4819,9 @@ functionsOnBattlefield keyword = case keyword of
   Keyword.Ninjutsu _ -> False
   Keyword.Ustujnin _ -> False
   Keyword.Plot _ -> False
+  Keyword.SuperHaste -> False
+  Keyword.ReverseMiracle _ -> False
+  Keyword.Scrycast _ -> False
   Keyword.Recover _ -> False
   Keyword.Reinforce {} -> False
   Keyword.Augment _ -> False
@@ -5071,6 +5100,8 @@ familyOf keyword = case keyword of
   Keyword.Backup _ -> Just KeywordFamily.Backup
   Keyword.Disguise _ -> Just KeywordFamily.Disguise
   Keyword.Plot _ -> Just KeywordFamily.Plot
+  Keyword.ReverseMiracle _ -> Just KeywordFamily.ReverseMiracle
+  Keyword.Scrycast _ -> Just KeywordFamily.Scrycast
   Keyword.Ravenous -> Nothing
   Keyword.Squad _ -> Just KeywordFamily.Squad
   Keyword.Offspring _ -> Just KeywordFamily.Offspring
@@ -5215,6 +5246,7 @@ familyOf keyword = case keyword of
   Keyword.Assist -> Nothing
   Keyword.Exhaust -> Nothing
   Keyword.Spark -> Nothing
+  Keyword.SuperHaste -> Nothing
   Keyword.Boast -> Nothing
   Keyword.Forecast -> Nothing
   Keyword.PowerUp -> Nothing
@@ -6054,6 +6086,66 @@ decayed =
             }
    in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)) (Seq.singleton effect)
 
+-- Keyword.SuperHaste's "put this card from your hand onto the battlefield tapped
+-- and attacking": no specification, so CR 508.4's choice is offered whole.
+superHasteEntry :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
+superHasteEntry =
+  Effect.MoveToZone
+    MoveToZone.MkMoveToZone
+      { MoveToZone.ref = ObjectRef.InSlot Binding.triggerSource,
+        MoveToZone.zone = Zone.Battlefield,
+        MoveToZone.riders = EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just EntryAttack.Chosen},
+        MoveToZone.slot = Just superHasteSlot,
+        MoveToZone.origin = Just Zone.Hand,
+        MoveToZone.placement = LibraryPlacement.defaultValue,
+        MoveToZone.duration = Nothing,
+        MoveToZone.piling = Piling.Unpiled
+      }
+
+-- The permanent superHasteEntry made, which the debt is filed under: a new
+-- object for each use (CR 400.7), so two debts are never confused.
+superHasteSlot :: SlotName.SlotName
+superHasteSlot = SlotName.MkSlotName (Text.pack "super haste")
+
+-- "If you do, you lose the game at the beginning of your next turn's end step
+-- unless you pay this card's mana cost during that turn", for the mana cost the
+-- card had in the hand: an offer of one payment (CR 116.2c) and the delayed
+-- trigger asking whether it still stands. {X} is 0 (CR 107.3g), so it is
+-- dropped, and no mana cost is unpayable (CR 118.6).
+superHasteDebt :: Maybe ManaCost.ManaCost -> Seq.Seq (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))
+superHasteDebt manaCost =
+  let withoutX = ManaCost.MkManaCost . filter (/= ManaSymbol.Variable) . ManaCost.unwrap
+   in Seq.fromList
+        [ Effect.LaterPayment
+            LaterPayment.MkLaterPayment
+              { LaterPayment.duration = Duration.DuringYourNextTurn,
+                LaterPayment.cost = Cost.MkCost {Cost.mana = fmap withoutX manaCost, Cost.components = []},
+                LaterPayment.payer = PlayerRef.Relative PlayerRelation.You,
+                LaterPayment.effects = Seq.empty,
+                LaterPayment.uses = Uses.Once
+              },
+          Effect.ArmDelayedTrigger
+            ArmDelayedTrigger.MkArmDelayedTrigger
+              { ArmDelayedTrigger.name = superHasteLossName,
+                ArmDelayedTrigger.onset = Onset.FromNextTurnOf (Just (PlayerRef.Relative PlayerRelation.You)),
+                ArmDelayedTrigger.duration = Nothing,
+                ArmDelayedTrigger.ability = Nothing,
+                ArmDelayedTrigger.boon = Nothing
+              }
+        ]
+
+superHasteLossName :: AbilityName.AbilityName
+superHasteLossName = AbilityName.MkAbilityName (Text.pack "super haste")
+
+-- The intervening "if" (CR 603.4) is asked again on resolution, so a payment
+-- made in response to the trigger counts, its turn not being over.
+superHasteLoss :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+superHasteLoss =
+  Mint.triggerIf
+    (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
+    (Condition.Compares (Compares.MkCompares Quantity.LaterPaymentsOffered Comparison.AtLeast (Quantity.Literal 1)))
+    (Seq.singleton (Effect.LoseGame (PlayerRef.Relative PlayerRelation.You)))
+
 -- CR 603.7: the delayed triggered abilities the RULEBOOK declares, for rule
 -- 702's keywords and rule 701's keyword actions, keyed by the name its own
 -- arming opcode names. That opcode falls back to this map when the name is on
@@ -6067,7 +6159,7 @@ decayed =
 -- Parun.AbilitySlotLintSpec closes the other direction, so no card's
 -- declaration can shadow a row here.
 mintedDelayedAbilities :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
-mintedDelayedAbilities = Map.fromList [(epicCopyName, epicCopy), (paradigmCopyName, paradigmCopy), (decayedSacrificeName, decayedSacrifice), (unearthExileName, unearthExile), (Earthbend.returnName, Earthbend.returnAbility), (dashReturnName, dashReturn), (blitzSacrificeName, blitzSacrifice), (myriadExileName, myriadExile), (encoreSacrificeName, encoreSacrifice), (mobilizeSacrificeName, mobilizeSacrifice), (warpExileName, warpExile)]
+mintedDelayedAbilities = Map.fromList [(epicCopyName, epicCopy), (paradigmCopyName, paradigmCopy), (decayedSacrificeName, decayedSacrifice), (unearthExileName, unearthExile), (Earthbend.returnName, Earthbend.returnAbility), (dashReturnName, dashReturn), (blitzSacrificeName, blitzSacrifice), (myriadExileName, myriadExile), (encoreSacrificeName, encoreSacrifice), (mobilizeSacrificeName, mobilizeSacrifice), (warpExileName, warpExile), (superHasteLossName, superHasteLoss)]
 
 -- The lookup the rules core does, which never learns which keyword declared an
 -- ability under this name.
@@ -6819,6 +6911,7 @@ tokenCard name typeLine colors stats abilities =
               Face.pregameExile = Nothing,
               Face.draftAbilities = [],
               Face.countsAsNamedFor = Set.empty,
+              Face.countsAsCreatures = Nothing,
               Face.keywords = Map.empty,
               Face.colorIndicator = colors,
               Face.characteristicPT = Nothing,
@@ -7096,6 +7189,7 @@ miracle cost =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
    in Mint.trigger TriggerCondition.SelfRevealedForMiracle (Seq.singleton offer)
@@ -7437,6 +7531,7 @@ cascade =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
       rest =
@@ -7513,6 +7608,7 @@ ripple n =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
       rest =
@@ -7595,6 +7691,7 @@ suspendLastCounter keyword =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
    in ( Mint.triggerIf
@@ -7657,6 +7754,7 @@ reboundUpkeep =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
    in Mint.trigger Mint.yourUpkeep (Seq.singleton effect)
@@ -7699,6 +7797,7 @@ cipherTrigger card =
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
    in Mint.trigger Mint.dealsCombatDamageToAPlayer (Seq.singleton effect)
@@ -7789,6 +7888,7 @@ paradigmCopy =
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
    in Mint.trigger (TriggerCondition.StepBegins (StepBegins.MkStepBegins Phase.PrecombatMain Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))) (Seq.singleton effect)
@@ -7831,6 +7931,7 @@ madnessCast payload =
               -- which Parun.Engine.Resolve.Effect's land offers confine to it.
               OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
+              OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
       -- Rule 702.35a's last sentence. No riders and no slot: the destination is

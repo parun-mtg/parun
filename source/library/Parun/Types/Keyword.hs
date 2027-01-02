@@ -433,6 +433,8 @@ data Keyword
     Motivate (Cost.Cost Keyword)
   | -- | Ransom--[cost], in no CR rule: what ends the effect UntilPaid offers to end for it.
     Ransom (Cost.Cost Keyword)
+  | -- | Super haste, in no CR rule: from hand, this enters attacking, its mana cost owed next turn.
+    SuperHaste
   | -- | Spark, in no CR rule: also written on the abilities it lets be activated, one each turn.
     Spark
   | -- | 702.168a: disguise; the Cost is what CR 702.168d charges to turn it face up.
@@ -528,6 +530,10 @@ data Keyword
     Harmonize (Cost.Cost Keyword)
   | -- | 702.196a: beam me up [cost], flashback also returning a creature you control to hand.
     BeamMeUp (BeamMeUp.BeamMeUp Keyword)
+  | -- | Playtest (Sunimret): cast for [cost] from the bottom of a library its owner begins to search.
+    ReverseMiracle (Cost.Cost Keyword)
+  | -- | Playtest (Biting Remark): cast for [cost] from among the cards its owner scries.
+    Scrycast (Cost.Cost Keyword)
   deriving (Eq, Ord, Show)
 
 -- Devoid takes TWO routes, decided by where the instance came from. A PRINTED
