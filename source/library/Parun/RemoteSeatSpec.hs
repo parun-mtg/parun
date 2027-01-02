@@ -1093,7 +1093,7 @@ lookingOn :: Printing.Printing -> [Link.Standing] -> [Link.Standing]
 lookingOn piker =
   let looking gs =
         let (oid, placed) = S.addObjectIn Zone.Hand piker S.alice gs
-            look = LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.Looked Looked.MkLooked {Looked.player = S.alice, Looked.card = oid, Looked.characteristics = Projection.project oid placed, Looked.audience = Set.singleton S.alice}}
+            look = LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.first, LoggedEvent.event = GameEvent.Looked Looked.MkLooked {Looked.player = S.alice, Looked.card = oid, Looked.characteristics = Projection.project oid placed, Looked.audience = Set.singleton S.alice}, LoggedEvent.audience = Nothing}
          in gs {GameState.turn = (GameState.turn gs) {TurnRegisters.events = Seq.insertAt 1 look (TurnRegisters.events (GameState.turn gs))}}
    in fmap (\(seat, gs, depth, clocks) -> (seat, looking gs, depth, clocks))
 

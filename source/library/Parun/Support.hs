@@ -1540,7 +1540,7 @@ withEvents events gs =
   gs
     { GameState.turn =
         (GameState.turn gs)
-          { TurnRegisters.events = Seq.fromList (zipWith (\n event -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = event}) [0 ..] events),
+          { TurnRegisters.events = Seq.fromList (zipWith (\n event -> LoggedEvent.MkLoggedEvent {LoggedEvent.group = EventGroup.MkEventGroup n, LoggedEvent.event = event, LoggedEvent.audience = Nothing}) [0 ..] events),
             TurnRegisters.scannedThrough = 0,
             TurnRegisters.damageScannedThrough = 0
           },

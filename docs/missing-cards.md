@@ -143,7 +143,6 @@ section 6 says what is out of scope and why.
 | Disorienting Glower | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Distract the Hydra | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Don't Try This at Home | UNF | Impossible | Its art |  |
-| Don't Worry About It | MB2 | Not yet | An Aura enchanting a card in a hand | #16673 |
 | Do-Over | CMB1, CMB2 | Impossible | Restarting the turn from its beginning |  |
 | Double Cross | UGL | Impossible | An effect that waits for the next game |  |
 | Double Deal | UGL | Impossible | An effect that waits for the next game |  |
@@ -617,7 +616,6 @@ section 6 says what is out of scope and why.
 | Unclaimed Cat | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Unclaimed Tanadon | UNK | Impossible | Which team a player was on at one 2023 event |  |
 | Underdog Racer | UNK | Impossible | How a team stood at one 2023 event |  |
-| Unicycling Automaton | UNK | Not yet | Backup from a hand onto a card in a hand | #16731 |
 | Unified Lunge | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Unknown Event | OUNK | Impossible | Opening a booster pack |  |
 | Unquenchable Fury (challenge deck) | TBTH | Not yet | A challenge deck that plays itself | #16379 |
