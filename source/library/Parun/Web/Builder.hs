@@ -524,7 +524,7 @@ view builder =
                       DeckList.Option name ->
                         Element.el
                           "button"
-                          (CardSearch.toggled on)
+                          ("option" : CardSearch.toggled on)
                           [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" event']
                           [Element.text (name <> (if points == 0 then Text.empty else Text.pack (" (" <> show points <> ")")))]
            in [ Element.el "div" ["choice"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack prompt <> Text.pack " for " <> named card)] $

@@ -7475,6 +7475,14 @@ main.sideboarding .confirm {
   place-items: center;
 }
 
+/* An option worded rather than drawn. */
+#app .choice button.toggle.option {
+  width: auto;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
 #app .choice button.toggle.on {
   border: 3px solid var(--text);
   background: var(--raised);

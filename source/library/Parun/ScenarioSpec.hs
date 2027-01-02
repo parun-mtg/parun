@@ -172,6 +172,13 @@ spec s registry = Spec.describe s "Scenario" $ do
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "exiled with, in hand" result (Left (ScenarioFailure.MkExiledWithOutsideExile (CardName.MkCardName (Text.pack "Goblin Piker"))))
 
+  Spec.it s "a placement choosing an option its card does not offer is rejected" $ do
+    let chosen = (S.permanent "Built Bear") {Placement.options = Set.singleton (Text.pack "flying")}
+        alice = (S.playerSetup S.alice) {Seat.battlefield = Seq.singleton chosen}
+        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
+    result <- Scenario.stage registry setup
+    Spec.assertEqWith s "unknown option" result (Left (ScenarioFailure.MkUnknownOptions (CardName.MkCardName (Text.pack "Built Bear")) (Set.singleton (Text.pack "flying"))))
+
   Spec.it s "CR 712.6 a placement showing a face its card lacks is rejected" $ do
     let shown = (S.permanent "Goblin Piker") {Placement.face = Just (CardName.MkCardName (Text.pack "Nightfall Predator"))}
         alice = (S.playerSetup S.alice) {Seat.battlefield = Seq.singleton shown}
