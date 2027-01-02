@@ -664,7 +664,7 @@ applyCipher settle oid controller = do
 -- off Projection.spellFaceOf so a copy asks of the copy (CR 707.2, 716.3c,
 -- 721.3c).
 --
--- Every rewrite is INSTALLED as rows so CR 616.1's loop orders it
+-- Every rewrite is INSTALLED as a row so CR 616.1's loop orders it
 -- against every other row on the move. Rebound's delayed ability and the
 -- Adventure's play permission are armed after the move, only where
 -- Replacement.rowApplied says that row moved the card (CR 614.6).
@@ -714,9 +714,8 @@ reboundApplies :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState 
 reboundApplies = castFromHandWith Keyword.Engine.hasRebound
 
 -- CR 702.88a's two conditions, and bank's: `has` the keyword, and cast from
--- hand. The keyword is read off the PROJECTION and not
--- off the face (CR 613.1f). The zone is Object.castFrom's, Nothing for a copy not
--- cast (CR 707.10).
+-- hand. The keyword is read off the PROJECTION and not off the face (CR 613.1f).
+-- The zone is Object.castFrom's, Nothing for a copy not cast (CR 707.10).
 --
 -- "YOUR hand" (CR 109.5;
 -- data/scenarios/cast-restriction/cr-702-88a-a-rebound-spell-alice-casts-out-of-bob-s-hand-is-not-exiled.json).

@@ -59,8 +59,8 @@ data Outcome
 new :: [Text.Text] -> Series
 new lists = MkSeries Seq.empty Nothing lists lists False Map.empty Nothing
 
--- | The match as another browser is told it: its games so far and who won it, and neither
--- player's deck nor who chooses next.
+-- | The match as another browser is told it: its games so far and who won it,
+-- and neither player's deck nor who chooses next.
 told :: Series -> Series
 told series = (new []) {winners = winners series, decided = decided series}
 

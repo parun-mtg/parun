@@ -348,13 +348,16 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
   -- Memory Bank: "It still counts toward your deck minimum."
   Spec.it s "CR 100.2a: a banked card counts toward the minimum deck size, and the most copies of a card" $ do
     bank <- S.printingOf s registry "Memory Bank"
-    let checked lands left banked = do
+    let checkedIn family lands left banked = do
           deck <- deckOf s registry [("Island", lands), ("Memory Bank", left)] []
-          pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat RuleFamily.Constructed Nothing Set.empty) Nothing deck {Deck.banked = Map.singleton bank banked})
+          pure (Legality.check LegalityTable.empty GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.banked = Map.singleton bank banked})
+        checked = checkedIn RuleFamily.Constructed
     sixty <- checked 58 1 1
     Spec.assertEqWith s "sixty with it" sixty []
     short <- checked 57 1 1
     Spec.assertEqWith s "one fewer" short [Violation.TooFewCards Nothing 59 60]
+    commanders <- fmap (Foldable.foldMap (\violation -> case violation of Violation.TooFewCards {} -> [violation]; _ -> [])) (checkedIn RuleFamily.Commander 97 1 1)
+    Spec.assertEqWith s "and toward Commander's hundred" commanders [Violation.TooFewCards Nothing 99 100]
     five <- checked 56 4 1
     Spec.assertEqWith s "a fifth copy" five [Violation.TooManyCopies Nothing (nameOf "Memory Bank") 5 4]
 

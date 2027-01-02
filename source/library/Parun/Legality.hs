@@ -300,7 +300,7 @@ addedCommanders boosters held deck =
 
 -- CR 903.5a: the deck with its commanders, which it counts among its cards.
 withCommander :: Deck.Deck -> Map.Map Printing.Printing Natural.Natural
-withCommander deck = Map.unionWith (+) (Deck.cards deck) (Deck.commander deck)
+withCommander deck = Map.unionWith (+) (inDeck deck) (Deck.commander deck)
 
 -- Partner with itself (Mothers Yamazaki): a Commander deck, whose limit is one,
 -- may hold two. Every other format's limit is higher.
@@ -432,7 +432,8 @@ inIdentity size brawl deck
             printing <- Map.keys (Deck.commander deck) <> filter accompanies (Map.keys (Deck.sideboard deck))
             DeckRule.AnyColorIdentity matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
             pure matching
-          accompanies = Foldable.any (Companion.met context size (Map.toList (withCommander deck))) . Companion.conditionOn . Printing.card
+          -- docs/decisions/whether-a-banked-card-cast-from-exile-stays-banked.md.
+          accompanies = Foldable.any (Companion.met context size (Map.toList (withCommander deck {Deck.banked = Map.empty}))) . Companion.conditionOn . Printing.card
           context = Filter.contextFor Teams.none Nothing Nothing
           matches printing = Filter.matches context (Projection.viewOfPrinting printing)
           admitted printing = Foldable.any (matches printing) widened
