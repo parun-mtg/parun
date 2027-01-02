@@ -1182,12 +1182,16 @@ defaultAnswer p = case p of
   Prompt.ChooseReadAheadChapter {} -> 1
   -- The first `count` legal modes, and under CR 700.2d's repeats the LEAST legal
   -- mode that many times, since there may be fewer legal modes than the count.
-  -- `count` is the FEWEST the instruction allows.
+  -- `count` is the FEWEST the instruction allows. Modes that must total a number
+  -- are its first selection instead, as no one of them need reach it.
   Prompt.ChooseModes _ _ _ legal selection ->
     let count = Modal.leastOf selection
-     in if Modal.allowsRepeatsIn selection
-          then maybe Seq.empty (Seq.replicate (Natural.toIntSaturating count)) (Set.lookupMin legal)
-          else Seq.fromList (List.genericTake count (Set.toAscList legal))
+     in if Modal.leastWorth selection > 0
+          then Maybe.fromMaybe Seq.empty (Maybe.listToMaybe (Modal.selections legal selection))
+          else
+            if Modal.allowsRepeatsIn selection
+              then maybe Seq.empty (Seq.replicate (Natural.toIntSaturating count)) (Set.lookupMin legal)
+              else Seq.fromList (List.genericTake count (Set.toAscList legal))
   -- Asked only under a printed "you may" (AsCopy.optional), so declining is legal.
   Prompt.ChooseCopyTarget {} -> Nothing
   -- CR 208.2b.

@@ -743,7 +743,8 @@ offerOf namer gs prompt = case prompt of
   -- takes, under @"sizes"@ the sizes it allows where they leave a gap ("you
   -- may choose two": zero or two), (CR 700.2d) whether one may be chosen
   -- again, and (CR 700.2i) each one's pawprints, the selection's `most` being
-  -- their budget and the modes past it an effect allows.
+  -- their budget and the modes past it an effect allows, and its `least` that
+  -- budget too where they must total it.
   Prompt.ChooseModes _ _ source legal selection ->
     subset
       namer
@@ -763,7 +764,7 @@ offerOf namer gs prompt = case prompt of
               Just weights <- [traverse (Modal.pawprintsOf selection) (Set.toList legal)]
               pure ("pawprints", R.Array (fmap natural weights))
       )
-      (Just (Modal.leastOf selection), Modal.mostOf selection)
+      (Just (if Modal.leastWorth selection > 0 then Modal.leastWorth selection else Modal.leastOf selection), Modal.mostOf selection)
       (fmap (natural . ModeIndex.unwrap) (Set.toList legal))
   -- CR 702.47b: the cards in the order the answer names them, the first
   -- happening first, and under @"costs"@ the splice cost each adds.

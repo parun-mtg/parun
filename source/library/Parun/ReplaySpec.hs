@@ -37,6 +37,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Color as Color
@@ -119,6 +120,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RerolledDie as RerolledDie
 import qualified Parun.Types.Response as Response
@@ -226,6 +228,11 @@ combatReplaySpec s =
               p = Prompt.ChooseModes decider S.alice oid legal (ModeSelection.ChooseExactly 1)
               answer = Seq.singleton (ModeIndex.MkModeIndex 1)
           Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
+        -- The least mode once would be worth one of the four.
+        Spec.it s "CR 700.2 a short transcript's modes total what they must" $ do
+          let selection = ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 4) (Seq.fromList [1, 2, 4]) True True 0)
+              legal = Set.fromList (fmap ModeIndex.MkModeIndex [0, 1, 2])
+          Spec.assertEq s (Replay.defaultAnswer (Prompt.ChooseModes decider S.alice oid legal selection)) (Seq.singleton (ModeIndex.MkModeIndex 2))
         -- CR 702.42a: whether the entwine cost was paid decides how many modes
         -- the spell has, so a transcript that lost it would replay a different
         -- spell. Both answers are checked: a decode that ignored the response

@@ -235,7 +235,7 @@ choose context memory selection count =
           ModeSelection.ChooseUpTo (Quantity.InSlot slot)
             | slot == Target.xSlot -> [Text.pack "Choose up to X \8212"]
           ModeSelection.ChoosePawprints cp
-            | ChoosePawprints.repeats cp, Quantity.Literal most <- ChoosePawprints.most cp -> [Text.pack "Choose up to " <> Prose.cardinal most <> Text.pack " {P} worth of modes. You may choose the same mode more than once."]
+            | ChoosePawprints.repeats cp, not (ChoosePawprints.exact cp), Quantity.Literal most <- ChoosePawprints.most cp -> [Text.pack "Choose up to " <> Prose.cardinal most <> Text.pack " {P} worth of modes. You may choose the same mode more than once."]
           ModeSelection.ChooseInstead ci
             | ModeSelection.ChooseExactly n <- ChooseInstead.ordinary ci -> do
                 (words', _) <- foldMap (condition context) (ChooseInstead.condition ci)

@@ -1092,6 +1092,13 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
     Spec.assertEqWith s "Panopticon is the face-up plane" (faceUpNames walked) [cardName "Panopticon"]
     Spec.assertEqWith s "CR 901.5 starting on Panopticon draws nothing" (S.handSize S.alice started) 0
 
+  -- CR 614.1c: "No Way Out enters with three dread counters", the starting plane
+  -- included.
+  Spec.it s "CR 614.1c No Way Out as the starting plane has its three counters" $ do
+    started <- planarBoard s registry ["No Way Out (Plane)"]
+    Spec.assertEqWith s "the face-up plane" (faceUpNames started) [cardName "No Way Out"]
+    Spec.assertEqWith s "its counters" (fmap (\oid -> fmap Object.counters (Game.lookupObject oid started)) (Foldable.toList (GameState.command started))) [Just (Map.singleton (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "dread"))) 3)]
+
   -- Agyrem: "Whenever chaos ensues, creatures can't attack you until a player
   -- planeswalks." alice's chaos on her turn stores the restriction; it outlasts
   -- her cleanup into bob's turn, and bob's own planeswalk ends it.

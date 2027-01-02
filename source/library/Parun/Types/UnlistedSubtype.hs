@@ -60,6 +60,7 @@ data UnlistedSubtype
   | Fan -- The Sphere's token
   | Fighter -- Dungeon Master's token
   | Gorilla -- Gorilla Tactics' token
+  | Half -- Smelt // Herd // Saw's token
   | Hawk -- The Cobra King
   | Judge -- The Wise Sable
   | Killbot -- Curious Killbot
@@ -145,6 +146,7 @@ word subtype = case subtype of
   Fan -> Text.pack "Fan"
   Fighter -> Text.pack "Fighter"
   Gorilla -> Text.pack "Gorilla"
+  Half -> Text.pack "Half"
   Hawk -> Text.pack "Hawk"
   Judge -> Text.pack "Judge"
   Killbot -> Text.pack "Killbot"
@@ -229,6 +231,7 @@ cardTypes subtype = case subtype of
   Fan -> Set.fromList [CardType.Creature, CardType.Kindred]
   Fighter -> Set.fromList [CardType.Creature, CardType.Kindred]
   Gorilla -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Half -> Set.fromList [CardType.Creature, CardType.Kindred]
   Hawk -> Set.fromList [CardType.Creature, CardType.Kindred]
   Judge -> Set.fromList [CardType.Creature, CardType.Kindred]
   Killbot -> Set.fromList [CardType.Creature, CardType.Kindred]

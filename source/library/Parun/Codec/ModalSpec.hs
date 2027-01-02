@@ -117,6 +117,6 @@ spec s = Spec.describe s "Parun.Codec.Modal" $ do
       ( either
           (const True)
           (const False)
-          (fromJson (Value.object [Value.pair "modes" (Value.array [Value.object []]), Value.pair "selection" (Codec.encode ModeSelection.codec (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2]) True 0)))]))
+          (fromJson (Value.object [Value.pair "modes" (Value.array [Value.object []]), Value.pair "selection" (Codec.encode ModeSelection.codec (ModeSelection.ChoosePawprints (ChoosePawprints.MkChoosePawprints (Quantity.Literal 5) (Seq.fromList [1, 2]) True False 0)))]))
       )
       "left"
