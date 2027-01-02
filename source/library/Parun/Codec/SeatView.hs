@@ -49,4 +49,5 @@ codec =
       <*> Fields.defaulted "designations" Set.empty (Common.set PlayerDesignation.codec) SeatView.designations
       <*> Fields.defaulted "completedDungeons" 0 Common.natural SeatView.completedDungeons
       <*> Fields.defaulted "draftNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) SeatView.draftNotes
+      <*> Fields.defaulted "gameNotes" Map.empty (Common.keyedList (Common.keyValue CardName.codec (Common.seq DraftNote.codec))) SeatView.gameNotes
       <*> Fields.defaulted "commanderDamage" Map.empty (Common.naturalMap PlayerId.codec (Common.multiset CardName.codec)) SeatView.commanderDamage

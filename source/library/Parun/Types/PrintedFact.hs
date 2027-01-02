@@ -1,0 +1,18 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Types.PrintedFact where
+
+import qualified Data.Text as Text
+import qualified Parun.Types.PrintingMark as PrintingMark
+import qualified Parun.Types.Rarity as Rarity
+
+-- | What Filter.Printed asks of the printing a card is. Not a characteristic
+-- (CR 109.3).
+data PrintedFact
+  = -- | It was printed in the set of this code, as MTGJSON writes it (upper case).
+    InSet Text.Text
+  | -- | It was printed at this rarity.
+    AtRarity Rarity.Rarity
+  | -- | It bears this mark.
+    Marked PrintingMark.PrintingMark
+  deriving (Eq, Ord, Show)

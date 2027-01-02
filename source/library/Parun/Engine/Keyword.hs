@@ -250,6 +250,7 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -5292,7 +5293,7 @@ keywordCount n = case n of
   KeywordCount.Fixed k -> Quantity.Literal (toInteger k)
   KeywordCount.Power -> Quantity.Measure Measure.Power
   KeywordCount.Tally tally -> Quantity.Count Count.MkCount {Count.scope = KeywordTally.scope tally, Count.filter = KeywordTally.filter tally, Count.aggregation = Aggregation.Members}
-  KeywordCount.PlayerCounters tally -> Quantity.PlayerCounters tally
+  KeywordCount.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally whose kind) -> Quantity.Count Count.MkCount {Count.scope = Scope.OverPlayers whose, Count.filter = Filter.And [], Count.aggregation = Aggregation.Total (Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally PlayerRef.Candidate kind))}
   KeywordCount.LifeTotal whose -> Quantity.LifeTotal whose
   KeywordCount.Devotion devotion -> Quantity.Devotion devotion
   KeywordCount.ObjectCounters kind -> Quantity.ObjectCounters kind

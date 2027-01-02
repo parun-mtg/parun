@@ -159,9 +159,9 @@ prohibitedBeside :: Deck.Deck -> [Violation.Violation]
 prohibitedBeside deck = Set.toList . Set.fromList $ do
   beside <- fmap (Card.combined . Printing.card) (Map.keys (Deck.conspiracies deck) <> Foldable.toList (Deck.vanguard deck))
   DeckRule.NoneMatching matching <- Set.toList (Face.deckRules beside)
-  face <- fmap (Card.combined . Printing.card) (Map.keys (withCommander deck))
-  Monad.guard (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfCard face) matching)
-  pure (Violation.ProhibitedCard (Face.name face) (Face.name beside))
+  printing <- Map.keys (withCommander deck)
+  Monad.guard (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfPrinting printing) matching)
+  pure (Violation.ProhibitedCard (Face.name (Card.combined (Printing.card printing))) (Face.name beside))
 
 -- CR 903.5a / 903.12d: a maximum deck size, counting as `atLeast` does.
 atMost :: Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
@@ -312,9 +312,9 @@ partnersWithItself card =
 copiesAtMost :: Maybe SideDeck.SideDeck -> (Card.Type.Card -> Bool) -> Maybe Natural.Natural -> (Deck.Deck -> Map.Map Printing.Printing Natural.Natural) -> Deck.Deck -> [Violation.Violation]
 copiesAtMost pile restricted limit counted deck =
   let freed = anyNumberAllowed deck
-      limitOf card
+      limitOf printing card
         | restricted card = Just 1
-        | freed card = Nothing
+        | freed printing = Nothing
         | otherwise = case Face.deckLimit (Card.combined card) of
             Nothing -> if partnersWithItself card then fmap (max 2) limit else limit
             Just (DeckLimit.UpTo most) -> Just most
@@ -327,16 +327,16 @@ copiesAtMost pile restricted limit counted deck =
         DeckLimit.NotInStartingDeck -> True
    in let tallies =
             Map.fromListWith
-              (\(_, new) (card, old) -> (card, old + new))
+              (\(_, _, new) (printing, card, old) -> (printing, card, old + new))
               ( do
                   (printing, count) <- Map.toList (counted deck)
                   let card = Printing.card printing
                   Monad.guard (not (basicLand card))
-                  pure (Face.name (Card.combined card), (card, count))
+                  pure (Face.name (Card.combined card), (printing, card, count))
               )
        in ( do
-              (written, (card, count)) <- Map.toList tallies
-              Just most <- [limitOf card]
+              (written, (printing, card, count)) <- Map.toList tallies
+              Just most <- [limitOf printing card]
               Monad.guard (count > most)
               pure (Violation.TooManyCopies pile written count most)
           )
@@ -350,8 +350,11 @@ copiesAtMost pile restricted limit counted deck =
 
 -- CR 101.1: does a commander of this deck let it hold any number of this card,
 -- by the card's printed characteristics (Mister Cheddar, Cheese Sliver)?
-anyNumberAllowed :: Deck.Deck -> Card.Type.Card -> Bool
-anyNumberAllowed deck card = Foldable.any (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfCard (Card.combined card))) $ do
+--
+-- Unprinted: a commander asking Filter.Printed, since copiesAtMost asks of one
+-- printing for every copy of the name.
+anyNumberAllowed :: Deck.Deck -> Printing.Printing -> Bool
+anyNumberAllowed deck held = Foldable.any (Filter.matches (Filter.contextFor Teams.none Nothing Nothing) (Projection.viewOfPrinting held)) $ do
   printing <- Map.keys (Deck.commander deck)
   DeckRule.AnyNumberOf matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
   pure matching
@@ -420,7 +423,7 @@ inIdentity brawl deck
             DeckRule.AnyColorIdentity matching <- Set.toList (Face.deckRules (Card.frontFace (Printing.card printing)))
             pure matching
           context = Filter.contextFor Teams.none Nothing Nothing
-          matches printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing)))
+          matches printing = Filter.matches context (Projection.viewOfPrinting printing)
           admitted printing = Foldable.any (matches printing) widened
           within extra printing = Set.isSubsetOf (deckColors printing) (foldMap Set.singleton extra <> identity)
           candidates = filter (\printing -> not (exempt printing) && not (admitted printing) && not (within Nothing printing)) (Map.keys (Deck.cards deck))
@@ -490,7 +493,7 @@ exiledBeforeGame drafted deck =
             exiling = fmap fst (Maybe.listToMaybe revealable)
             total = Foldable.sum exiled
             allowed exile = drafted && PregameExile.Engine.admits exile copies total
-            matches exile printing = Filter.matches context (Projection.viewOfCard (Card.combined (Printing.card printing))) (PregameExile.filter exile)
+            matches exile printing = Filter.matches context (Projection.viewOfPrinting printing) (PregameExile.filter exile)
          in ( do
                 Monad.guard (total > 0)
                 Monad.guard (not (Foldable.any allowed exiling))

@@ -1295,7 +1295,7 @@ monocoloredHybridGeneric = 2
 -- half.
 --
 -- CR 107.4f's Phyrexian symbol is not here: CR 118.7f gives such a reduction
--- one mana of the symbol's colour with no choice (reducingManaTypeOf), and CR
+-- one mana of the symbol's type with no choice (reducingManaTypeOf), and CR
 -- 106.9 adds one mana of it. The hybrid Phyrexian symbol is here, as its two
 -- colours (CR 107.4f, 107.4g, 118.7e). Its 2 life is no half: both rules deal
 -- only in mana.
@@ -1329,7 +1329,7 @@ symbolAdds symbol =
   let plain one = case one of
         ManaSymbol.Generic n -> List.genericReplicate n ManaType.Colorless
         ManaSymbol.OfType manaType -> [manaType]
-        ManaSymbol.Phyrexian color -> [ManaType.Colored color]
+        ManaSymbol.Phyrexian manaType -> [manaType]
         ManaSymbol.FromSource _ -> [ManaType.Colorless]
         ManaSymbol.Variable -> []
         -- Generic mana, as CR 106.10 adds it; never printed on a cost read here.

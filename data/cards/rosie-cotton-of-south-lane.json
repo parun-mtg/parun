@@ -116,9 +116,7 @@
           "condition": {
             "type": "Enters",
             "value": {
-              "excluding": [
-                "Stack"
-              ],
+              "created": true,
               "permanent": {
                 "type": "Matching",
                 "value": {
