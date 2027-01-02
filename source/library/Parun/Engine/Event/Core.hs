@@ -2643,6 +2643,8 @@ apply settle batch applied batchPrevented candidate event =
     (ReplacementEffect.PerformerR {}, _) -> pure (Just event)
     -- Unreachable: `applies` admits ManaR against no event (Replacement.manaRewrites).
     (ReplacementEffect.ManaR {}, _) -> pure (Just event)
+    -- Unreachable likewise (Replacement.replacingBonuses).
+    (ReplacementEffect.BonusR _, _) -> pure (Just event)
     -- CR 104.3 / 614.1a: Lich's Mirror. The effects are queued, for
     -- DamageRewrite.RunEffects' reason, and drained before the next state-based
     -- action check (Parun.Types.PendingReplacementEffect).
@@ -3812,10 +3814,11 @@ changeZoneWithCause settle seat relocation = do
               -- double-faced spell's (CR 707.10g;
               -- data/scenarios/double-major-copies-a-delver-of-secrets-spell-as-a-token-that-transforms).
               --
-              -- A cast copy of a card resolves the same way (CR 608.3f), so its
-              -- arm is gated on leaving the stack (data/scenarios/copy's "CR
-              -- 707.13 Garth One-Eye's cast copy of Black Lotus ... resolves as
-              -- a token").
+              -- A cast copy of a card resolves the same way (CR 608.3f;
+              -- data/scenarios/copy's "CR 707.13 Garth One-Eye's cast copy of
+              -- Black Lotus ... resolves as a token"), and a land's copy played
+              -- from exile is one too, being no card (CR 111.1;
+              -- split-into-three-parts-plays-a-copy-of-a-land).
               becomesToken printingId =
                 -- CR 111.6: a token is no card.
                 (Game.setSource (Source.OfToken printingId) (Object.newIncarnation obj))
@@ -3832,7 +3835,7 @@ changeZoneWithCause settle seat relocation = do
               (carriedFrom, carriedPile, carriedBy) = if resolvedOnto then (Object.castFrom obj, Object.castFromPileOf obj, under <* Object.castFrom obj) else (Nothing, Nothing, Nothing)
               arriving = case (Object.source obj, dest) of
                 (Source.OfSpellCopy printingId, Zone.Battlefield) -> becomesToken printingId
-                (Source.OfCardCopy printingId, Zone.Battlefield) | fromZone == Zone.Stack -> becomesToken printingId
+                (Source.OfCardCopy printingId, Zone.Battlefield) -> becomesToken printingId
                 -- CR 400.7a: a copy effect that changed the permanent spell
                 -- keeps applying to the permanent, both faces of it (CR
                 -- 707.10g; data/scenarios/ertais-meddling's face-down and

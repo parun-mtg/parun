@@ -332,6 +332,8 @@ library
     Parun.Codec.BecameTappedSpec
     Parun.Codec.BecameTarget
     Parun.Codec.BecameUnattached
+    Parun.Codec.BecameUntapped
+    Parun.Codec.BecameUntappedSpec
     Parun.Codec.BecomeCopy
     Parun.Codec.BecomeCopySpec
     Parun.Codec.BecomesBlocked
@@ -2057,6 +2059,8 @@ library
     Parun.Codec.SlotStepSpec
     Parun.Codec.SoleDesignation
     Parun.Codec.SoleDesignationSpec
+    Parun.Codec.SourceAbilities
+    Parun.Codec.SourceAbilitiesSpec
     Parun.Codec.SourceChoices
     Parun.Codec.SourceChoicesSpec
     Parun.Codec.SourceDealtDamage
@@ -2189,6 +2193,8 @@ library
     Parun.Codec.TargetedSubjectSpec
     Parun.Codec.TargetRestriction
     Parun.Codec.TargetRestrictionSpec
+    Parun.Codec.TargetSelection
+    Parun.Codec.TargetSelectionSpec
     Parun.Codec.TargetSlot
     Parun.Codec.TargetSlotSpec
     Parun.Codec.TargetStance
@@ -2284,6 +2290,7 @@ library
     Parun.Codec.UndesignateSpec
     Parun.Codec.Undoing
     Parun.Codec.UndoingSpec
+    Parun.Codec.Untap
     Parun.Codec.UntapHold
     Parun.Codec.UntapHoldSpec
     Parun.Codec.UntapR
@@ -2294,6 +2301,7 @@ library
     Parun.Codec.UntapRSpec
     Parun.Codec.UntapScope
     Parun.Codec.UntapScopeSpec
+    Parun.Codec.UntapSpec
     Parun.Codec.Untargetable
     Parun.Codec.UntargetableSpec
     Parun.Codec.UntilPaid
@@ -3212,6 +3220,7 @@ library
     Parun.Types.BecameTapped
     Parun.Types.BecameTarget
     Parun.Types.BecameUnattached
+    Parun.Types.BecameUntapped
     Parun.Types.BecomeCopy
     Parun.Types.BecomesBlocked
     Parun.Types.BecomesTapState
@@ -3638,6 +3647,7 @@ library
     Parun.Types.ExchangeZones
     Parun.Types.Exert
     Parun.Types.ExileCardsTotalling
+    Parun.Types.ExiledCopy
     Parun.Types.ExiledPile
     Parun.Types.ExiledToGraveyard
     Parun.Types.ExileFromGraveyard
@@ -4321,6 +4331,7 @@ library
     Parun.Types.Snapshots
     Parun.Types.SoleDesignation
     Parun.Types.Source
+    Parun.Types.SourceAbilities
     Parun.Types.SourceChoices
     Parun.Types.SourceDealtDamage
     Parun.Types.SourceLink
@@ -4407,6 +4418,7 @@ library
     Parun.Types.TargetCount
     Parun.Types.TargetedSubject
     Parun.Types.TargetRestriction
+    Parun.Types.TargetSelection
     Parun.Types.TargetSlot
     Parun.Types.TargetStance
     Parun.Types.TeamId
@@ -4480,6 +4492,7 @@ library
     Parun.Types.Undoing
     Parun.Types.UnlistedSubtype
     Parun.Types.UnlistedSupertype
+    Parun.Types.Untap
     Parun.Types.UntapHold
     Parun.Types.UntapR
     Parun.Types.UntapRestriction

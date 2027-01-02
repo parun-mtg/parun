@@ -348,6 +348,7 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StickerRef as StickerRef
@@ -372,6 +373,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undesignate as Undesignate
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -2176,6 +2178,7 @@ referentsOfReplacement re = case re of
   ReplacementEffect.DieRollR _ -> []
   ReplacementEffect.PerformerR _ -> []
   ReplacementEffect.ManaR _ -> []
+  ReplacementEffect.BonusR _ -> []
   ReplacementEffect.GameLossR _ -> []
   ReplacementEffect.CounteringR _ -> []
   ReplacementEffect.PlaneswalkR _ -> []
@@ -4092,7 +4095,7 @@ effectIsImpossible asked resolution gs effect =
         -- (soldevi-golem-is-not-offered-the-untap-of-a-creature-frozen-in-ice).
         -- A stun counter replaces the untap (CR 122.1d), so it stays an option
         -- (soldevi-golem-untaps-off-a-creature-whose-stun-counter-replaces-the-untap).
-        Effect.Untap ref -> noneNamed (\oid -> isIn TapState.Tapped oid && not (UntapRestriction.cantBecomeUntapped oid gs)) ref
+        Effect.Untap (Untap.MkUntap ref _) -> noneNamed (\oid -> isIn TapState.Tapped oid && not (UntapRestriction.cantBecomeUntapped oid gs)) ref
         Effect.Detain {} -> False
         Effect.Goad {} -> False
         Effect.TriggerAbilityOf {} -> False
@@ -4577,27 +4580,20 @@ expandGrant resolution gs modification = case modification of
         noted = filter (Keyword.designates designator) (Set.toAscList (Projection.notedKeywords from (Resolution.source resolution) gs))
      in fmap Modification.GainKeyword (keywordsNamed designator gs holders <> noted)
   Modification.GainThisAbility -> foldMap (pure . Modification.GainAbility) (thisAbilitySource (Resolution.resolving resolution) gs >>= Projection.thisAbility)
-  Modification.GainAbilitiesOfSource above ->
-    let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics (Resolution.source resolution) gs) (Binding.placedSourceCopyOf (Slots.slotBindings (Resolution.resolving resolution) gs)))
-        printedAbove keyword = Set.member keyword above
-        activatedCarrying a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) declared (ActivatedAbility.modal a)}
-        declared = Projection.delayedSnapshotOf (Resolution.source resolution) gs
-        triggeredCarrying t = t {TriggeredAbility.modal = modalCarryingDelayed (TriggeredAbility.name t) declared (TriggeredAbility.modal t)}
-        granted keyword count
-          | Keyword.familyOf keyword == Just KeywordFamily.Backup = []
-          | printedAbove keyword = []
-          | otherwise = List.genericReplicate count (Modification.GainKeyword keyword)
-     in Foldable.concatMap (uncurry granted) (Map.toAscList (PC.keywords pc))
-          <> fmap (Modification.GainAbility . GrantedAbility.Activated . activatedCarrying) (PC.activatedAbilities pc)
-          <> fmap (Modification.GainAbility . GrantedAbility.Triggered . triggeredCarrying) (PC.triggeredAbilities pc)
-          <> fmap (Modification.GainAbility . GrantedAbility.Static) (PC.staticAbilities pc)
-          <> ( do
-                 Monad.guard (PC.ruleAbilities pc /= mempty)
-                 [Modification.GainAbility (GrantedAbility.Rules (PC.ruleAbilities pc))]
-             )
-          <> fmap (Modification.GainAbility . GrantedAbility.Replacement) (PC.replacementEffects pc)
-          <> fmap (Modification.GainAbility . GrantedAbility.Player) (PC.playerAbilities pc)
-          <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (CastingCosts.costReductions (PC.castingCosts pc))
+  Modification.GainAbilitiesOfSource (SourceAbilities.Below above) -> sharedByBackup (Resolution.source resolution) (Slots.slotBindings (Resolution.resolving resolution) gs) above gs
+  -- CR 702.165d: what the bound ability grants was settled as it was put on the
+  -- stack, so one that has left it since is read as it last was (CR 608.2h).
+  -- (huge-truck-gains-what-a-countered-backup-ability-would-have-shared)
+  Modification.GainAbilitiesOfSource (SourceAbilities.SharedBy slot) -> do
+    oid <- Foldable.toList (Map.findWithDefault Set.empty slot (Binding.objectsBySlot (Resolution.legal resolution) (Slots.slotBindings (Resolution.resolving resolution) gs)))
+    obj <- Foldable.toList (Foldable.asum [Game.lookupObject oid gs, Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))])
+    Source.OfTrigger triggered <- [Object.source obj]
+    Effect.ModifyTarget grant <- Modal.allEffects (TriggeredAbility.modal (TriggeredAbilitySource.ability triggered))
+    Modification.GainAbilitiesOfSource (SourceAbilities.Below above) <- [ModifyTarget.modification grant]
+    -- CR 702.165a: only with another creature is anything shared.
+    ObjectRef.InSlot aimed <- [ModifyTarget.ref grant]
+    Monad.guard (Foldable.any (/= TriggeredAbilitySource.source triggered) (Map.findWithDefault Set.empty aimed (Binding.slotObjects (Object.bindings obj))))
+    sharedByBackup (TriggeredAbilitySource.source triggered) (Object.bindings obj) above gs
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from among _ only loyalty extra)
     | Projection.freezesLend from ->
         let (lenders, lenderOf) = case from of
@@ -4612,6 +4608,32 @@ expandGrant resolution gs modification = case modification of
                in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords <> fmap (Modification.GainAbility . GrantedAbility.Player) (Projection.lentCostRows (Resolution.resolving resolution) (fmap named abilities) keywords pc)
          in foldMap lent lenders
   _ -> [modification]
+
+-- CR 702.165a / 702.165d: what a backup ability of `source` grants: its
+-- non-backup abilities as the ability was put on the stack, which `bindings`
+-- keep, less the keywords `above` the backup line.
+sharedByBackup :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Set.Set Keyword.Type.Keyword -> GameState.GameState -> [Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)]
+sharedByBackup source bindings above gs =
+  let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics source gs) (Binding.placedSourceCopyOf bindings))
+      printedAbove keyword = Set.member keyword above
+      activatedCarrying a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) declared (ActivatedAbility.modal a)}
+      declared = Projection.delayedSnapshotOf source gs
+      triggeredCarrying t = t {TriggeredAbility.modal = modalCarryingDelayed (TriggeredAbility.name t) declared (TriggeredAbility.modal t)}
+      granted keyword count
+        | Keyword.familyOf keyword == Just KeywordFamily.Backup = []
+        | printedAbove keyword = []
+        | otherwise = List.genericReplicate count (Modification.GainKeyword keyword)
+   in Foldable.concatMap (uncurry granted) (Map.toAscList (PC.keywords pc))
+        <> fmap (Modification.GainAbility . GrantedAbility.Activated . activatedCarrying) (PC.activatedAbilities pc)
+        <> fmap (Modification.GainAbility . GrantedAbility.Triggered . triggeredCarrying) (PC.triggeredAbilities pc)
+        <> fmap (Modification.GainAbility . GrantedAbility.Static) (PC.staticAbilities pc)
+        <> ( do
+               Monad.guard (PC.ruleAbilities pc /= mempty)
+               [Modification.GainAbility (GrantedAbility.Rules (PC.ruleAbilities pc))]
+           )
+        <> fmap (Modification.GainAbility . GrantedAbility.Replacement) (PC.replacementEffects pc)
+        <> fmap (Modification.GainAbility . GrantedAbility.Player) (PC.playerAbilities pc)
+        <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (CastingCosts.costReductions (PC.castingCosts pc))
 
 -- Every object the resolution's slots name.
 boundObjects :: Resolution.Resolution -> GameState.GameState -> [ObjectId.ObjectId]

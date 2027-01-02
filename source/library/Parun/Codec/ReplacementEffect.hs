@@ -13,8 +13,10 @@ import qualified Parun.Codec.DieRollR as DieRollR
 import qualified Parun.Codec.DrawCountR as DrawCountR
 import qualified Parun.Codec.DrawR as DrawR
 import qualified Parun.Codec.EntryR as EntryR
+import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.GameLossR as GameLossR
 import qualified Parun.Codec.InstructionR as InstructionR
+import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.LifeGainR as LifeGainR
 import qualified Parun.Codec.LifeLossR as LifeLossR
 import qualified Parun.Codec.ManaR as ManaR
@@ -67,6 +69,7 @@ codec cardCodec abilityCodec effectCodec =
       Arm.payload "CounteringR" (CounteringR.codec effectCodec) ReplacementEffect.CounteringR (\x -> case x of ReplacementEffect.CounteringR y -> Just y; _ -> Nothing),
       Arm.payload "PlaneswalkR" (PlaneswalkR.codec effectCodec) ReplacementEffect.PlaneswalkR (\x -> case x of ReplacementEffect.PlaneswalkR y -> Just y; _ -> Nothing),
       Arm.payload "ManaR" ManaR.codec ReplacementEffect.ManaR (\x -> case x of ReplacementEffect.ManaR y -> Just y; _ -> Nothing),
+      Arm.payload "BonusR" (Filter.codec Keyword.codec) ReplacementEffect.BonusR (\x -> case x of ReplacementEffect.BonusR y -> Just y; _ -> Nothing),
       Arm.payload "PhaseR" (PhaseR.codec effectCodec) ReplacementEffect.PhaseR (\x -> case x of ReplacementEffect.PhaseR y -> Just y; _ -> Nothing)
     ]
 
@@ -95,4 +98,5 @@ tagOf x = case x of
   ReplacementEffect.DieRollR {} -> "DieRollR"
   ReplacementEffect.PerformerR {} -> "PerformerR"
   ReplacementEffect.ManaR {} -> "ManaR"
+  ReplacementEffect.BonusR {} -> "BonusR"
   ReplacementEffect.PhaseR {} -> "PhaseR"

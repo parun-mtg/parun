@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Filter as Filter
@@ -17,8 +18,10 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RepeatPicks as RepeatPicks
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Undoing as Undoing
 
@@ -64,6 +67,11 @@ data Bookkeeping = MkBookkeeping
     undone :: !(Map.Map PlayerId.PlayerId Undoing.Undoing),
     -- | CR 700.2a: the modes drawn at random for each card's cast, kept once CR 734.1 reverses it.
     drawnModes :: !(Map.Map ObjectId.ObjectId (Seq.Seq ModeIndex.ModeIndex)),
+    -- | CR 601.2c: drawnModes for the targets drawn, with each one's share of a random division.
+    --
+    -- Keyed by the card cast, or by the source and the ability activated. Zero
+    -- is a target given no such share.
+    drawnTargets :: !(Map.Map (ObjectId.ObjectId, Maybe (Acquisition.Acquisition, StackedAbility.StackedAbility)) (Map.Map SlotName.SlotName (Map.Map Recipient.Recipient Natural.Natural))),
     -- | CR 603.12: how many draws or mills fell short; only rises, so one's is a difference.
     fellShort :: !Natural.Natural,
     -- | CR 121.1: whether the draw under way takes the library's bottom card (Draw.fromBottom).

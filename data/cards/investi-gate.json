@@ -1,0 +1,226 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Investi-Gate",
+      "oracleText": "Name two Ravnica Guilds. Create two copies that are copies of their gates. (Ravnica guildgates are lands that enter the battlefield tapped and tap for the two colors of the guild.)\nInvestigate.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ChooseCardName",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "restriction": {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasName",
+                            "value": "Azorius Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Boros Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Dimir Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Golgari Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Gruul Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Izzet Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Orzhov Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Rakdos Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Selesnya Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Simic Guildgate"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "ChooseCardName",
+                    "value": {
+                      "earlier": "Distinct",
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "restriction": {
+                        "type": "Or",
+                        "value": [
+                          {
+                            "type": "HasName",
+                            "value": "Azorius Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Boros Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Dimir Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Golgari Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Gruul Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Izzet Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Orzhov Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Rakdos Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Selesnya Guildgate"
+                          },
+                          {
+                            "type": "HasName",
+                            "value": "Simic Guildgate"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "CreateCopy",
+                    "value": {
+                      "original": {
+                        "type": "ChosenName"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Create",
+                    "value": {
+                      "card": {
+                        "faces": [
+                          {
+                            "activatedAbilities": [
+                              {
+                                "cost": {
+                                  "components": [
+                                    {
+                                      "type": "SacrificeThis"
+                                    }
+                                  ],
+                                  "mana": [
+                                    {
+                                      "type": "Generic",
+                                      "value": 2
+                                    }
+                                  ]
+                                },
+                                "modal": {
+                                  "modes": [
+                                    {
+                                      "clauses": [
+                                        {
+                                          "effects": [
+                                            {
+                                              "type": "Draw",
+                                              "value": {
+                                                "player": {
+                                                  "type": "Relative",
+                                                  "value": "You"
+                                                },
+                                                "quantity": {
+                                                  "type": "Literal",
+                                                  "value": 1
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            ],
+                            "name": "Clue Token",
+                            "typeLine": {
+                              "subtypes": [
+                                "Clue"
+                              ],
+                              "types": [
+                                "Artifact"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "investigate": true,
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}
