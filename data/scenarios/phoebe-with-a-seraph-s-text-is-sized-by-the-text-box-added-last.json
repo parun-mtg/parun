@@ -24,6 +24,22 @@
           {
             "card": "Swamp",
             "label": "b1"
+          },
+          {
+            "card": "Island",
+            "label": "v1"
+          },
+          {
+            "card": "Island",
+            "label": "v2"
+          },
+          {
+            "card": "Island",
+            "label": "v3"
+          },
+          {
+            "card": "Swamp",
+            "label": "c1"
           }
         ],
         "hand": [
@@ -54,6 +70,11 @@
           {
             "card": "Psychosis Crawler",
             "label": "crawler",
+            "tapped": true
+          },
+          {
+            "card": "Psychosis Crawler",
+            "label": "crawler2",
             "tapped": true
           }
         ],
@@ -87,8 +108,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Phoebe steals a Do-It-Yourself Seraph's text box, then Psychosis Crawler's, then exiles Beast of Burden: the last added defines her size, whichever effect gave it",
-  "note": "Alice has one card in hand, and two creatures are left on the battlefield.",
+  "description": "Phoebe steals a Do-It-Yourself Seraph's text box, then Psychosis Crawler's, then exiles Beast of Burden, then steals another Crawler's: the last added defines her size, whichever effect gave it",
+  "note": "Alice has one card in hand. Three creatures are on the battlefield as Beast of Burden is exiled, the first Crawler having died with no text box to define its size.",
   "timeline": [
     {
       "do": {
@@ -121,7 +142,8 @@
             "$u1",
             "$u2",
             "$u3",
-            "$b1"
+            "$b1",
+            null
           ],
           "object": "$phoebe",
           "targets": [
@@ -205,8 +227,8 @@
       "check": {
         "PowerToughness": {
           "object": "$phoebe",
-          "power": 2,
-          "toughness": 2
+          "power": 3,
+          "toughness": 3
         }
       },
       "player": "alice",
@@ -223,6 +245,44 @@
       },
       "player": "alice",
       "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            "$v1",
+            "$v2",
+            "$v3",
+            "$c1"
+          ],
+          "object": "$phoebe",
+          "targets": [
+            "$crawler2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$phoebe",
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
       "turn": 1
     }
   ]

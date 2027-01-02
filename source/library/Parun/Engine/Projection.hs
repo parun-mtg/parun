@@ -539,7 +539,12 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
       -- (phoebe-with-a-seraph-s-text-is-sized-by-the-text-box-added-last).
       besides texts =
         let joined = Foldable.foldl' (flip View.withTextBox) pc texts
-            exiled = if Foldable.any View.hasExiledTextBoxes (PC.staticAbilities joined) then View.exiledTextBoxes stamp oid gs else []
+            -- Dated by the ability that gives them, not by the effect applying
+            -- now: its own, or the full text's that brought it (CR 613.7a).
+            saying = fmap fst (filter (View.hasExiledTextBoxes . snd) (View.stampedStaticsOf oid gs)) <> Foldable.toList (View.fullTextSince oid gs)
+            exiled = case saying of
+              since : _ | Foldable.any View.hasExiledTextBoxes (PC.staticAbilities joined) -> View.exiledTextBoxes since oid gs
+              _ -> []
             standing = View.sinceFullText (PC.hasFullText pc) oid gs (Game.textBoxesBeside oid gs)
             inOrder = View.inOrderAdded (fmap (\added -> (fst added, added)) standing <> exiled)
          in View.definedBy (fmap (TextBox.text . snd . snd) inOrder) joined

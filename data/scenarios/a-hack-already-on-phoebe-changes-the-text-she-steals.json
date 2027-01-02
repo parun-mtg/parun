@@ -8,6 +8,26 @@
             "card": "Phoebe, Head of S.N.E.A.K.",
             "label": "phoebe",
             "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "h1"
+          },
+          {
+            "card": "Island",
+            "label": "u1"
+          },
+          {
+            "card": "Island",
+            "label": "u2"
+          },
+          {
+            "card": "Island",
+            "label": "u3"
+          },
+          {
+            "card": "Swamp",
+            "label": "b1"
           }
         ],
         "hand": [
@@ -36,14 +56,19 @@
             "card": "Island"
           }
         ],
-        "manaPool": "CCUBU",
+        "manaPool": "CCUB",
         "name": "alice"
       },
       {
         "battlefield": [
           {
             "card": "Cat Warriors",
-            "label": "wurm",
+            "label": "cats",
+            "ready": true
+          },
+          {
+            "card": "Cat Warriors",
+            "label": "cats2",
             "ready": true
           }
         ],
@@ -72,11 +97,38 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 613.8a: a Magical Hack on Phoebe depends on the later theft, which changes the text it changes",
+  "description": "CR 613.8a: a Magical Hack on Phoebe depends on a later theft, which changes the text it changes, and the theft on no Hack",
   "timeline": [
     {
       "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            null
+          ],
+          "object": "$phoebe",
+          "targets": [
+            "$cats"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Cast": {
+          "mana": [
+            "$h1",
+            null
+          ],
           "object": "$hack",
           "targets": [
             "$phoebe"
@@ -110,12 +162,36 @@
       "turn": 1
     },
     {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Landwalk",
+            "value": {
+              "type": "HasSubtype",
+              "value": "Swamp"
+            }
+          },
+          "object": "$phoebe"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Activate": {
           "ability": 0,
+          "mana": [
+            "$u1",
+            "$u2",
+            "$u3",
+            "$b1"
+          ],
           "object": "$phoebe",
           "targets": [
-            "$wurm"
+            "$cats2"
           ]
         }
       },
@@ -132,7 +208,7 @@
     {
       "check": {
         "Keywords": {
-          "count": 1,
+          "count": 2,
           "keyword": {
             "type": "Landwalk",
             "value": {
