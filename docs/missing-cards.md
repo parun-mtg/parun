@@ -527,7 +527,6 @@ section 6 says what is out of scope and why.
 | The Art of Magic | OUNK | Impossible | What a player says, does, knows or is (their favorite art) |  |
 | The Asker of More Mana | UNK | Not yet | {1} more for every payment of mana, whatever asked for it | #16731 |
 | The Avenger | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| The Battle of Dragon Brothers // Fate Reforged | UNK | Not yet | A word chosen by the front face that the back face's chapters read, the card having been cast between | #16731 |
 | The Beleaguered Boxer | UNK | Impossible | Cards swapped out of the deck for good |  |
 | The Big Aquarium | OUNK | Impossible | Which creatures are marine animals |  |
 | The Big Idea | ULST, UST | Not yet | The next six-sided die replaced by the total of two, each of them still a roll: one unit of `Throw.units` summing two dice, where `throwSettled`'s `settling` keeps one of them and `recordRoll` pairs each die with a result of its own. Pixie Guide's added die, Krark's Other Thumb's pairs and a second activation may each apply before or after it (CR 616.1) | #16689 |

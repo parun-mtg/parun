@@ -1766,7 +1766,7 @@ effectChildren c effect = case effect of
   Effect.PutSticker (PutSticker.MkPutSticker who ref kinds cap free bound optional from) ->
     fmap Effect.PutSticker (PutSticker.MkPutSticker <$> onPlayer c who <*> onObjectRef c ref <*> pure kinds <*> traverse (onQuantity c) cap <*> pure free <*> traverse (onSlot c) bound <*> pure optional <*> traverse (onObjectRef c) from)
   Effect.Shuffle who -> fmap Effect.Shuffle (onPlayer c who)
-  Effect.OfferCast (OfferCast.MkOfferCast ref outside caster optionality verb offer repetition copied controlWhileResolving targeting named) ->
+  Effect.OfferCast (OfferCast.MkOfferCast ref outside caster optionality verb offer repetition copied controlWhileResolving handingChoices targeting named) ->
     fmap
       Effect.OfferCast
       ( OfferCast.MkOfferCast
@@ -1779,6 +1779,7 @@ effectChildren c effect = case effect of
           <*> castRepetitionChildren c repetition
           <*> pure copied
           <*> pure controlWhileResolving
+          <*> pure handingChoices
           <*> traverse (onObjectRef c) targeting
           <*> traverse (onSlot c) named
       )
@@ -1913,6 +1914,7 @@ copyOriginalChildren c original = case original of
   CopyOriginal.ChosenName -> pure CopyOriginal.ChosenName
   CopyOriginal.Defined card -> fmap CopyOriginal.Defined (onCard c card)
   CopyOriginal.AtRandom part from -> fmap (CopyOriginal.AtRandom part) (fromReferenceChildren c from)
+  CopyOriginal.Choosing from -> fmap CopyOriginal.Choosing (fromReferenceChildren c from)
 
 namedCopySourceChildren :: (Applicative f) => EffectChildren card ability f -> NamedCopySource.NamedCopySource -> f NamedCopySource.NamedCopySource
 namedCopySourceChildren c names = case names of

@@ -7121,6 +7121,7 @@ miracle cost =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7463,6 +7464,7 @@ cascade =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7540,6 +7542,7 @@ ripple n =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7623,6 +7626,7 @@ suspendLastCounter keyword =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7686,6 +7690,7 @@ reboundUpkeep =
               OfferCast.copied = False,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7729,6 +7734,7 @@ cipherTrigger card =
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7820,6 +7826,7 @@ paradigmCopy =
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
@@ -7863,6 +7870,7 @@ madnessCast payload =
               -- which Parun.Engine.Resolve.Effect's land offers confine to it.
               OfferCast.verb = PermissionVerb.Play,
               OfferCast.controlWhileResolving = False,
+              OfferCast.handingChoices = False,
               OfferCast.targeting = Nothing,
               OfferCast.slot = Nothing
             }
