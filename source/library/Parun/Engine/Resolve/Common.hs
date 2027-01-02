@@ -2792,6 +2792,22 @@ mayBePickedFor act resolution oid gs = case act of
   PickedAct.PutCounter kind -> takesAnyOf gs [kind] oid
   PickedAct.PutOntoBattlefield -> canEnter resolution EntryRiders.defaultValue oid gs
 
+-- CR 701.21a: a ref naming what to sacrifice, each choice in it taking what
+-- PlayerEffect.sacrificeFilterForEach adds. Everything else it names is named
+-- outright and stands.
+sacrificing :: GameState.GameState -> ObjectRef.ObjectRef -> ObjectRef.ObjectRef
+sacrificing gs ref = case ref of
+  ObjectRef.ChosenPermanents choice -> ObjectRef.ChosenPermanents (choiceToSacrifice gs choice)
+  ObjectRef.AllOf refs -> ObjectRef.AllOf (fmap (sacrificing gs) refs)
+  _ -> ref
+
+choiceToSacrifice :: GameState.GameState -> ChosenPermanents.ChosenPermanents -> ChosenPermanents.ChosenPermanents
+choiceToSacrifice gs choice = choice {ChosenPermanents.filter = PlayerEffect.sacrificeFilterForEach gs (ChosenPermanents.filter choice)}
+
+-- The choice a ChoosePermanents makes, widened where its pick is sacrificed.
+choiceFor :: Maybe PickedAct.PickedAct -> GameState.GameState -> ChosenPermanents.ChosenPermanents -> ChosenPermanents.ChosenPermanents
+choiceFor act gs = if act == Just (PickedAct.Caused CausedAct.Sacrifice) then choiceToSacrifice gs else id
+
 -- CR 608.2d: the candidates a pick for the act may offer.
 offeredFor :: Maybe PickedAct.PickedAct -> Resolution.Resolution -> Members
 offeredFor picked resolution = case picked of
@@ -3858,7 +3874,7 @@ effectIsImpossible asked resolution gs effect =
         -- birthing-ritual-offers-no-sacrifice).
         Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect ref sacrificer _ _) ->
           let can oid = sacrificeable sacrificer resolution oid gs
-           in choosesFromNone can ref || noneNamed can ref
+           in choosesFromNone can (sacrificing gs ref) || noneNamed can ref
         -- CR 701.3b: an attach to a fixed destination where no move would do
         -- anything: the Equipment destroyed or animated in response
         -- (CR 301.5c), or already on that host
@@ -4213,7 +4229,7 @@ effectIsImpossible asked resolution gs effect =
         Effect.ChooseDamageSource choice -> Foldable.null (damageSourceCandidates context gs (ChooseDamageSource.filter choice))
         -- "Choose a creature" over an empty board is impossible and "up to"
         -- never is.
-        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBePickedFor x resolution oid gs) act) (ObjectRef.ChosenPermanents choice)
+        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBePickedFor x resolution oid gs) act) (ObjectRef.ChosenPermanents (choiceFor act gs choice))
         Effect.RollDie {} -> False
         Effect.FlipCoin {} -> False
         Effect.Guess guess -> case Guess.subject guess of

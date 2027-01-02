@@ -3637,6 +3637,18 @@ manaValueThresholds predicate = case predicate of
   Filter.WouldCounterSpell -> []
   Filter.HasInsetFrame _ -> []
 
+-- The predicate with any of these card types admitted where it asks for one of
+-- them, the rest of it standing. A denied type ("noncreature") asks for
+-- nothing, and a type inside an atom describes some other object, so neither
+-- is widened.
+interchanging :: Set.Set CardType.CardType -> Filter.Filter keyword -> Filter.Filter keyword
+interchanging types predicate = case predicate of
+  Filter.HasCardType t | Set.member t types -> Filter.Or (fmap Filter.HasCardType (Set.toAscList types))
+  Filter.And fs -> Filter.And (fmap (interchanging types) fs)
+  Filter.Or fs -> Filter.Or (fmap (interchanging types) fs)
+  Filter.Unwritten f -> Filter.Unwritten (interchanging types f)
+  _ -> predicate
+
 -- CR 701.23b vs CR 701.23d: does this predicate state a QUALITY? A search whose
 -- filter states one may find fewer cards than it asks for. CR 118.8c's "cards
 -- with a stated quality" is the same question.

@@ -396,7 +396,6 @@ section 6 says what is out of scope and why.
 | Old-Fashioned Vampire | UST | Impossible | The players' surroundings or belongings (whether it is dark outdoors) |  |
 | Omega-Level Threat | OUNK | Impossible | What a player says, does, knows or is |  |
 | Omniclown Colossus // Pie-roclasm | UNF | Impossible | π damage; every amount is a finite whole number |  |
-| Omnipresent Impostor | MB2 | Not yet | Found in place of any card a search looks for | #16691 |
 | Oozeavite | UNK | Not yet | Keyword counters that are also +1/+1 counters | #16727 |
 | Opening Ceremony | UNF | Impossible | Opening a booster pack |  |
 | Orb of Origin | MB2 | Not yet | The mono, poly and continuous supertypes | #16691 |
@@ -494,7 +493,6 @@ section 6 says what is out of scope and why.
 | Sixth Stage of Magic Design | UNK | Impossible | The colors of expansion symbols, as Lutri, Pauper Otter |  |
 | Skull Saucer | UND, UST | Impossible | What a player says, does, knows or is |  |
 | Slaying Mantis | UND, UST | Impossible | A physical act or object |  |
-| Slobad, Actually Just Fine | UNK | Not yet | A creature sacrificed where an artifact is asked for, and the reverse | #16731 |
 | Sly Spy | UST | Not yet | A way to tell the variants apart (a collector number, say); two variants read which way a creature faces in its art, and one takes a player's finger out of the game | #16689 |
 | Smart Ass | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Smelt // Herd // Saw | CMB1, CMB2 | Not yet | Nothing known; its halves' names are other cards', so it is a variant | #16868 |

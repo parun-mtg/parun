@@ -1429,6 +1429,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
   PlayerEffect.DontLoseUnspentMana {} -> False
@@ -1517,6 +1518,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.MultiplyCommanderDamage _ -> False
   PlayerEffect.OneCommanderInCommandZone -> False
   PlayerEffect.BargainsAnyPermanent -> False
+  PlayerEffect.SacrificesInterchangeably {} -> False
   PlayerEffect.MaximumLifeTotal _ -> False
   PlayerEffect.ReduceMaximumHandSize _ -> False
   PlayerEffect.DontLoseUnspentMana {} -> False

@@ -1745,6 +1745,14 @@ permanentContext gs you slots source =
 sacrificeCandidates :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (Snapshot.each gs) you slots pid source filter_
 
+-- sacrificeCandidates for a sacrifice of EVERY permanent matching, which
+-- chooses nothing and so leaves nothing to exchange
+-- (docs/decisions/what-slobad-lets-a-sacrifice-take.md).
+sacrificesOfEvery :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+sacrificesOfEvery you slots pid source filter_ gs =
+  let board = Snapshot.each gs
+   in filter (\oid -> not (Set.member oid (Snapshot.unsacrificeable board))) (controlledMatching board you slots pid source filter_)
+
 -- CR 614.12a: the permanents an as-enters sacrifice may take, sacrificeCandidates
 -- read on Projection.boardAsEntering's board, since the choice is made before
 -- the permanent enters: no entering permanent is there (CR 614.13a), and none's
@@ -1771,10 +1779,16 @@ sacrificeCandidatesGiven board you slots pid source filter_ =
 sacrificePool :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificePool you slots pid source filter_ gs = sacrificePoolGiven (Snapshot.each gs) you slots pid source filter_
 
+-- The one place a picked sacrifice's filter meets PlayerEffect.sacrificeFilter,
+-- asked of the player who sacrifices.
+sacrificePoolGiven :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+sacrificePoolGiven board you slots pid source filter_ =
+  controlledMatching board you slots pid source (PlayerEffect.sacrificeFilter pid (Snapshot.state board) filter_)
+
 -- CR 608.2d: the OfEachOtherCandidate operand compares against the permanents
 -- the edict would offer were it absent (Filter.amongCandidates).
-sacrificePoolGiven :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
-sacrificePoolGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) you slots pid source filter_ =
+controlledMatching :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+controlledMatching board@(Snapshot.MkSnapshot {Snapshot.state = gs}) you slots pid source filter_ =
   List.sort (Filter.amongCandidates (permanentContext gs you slots source) (Snapshot.views board) filter_ (Projection.controlsGiven (Snapshot.grants board) pid gs))
 
 -- CR 614.1c: the cards in the graveyards of the players `scope` names, read
