@@ -177,6 +177,9 @@ data View = MkView
     -- (Parun.Types.Face.countsAsNamedFor), read off the projection, so a
     -- layer-6 wipe empties it.
     countsAsNamedFor :: Set.Set CardName.CardName,
+    -- | CR 113.3d: how many creatures the candidate is to Parun.Engine.Count's
+    -- counts of creatures (Parun.Types.Face.countsAsCreatures); Nothing is one.
+    countsAsCreatures :: Maybe Natural.Natural,
     cardTypes :: Set.Set CardType.CardType,
     supertypes :: Set.Set Supertype.Supertype,
     colors :: Set.Set Color.Color,
@@ -923,6 +926,7 @@ nobodyView =
     { -- CR 109.1 / 109.3: only an object has a name.
       names = Set.empty,
       countsAsNamedFor = Set.empty,
+      countsAsCreatures = Nothing,
       cardTypes = Set.empty,
       supertypes = Set.empty,
       colors = Set.empty,
