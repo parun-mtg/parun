@@ -247,6 +247,7 @@ layer m = case m of
   Modification.GainAbilitiesOfSource _ -> Layer.Ability
   Modification.GainThisAbility -> Layer.Ability
   Modification.GainChosenKeyword -> Layer.Ability
+  Modification.GainAbilitiesOfChosenCard -> Layer.Ability
   Modification.GainKeywordsAmong {} -> Layer.Ability
   Modification.GainCardAbilities _ -> Layer.Ability
   Modification.GainLentKeyword _ -> Layer.Ability
@@ -680,6 +681,9 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 607.5a: no keyword chosen. A choice made is read into a
         -- GainKeyword before the fold (View.staticAbilitiesOf).
         Modification.GainChosenKeyword -> pc
+        -- CR 607.5a: no card chosen. A choice made is read into grants of the card's
+        -- abilities before the fold (View.staticAbilitiesOf).
+        Modification.GainAbilitiesOfChosenCard -> pc
         -- CR 702.1c / 613.1f: a static ability's grant, one GainKeyword per
         -- distinct keyword the designator names, read each time the fold runs.
         -- A resolving ability's is expanded first (Resolve.Common's
@@ -1311,6 +1315,7 @@ cardTypesAfter m types = case m of
   Modification.GainAbilitiesOfSource _ -> types
   Modification.GainThisAbility -> types
   Modification.GainChosenKeyword -> types
+  Modification.GainAbilitiesOfChosenCard -> types
   Modification.GainKeywordsAmong {} -> types
   Modification.GainCardAbilities _ -> types
   Modification.GainLentKeyword _ -> types
@@ -1537,7 +1542,7 @@ ruleAbilitiesOf oid gs = maybe (View.copiableRuleAbilitiesOf oid gs) PC.ruleAbil
 -- only when there is an action to take away, so an object granting none costs
 -- no projection.
 specialActionsOf :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-specialActionsOf oid gs = case maybe (View.copiableSpecialActionsOf oid gs) PC.specialActions (fullTextOf oid gs) of
+specialActionsOf oid gs = case maybe (View.copiableSpecialActionsOf oid gs) PC.specialActions (fullTextOf oid gs) <> View.chosenCardActions oid gs of
   [] -> []
   actions -> if Set.member AbilityKind.NonManaAbility (PC.lostAbilities (project oid gs)) then [] else actions
 
@@ -2391,22 +2396,6 @@ armedDelayedAbility resolving source arm gs =
       frozen = frozenDelayed resolving gs >>= \(reader, delayed) -> Map.lookup name (Binding.delayedAsRead reader delayed)
    in Foldable.asum [Game.carriedDelayedAbility arm, frozen, declaredDelayedAbility source name gs]
 
--- CR 113.7a / 613.1f: `effect` with each delayed ability it arms by name
--- carried instead: the one the name means to the ability named `reader` among
--- `delayed` (Binding.delayedAsRead). For an ability CR 605.3b gives no object
--- to freeze its declarations on, and one whose text outlives the declarations
--- it read. A name `delayed` misses is left to armedDelayedAbility's fallbacks.
-carryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-carryingDelayed reader delayed =
-  let declared = Binding.delayedAsRead reader delayed
-      carry effect = case effect of
-        Effect.ArmDelayedTrigger arm
-          | Maybe.isNothing (ArmDelayedTrigger.ability arm),
-            Just ability <- Map.lookup (ArmDelayedTrigger.name arm) declared ->
-              Effect.ArmDelayedTrigger arm {ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered ability)}
-        _ -> Identity.runIdentity (Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . carry} effect)
-   in carry
-
 -- CR 113.7a: the name of an ability object and the declarations it froze as it
 -- was activated or triggered; Nothing for a spell, which froze none.
 frozenDelayed :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Maybe AbilityName.AbilityName, Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))
@@ -2583,6 +2572,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.GainAbilitiesOfSource _ -> Just m
         Modification.GainThisAbility -> Just m
         Modification.GainChosenKeyword -> Just m
+        Modification.GainAbilitiesOfChosenCard -> Just m
         Modification.GainKeywordsAmong {} -> Just m
         Modification.GainCardAbilities _ -> Just m
         Modification.GainLentKeyword _ -> Just m
@@ -2673,6 +2663,7 @@ quantitiesOf m = case m of
   Modification.GainAbilitiesOfSource _ -> []
   Modification.GainThisAbility -> []
   Modification.GainChosenKeyword -> []
+  Modification.GainAbilitiesOfChosenCard -> []
   Modification.GainKeywordsAmong {} -> []
   Modification.GainCardAbilities _ -> []
   Modification.GainLentKeyword _ -> []
@@ -2747,6 +2738,7 @@ referenceQuery m = case m of
   Modification.GainAbilitiesOfSource _ -> Nothing
   Modification.GainThisAbility -> Nothing
   Modification.GainChosenKeyword -> Nothing
+  Modification.GainAbilitiesOfChosenCard -> Nothing
   Modification.GainKeywordsAmong {} -> Nothing
   Modification.GainCardAbilities _ -> Nothing
   Modification.GainLentKeyword _ -> Nothing
@@ -2833,6 +2825,7 @@ setsLandSubtype m = case m of
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
   Modification.GainChosenKeyword -> False
+  Modification.GainAbilitiesOfChosenCard -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -4435,6 +4428,7 @@ removesAbilities m = case m of
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
   Modification.GainChosenKeyword -> False
+  Modification.GainAbilitiesOfChosenCard -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -4739,7 +4733,15 @@ asGranted sa = sa {StaticAbility.characteristicDefining = False}
 -- printed modification first: the parts grantedDefiningParts then mints are no
 -- card text.
 staticParts :: [(TextWord.TextWord, TextWord.TextWord)] -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> NonEmpty.NonEmpty Rewrite.Modification
-staticParts changes sa = StaticAbility.modifications sa >>= grantedDefiningParts . Rewrite.rewriteModification changes
+staticParts changes sa =
+  let -- CR 612.3: what follows this arm is the chosen card's (View.stampedStaticsOf),
+      -- granted in layer 6 and so no text of this object's
+      -- (cr-612-3-a-sleighted-polis-the-planeshifter-still-makes-red-spells-cheaper).
+      rewritten lent ms = case ms of
+        [] -> []
+        m : rest -> (if lent then m else Rewrite.rewriteModification changes m) : rewritten (lent || m == Modification.GainAbilitiesOfChosenCard) rest
+      first :| others = StaticAbility.modifications sa
+   in (Rewrite.rewriteModification changes first :| rewritten (first == Modification.GainAbilitiesOfChosenCard) others) >>= grantedDefiningParts
 
 -- The "as long as" gate (CR 611.3a) for ONE printed static ability, asked at CR
 -- 613.6's decision point. Shared so gatherStatic and textChangeStaticsGiven
@@ -5850,6 +5852,7 @@ modificationWrites m = case m of
   Modification.GainAbilitiesOfSource _ -> Set.singleton Keywords
   Modification.GainThisAbility -> Set.singleton Keywords
   Modification.GainChosenKeyword -> Set.singleton Keywords
+  Modification.GainAbilitiesOfChosenCard -> Set.singleton Keywords
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
   Modification.GainCardAbilities _ -> Set.singleton Keywords
   Modification.GainLentKeyword _ -> Set.singleton Keywords
@@ -5973,6 +5976,7 @@ modificationReads m = case m of
   Modification.GainAbilitiesOfSource _ -> Set.empty
   Modification.GainThisAbility -> Set.empty
   Modification.GainChosenKeyword -> Set.empty
+  Modification.GainAbilitiesOfChosenCard -> Set.empty
   -- CR 702.1c's grant reads the keywords of the objects its Filter matches,
   -- which layer 6 writes (changesGrant).
   Modification.GainKeywordsAmong {} -> Set.singleton Keywords
@@ -8204,6 +8208,7 @@ grantsKeywordWhere p m = case m of
   Modification.GainThisAbility -> False
   -- Over-approximates: the choice is on the source, not in the modification.
   Modification.GainChosenKeyword -> True
+  Modification.GainAbilitiesOfChosenCard -> True
   -- The keywords are on the objects swept and not in the modification, so the
   -- designator answers where it writes one and True over-approximates where it
   -- names a family.
@@ -8312,6 +8317,7 @@ grantsMintingType m = case m of
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
   Modification.GainChosenKeyword -> False
+  Modification.GainAbilitiesOfChosenCard -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False
@@ -8425,6 +8431,7 @@ grantsAbilityWhere p m = case m of
   Modification.GainAbilitiesOfSource _ -> False
   Modification.GainThisAbility -> False
   Modification.GainChosenKeyword -> False
+  Modification.GainAbilitiesOfChosenCard -> False
   Modification.GainKeywordsAmong {} -> False
   Modification.GainCardAbilities _ -> False
   Modification.GainLentKeyword _ -> False

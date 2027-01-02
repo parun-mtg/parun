@@ -373,7 +373,6 @@ section 6 says what is out of scope and why.
 | Plate Spinning | UNF | Impossible | A physical act or object |  |
 | Plundered Statue | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Pointy Finger of Doom | UND, UNH | Impossible | A physical act or object |  |
-| Polis the Planeshifter | UNK | Not yet | A random plane of the reference, whose abilities a permanent has, and its chaos ability run by an effect | #16727 |
 | Prismatic Wardrobe | UGL | Impossible | What a player says, does, knows or is |  |
 | Proposal | PCEL | Impossible | What a player says, does, knows or is |  |
 | Punctuate | UNH | Not yet | The punctuation marks in a text box | #16682 |

@@ -4612,6 +4612,7 @@ modificationFilters amounts modification = case modification of
   Modification.GainThisAbility -> []
   -- The choice it reads is swept where it is written.
   Modification.GainChosenKeyword -> []
+  Modification.GainAbilitiesOfChosenCard -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -5960,6 +5961,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
   ChosenQuality.Printed _ -> []
+  ChosenQuality.RandomCard cards -> unframed [cards]
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).

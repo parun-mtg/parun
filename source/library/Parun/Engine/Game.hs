@@ -1307,7 +1307,7 @@ rekeyChoices from to =
    in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
-everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Printed
+everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects . f Chosen.Keyword . f Chosen.Printed . f Chosen.Card
 
 choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
 choicesIn field = case field of
@@ -1322,6 +1322,7 @@ choicesIn field = case field of
   Chosen.Objects -> ObjectChoices.objects
   Chosen.Keyword -> ObjectChoices.keyword
   Chosen.Printed -> ObjectChoices.printed
+  Chosen.Card -> ObjectChoices.card
 
 overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
 overChoicesIn field f o = case field of
@@ -1336,6 +1337,7 @@ overChoicesIn field f o = case field of
   Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
   Chosen.Keyword -> o {ObjectChoices.keyword = f (ObjectChoices.keyword o)}
   Chosen.Printed -> o {ObjectChoices.printed = f (ObjectChoices.printed o)}
+  Chosen.Card -> o {ObjectChoices.card = f (ObjectChoices.card o)}
 
 -- CR 509.1g.
 isBlocking :: ObjectId.ObjectId -> GameState.GameState -> Bool
