@@ -9,6 +9,7 @@ import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
+import qualified Parun.Types.EntrySticker as EntrySticker
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -93,7 +94,11 @@ data EntryRiders count ability = MkEntryRiders
     -- | CR 122.6 / 122.2: also with the counters the slot's object last had, or the slot's own kind.
     countersOf :: Maybe SlotName.SlotName,
     -- | CR 614.15: enters tapped if it matches as it would exist on the battlefield (CR 614.12).
-    tappedIf :: Maybe (Filter.Filter Keyword.Keyword)
+    tappedIf :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | CR 123.3: the stickers its creator puts on it, in order, before it enters. Read by Create alone.
+    --
+    -- (docs/decisions/how-many-of-animate-objects-tokens-are-stickered.md)
+    stickers :: [EntrySticker.EntrySticker]
   }
   deriving (Eq, Ord, Show)
 
@@ -116,5 +121,6 @@ defaultValue =
       characteristics = Seq.empty,
       admitsInstantOrSorcery = False,
       countersOf = Nothing,
-      tappedIf = Nothing
+      tappedIf = Nothing,
+      stickers = []
     }

@@ -1,0 +1,266 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "A Good Thing",
+            "label": "good"
+          },
+          {
+            "card": "Wastes",
+            "label": "a1",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "a2",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "a3",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "a4",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "a5",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "a6",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "a7",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "All Is Dust",
+            "label": "as"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Glorious Anthem",
+            "label": "anthem"
+          },
+          {
+            "card": "Wastes",
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "b2",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "b3",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "b4",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "b5",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "b6",
+            "ready": true
+          },
+          {
+            "card": "Wastes",
+            "label": "b7",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "All Is Dust",
+            "label": "bs"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.21a / 101.2: a spell its controller casts can't cause them to sacrifice A Good Thing",
+  "note": "Bob's All Is Dust does cause it.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$a1",
+            "$a2",
+            "$a3",
+            "$a4",
+            "$a5",
+            "$a6",
+            "$a7"
+          ],
+          "object": "$as"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Glorious Anthem",
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "A Good Thing",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$b1",
+            "$b2",
+            "$b3",
+            "$b4",
+            "$b5",
+            "$b6",
+            "$b7"
+          ],
+          "object": "$bs"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "A Good Thing",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "A Good Thing",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

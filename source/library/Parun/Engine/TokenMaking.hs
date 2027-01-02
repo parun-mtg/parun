@@ -255,9 +255,11 @@ createsToken effect = case effect of
   Effect.WinGame {} -> False
   Effect.ResetCommanderTax {} -> False
   Effect.RemoveCommanderDamage {} -> False
+  Effect.RemoveFromGame {} -> False
   Effect.DrawGame {} -> False
   Effect.RedistributeLifeTotals {} -> False
   Effect.IncreaseSpeed {} -> False
+  Effect.SetCoolness {} -> False
   Effect.DecreaseSpeed {} -> False
   Effect.Conjure {} -> False
   Effect.BecomeCopy {} -> False

@@ -195,7 +195,7 @@ spec s =
             let build = Text.pack "b"
                 seat = PlayerId.MkPlayerId
                 lists = [Text.pack "60 Forest\n", Text.pack "60 Island\n"]
-                match = Series.MkSeries (Seq.fromList [Just (seat 0), Nothing]) (Just (seat 1)) lists True
+                match = Series.MkSeries (Seq.fromList [Just (seat 0), Nothing]) (Just (seat 1)) lists (drop 1 lists) True
             Foldable.for_ [Series.new lists, match] $ \series ->
               Foldable.for_ [[], [(Link.MkReplied (R.Text (Text.pack "Keep")), Map.empty)]] $ \steps -> do
                 let game = Link.MkSaved key (Link.MkLobby (Link.MkDealt (NonEmpty.fromList [(Text.pack "one", Text.pack "20 Forest\n"), (Text.pack "two", Text.pack "20 Island\n")]) Nothing [] [] Map.empty GameSettings.plain Nothing (Just series) Nothing)) Map.empty steps Nothing

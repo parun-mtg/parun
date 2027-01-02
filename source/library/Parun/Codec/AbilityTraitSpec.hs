@@ -37,3 +37,9 @@ spec s = Spec.describe s "Parun.Codec.AbilityTrait" $ do
       AbilityTrait.codec
       (AbilityTrait.IsSacrificeForMana ManaType.Colorless)
       " {\"type\":\"IsSacrificeForMana\",\"value\":{\"type\":\"Colorless\"}} "
+  Spec.it s "RollsDice" $
+    CommonSpec.assertCodec
+      s
+      AbilityTrait.codec
+      AbilityTrait.RollsDice
+      " {\"type\":\"RollsDice\"} "

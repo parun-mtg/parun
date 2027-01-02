@@ -122,6 +122,7 @@ import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
+import qualified Parun.Types.Augment as Augment
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeamMeUp as BeamMeUp
@@ -580,6 +581,7 @@ import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.RemovePlayerCounters as RemovePlayerCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
@@ -1055,7 +1057,8 @@ objectRefPositions =
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (PlayerRef.Relative PlayerRelation.You) (plantedRef "so")), [plantedRef "so"]),
         ("exchange-ownership", Effect.ExchangeOwnership (ExchangeOwnership.MkExchangeOwnership (plantedRef "eo") (plantedRef "ep")), [plantedRef "eo", plantedRef "ep"]),
         ("exchange-card-zones", Effect.ExchangeCardZones (ExchangeCardZones.MkExchangeCardZones (plantedRef "ec") (ObjectRef.ChosenCardInHand handChoice)), [plantedRef "ec", ObjectRef.ChosenCardInHand handChoice]),
-        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc")) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedRef "oc"]),
+        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc")) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing Nothing), [plantedRef "oc"]),
+        ("offer-cast-targeting", Effect.OfferCast (OfferCast.MkOfferCast (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "oct")))) Nothing (PlayerRef.Relative PlayerRelation.You) CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False (Just (plantedRef "oct-aim")) Nothing), [plantedRef "oct", plantedRef "oct-aim"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (PlayerRef.Relative PlayerRelation.You) (plantedRef "gp") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedRef "gp"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl") (PlayerRef.Relative PlayerRelation.You) False), [plantedRef "gl"]),
         ("make-plotted", Effect.MakePlotted (plantedRef "mp"), [plantedRef "mp"]),
@@ -1064,6 +1067,7 @@ objectRefPositions =
         ("make-foretold", Effect.MakeForetold (MakeForetold.MkMakeForetold (plantedRef "mf") Nothing), [plantedRef "mf"]),
         ("make-warped", Effect.MakeWarped (plantedRef "mw"), [plantedRef "mw"]),
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (plantedRef "cd") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cd"]),
+        ("remove-from-game", Effect.RemoveFromGame (RemoveFromGame.Objects (plantedRef "rg")), [plantedRef "rg"]),
         ("for-each", Effect.ForEach (ForEach.MkForEach (plantedRef "fe") LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty LoopOrder.Apnap), [plantedRef "fe"]),
         ("heal", Effect.Heal (plantedRef "he"), [plantedRef "he"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (PlayerRef.Relative PlayerRelation.You)), [plantedRef "cnt"]),
@@ -1118,7 +1122,9 @@ playerRefPositions =
         ("win-game", Effect.WinGame (plantedPlayer "wg"), [plantedPlayer "wg"]),
         ("reset-commander-tax", Effect.ResetCommanderTax (plantedPlayer "rt"), [plantedPlayer "rt"]),
         ("remove-commander-damage", Effect.RemoveCommanderDamage (RemoveCommanderDamage.MkRemoveCommanderDamage (ObjectRef.EachMatching (Filter.Type.And [])) (plantedPlayer "cd")), [plantedPlayer "cd"]),
+        ("remove-from-game", Effect.RemoveFromGame (RemoveFromGame.FromSideboard (plantedPlayer "rg") 3), [plantedPlayer "rg"]),
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
+        ("set-coolness", Effect.SetCoolness (playerQuantity "cool"), [plantedPlayer "cool"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False [] False False), [plantedPlayer "cr"]),
         ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing Zone.Battlefield), [plantedPlayer "ccp"]),
@@ -1159,7 +1165,7 @@ playerRefPositions =
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
         ("choose-counter-kind", Effect.ChooseCounterKind (ChooseCounterKind.MkChooseCounterKind (SlotName.MkSlotName (Text.pack "kind")) (Just (NonEmpty.singleton CounterKind.Shield)) (plantedPlayer "ck-chooser")), [plantedPlayer "ck-chooser"]),
-        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) (Just (OutsideOffer.Sideboard (plantedPlayer "oc-sideboard") Nothing)) (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedPlayer "oc-caster", plantedPlayer "oc-sideboard"]),
+        ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) (Just (OutsideOffer.Sideboard (plantedPlayer "oc-sideboard") Nothing)) (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing Nothing), [plantedPlayer "oc-caster", plantedPlayer "oc-sideboard"]),
         ("grant-play-from-exile", Effect.GrantPlayFromExile (GrantPlayFromExile.MkGrantPlayFromExile Duration.UntilEndOfTurn (plantedPlayer "gp-player") (plantedRef "gp-ref") ManaSpending.AsProduced Nothing Nothing PermissionVerb.Play 0 Nothing TapState.Untapped TapState.Untapped Nothing [] GrantZone.Exile (Filter.Type.And []) PlayPermissionOrigin.Granted), [plantedPlayer "gp-player"]),
         ("grant-look-at-exiled", Effect.GrantLookAtExiled (GrantLookAtExiled.MkGrantLookAtExiled (plantedRef "gl-ref") (plantedPlayer "gl-player") False), [plantedPlayer "gl-player"]),
         -- CR 611.2a's reference nested in the DURATION rather than in a field of
@@ -2510,17 +2516,18 @@ cardHandsDeclarationToDefender =
    in cardWritesPlayerEffect toDefender
 
 -- Unprinted: an exile some other player's spell or ability can't cause you to
--- perform: Parun.Engine.Event.Caused.exileProhibited takes the exiling effect's
--- controller for the player who exiles. Or a destruction or a designation, which
--- nothing asks after.
+-- perform, or a destruction: Parun.Engine.Event.Caused.ownActProhibited takes
+-- the effect's controller for the player who exiles or destroys. Or a
+-- designation, which nothing asks after.
 cardForbidsUnreadCausing :: (Surveyable a) => a -> Bool
 cardForbidsUnreadCausing =
-  let unread effect = case effect of
+  let ofAnother causing = ForbiddenCausing.cause causing /= PlayerScope.Related PlayerRelation.You
+      unread effect = case effect of
         PlayerEffect.Cant (ForbiddenAct.CausedTo causing) -> case ForbiddenCausing.act causing of
           CausedAct.Discard -> False
           CausedAct.Sacrifice -> False
-          CausedAct.Exile -> ForbiddenCausing.cause causing /= PlayerScope.Related PlayerRelation.You
-          CausedAct.Destroy -> True
+          CausedAct.Exile -> ofAnother causing
+          CausedAct.Destroy -> ofAnother causing
           CausedAct.Designate _ -> True
         _ -> False
    in cardWritesPlayerEffect unread
@@ -3551,6 +3558,8 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.170a: the plot cost, whose components may hold a Filter exactly as
   -- flashback's and entwine's may.
   Keyword.Plot cost -> costFilters cost
+  Keyword.ReverseMiracle cost -> costFilters cost
+  Keyword.Scrycast cost -> costFilters cost
   -- CR 702.168a: the disguise cost, reached the same way as morph's below.
   Keyword.Disguise cost -> costFilters cost
   -- CR 702.143a: the foretell cost, reached the same way. A cost read off the
@@ -3937,7 +3946,7 @@ keywordPayloadFilters keyword = case keyword of
   -- cost, so both halves are the card's own words.
   Keyword.Craft crafting -> costFilters (Craft.cost crafting) <> (ExileMaterials.whichObjects (Craft.materials crafting) : ExileMaterials.oneEach (Craft.materials crafting))
   Keyword.Specialize specializing -> costFilters (Specialize.cost specializing)
-  Keyword.Augment cost -> costFilters cost
+  Keyword.Augment augmenting -> costFilters (Augment.cost augmenting)
   Keyword.Motivate cost -> costFilters cost
   Keyword.Ransom cost -> costFilters cost
   -- CR 702.47a's payload is a [quality] and a Cost, both printed.
@@ -3993,7 +4002,7 @@ costComponentFilters component = case component of
   -- you control".
   CostComponent.TapPermanents (TapPermanents.MkTapPermanents _ f _ _) -> [f]
   -- CR 118.1 as a cost: Meloku the Clouded Mirror's "a land you control".
-  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents _ f) -> [f]
+  CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents _ f _) -> [f]
   -- CR 406.2 as a cost: Food Chain's "a creature you control".
   CostComponent.ExilePermanents (ExilePermanents.MkExilePermanents _ f _) -> [f]
   CostComponent.Unattach f -> [f]
@@ -4367,6 +4376,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.HasPlayerDesignation {} -> []
   Quantity.Type.IsStartingPlayer _ -> []
   Quantity.Type.PlayedWholePool _ -> []
+  Quantity.Type.WasWayBehind _ -> []
   Quantity.Type.NamedOutsideTheGame {} -> []
   Quantity.Type.IsActivePlayer _ -> []
   Quantity.Type.TurnsBegun {} -> []
@@ -4432,6 +4442,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.ActivationsThisTurn tally -> [(Unframed, ActivationsThisTurn.source tally)]
   Quantity.Type.RollTotalsThisTurn tally -> quantityKindFilters (RollTotalsThisTurn.total tally)
   Quantity.Type.PermanentsDiedThisTurn -> []
+  Quantity.Type.MostSourcesOnStack -> []
   Quantity.Type.TurnIs _ -> []
   Quantity.Type.DamagePreventedThisWay -> []
   Quantity.Type.CardsExiledWithSource -> []
@@ -5054,6 +5065,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.ControlledWhileSearching -> []
   PlayerEffect.BlocksFromPiles -> []
   PlayerEffect.TargetsAtRandom -> []
+  PlayerEffect.HasSubtype _ -> []
   PlayerEffect.YouChoose _ _ -> []
   PlayerEffect.ExilesFoundWhileSearching -> []
   PlayerEffect.CantAttackWithCreatures _ -> []
@@ -6196,10 +6208,15 @@ effectFilters effect = case effect of
   Effect.WinGame {} -> []
   Effect.ResetCommanderTax {} -> []
   Effect.RemoveCommanderDamage x -> frame SourceHostFramed (objectRefFilters (RemoveCommanderDamage.commanders x))
+  Effect.RemoveFromGame x -> case x of
+    RemoveFromGame.Objects ref -> frame SourceHostFramed (objectRefFilters ref)
+    RemoveFromGame.ChosenName -> []
+    RemoveFromGame.FromSideboard {} -> []
   Effect.DrawGame {} -> []
   Effect.ReverseTurnOrder {} -> []
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
+  Effect.SetCoolness (PlayerQuantity.MkPlayerQuantity _ quantity) -> frame Unframed (quantityFilters quantity)
   Effect.DecreaseSpeed d -> frame Unframed (quantityFilters (SpeedDecrease.quantity d))
   -- CR 111.1's token is a whole card, and every Filter position it has is one a
   -- card author can write -- the same nesting Parun.Codec's round trip walks.
@@ -6399,7 +6416,7 @@ effectFilters effect = case effect of
   Effect.SetHalfLocked halves -> frame SourceHostFramed (objectRefFilters (SetHalfLocked.ref halves))
   Effect.CounterAndMark _ -> []
   Effect.Specialize into -> frame SourceHostFramed (objectRefFilters (SpecializeInto.ref into))
-  Effect.Combine (Combine.MkCombine card host) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
+  Effect.Combine (Combine.MkCombine card host _) -> frame SourceHostFramed (objectRefFilters card <> objectRefFilters host)
   Effect.BecomeProtector _ -> []
   Effect.Mentor _ -> []
   Effect.Exploit -> []
@@ -6459,7 +6476,7 @@ effectFilters effect = case effect of
   -- Resolve.Slots.effectContext against the spell each named card's half would
   -- be (Projection.viewOfSpell).
   Effect.OfferCast offer ->
-    frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer))
+    frame SourceHostFramed (foldMap objectRefFilters (OfferCast.ref offer) <> foldMap objectRefFilters (OfferCast.targeting offer))
       <> outsideTheGameFramed (foldMap (\x -> case x of OutsideOffer.Owned -> []; OutsideOffer.Sideboard _ until_ -> Maybe.maybeToList until_) (OfferCast.outsideTheGame offer))
       <> slotlessCost (foldMap insteadFilters (CastOffer.payingInstead (OfferCast.offer offer)))
       <> resolvedMatchFramed (Maybe.maybeToList (CastOffer.restriction (OfferCast.offer offer)))
@@ -8374,6 +8391,27 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offending sphere)) "Damping Sphere is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a row asking for three"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
+  -- Unprinted: a row reaching every player that also changes the mana, asks for
+  -- an amount or watches a tap alone. Replacement.manaRewrites skips such a row
+  -- and Replacement.manaAdders reads only who adds.
+  Spec.it s "CR 614.1a no card's mana replacement both reaches every player and changes the mana" $ do
+    abundance <- S.combinedFace <$> S.printingOf s registry "Mana Abundance"
+    let beyond row =
+          ManaR.everyone row
+            && ( ManaR.producer row /= ManaProducer.SpellOrAbility
+                   || ManaR.amount row /= ManaScale.Keeps
+                   || Maybe.isJust (ManaR.atLeast row)
+                   || Maybe.isJust (ManaR.produces row)
+                   || ManaR.which row /= ManaFilter.Any
+               )
+        offending f = Foldable.any (\r -> case r of ReplacementEffect.ManaR row -> beyond row; _ -> False) (cardReplacementEffects f)
+        doctor r = case r of
+          ReplacementEffect.ManaR row -> ReplacementEffect.ManaR row {ManaR.amount = ManaScale.Times 2}
+          _ -> r
+        doctored = abundance {Face.replacementEffects = fmap (\row -> row {PrintedReplacement.effect = doctor (PrintedReplacement.effect row)}) (Face.replacementEffects abundance)}
+    Spec.assertBool s (not (offending abundance)) "Mana Abundance is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches a doubling row"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
   -- CR 608.2d's either-or, whose two branches must name each other: the corpus
   -- half, with the same shape the slot-name pair above has.
   Spec.it s "no card's either-or names a sibling that does not name it back" $ do
@@ -8743,9 +8781,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let choosing face = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCostChoices = CastingCosts.additionalCostChoices (Face.castingCosts (S.combinedFace throwdown))}}
     Spec.assertBool s (not (cardSplitsIndexedCosts card {Card.Type.faces = NonEmpty.zipWith ($) (choosing :| [id]) (Card.Type.faces card)})) "the choice on Alive alone is accepted"
     Spec.assertBool s (cardSplitsIndexedCosts card {Card.Type.faces = fmap choosing (Card.Type.faces card)}) "the choice on both halves is rejected"
-  -- CR 701.13a: the engine takes an effect's controller for who exiles.
-  Spec.it s "no card forbids an exile another player's spell or ability causes, or any destruction or designation" $ do
-    Spec.assertEqWith s "no exile forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsUnreadCausing . snd) pool)) []
+  -- CR 701.8a / 701.13a: the engine takes an effect's controller for who
+  -- destroys or exiles.
+  Spec.it s "no card forbids an exile or a destruction another player's spell or ability causes, or any designation" $ do
+    Spec.assertEqWith s "no exile or destruction forbidden of another's cause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardForbidsUnreadCausing . snd) pool)) []
     master <- S.printingOf s registry "The Master, Multiplied"
     let face = S.combinedFace master
         doctoredBy change =
@@ -8755,7 +8794,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
            in face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = changed (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
     Spec.assertBool s (not (cardForbidsUnreadCausing face)) "The Master, Multiplied's own abilities are accepted"
     Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.cause = PlayerScope.Related PlayerRelation.Opponent}))) "the same row over an opponent's abilities is rejected"
-    Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Destroy}))) "the same row over a destruction is rejected"
+    Spec.assertBool s (not (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Destroy})))) "the same row over a destruction is accepted"
+    Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Destroy, ForbiddenCausing.cause = PlayerScope.Related PlayerRelation.Opponent}))) "a destruction over an opponent's abilities is rejected"
     Spec.assertBool s (cardForbidsUnreadCausing (doctoredBy (\causing -> causing {ForbiddenCausing.act = CausedAct.Designate Designation.Suspected}))) "the same row over a designation is rejected"
     sigarda <- S.printingOf s registry "Sigarda, Host of Herons"
     Spec.assertBool s (not (cardForbidsUnreadCausing (S.combinedFace sigarda))) "Sigarda's sacrifice is accepted"
@@ -9683,18 +9723,21 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 111.4 every token a card creates is named its subtypes plus \"Token\"" $ do
     ps <- S.allPrintings s corpus
     -- Every FACE of every token, since CR 707.8a's double-faced token names two.
-    let tokensOf face =
+    -- A token made of its stickers (Animate Object) has only what they give it,
+    -- by its ruling of 2022-10-07, so no name until CR 123.6b gives one.
+    let tokensOf stickered face =
           Foldable.concatMap
             (NonEmpty.toList . Card.Type.faces)
             ( Foldable.concatMap
-                (\effect -> case effect of Effect.Create create -> fmap CreatePart.card (NonEmpty.toList (Create.parts create)); _ -> [])
+                (\effect -> case effect of Effect.Create create | stickered == not (Foldable.null (EntryRiders.stickers (Create.riders create))) -> fmap CreatePart.card (NonEmpty.toList (Create.parts create)); _ -> [])
                 (cardResolutionEffects face)
             )
-        tokens = Foldable.concatMap (overFaces tokensOf . Printing.card) ps
+        tokens stickered = Foldable.concatMap (overFaces (tokensOf stickered) . Printing.card) ps
     -- Guards the sweep against passing vacuously if Create ever moves out
     -- from under cardResolutionEffects.
-    Spec.assertBool s (not (Foldable.null tokens)) "the pool creates tokens"
-    Spec.assertEqWith s "no token is misnamed" (fmap Face.name (filter tokenNameOffends tokens)) []
+    Spec.assertBool s (not (Foldable.null (tokens False))) "the pool creates tokens"
+    Spec.assertEqWith s "no token is misnamed" (fmap Face.name (filter tokenNameOffends (tokens False))) []
+    Spec.assertEqWith s "a stickered one has no name" (fmap Face.name (tokens True)) [CardName.MkCardName Text.empty]
   Spec.it s "the lint itself catches a token named without the suffix" $ do
     doomedTraveler <- S.printingOf s registry "Doomed Traveler"
     case Foldable.concatMap

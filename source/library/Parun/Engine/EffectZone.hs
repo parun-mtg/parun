@@ -18,6 +18,7 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Card as Card.Type
+import qualified Parun.Types.Combine as Combine
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Effect as Effect
@@ -216,10 +217,12 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.WinGame {} -> Set.empty
         Effect.ResetCommanderTax {} -> Set.empty
         Effect.RemoveCommanderDamage {} -> Set.empty
+        Effect.RemoveFromGame {} -> Set.empty
         Effect.DrawGame {} -> Set.empty
         Effect.ReverseTurnOrder {} -> Set.empty
         Effect.RedistributeLifeTotals -> Set.empty
         Effect.IncreaseSpeed {} -> Set.empty
+        Effect.SetCoolness {} -> Set.empty
         Effect.DecreaseSpeed {} -> Set.empty
         Effect.Create {} -> Set.empty
         Effect.Conjure {} -> Set.empty
@@ -319,7 +322,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked {}) -> Set.empty
         Effect.CounterAndMark _ -> Set.empty
         Effect.Specialize _ -> Set.empty
-        Effect.Combine _ -> Set.empty
+        Effect.Combine (Combine.MkCombine card _ origin) -> if namesItself card then foldMap Set.singleton origin else Set.empty
         Effect.BecomeProtector _ -> Set.empty
         Effect.Mentor _ -> Set.empty
         Effect.Exploit -> Set.empty

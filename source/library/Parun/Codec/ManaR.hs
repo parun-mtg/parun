@@ -29,3 +29,4 @@ codec =
       <*> Fields.defaulted "producer" ManaProducer.Type.TappedForMana ManaProducer.codec ManaR.producer
       <*> Fields.defaulted "player" PlayerRelation.Type.AnyPlayer PlayerRelation.codec ManaR.player
       <*> Fields.defaulted "which" ManaFilter.Type.Any ManaFilter.codec ManaR.which
+      <*> Fields.defaulted "everyone" False Common.boolean ManaR.everyone

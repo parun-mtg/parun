@@ -60,6 +60,7 @@ import qualified Parun.Engine.Foretell as Foretell
 import qualified Parun.Engine.Fragmented as Fragmented
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.GrandMelee as GrandMelee
+import qualified Parun.Engine.HighMark as HighMark
 import qualified Parun.Engine.Ignore as Ignore
 import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.LaterPayment as LaterPayment
@@ -80,6 +81,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Rad as Rad
 import qualified Parun.Engine.Referent as Referent
+import qualified Parun.Engine.Removal as Removal
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Effect as Resolve
@@ -1493,6 +1495,8 @@ settlePasses = Restart.from $ do
   -- CR 701.23h: one effect's searches of a library are one, and no effect
   -- outlasts its resolution (Doomsday's shuffles nothing).
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.openSearches = Seq.empty}})
+  -- Ahead of every projection below, none of which it then outdates.
+  State.modify' HighMark.sampleStack
   swept <- Expiry.sweepConditional PlayerEffect.settling Nothing
   State.modify' (WaitingPeriod.sample Nothing)
   -- CR 610.3's second one-shot effect: a return zone change is not something an
@@ -1523,7 +1527,8 @@ settlePasses = Restart.from $ do
   -- CR 702.131b / 702.195a, checked here for CR 704.3's reason. Before the SBA
   -- pass, since a mark granted here turns on the "as long as you have" clauses
   -- that read it.
-  designated <- PlayerDesignation.settle (fst board1)
+  -- Who is way behind turns on Knight of Lost Causes' clause likewise.
+  designated <- (||) <$> PlayerDesignation.settle (fst board1) <*> HighMark.sampleWayBehind (fst board1)
   -- Also before the SBA pass: a permanent that just became world must be stamped
   -- before CR 704.5k reads the clock. It makes no work, so it does not loop.
   board2 <- if designated then State.gets Projection.projectBoard else pure board1
@@ -2818,6 +2823,9 @@ enterStep = Restart.from . crossing $ do
   -- step opens on is the board as the turn began, whatever skips that step (CR
   -- 500.11) and however many untap steps CR 500.8 adds to the turn.
   State.modify' fileTurnBegan
+  -- The untap step settles nothing (CR 502.4), and its phasing can hide how the
+  -- turn began (CR 502.1).
+  Monad.when opening $ State.gets (fst . Projection.projectBoard) >>= Monad.void . HighMark.sampleWayBehind
   -- CR 728.4: if the previous step unwound on a restart, this is the first turn's
   -- untap step. Lower the signal first.
   State.modify' (\gs -> gs {GameState.restartSignal = RestartSignal.Playing})
@@ -3227,6 +3235,7 @@ playSubgame = do
   State.modify' (Setup.applyCrossings finalSub)
   State.modify' (Setup.funnelBack finalSub)
   State.modify' (Setup.followHome counted)
+  State.modify' (Removal.afterSubgame counted)
   -- CR 730.5, for each player who was IN the subgame.
   seated <- State.gets Game.stillPlayingInOrder
   Foldable.for_ seated Event.shuffleLibrary

@@ -91,6 +91,7 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.Scope as Scope
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
@@ -227,7 +228,12 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
           && Foldable.all (\you -> inRangeGiven grants you recipient gs) reach
           && Foldable.any (\view -> targetable kind pcs rowsOf perspective source view gs recipient) sourceViews
           && not (Foldable.any stopped (Recipient.objectOf recipient))
+          && Foldable.all (\only -> maybe False (\oid -> Set.member oid only) (Recipient.objectOf recipient)) confined
           && not (Foldable.any (\you -> Set.member you (crimeless pools) && wouldBeCrime you recipient gs) perspective)
+      -- CR 601.2c: an offered cast's own "targeting that spell"
+      -- (OfferCast.targeting;
+      -- ring-out-leaves-the-library-to-counter-the-sol-ring-and-no-other-spell).
+      confined = Monad.guard (kind == StackObjectKind.Spell) *> Scratch.offeredTargets (GameState.scratch gs)
       -- CR 101.2's printed prohibitions, asked of `kind` rather than of
       -- `source`: Dense Foliage stops a spell and not a triggered ability whose
       -- source is that spell.
@@ -2415,8 +2421,8 @@ selectionAdmitted kind reader requirements perspective seed source x slots sets 
         -- CR 802.2a: one defending player, whom the targets chose.
         && Foldable.all ((<= 1) . Set.size) (targetsChoseDefending source slots chosen gs)
 
--- CR 601.2c's requirements: does `chosen` obey as many of the effects saying an
--- object must be chosen (Parun.Engine.TargetRestriction.demands, Standard
+-- CR 601.2c's requirements: does `chosen` obey as many of the effects saying a
+-- Flagbearer, say, must be chosen (Parun.Engine.TargetRestriction.demands, Standard
 -- Bearer's) as any announcement `admitted` accepts? A slot another seat chooses
 -- (CR 115.1) does not count (data/scenarios/target's
 -- standard-bearer-counts-only-the-targets-the-bound-player-chooses). Nor does a
@@ -2442,9 +2448,9 @@ demandsObeyed kind requirements perspective source slots sets admitted chosen gs
   let rowsInForce = TargetRestriction.rows gs
       b = Snapshot.whole gs
       aimerView = (Projection.viewOfObjectGiven (Snapshot.projected b) (Snapshot.grants b) source gs) {Filter.controller = perspective}
-      required = TargetRestriction.demands (Snapshot.projected b) (Snapshot.grants b) rowsInForce kind requirements aimerView gs
+      required = TargetRestriction.demands (Snapshot.projected b) (Snapshot.grants b) (Snapshot.playerRowsOf b) rowsInForce kind requirements aimerView gs
       own = Map.keysSet (Map.filter (\slot -> Maybe.isNothing (TargetSlot.chooser slot) && not (TargetSelection.drawn (TargetSlot.selection slot))) slots)
-      met recipients = Foldable.length (filter (\demand -> Foldable.any demand (Maybe.mapMaybe Recipient.objectOf (Set.toList recipients))) required)
+      met recipients = Foldable.length (filter (\demand -> Foldable.any demand (Set.toList recipients)) required)
       score selection = met (Set.unions (Map.elems (Map.restrictKeys selection own)))
       held = score chosen
       ownSets = Map.restrictKeys sets own
@@ -2452,7 +2458,7 @@ demandsObeyed kind requirements perspective source slots sets admitted chosen gs
       joint = Map.keysSet (Map.filter (jointlyJudged declared) slots)
       signature recipient =
         ( if Foldable.any (\name -> Set.member name joint && Set.member recipient (Map.findWithDefault Set.empty name ownSets)) (Set.toList own) then Just recipient else Nothing,
-          fmap (\demand -> maybe False demand (Recipient.objectOf recipient)) required
+          fmap (\demand -> demand recipient) required
         )
       ranges = Map.fromSet (\name -> let n = Natural.length (Map.findWithDefault Set.empty name chosen) in (n, n)) own
       others = Map.withoutKeys chosen own

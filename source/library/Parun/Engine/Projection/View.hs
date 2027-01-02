@@ -14,6 +14,7 @@ import qualified Data.Functor.Const as Const
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Monoid as Monoid
 import qualified Data.Ord as Ord
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
@@ -33,6 +34,7 @@ import qualified Parun.Engine.Deploy as Deploy
 import qualified Parun.Engine.Devotion as Devotion
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
@@ -355,6 +357,7 @@ printedHasAbility activated face trait = case trait of
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (Face.triggeredAbilities face)
   Just AbilityTrait.IsNotKeyword -> printedHasNonkeywordAbility face
   Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (Face.activatedAbilities face)
+  Just AbilityTrait.RollsDice -> Monoid.getAny (Mentions.faceNames Mentions.rollsDice (const mempty) face)
 
 -- CR 113.1a: does one of a printed face's own abilities carry this name? A
 -- regression fence, as printedHasAbility is. Count.keepNamedAbilities is the
@@ -1953,6 +1956,7 @@ noCharacteristics =
       PC.counterability = Counterability.Counterable,
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
+      PC.textSymbols = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing
@@ -2169,6 +2173,7 @@ baseCharacteristics printed oid gs = case printed of
               -- enchant's reason (data/scenarios/copy's "a Vesuva copying a
               -- Cryptic Spires").
               PC.circled = Game.circledOf oid gs,
+              PC.textSymbols = foldMap (Set.fromList . ManaSymbolText.textSymbols) (Face.oracleText face),
               -- CR 607.2p: copiable, for enchant's reason.
               PC.characteristicColors = Face.characteristicColors face,
               -- CR 707.2: copiable.
@@ -2298,6 +2303,8 @@ withMergedAbilities donor base =
           -- one.
           PC.delayedAbilities = Map.union (PC.delayedAbilities base) (PC.delayedAbilities donor),
           PC.enchant = PC.enchant base <> PC.enchant donor,
+          -- With the abilities they are written in.
+          PC.textSymbols = Set.union (PC.textSymbols base) (PC.textSymbols donor),
           PC.castingPermissions = PC.castingPermissions base <> PC.castingPermissions donor,
           -- CR 613.11's families, through Parun.Types.RuleAbilities' Semigroup,
           -- so a new family cannot be added and left out here.

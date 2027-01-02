@@ -373,6 +373,7 @@ import qualified Parun.Types.RemoveCommanderDamage as RemoveCommanderDamage
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
+import qualified Parun.Types.RemoveFromGame as RemoveFromGame
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireAttack as RequireAttack
@@ -560,6 +561,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.HasPlayerDesignation {} -> False
   Quantity.Type.IsStartingPlayer {} -> False
   Quantity.Type.PlayedWholePool {} -> False
+  Quantity.Type.WasWayBehind {} -> False
   Quantity.Type.NamedOutsideTheGame {} -> False
   Quantity.Type.IsActivePlayer {} -> False
   Quantity.Type.TurnsBegun {} -> False
@@ -617,6 +619,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.ActivationsThisTurn _ -> False
   Quantity.Type.RollTotalsThisTurn _ -> False
   Quantity.Type.PermanentsDiedThisTurn -> False
+  Quantity.Type.MostSourcesOnStack -> False
   Quantity.Type.TurnIs _ -> False
   Quantity.Type.DamagePreventedThisWay -> False
   Quantity.Type.CardsExiledWithSource -> False
@@ -1418,6 +1421,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.ControlledWhileSearching -> False
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
+  PlayerEffect.HasSubtype _ -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1511,6 +1515,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.ControlledWhileSearching -> False
   PlayerEffect.BlocksFromPiles -> False
   PlayerEffect.TargetsAtRandom -> False
+  PlayerEffect.HasSubtype _ -> False
   PlayerEffect.YouChoose _ _ -> False
   PlayerEffect.ExilesFoundWhileSearching -> False
   PlayerEffect.CantAttackWithCreatures _ -> False
@@ -1981,10 +1986,15 @@ effectObjectRefs effect =
         Effect.WinGame {} -> []
         Effect.ResetCommanderTax {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
+        Effect.RemoveFromGame x -> case x of
+          RemoveFromGame.Objects ref -> read_ [ref]
+          RemoveFromGame.ChosenName -> []
+          RemoveFromGame.FromSideboard {} -> []
         Effect.DrawGame {} -> []
         Effect.ReverseTurnOrder {} -> []
         Effect.RedistributeLifeTotals -> []
         Effect.IncreaseSpeed {} -> []
+        Effect.SetCoolness {} -> []
         Effect.DecreaseSpeed {} -> []
         -- CR 111.1's token holds a whole card, but the refs printed ON it are another
         -- object's; mintedFaces is that axis, and every caller here sweeps one face at
@@ -2130,7 +2140,7 @@ effectObjectRefs effect =
         Effect.SetHalfLocked halves -> [(permanentQuestions, SetHalfLocked.ref halves)]
         Effect.CounterAndMark {} -> []
         Effect.Specialize into -> read_ [SpecializeInto.ref into]
-        Effect.Combine (Combine.MkCombine card host) -> read_ [card, host]
+        Effect.Combine (Combine.MkCombine card host _) -> read_ [card, host]
         Effect.BecomeProtector {} -> []
         Effect.Mentor {} -> []
         Effect.Exploit -> []
@@ -2167,7 +2177,7 @@ effectObjectRefs effect =
         -- Word of Command's "choose a card from it", out of the hand it looked at.
         -- And Arcane Savant's "a card you exiled with cards named Arcane Savant",
         -- chosen in exile, and Mysterious Stranger's "choose one of them at random".
-        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer))
+        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer)) <> read_ (Maybe.maybeToList (OfferCast.targeting offer))
         Effect.GrantPlayFromExile grant -> read_ [GrantPlayFromExile.ref grant]
         -- Chandra, Pyromaster's "an instant or sorcery card exiled this way" and Sylvan Library's
         -- "choose two cards in your hand", asked by
@@ -4271,6 +4281,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep. Silver Surfer, Cosmic Voyager prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any conditions . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning its lands tapped"
     Spec.assertEqWith s "only a move onto the battlefield enters tapped on a condition (CR 614.12)" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: EntryRiders.stickers anywhere but a Create, the one carrier that
+  -- reads it.
+  Spec.it s "only a created token enters with stickers" $ do
+    let offends effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> not (Foldable.null (EntryRiders.stickers riders))
+          Effect.CreateCopy copy -> not (Foldable.null (EntryRiders.stickers (CreateCopy.riders copy)))
+          Effect.Meld meld -> not (Foldable.null (EntryRiders.stickers (Meld.riders meld)))
+          _ -> False
+        creates effect = case effect of
+          Effect.Create create -> not (Foldable.null (EntryRiders.stickers (Create.riders create)))
+          _ -> False
+        offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    -- Guards against a vacuous sweep. Animate Object prints them.
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any creates . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a stickered token"
+    Spec.assertEqWith s "only a created token enters with stickers (CR 123.3)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 101.1's override of CR 400.4a is about a CARD entering the battlefield,
   -- so it rides the MoveToZone road alone and only to the battlefield.
   Spec.it s "only a move onto the battlefield admits an instant or sorcery" $ do
@@ -5793,13 +5818,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "the printed windows are accepted"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, gained WhichTurn.ThisGame])
-      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.ThisTurn, drawn WhichTurn.LastTurn, lost WhichTurn.ThisTurn, lost WhichTurn.LastTurn, cast WhichTurn.SinceOwnLastTurn, dealt WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.ThisTurn, discarded DiscardWay.Cycled WhichTurn.ThisGame, times Happening.Attacked WhichTurn.ThisTurn, times Happening.Attacked WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.ThisTurn, times Happening.Mutated WhichTurn.ThisGame, times Happening.CastFromCommandZone WhichTurn.ThisGame, arrived WhichTurn.ThisTurn, arrived WhichTurn.LastTurn, cast WhichTurn.TheirLastTurn, arrived WhichTurn.TheirLastTurn, gained WhichTurn.ThisGame, drawn WhichTurn.TheirLastTurn])
+      [False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False]
     Spec.assertEqWith
       s
       "the unprinted windows are rejected"
-      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, times Happening.CastFromCommandZone WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn, drawn WhichTurn.TheirLastTurn])
-      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
+      (fmap (tallyWindowOffends . CardSpec.survey) [drawn WhichTurn.SinceOwnLastTurn, lost WhichTurn.SinceOwnLastTurn, drawn WhichTurn.ThisGame, lost WhichTurn.ThisGame, cast WhichTurn.ThisGame, dealt WhichTurn.ThisGame, discarded DiscardWay.AnyDiscard WhichTurn.LastTurn, discarded DiscardWay.AnyDiscard WhichTurn.SinceOwnLastTurn, discarded DiscardWay.ExiledForMadness WhichTurn.ThisTurn, times Happening.BecameTapped WhichTurn.ThisGame, times (Happening.ToAbility AbilityAct.Activated) WhichTurn.LastTurn, times Happening.Mutated WhichTurn.ThisTurn, times Happening.CastFromCommandZone WhichTurn.ThisTurn, arrived WhichTurn.SinceOwnLastTurn, arrived WhichTurn.ThisGame, lost WhichTurn.TheirLastTurn, dealt WhichTurn.TheirLastTurn, discarded DiscardWay.AnyDiscard WhichTurn.TheirLastTurn, times Happening.Attacked WhichTurn.TheirLastTurn])
+      [True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True]
     let sourcesOf which = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.DamageSources (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage Nothing Set.empty) (Filter.Type.And []) which)) Regenerability.Regenerable Nothing Nothing Nothing)))}
     Spec.assertEqWith
       s
@@ -6122,6 +6147,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     broker <- S.printingOf s registry "Bane Alley Broker"
     let lookOnly card = card {Card.Type.faces = fmap (\face -> face {Face.activatedAbilities = mempty}) (Card.Type.faces card)}
     Spec.assertBool s (Monoid.getAny (Mentions.cardNames Mentions.readsExilePile (lookOnly (Printing.card broker)))) "Bane Alley Broker's look alone reads its pile"
+  -- The walk Filter.HasAbility's AbilityTrait.RollsDice takes.
+  Spec.it s "CR 706.1 a card lets a player roll a die exactly where its data rolls one" $ do
+    let rolls = Monoid.getAny . Mentions.cardNames Mentions.rollsDice
+        written entry = Foldable.any (CardSpec.surveyedAnyAtoms diceTags) (snd entry)
+        disagreeing = filter (\entry -> written entry /= rolls (Printing.card (fst entry))) pool
+    Spec.assertEqWith s "the walk and the data agree" (fmap (S.nameOf . Printing.card . fst) disagreeing) []
+    let asks name expected = do
+          card <- S.printingOf s registry name
+          Spec.assertEqWith s name (rolls (Printing.card card)) expected
+    Foldable.for_ ["Krazy Kow", "Goblin Bookie", "Wall of Fortune", "Pixie Guide", "Fractured Powerstone", "Line Cutter", "Clay Golem", "Pokey, the Scallywagg"] (\name -> asks name True)
+    Foldable.for_ ["Snickering Squirrel", "Brazen Dwarf", "Xenosquirrels", "Eelectrocute"] (\name -> asks name False)
   -- CR 707.10, swept over the pool. See castTriggerPileOffends.
   Spec.it s "CR 707.10 no card reads its exile pile beside a cast trigger of its own" $ do
     let offenders = filter (castTriggerPileOffends . Printing.card . fst) pool
@@ -6277,16 +6313,14 @@ controllerOfDealtToOffends card =
 -- counting madness's exiles; an arrival tally since your last turn or this
 -- game; the sources of damage of any but this turn and last turn (MTGJSON
 -- AtomicCards, 2026-12-30, `dealt damage to you last turn`: Herald of Vengeance
--- alone); a life, draw, damage, discard or times-happened tally during their last
--- turn (Simic, Value Engine's draws, not in data/cards/, are the printing that
--- would refute the draw clause).
+-- alone); a life, damage, discard or times-happened tally during their last turn.
 tallyWindowOffends :: CardSpec.Surveyed -> Bool
 tallyWindowOffends card =
   let arrivalOffends scope = case scope of
         Scope.InHistory (EventShape.CardArrivedIn arrival) -> CardArrivedIn.turn arrival == WhichTurn.SinceOwnLastTurn || CardArrivedIn.turn arrival == WhichTurn.ThisGame
         _ -> False
       quantityOffends = writesQuantity ["CardsDrawn", "LifeChanged", "SpellsCast", "PlayersDealtDamage", "CardsDiscarded", "TimesHappened"] $ \quantity -> case quantity of
-        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> Foldable.elem which [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
+        Quantity.Type.Tallied (TurnTally.CardsDrawn which) _ -> Foldable.elem which [WhichTurn.SinceOwnLastTurn, WhichTurn.ThisGame]
         Quantity.Type.LifeChanged tally -> Foldable.elem (LifeTally.turn tally) [WhichTurn.SinceOwnLastTurn, WhichTurn.TheirLastTurn] || LifeTally.turn tally == WhichTurn.ThisGame && LifeTally.direction tally == LifeDirection.Lost
         Quantity.Type.SpellsCast tally -> SpellTally.turn tally == WhichTurn.ThisGame
         Quantity.Type.PlayersDealtDamage tally -> Foldable.elem (DamageTally.turn tally) [WhichTurn.TheirLastTurn, WhichTurn.ThisGame]
@@ -6839,6 +6873,10 @@ resolvingReads offends =
         Value.Boolean _ -> 0
         Value.Number _ -> 0
    in go False
+
+-- The wire tags of everything that rolls or rerolls a die (CR 706.1).
+diceTags :: [String]
+diceTags = ["EachTwice", "ExtraIgnoring", "RerollStoredResults", "Reroll", "Rethrow", "RollD20Instead", "RollDie", "RollPlanarDie", "RollToVisit"]
 
 -- The wire tags of every read of a pile linked to the source (CR 607.2).
 exilePileTags :: [Text.Text]
