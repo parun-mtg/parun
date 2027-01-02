@@ -89,6 +89,7 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AimedAt as AimedAt
 import qualified Parun.Types.AloneUnless as AloneUnless
+import qualified Parun.Types.AlsoCommander as AlsoCommander
 import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.AlternativeKeywordCost as AlternativeKeywordCost
 import qualified Parun.Types.Amass as Amass
@@ -3609,7 +3610,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.SpaceSculptor -> []
   -- CR 702.124h, CR 702.124i, CR 702.124k and CR 702.124m name no quality
   -- either: all four are read before the game begins, by
-  -- Parun.Engine.Commander.designations, and mint no Filter at all.
+  -- Parun.Engine.Commander.Designation.designations, and mint no Filter at all.
   Keyword.Partner -> []
   Keyword.PartnerText _ -> []
   Keyword.ChooseABackground -> []
@@ -6877,6 +6878,10 @@ faceFilters surveyed =
             <> ( do
                    DeckRule.NoneMatching matching <- Set.toList (Face.deckRules card)
                    pure (Unframed, matching)
+               )
+            <> ( do
+                   DeckRule.AlsoCommander also <- Set.toList (Face.deckRules card)
+                   pure (Unframed, AlsoCommander.matching also)
                )
             <> Foldable.concatMap conditionFilters (StartingHandSize.condition =<< Face.startingHandSize card)
             <> fmap (\exile -> (Unframed, PregameExile.filter exile)) (Maybe.maybeToList (Face.pregameExile card))

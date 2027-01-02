@@ -70791,6 +70791,7 @@
     "PH18": {
       "1": {"card":"Kharis & the Beholder","rarity":"mythic","marks":"r","artists":[600]},
       "2": {"card":"Optimus Prime, Inspiring Leader","rarity":"mythic","watermark":"transformers","marks":"f","artists":[439]},
+      "3": {"card":"Sol, Advocate Eternal","rarity":"mythic","marks":"fr","artists":[81]},
       "4": {"card":"The Legend of Arena","rarity":"mythic","artists":[644]},
       "4†": {"card":"The Legend of Arena","rarity":"mythic","artists":[545]}
     },
@@ -70813,10 +70814,12 @@
     "PH22": {
       "2": {"card":"Elusen, the Giving","rarity":"mythic","artists":[472]},
       "4": {"card":"Svega, the Unconventional","rarity":"mythic","artists":[111]},
-      "1": {"card":"Treizeci, Sun of Serra","rarity":"mythic","marks":"ro","artists":[461]}
+      "1": {"card":"Treizeci, Sun of Serra","rarity":"mythic","marks":"ro","artists":[461]},
+      "5": {"card":"Wizard from Beyond","rarity":"mythic","marks":"r","artists":[134]}
     },
     "PH23": {
       "1": {"card":"Mr. Monopoly, On the Go","rarity":"mythic","artists":[1262]},
+      "2": {"card":"Ormacar, Relic Wraith","rarity":"mythic","marks":"r","artists":[463]},
       "4": {"card":"Southport Keep","rarity":"mythic","year":2023,"artists":[738],"illustrations":[4606]}
     },
     "PHEL": {
@@ -106811,6 +106814,7 @@
       "20230502": {"card":"Azorius Traffic Enforcement","rarity":"rare","marks":"rp"},
       "20240624": {"card":"Bag of Stroopwafels","rarity":"uncommon","marks":"p","year":2024},
       "20230925": {"card":"Banned Eldraine Card","rarity":"rare","marks":"p"},
+      "20230709": {"card":"Barce, Friend Finder","rarity":"mythic","marks":"fp"},
       "20230549": {"card":"Battle Myrsphere","rarity":"rare","marks":"rp"},
       "20230913": {"card":"Believe in the Cleave","marks":"p"},
       "20260507": {"card":"Bin Chicken","rarity":"rare","marks":"fp","year":2026},

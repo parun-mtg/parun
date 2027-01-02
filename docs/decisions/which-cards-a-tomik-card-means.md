@@ -15,7 +15,7 @@
   Phoenix and Kynaios and Tiro of Meletis, a card of two characters. Only Tomik,
   Devoted to Chaos for "a Tomik card": "a" speaks of a class.
 - **Site**: `deckRules` in `data/cards/ral-smitten-with-order.json` and the
-  seven cards like it, read by `Parun.Engine.Commander.admitsBeside`, proved by
+  seven cards like it, read by `Parun.Engine.Commander.Designation.admitsBeside`, proved by
   the scenarios
   `ral-smitten-with-order-lets-another-tomik-card-be-a-second-commander` and
   `ral-smitten-with-order-gives-any-tomik-double-strike`.

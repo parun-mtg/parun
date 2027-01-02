@@ -5,9 +5,10 @@
         {
           "type": "AlsoCommander",
           "value": {
-            "names": [
-              "King Tiro of Meletis"
-            ]
+            "matching": {
+              "type": "HasName",
+              "value": "King Tiro of Meletis"
+            }
           }
         }
       ],
