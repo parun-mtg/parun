@@ -73,6 +73,8 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.NoteList as NoteList
+import qualified Parun.Types.NotePeriod as NotePeriod
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PairedAction as PairedAction
@@ -82,9 +84,13 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.PrintedFact as PrintedFact
+import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
+import qualified Parun.Types.Rarity as Rarity
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceLink as SourceLink
@@ -482,8 +488,8 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.Noted (CardName.MkCardName (Text.pack "Regicide")))
-      " {\"type\":\"Noted\",\"value\":\"Regicide\"} "
+      (Filter.Noted (NoteList.MkNoteList (CardName.MkCardName (Text.pack "Regicide")) NotePeriod.Draft))
+      " {\"type\":\"Noted\",\"value\":{\"card\":\"Regicide\"}} "
   Spec.it s "HasChosenSubtype" $
     CommonSpec.assertCodec
       s
@@ -1029,6 +1035,24 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.RepresentedByCard (Filter.HasCardType CardType.Creature))
       " {\"type\":\"RepresentedByCard\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "Printed, in a set" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.InSet (Text.pack "MOM")))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"InSet\",\"value\":\"MOM\"}} "
+  Spec.it s "Printed, at a rarity" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.AtRarity Rarity.MkMythic))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"AtRarity\",\"value\":\"mythic\"}} "
+  Spec.it s "Printed, bearing a mark" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.Marked PrintingMark.Playtest))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"Marked\",\"value\":\"Playtest\"}} "
   Spec.it s "IsExiledFaceDown" $
     CommonSpec.assertCodec
       s
@@ -1230,6 +1254,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasDesignation Designation.Suspected)
       " {\"type\":\"HasDesignation\",\"value\":\"Suspected\"} "
+  Spec.it s "OnSideOfSource" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.OnSideOfSource SeatSide.Rightward)
+      " {\"type\":\"OnSideOfSource\",\"value\":\"Rightward\"} "
   -- CR 122.1's count read, the one Filter atom with a CounterKind payload. At
   -- least one, the presence read most printings ask, is left unsaid.
   Spec.it s "HasCounters" $

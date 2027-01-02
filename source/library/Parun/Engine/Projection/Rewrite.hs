@@ -33,6 +33,7 @@ import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -287,7 +288,7 @@ rewriteAsThough :: [(TextWord.TextWord, TextWord.TextWord)] -> Set.Set ManaType.
 rewriteAsThough pairs asThough =
   -- CR 609.4b's "mana of any color" names no colour word, and a set holding all
   -- five can only have been written that way.
-  if Foldable.all (\c -> Set.member (ManaType.Colored c) asThough) [minBound ..]
+  if Foldable.all (\c -> Set.member (ManaType.Colored c) asThough) Color.five
     then asThough
     else Set.map (rewriteWrittenManaType pairs) asThough
 

@@ -89,7 +89,7 @@ kept =
       unspent c = PlayerEffect.DontLoseUnspentMana (ManaFilter.OfType (ManaType.Colored c)) Nothing
    in Grammar.choice
         [ yours (Grammar.exactly "you don't lose the game for having 0 or less life" (PlayerEffect.Precluded GameOutcome.LoseForZeroLife)),
-          yours (Grammar.spelled (fmap (\c -> (Text.pack "you don't lose unspent " <> Oracle.Filter.color c <> Text.pack " mana as steps and phases end", unspent c)) [minBound .. maxBound :: Color.Color])),
+          yours (Grammar.spelled (fmap (\c -> (Text.pack "you don't lose unspent " <> Oracle.Filter.color c <> Text.pack " mana as steps and phases end", unspent c)) Color.five)),
           uncounterable "can't be countered"
         ]
 

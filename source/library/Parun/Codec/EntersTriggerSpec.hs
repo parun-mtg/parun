@@ -28,5 +28,5 @@ spec s = Spec.describe s "Parun.Codec.EntersTrigger" $ do
     CommonSpec.assertCodec
       s
       EntersTrigger.codec
-      (EntersTrigger.MkEntersTrigger (ActingPermanent.Matching (Filter.HasCardType CardType.Creature)) Batching.OneOrMore (Set.singleton Zone.Stack) True)
-      " {\"batching\":\"OneOrMore\",\"excluding\":[\"Stack\"],\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"transformed\":true} "
+      (EntersTrigger.MkEntersTrigger (ActingPermanent.Matching (Filter.HasCardType CardType.Creature)) Batching.OneOrMore (Set.singleton Zone.Exile) True True)
+      " {\"batching\":\"OneOrMore\",\"created\":true,\"excluding\":[\"Exile\"],\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"transformed\":true} "

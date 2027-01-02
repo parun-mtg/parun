@@ -95,7 +95,7 @@ predefined number =
 -- 'Parun.Oracle.Face.token' already words all but those, so it does the rendering.
 described :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar Card.Card
 described quotation number =
-  let colors = Grammar.choice [Grammar.exactly "colorless" [], Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound :: Color.Color]))]
+  let colors = Grammar.choice [Grammar.exactly "colorless" [], Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) Color.every))]
       -- "X/X" (CR 107.3).
       size = Grammar.choice [Grammar.partial (\(p, t) -> Just (Quantity.Literal p, Quantity.Literal t)) (const Nothing) (Grammar.both (Grammar.after Grammar.digits "/") Grammar.digits), Grammar.partial (\n -> Just (n, n)) (const Nothing) (Grammar.after Number.x "/X")]
       subtypes = Grammar.choice [Grammar.exactly "" [], Grammar.after (Grammar.separated (Grammar.word " ") subtype) " "]

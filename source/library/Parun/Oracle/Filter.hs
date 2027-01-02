@@ -266,7 +266,7 @@ adjectiveText :: Number -> [Qualifier] -> [[Text.Text]]
 adjectiveText number qs = do
   as <- traverse (agreeing number) qs
   let (negated, plain) = List.partition (Text.isPrefixOf (Text.pack "non")) as
-      ordered = List.sortOn (\a -> Foldable.elem (Text.drop 3 a) (fmap color [minBound .. maxBound])) negated
+      ordered = List.sortOn (\a -> Foldable.elem (Text.drop 3 a) (fmap color Color.five)) negated
       plain' = List.sortOn (/= Text.pack "other") plain
       negated' = Monad.guard (not (Foldable.null ordered)) *> [Text.intercalate (Text.pack ", ") ordered]
   [plain' <> negated'] <> (Monad.guard (not (Foldable.null plain') && not (Foldable.null negated') && Foldable.notElem (Text.pack "other") plain') *> [negated' <> plain'])
@@ -392,7 +392,7 @@ disjunction joining ps
   | Foldable.length ps < 2 = []
   | Foldable.all (\p -> Foldable.null (nouns p) && Foldable.null (qualifiers p) && Foldable.length (adjectives p) == 1) ps = do
       let adjs = Foldable.concatMap adjectives ps
-          colours = Foldable.all (\q -> Foldable.elem (one q) (fmap color [minBound .. maxBound])) adjs
+          colours = Foldable.all (\q -> Foldable.elem (one q) (fmap color Color.five)) adjs
           conjunction = if colours then "and/or" else "or"
           -- Free for colours: where "and/or" is wanted ('Inclusive') the singular reads it too
           -- ("each white and/or blue creature", Evaporate).
@@ -454,9 +454,10 @@ cardTypeWord t = Text.pack $ case t of
 colorOrder :: [Color.Color] -> Maybe [Color.Color]
 colorOrder cs =
   let wheel = List.sort cs
+      place c = Maybe.fromMaybe 0 (List.elemIndex c Color.five)
       turns = fmap (\i -> drop i wheel <> take i wheel) [0 .. Foldable.length wheel - 1]
       span' turn = case (turn, reverse turn) of
-        (first : _, final : _) -> mod (fromEnum final - fromEnum first) 5
+        (first : _, final : _) -> mod (place final - place first) 5
         _ -> 0
    in case filter ((== Foldable.minimum (fmap span' turns)) . span') turns of
         [turn] -> Just turn
@@ -475,6 +476,8 @@ colorWord c = Text.pack $ case c of
   Color.Black -> "Black"
   Color.Red -> "Red"
   Color.Green -> "Green"
+  Color.Gold -> "Gold"
+  Color.Pink -> "Pink"
 
 -- | A supertype's name, as an adjective.
 supertype :: Supertype.Supertype -> Text.Text

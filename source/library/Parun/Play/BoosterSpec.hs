@@ -76,7 +76,7 @@ spec s = Spec.describe s "Parun.Play.Booster" $ do
     let common = fmap (\k -> ("W" <> show k, 3)) [1 :: Int .. 6] <> [("U1", 1), ("B1", 1), ("R1", 1), ("G1", 1), ("UG1", 4), ("X1", 4)] :: [(String, Natural.Natural)]
         opened n cards = fmap (\k -> open k (set (layout 1 [("a", n)] :| []) [("a", sheet True cards)])) (times 60)
         colours = Set.fromList . fmap coloured
-        balanced pack = Set.isSubsetOf (Set.fromList (fmap Set.singleton [minBound .. maxBound])) (colours pack)
+        balanced pack = Set.isSubsetOf (Set.fromList (fmap Set.singleton Color.five)) (colours pack)
 
     Spec.it s "always shows a card of each colour alone" $ do
       Spec.assertBool s (Foldable.all balanced (opened 6 common)) "balanced"

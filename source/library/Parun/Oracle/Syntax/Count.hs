@@ -838,7 +838,7 @@ term =
         Grammar.embed
           (Quantity.Devotion . Devotion.MkDevotion Reference.you . DevotionColors.Listed . Set.fromList)
           (\q -> case q of Quantity.Devotion (Devotion.MkDevotion _ (DevotionColors.Listed cs)) -> Just (Set.toAscList cs); _ -> Nothing)
-          (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])))
+          (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) Color.five)))
       -- Of one card, or of several together.
       ofMaterials = Grammar.partial (\(m, ()) -> case m of Quantity.Measure x -> Just (ofPile ExiledPile.CraftMaterials x); _ -> Nothing) (\q -> case q of Quantity.AgainstExiledPile p | Quantity.Measure x <- AgainstExiledPile.quantity p, ofPile ExiledPile.CraftMaterials x == q -> Just (Quantity.Measure x, ()); _ -> Nothing)
    in flip Grammar.rather PhraseBook.amounts . Grammar.choice $

@@ -516,7 +516,7 @@ view builder =
               prompt = if DeckList.colorCount choice == 1 then "Choose a colour" else "Circle two colours"
            in [ Element.el "div" ["choice"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack prompt <> Text.pack " for " <> named card)] $
                   Element.el "span" ["choice-prompt"] [] [Element.string prompt]
-                    : fmap (\c -> DeckBrowser.colourToggle (Set.member c picked) (MkChoose section card c) c) [minBound .. maxBound]
+                    : fmap (\c -> DeckBrowser.colourToggle (Set.member c picked) (MkChoose section card c) c) Color.five
               ]
       deckLine section card n cost' =
         Element.el

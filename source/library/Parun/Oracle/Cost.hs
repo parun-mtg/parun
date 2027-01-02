@@ -112,7 +112,8 @@ manaType t = case t of
   ManaType.Colored c -> color c
   ManaType.Colorless -> Text.pack "C"
 
--- | The letter a colour's mana symbol carries (CR 107.4a).
+-- | The letter a colour's mana symbol carries (CR 107.4a). Unprinted: a gold or
+-- pink one, which Parun.CardsSpec's check keeps out of costs and mana abilities.
 color :: Color.Color -> Text.Text
 color c = Text.pack $ case c of
   Color.White -> "W"
@@ -120,6 +121,8 @@ color c = Text.pack $ case c of
   Color.Black -> "B"
   Color.Red -> "R"
   Color.Green -> "G"
+  Color.Gold -> "Gold"
+  Color.Pink -> "Pink"
 
 -- | A cost as an activated ability or a keyword prints it: the mana first,
 -- then each other component, separated by commas (CR 602.1a). The first

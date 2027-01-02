@@ -699,6 +699,7 @@ objectWith before entry between closed =
         unlockedHalves <- field Object.unlockedHalves
         designations <- field Object.designations
         designationValues <- field Object.designationValues
+        sides <- field Object.sides
         storedResults <- field Object.storedResults
         die <- field Object.die
         acquisition <- field Object.acquisition
@@ -788,6 +789,7 @@ objectWith before entry between closed =
               Object.unlockedHalves = unlockedHalves,
               Object.designations = designations,
               Object.designationValues = designationValues,
+              Object.sides = sides,
               Object.storedResults = storedResults,
               Object.die = die,
               Object.acquisition = acquisition,

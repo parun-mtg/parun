@@ -91,6 +91,8 @@ data EntryRewrite ability effect
     ReadAhead
   | -- | CR 702.98a: unleash's first static ability, minted from the projection.
     Unleash
+  | -- | CR 614.1c: to the left or right of the row's source, as its controller chooses.
+    ChooseSide
   | -- | CR 702.44a: sunburst, its number (CR 702.44b) and counter kind read off the entrant.
     Sunburst
   | -- | CR 702.43a / 702.44c: Modular--Sunburst's entry, +1/+1 counters whatever its card types.

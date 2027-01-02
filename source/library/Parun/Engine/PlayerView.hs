@@ -209,7 +209,7 @@ extraStep gs =
 -- much to build at every decision. A library card whose id reached a seat is
 -- re-minted when shuffled (Parun.Engine.Event.Reveal.forgetShown), so no seat
 -- follows it through.
--- The draft notes, the commander damage and who is an archenemy go to every
+-- The notes, the commander damage and who is an archenemy go to every
 -- seat (CR 905.2b, 903.10a, 904.2a).
 seatView :: Viewpoint.Viewpoint -> GameState.GameState -> PlayerId.PlayerId -> Maybe SeatView.SeatView
 seatView viewpoint gs seat = do
@@ -245,6 +245,7 @@ seatView viewpoint gs seat = do
         SeatView.designations = Player.designations player,
         SeatView.completedDungeons = Player.completedDungeons player,
         SeatView.draftNotes = Player.draftNotes player,
+        SeatView.gameNotes = Player.gameNotes player,
         SeatView.commanderDamage = Commander.commanderDamageTo seat gs
       }
 
@@ -765,7 +766,9 @@ objectLinks gs oid =
       Links.MkLinks _movedUntil haunting encoded hostedAt phasedOutWith _exiledWith _enteredWith _counteredWith _exilePiles _exiledBeforeGame _notes _notedCards _namedCopyChoices _cardsPlayed _damagePreventedBy = GameState.links gs
       -- Of a permanent, phased out or not, to one that is not gone.
       standing x = Game.zoneOf x gs == Just Zone.Battlefield
-   in Seq.fromList . (<> fmap ObjectLink.PhasedOutWith (filter standing (Set.toList (Map.findWithDefault Set.empty oid phasedOutWith)))) . Maybe.catMaybes $
+      -- The sides of each permanent still on the battlefield (Problematic Volcano).
+      sides = fmap (\(x, side) -> ObjectLink.SideOf side x) (filter (onBattlefield . fst) (Map.toList (foldMap Object.sides object)))
+   in Seq.fromList . (<> sides) . (<> fmap ObjectLink.PhasedOutWith (filter standing (Set.toList (Map.findWithDefault Set.empty oid phasedOutWith)))) . Maybe.catMaybes $
         [ fmap ObjectLink.ExiledWith (Exile.exiledWith oid gs),
           -- CR 610.3 / 610.4: the object returns the moment the permanent
           -- leaves, which its phasing out is not (CR 702.26d).

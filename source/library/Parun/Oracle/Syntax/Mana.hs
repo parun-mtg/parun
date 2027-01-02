@@ -117,7 +117,7 @@ mana =
               ManaAddition.whenSpent = Nothing,
               ManaAddition.choosesColor = False
             }
-      types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
+      types = ManaType.Colorless : fmap ManaType.Colored Color.five
       symbol = Grammar.spelled (fmap (\t -> (Cost.braced (Cost.manaType t), t)) types)
       typed :: Grammar Effect
       typed =
