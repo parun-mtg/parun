@@ -22,6 +22,7 @@
   `Parun.Engine.Replacement.sparedTokens`. Proved by the scenarios
   `dockbreacher-draws-for-each-of-an-opponent-s-treasures-past-their-first-each-turn`,
   `dockbreacher-counts-the-treasures-one-seize-the-spotlight-has-made-so-far`,
+  `dockbreacher-counts-the-treasures-made-at-once-by-master-of-ceremonies-in-separate-creations`,
   `dockbreacher-leaves-the-other-tokens-of-a-mixed-creation` and
   `the-no-mana-bard-costs-an-opponent-of-your-choice-two-life-for-each-treasure`.
 - **Issue**: #16885.

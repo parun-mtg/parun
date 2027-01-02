@@ -139,7 +139,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2f: Dockbreacher counts the Treasures the same action created a moment before",
+  "description": "Dockbreacher counts the Treasures an earlier part of the same resolution created",
   "timeline": [
     {
       "do": {
