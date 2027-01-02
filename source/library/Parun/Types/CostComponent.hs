@@ -161,6 +161,8 @@ data CostComponent keyword
     TapInsteadOfMana (Filter.Filter keyword)
   | -- | CR 101.1: the X announced for this cost can't be less than this; a limit and not a payment.
     VariableAtLeast Natural.Natural
+  | -- | CR 107.3: X is this number for a spell cast for this cost; a definition and not a payment.
+    VariableIs Natural.Natural
   | -- | CR 118.1: the next this-many components are one printed instruction, paid as one event.
     OneInstruction Natural.Natural
   | -- | CR 118.6 / 601.2f: pay the mana cost of the object named, folded into the mana part.

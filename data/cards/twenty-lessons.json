@@ -1,0 +1,50 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        }
+      ],
+      "name": "Twenty Lessons",
+      "oracleText": "Cast a random Lesson spell without paying its mana cost. If that spell has {X} in its mana cost, X is 3. (As of today, there are 20 lessons. Perhaps look up a list and roll a d20?)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "OfferNamedCopy",
+                    "value": {
+                      "names": {
+                        "type": "AtRandom",
+                        "value": {
+                          "filter": {
+                            "type": "HasSubtype",
+                            "value": "Lesson"
+                          }
+                        }
+                      },
+                      "offer": {
+                        "withoutPayingManaCost": true,
+                        "x": 3
+                      },
+                      "optionality": "Mandatory"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

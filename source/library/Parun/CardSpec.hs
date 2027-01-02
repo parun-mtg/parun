@@ -4012,6 +4012,7 @@ costComponentFilters component = case component of
   -- Heirloom Epic's "an untapped creature you control".
   CostComponent.TapInsteadOfMana f -> [f]
   CostComponent.VariableAtLeast _ -> []
+  CostComponent.VariableIs _ -> []
   CostComponent.OneInstruction _ -> []
   CostComponent.PayManaCostOf _ -> []
 
