@@ -115,6 +115,7 @@ codec =
       <*> Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) PC.goadedBy
       <*> Fields.defaulted "tapCounts" Map.empty (Common.keyedList (Common.keyValue TapKeyword.codec (Common.list (Common.keyValue (Filter.codec Keyword.codec) TapCount.codec)))) PC.tapCounts
       <*> Fields.defaulted "loyaltyIsToughness" False Common.boolean PC.loyaltyIsToughness
+      <*> Fields.defaulted "countersExchanged" False Common.boolean PC.countersExchanged
       <*> Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
       <*> Fields.defaulted "notesExiled" False Common.boolean PC.notesExiled
       <*> Fields.contramap PC.castingCosts CastingCosts.fields

@@ -540,6 +540,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       codec
       Modification.LoyaltyIsToughness
       " {\"type\":\"LoyaltyIsToughness\"} "
+  Spec.it s "ExchangeCounterBonuses" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Modification.ExchangeCounterBonuses
+      " {\"type\":\"ExchangeCounterBonuses\"} "
   -- CR 120.6: Zilortha, Strength Incarnate's lethal damage by power.
   Spec.it s "LethalDamage" $
     CommonSpec.assertCodec

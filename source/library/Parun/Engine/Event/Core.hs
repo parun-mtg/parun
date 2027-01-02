@@ -2609,6 +2609,8 @@ apply settle batch applied batchPrevented candidate event =
     (ReplacementEffect.PerformerR {}, _) -> pure (Just event)
     -- Unreachable: `applies` admits ManaR against no event (Replacement.manaRewrites).
     (ReplacementEffect.ManaR {}, _) -> pure (Just event)
+    -- Unreachable likewise (Replacement.replacingBonuses).
+    (ReplacementEffect.BonusR _, _) -> pure (Just event)
     -- CR 104.3 / 614.1a: Lich's Mirror. The effects are queued, for
     -- DamageRewrite.RunEffects' reason, and drained before the next state-based
     -- action check (Parun.Types.PendingReplacementEffect).

@@ -3052,6 +3052,7 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR whose cause rewrite) ->
     fmap ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR <$> replacementWhose c whose <*> pure cause <*> planeswalkRewriteChildren c rewrite)
   ReplacementEffect.ManaR (ManaR.MkManaR matching produces amount atLeast producer whose which) -> fmap ReplacementEffect.ManaR (ManaR.MkManaR <$> replacementFilter c matching <*> traverse (manaInsteadChildren (replacementColor c)) produces <*> pure amount <*> pure atLeast <*> pure producer <*> pure whose <*> manaFilterChildren (replacementColor c) which)
+  ReplacementEffect.BonusR f -> ReplacementEffect.BonusR <$> replacementFilter c f
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR (PhasePattern.MkPhasePattern which whose) rewrite) ->
     fmap ReplacementEffect.PhaseR (PhaseR.MkPhaseR . PhasePattern.MkPhasePattern which <$> replacementWhose c whose <*> phaseRewriteChildren c rewrite)
 
@@ -4443,6 +4444,7 @@ modificationChildren c modification = case modification of
   Modification.TapsCounting keywords count -> (\x -> Modification.TapsCounting x count) <$> traverse (modificationFilter c) keywords
   Modification.IncreaseCost _ -> pure modification
   Modification.LoyaltyIsToughness -> pure modification
+  Modification.ExchangeCounterBonuses -> pure modification
   Modification.NotesExiled -> pure modification
   Modification.LethalDamage _ -> pure modification
   Modification.Goaded _ -> pure modification

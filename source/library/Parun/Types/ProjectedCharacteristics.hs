@@ -275,6 +275,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     tapCounts :: Map.Map TapKeyword.TapKeyword [(Filter.Filter Keyword.Keyword, TapCount.TapCount)],
     -- | Is this object's loyalty its toughness (Modification.LoyaltyIsToughness)?
     loyaltyIsToughness :: Bool,
+    -- | Do its +1\/+1 and -1\/-1 counters give what the other kind does, not copiable (CR 707.2)?
+    countersExchanged :: Bool,
     -- | CR 120.6 / 704.5g: how lethal damage to this creature is read, not copiable (CR 707.2).
     lethalDamage :: Set.Set LethalDamage.LethalDamage,
     -- | CR 607.2e: does this permanent note each card put into exile? Not copiable (CR 707.2).

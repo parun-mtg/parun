@@ -117,6 +117,7 @@ import qualified Parun.Types.DrawCountRewrite as DrawCountRewrite
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EntersWith as EntersWith
@@ -164,6 +165,8 @@ import qualified Parun.Types.ManaRewrite as ManaRewrite
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
@@ -679,6 +682,35 @@ replacersWhere wanted gs = Set.fromList $ do
 resolutionUnit :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
 resolutionUnit gs controller oid unit = ManaFilter.retype (foldMap ManaRewrite.retypes (Maybe.listToMaybe (manaRewrites gs (Just controller) oid False [unit]))) unit
 
+-- CR 614.1a: what a resolving effect lasting `duration` stores over `oids`, by
+-- the objects each modification is stored for: a bonus to power or toughness
+-- until end of turn is a penalty of that size for the objects a BonusR row
+-- matches. Power and toughness are judged apart, so +2/-1 becomes -2/-1.
+--
+-- `m` is frozen (Projection.freezeQuantities), so its amounts are literals. One
+-- row answers for any number: a penalty is no bonus for a second to replace (CR
+-- 614.5, 616.1).
+replacingBonuses :: GameState.GameState -> Duration.Duration -> Modification.Modification ability -> [ObjectId.ObjectId] -> [(Modification.Modification ability, [ObjectId.ObjectId])]
+replacingBonuses gs duration m oids = case m of
+  Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal power) (Quantity.Type.Literal toughness))
+    | duration == Duration.UntilEndOfTurn,
+      power > 0 || toughness > 0 ->
+        let isBonusR candidate = case ReplacementCandidate.effect candidate of
+              ReplacementEffect.BonusR _ -> True
+              _ -> False
+            rows = do
+              candidate <- collect (Projection.replacementsAffecting gs) False isBonusR gs (StoredEffects.replacements (GameState.stored gs))
+              ReplacementEffect.BonusR f <- [ReplacementCandidate.effect candidate]
+              pure (candidateContext gs candidate, f)
+            viewOf = Projection.viewWithLastKnownAnywhere gs
+            replaced oid = Foldable.any (\view -> Foldable.any (\(context, f) -> Filter.matches context view f) rows) (viewOf oid)
+            (penalized, others) = List.partition replaced oids
+            penalty n = Quantity.Type.Literal (negate (abs n))
+         in filter
+              (not . Foldable.null . snd)
+              [(Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (penalty power) (penalty toughness)), penalized), (m, others)]
+  _ -> [(m, oids)]
+
 -- CR 701.19c / 122.1c: may this destruction rewrite be applied to this
 -- destruction? Asked before a candidate is offered the event, so a shield that
 -- is refused is also never consumed.
@@ -1177,6 +1209,8 @@ matchesPrinted viewOf gs event candidate =
         (ReplacementEffect.PerformerR {}, _) -> False
         -- No ProposedEvent carries a mana production: manaRewrites reads ManaR.
         (ReplacementEffect.ManaR {}, _) -> False
+        -- Nor a continuous effect as it is stored: replacingBonuses reads BonusR.
+        (ReplacementEffect.BonusR _, _) -> False
         (ReplacementEffect.GameLossR {}, _) -> False
         (ReplacementEffect.CounteringR {}, _) -> False
         (ReplacementEffect.PlaneswalkR {}, _) -> False
@@ -2126,6 +2160,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.DieRollR {} -> ReplacementBucket.Other
   ReplacementEffect.PerformerR {} -> ReplacementBucket.Other
   ReplacementEffect.ManaR {} -> ReplacementBucket.Other
+  ReplacementEffect.BonusR {} -> ReplacementBucket.Other
   ReplacementEffect.GameLossR {} -> ReplacementBucket.Other
   ReplacementEffect.CounteringR {} -> ReplacementBucket.Other
   ReplacementEffect.PlaneswalkR {} -> ReplacementBucket.Other
@@ -2323,6 +2358,7 @@ readsApplier re = case re of
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False
   ReplacementEffect.PerformerR row -> instructionRewriteReadsApplier (PerformerR.rewrite row)
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   -- CR 109.5: the effects run as the row's own controller, the reset's "you".
   ReplacementEffect.GameLossR {} -> True
   -- CR 109.5: "you may play that card" is the row's controller's.
@@ -2386,6 +2422,7 @@ substitutesAction effect = case effect of
   ReplacementEffect.LifeGainR {} -> False
   ReplacementEffect.DrawCountR {} -> False
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   ReplacementEffect.GameLossR {} -> False
   ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False
@@ -2544,6 +2581,7 @@ readsSource effect = case effect of
   ReplacementEffect.DieRollR {} -> False
   ReplacementEffect.PerformerR r -> instructionRewriteReadsSource (PerformerR.rewrite r)
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   -- CR 113.7: the effects run with the candidate's source as theirs, so one
   -- naming its source reaches a different object under each.
   ReplacementEffect.GameLossR {} -> True
@@ -3330,6 +3368,7 @@ recordsAChoice effect = case effect of
   ReplacementEffect.DieRollR {} -> False
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   ReplacementEffect.GameLossR {} -> False
   ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False

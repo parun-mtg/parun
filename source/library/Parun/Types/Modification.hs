@@ -182,6 +182,8 @@ data Modification ability
   | -- | Its toughness becomes its loyalty, in no CR rule
     -- (docs/decisions/what-a-toughness-that-is-loyalty-does.md).
     LoyaltyIsToughness
+  | -- | CR 122.1a / 613.4c: each +1\/+1 counter on it gives -1\/-1, and each -1\/-1 counter +1\/+1.
+    ExchangeCounterBonuses
   | -- | CR 120.6 / 704.5g: lethal damage to it is read as the LethalDamage says.
     LethalDamage LethalDamage.LethalDamage
   | -- | CR 607.2e: notes the mana value of each card put into exile.

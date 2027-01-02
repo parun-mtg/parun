@@ -2151,6 +2151,7 @@ referentsOfReplacement re = case re of
   ReplacementEffect.DieRollR _ -> []
   ReplacementEffect.PerformerR _ -> []
   ReplacementEffect.ManaR _ -> []
+  ReplacementEffect.BonusR _ -> []
   ReplacementEffect.GameLossR _ -> []
   ReplacementEffect.CounteringR _ -> []
   ReplacementEffect.PlaneswalkR _ -> []

@@ -201,6 +201,7 @@ shufflesAfter candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.DieRollR {} -> False
   ReplacementEffect.PerformerR {} -> False
   ReplacementEffect.ManaR {} -> False
+  ReplacementEffect.BonusR {} -> False
   ReplacementEffect.GameLossR {} -> False
   ReplacementEffect.CounteringR {} -> False
   ReplacementEffect.PlaneswalkR {} -> False

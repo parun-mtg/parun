@@ -712,6 +712,7 @@ watchedOf gs oid row =
         ReplacementEffect.InstructionR _ -> []
         ReplacementEffect.DieRollR _ -> []
         ReplacementEffect.PerformerR _ -> []
+        ReplacementEffect.BonusR _ -> []
         ReplacementEffect.GameLossR _ -> []
         ReplacementEffect.CounteringR _ -> []
         ReplacementEffect.PlaneswalkR _ -> []

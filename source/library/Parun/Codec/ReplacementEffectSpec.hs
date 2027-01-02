@@ -302,6 +302,13 @@ spec s =
             codec
             (ReplacementEffect.ManaR (ManaR.MkManaR (Filter.HasSubtype (Subtype.Listed ListedSubtype.Plains)) (Just (ManaInstead.OfType (ManaType.Colored Color.Red) ColorWording.Unwritten)) ManaScale.Keeps Nothing ManaProducer.TappedForMana PlayerRelation.AnyPlayer ManaFilter.Any))
             " {\"type\":\"ManaR\",\"value\":{\"matching\":{\"type\":\"HasSubtype\",\"value\":\"Plains\"},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"}}}}} "
+        -- CR 614.1a: Surprise, Nerd!, its Filter trimmed to the card type.
+        Spec.it s "BonusR" $
+          CommonSpec.assertCodec
+            s
+            codec
+            (ReplacementEffect.BonusR (Filter.HasCardType CardType.Creature))
+            " {\"type\":\"BonusR\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
         -- CR 701.6a / 614.1a: Guile, its effects left out.
         Spec.it s "CounteringR (Guile)" $
           CommonSpec.assertCodec

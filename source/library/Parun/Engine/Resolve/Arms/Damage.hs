@@ -433,7 +433,7 @@ modified board resolution (ModifyTarget.MkModifyTarget duration modification ref
                 -- (archetype-of-courage/cr-113-11-a-resolved-grant-is-not-created-and-stays-gone-after-the-archetype-leaves)
                 store swept g m = case (live, Projection.admitting gs m swept) of
                   (Nothing, []) -> g
-                  (_, objs) -> stored objs g m
+                  (_, objs) -> Foldable.foldl' (\h (given, those) -> stored those h given) g (Replacement.replacingBonuses gs duration m objs)
                 stored objs g m =
                   let (ts, g1) = Game.freshTimestamp g
                       eff =

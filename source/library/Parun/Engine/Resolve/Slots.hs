@@ -1586,6 +1586,7 @@ replacementRowReads re = case re of
   ReplacementEffect.DieRollR {} -> ([], [])
   ReplacementEffect.PerformerR row -> ([PerformerR.performer row], [])
   ReplacementEffect.ManaR r -> ([ManaR.matching r], [])
+  ReplacementEffect.BonusR f -> ([f], [])
   ReplacementEffect.GameLossR {} -> ([], [])
   ReplacementEffect.CounteringR {} -> ([], [])
   ReplacementEffect.PlaneswalkR {} -> ([], [])
@@ -1777,6 +1778,7 @@ overRelations f re =
         ReplacementEffect.DieRollR r -> (\w -> ReplacementEffect.DieRollR r {DieRollR.whose = w}) <$> f (DieRollR.whose r)
         ReplacementEffect.PerformerR _ -> pure re
         ReplacementEffect.ManaR _ -> pure re
+        ReplacementEffect.BonusR _ -> pure re
         ReplacementEffect.GameLossR r -> (\w -> ReplacementEffect.GameLossR r {GameLossR.whose = w}) <$> f (GameLossR.whose r)
         ReplacementEffect.CounteringR r -> (\w -> ReplacementEffect.CounteringR r {CounteringR.whose = w}) <$> f (CounteringR.whose r)
         ReplacementEffect.PlaneswalkR r -> (\w -> ReplacementEffect.PlaneswalkR r {PlaneswalkR.whose = w}) <$> f (PlaneswalkR.whose r)
@@ -1838,6 +1840,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.DieRollR _ -> []
   ReplacementEffect.PerformerR _ -> []
   ReplacementEffect.ManaR _ -> []
+  ReplacementEffect.BonusR _ -> []
   ReplacementEffect.GameLossR (GameLossR.MkGameLossR _ effects) -> Foldable.toList effects
   ReplacementEffect.CounteringR (CounteringR.MkCounteringR _ effects) -> Foldable.toList effects
   ReplacementEffect.PlaneswalkR r -> (case PlaneswalkR.rewrite r of PlaneswalkRewrite.ArrangeTopTwo -> []; PlaneswalkRewrite.RunEffects effects -> Foldable.toList effects)
