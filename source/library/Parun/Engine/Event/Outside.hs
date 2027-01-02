@@ -35,13 +35,11 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
-import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
@@ -60,6 +58,7 @@ import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.OutsidePick as OutsidePick
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RevealCause as RevealCause
@@ -114,31 +113,31 @@ eligible predicate source pid gs = if seesOutside pid gs then admissible predica
 seesOutside :: PlayerId.PlayerId -> GameState.GameState -> Bool
 seesOutside pid gs = Decide.deciderFor pid gs == Decider.MkDecider pid
 
--- Does the filter admit this face of a card outside the game, double-faced or
--- not?
+-- Does the filter admit this view of a card outside the game?
 --
 -- CR 608.2h: the source's power is as it is now, or as it last existed, for a
 -- wish that compares against it.
-matchesPrinted :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool -> Face.Face Card.Type.Card -> Bool
+matchesPrinted :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Filter.View -> Bool
 matchesPrinted predicate source pid gs =
   let context = Projection.sourceContext gs (Just pid) source
-   in \doubleFaced face -> Filter.matches context ((Projection.viewOfCard face) {Filter.doubleFaced = doubleFaced}) predicate
+   in \view -> Filter.matches context view predicate
 
 -- `eligible`, whoever is to see the cards.
 admissible :: Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
 admissible predicate source pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
-      matchesFace = matchesPrinted predicate source pid gs
-      admits printingId = case Game.cardOfPrinting printingId gs of
+      matches = matchesPrinted predicate source pid gs
+      admits printingId = case Game.printingOf printingId gs of
         Nothing -> False
-        Just card -> let face = Game.resolveFaceFor Nothing card in not (Conspiracy.isConspiracyFace face) && not (barred card) && matchesFace (Card.isDoubleFaced card) face
+        Just printing -> let card = Printing.card printing in not (Conspiracy.isConspiracyFace (Game.resolveFaceFor Nothing card)) && not (barred card) && matches (Projection.viewOfPrinting printing)
       barred card = Game.isNontraditional card || Ante.barred (MatchScope.settings (GameState.match gs)) (Game.resolveFaceFor Nothing card)
       -- CR 108.5 and 407.3 whatever the facing.
       barredPrinting printingId = maybe False barred (Game.cardOfPrinting printingId gs)
       -- The face-down substitution Parun.Engine.Game.faceOfObject performs for
-      -- an object in this game. Hidden (CR 712.14), it answers as one-faced.
+      -- an object in this game. Hidden (CR 712.14), it answers as one-faced, and
+      -- as having no printing.
       admitsOutside entry = case OutsideObject.facing entry of
-        Facing.FaceDown state -> not (barredPrinting (OutsideObject.printing entry)) && matchesFace False (Card.faceDownFace (FaceDownState.listed state))
+        Facing.FaceDown state -> not (barredPrinting (OutsideObject.printing entry)) && matches (Projection.viewOfCard (Card.faceDownFace (FaceDownState.listed state)))
         Facing.FaceUp -> admits (OutsideObject.printing entry)
       fromPool = fmap (\(printingId, _) -> OutsideCard.InPool printingId) (filter (\(printingId, n) -> n > 0 && admits printingId) (Map.toAscList pool))
       -- CR 108.3b: the acting player's OWN cards, which the owner guard
@@ -460,7 +459,7 @@ holdSideboard source caster until_ owner = do
   gs <- State.get
   let admitted = admissible (Filter.Type.And []) source owner gs
       stops predicate card = case card of
-        OutsideCard.InPool printingId -> maybe False (\x -> matchesPrinted predicate source caster gs (Card.isDoubleFaced x) (Game.resolveFaceFor Nothing x)) (Game.cardOfPrinting printingId gs)
+        OutsideCard.InPool printingId -> maybe False (matchesPrinted predicate source caster gs . Projection.viewOfPrinting) (Game.printingOf printingId gs)
         OutsideCard.InAnotherGame _ -> False
       revealUntil predicate cards =
         drawOutside cards >>= \drawn -> case drawn of

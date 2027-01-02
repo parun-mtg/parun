@@ -43,13 +43,18 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
       ManaSymbol.codec
       (ManaSymbol.MonocoloredHybrid (ManaType.Colored Color.Black))
       " {\"type\":\"MonocoloredHybrid\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}} "
-  -- CR 107.4f: {G/P}, colored not by a ManaType but by a bare Color.
-  Spec.it s "Phyrexian" $
+  -- CR 107.4f: {G/P}, by a bare Color, and {C/P}, which has none.
+  Spec.it s "Phyrexian" $ do
     CommonSpec.assertCodec
       s
       ManaSymbol.codec
-      (ManaSymbol.Phyrexian Color.Green)
+      (ManaSymbol.Phyrexian (ManaType.Colored Color.Green))
       " {\"type\":\"Phyrexian\",\"value\":\"Green\"} "
+    CommonSpec.assertCodec
+      s
+      ManaSymbol.codec
+      (ManaSymbol.Phyrexian ManaType.Colorless)
+      " {\"type\":\"ColorlessPhyrexian\"} "
   -- CR 107.4f's other half: {G/U/P}, a PAIR of bare Colors. Tamiyo, Compleated
   -- Sage's, and the discriminating leg is what separates it from the arm above
   -- -- a hybrid Phyrexian symbol and a plain one must not share an encoding.
@@ -61,7 +66,7 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
       " {\"type\":\"HybridPhyrexian\",\"value\":{\"left\":\"Green\",\"right\":\"Blue\"}} "
     Spec.assertBool
       s
-      (Codec.encode ManaSymbol.codec (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Green Color.Blue)) /= Codec.encode ManaSymbol.codec (ManaSymbol.Phyrexian Color.Green))
+      (Codec.encode ManaSymbol.codec (ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Green Color.Blue)) /= Codec.encode ManaSymbol.codec (ManaSymbol.Phyrexian (ManaType.Colored Color.Green)))
       "a hybrid Phyrexian symbol and a plain one encode differently"
     -- CR 107.4f names ten symbols, one per unordered pair, so {G/U/P} and
     -- {U/G/P} say the same thing -- but they are not the same printed text,

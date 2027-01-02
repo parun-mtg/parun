@@ -47,7 +47,9 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingFacts as PrintingFacts
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Rarity as Rarity
@@ -168,6 +170,15 @@ printingAt = entryAt . printings
 -- | 'printingAt' of a table.
 entryAt :: PrintingTable.PrintingTable -> PrintingIdentity.PrintingIdentity -> Maybe PrintingEntry.PrintingEntry
 entryAt table (PrintingIdentity.MkPrintingIdentity set number) = Map.lookup set (PrintingTable.printings table) >>= Map.lookup number
+
+-- | A card as the table says this printing of it is.
+printedAs :: Card.Card -> PrintingIdentity.PrintingIdentity -> PrintingEntry.PrintingEntry -> Printing.Printing
+printedAs card identity entry =
+  (Printing.ofCard card)
+    { Printing.lights = PrintingEntry.lights entry,
+      Printing.identity = Just identity,
+      Printing.facts = Just PrintingFacts.MkPrintingFacts {PrintingFacts.rarity = PrintingEntry.rarity entry, PrintingFacts.marks = PrintingEntry.marks entry}
+    }
 
 -- | How rare this printing is, if the table says.
 rarityAt :: Registry m -> PrintingIdentity.PrintingIdentity -> Maybe Rarity.Rarity

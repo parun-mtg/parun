@@ -229,6 +229,7 @@ import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.KeptNote as KeptNote
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.LastKnown as LastKnown
@@ -963,6 +964,7 @@ effectPlayerRefs effect = case effect of
   Effect.ExileHandThenDraw -> []
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
   Effect.Note NoteKind.ManaSpent -> []
+  Effect.Note (NoteKind.InGame _ _) -> []
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
@@ -1202,6 +1204,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ExileHandThenDraw -> Map.empty
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
+  Effect.Note (NoteKind.InGame _ note) -> case note of
+    KeptNote.Number quantity -> quantitySlots quantity
+    KeptNote.ChosenName -> Map.empty
+    KeptNote.CreatureTypeOf slot -> oneSlot slot
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> quantitySlots quantity
   -- The slot a vote WRITES is boundSlots' half.
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
@@ -2071,6 +2077,10 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ExileHandThenDraw -> True
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
+  Effect.Note (NoteKind.InGame _ note) -> case note of
+    KeptNote.Number quantity -> Quantity.slotsAreExhaustive quantity
+    KeptNote.ChosenName -> True
+    KeptNote.CreatureTypeOf _ -> True
   Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Vote {} -> True
   Effect.Bid bid -> Quantity.slotsAreExhaustive (Bid.opening bid)
@@ -2378,6 +2388,10 @@ hasRead wanted =
         Effect.ExileHandThenDraw -> False
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
+        Effect.Note (NoteKind.InGame _ note) -> case note of
+          KeptNote.Number quantity -> Quantity.hasRead wanted quantity
+          KeptNote.ChosenName -> False
+          KeptNote.CreatureTypeOf _ -> False
         Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Vote {} -> False
         Effect.Bid bid -> Quantity.hasRead wanted (Bid.opening bid)

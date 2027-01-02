@@ -13,6 +13,7 @@ import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.PlacedSticker as PlacedSticker
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Readiness as Readiness
 import qualified Parun.Types.TapState as TapState
 
@@ -40,7 +41,11 @@ data Placement = MkPlacement
     -- | CR 310.9: the seat protecting it, a battle.
     protector :: Maybe Label.Label,
     -- | CR 718.1: the numbers lit up on its printing, an Attraction's.
+    --
+    -- Where given beside `printing`, in place of that printing's own.
     lights :: Set.Set Natural.Natural,
+    -- | Which printing of its card it is, one data/printings.json holds.
+    printing :: Maybe PrintingIdentity.PrintingIdentity,
     -- | CR 207.5: the colours circled on its printing, a Cryptic Spires'.
     circled :: Set.Set Color.Color,
     -- | CR 607.2n: the name of the cards its owner exiled it with before the game, in exile only.

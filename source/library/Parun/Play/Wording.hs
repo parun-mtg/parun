@@ -86,6 +86,7 @@ import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.Discarded as Discarded
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EndingStep as EndingStep
@@ -428,7 +429,7 @@ manaCost cost =
         ManaSymbol.OfType t -> manaType t
         ManaSymbol.Hybrid h -> manaType (Hybrid.left h) <> Text.pack "/" <> manaType (Hybrid.right h)
         ManaSymbol.MonocoloredHybrid t -> Text.pack "2/" <> manaType t
-        ManaSymbol.Phyrexian c -> manaType (ManaType.Colored c) <> Text.pack "/P"
+        ManaSymbol.Phyrexian t -> manaType t <> Text.pack "/P"
         ManaSymbol.HybridPhyrexian h -> manaType (ManaType.Colored (HybridPhyrexian.left h)) <> Text.pack "/" <> manaType (ManaType.Colored (HybridPhyrexian.right h)) <> Text.pack "/P"
         ManaSymbol.FromSource quality -> Text.pack $ case quality of
           SourceQuality.Snow -> "S"
@@ -1160,6 +1161,16 @@ sideDeck d = Text.pack $ case d of
   SideDeck.Contraption -> "Contraption deck"
   SideDeck.Planar -> "planar deck"
   SideDeck.Scheme -> "scheme deck"
+
+-- | CR 905.2b: a note a player made, a player in it named by @seat@.
+note :: (PlayerId.PlayerId -> Text.Text) -> DraftNote.DraftNote -> Text.Text
+note seat x = case x of
+  DraftNote.Number n -> Text.pack (show n)
+  DraftNote.Color color -> Text.pack (show color)
+  DraftNote.Name name -> CardName.unwrap name
+  DraftNote.CreatureType subtype -> Subtype.subtypeWord subtype
+  DraftNote.Player pid -> seat pid
+  DraftNote.Removed name _ -> CardName.unwrap name
 
 sticker :: StickerKind.StickerKind -> Text.Text
 sticker k = Text.pack $ case k of
