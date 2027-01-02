@@ -1,0 +1,145 @@
+{
+  "description": "carol and dave's attackers defeat alice's Occupation of Kulrath together, and alice chooses dave to get it",
+  "note": "docs/decisions/which-opponent-defeats-a-control-point.md. Shared team turns let two opponents attack at once (CR 805.10a), and it takes both creatures' damage to take both counters. dave is the later seat, so an unasked pick of the first would give it to carol; bob, no opponent, is not offered.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "team": 0,
+        "battlefield": [
+          {
+            "card": "Occupation of Kulrath",
+            "label": "kulrath",
+            "counters": [
+              {
+                "key": {
+                  "type": "Defense"
+                },
+                "value": 2
+              }
+            ],
+            "protector": "alice",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "team": 0
+      },
+      {
+        "name": "carol",
+        "team": 1,
+        "battlefield": [
+          {
+            "card": "Memnite",
+            "label": "memnite",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "dave",
+        "team": 1,
+        "battlefield": [
+          {
+            "card": "Raging Goblin",
+            "label": "goblin",
+            "ready": true
+          }
+        ]
+      }
+    ],
+    "active": "carol",
+    "step": "PrecombatMain",
+    "sharedTeamTurns": true
+  },
+  "timeline": [
+    {
+      "player": "carol",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "do": {
+        "Attack": [
+          "$memnite",
+          "$goblin"
+        ]
+      }
+    },
+    {
+      "player": "carol",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "source": "$memnite",
+      "do": {
+        "ChooseAttackTarget": "$kulrath"
+      }
+    },
+    {
+      "player": "carol",
+      "step": "DeclareAttackers",
+      "turn": 1,
+      "source": "$goblin",
+      "do": {
+        "ChooseAttackTarget": "$kulrath"
+      }
+    },
+    {
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseOpponent",
+            "offer": {
+              "source": "$kulrath",
+              "players": [
+                "carol",
+                "dave"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseOpponent",
+          "with": "dave"
+        }
+      }
+    },
+    {
+      "player": "carol",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "Controller",
+          "is": "dave",
+          "object": "Occupation of Kulrath"
+        }
+      }
+    },
+    {
+      "player": "carol",
+      "step": "EndOfCombat",
+      "turn": 1,
+      "check": {
+        "Counters": {
+          "object": "Occupation of Kulrath",
+          "kind": {
+            "type": "Defense"
+          },
+          "count": 2
+        }
+      }
+    }
+  ]
+}

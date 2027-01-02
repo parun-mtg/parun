@@ -1216,6 +1216,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.Recorded PlayerRecord.RingTemptations (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"RingTemptations\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  -- The Keeper of Kaldra's "the first time this ability has resolved this game".
+  Spec.it s "CompanionsAdded" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Recorded PlayerRecord.CompanionsAdded (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"CompanionsAdded\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "CommanderColors" $
     CommonSpec.assertCodec
       s

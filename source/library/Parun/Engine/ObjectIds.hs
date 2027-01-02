@@ -64,7 +64,7 @@ action f chosen = case chosen of
   Action.Plot oid price -> (\x -> Action.Plot x price) <$> f oid
   Action.Foretell oid -> Action.Foretell <$> f oid
   Action.Suspend oid -> Action.Suspend <$> f oid
-  Action.PutCompanionIntoHand -> pure chosen
+  Action.PutCompanionIntoHand card -> Action.PutCompanionIntoHand <$> outsideCard f card
   Action.EndEffect paid ended -> Action.EndEffect <$> f paid <*> f ended
   Action.MakeLaterPayment oid stamp -> (\x -> Action.MakeLaterPayment x stamp) <$> f oid
   Action.PerformAsASorcery oid -> Action.PerformAsASorcery <$> f oid
@@ -343,7 +343,7 @@ offer :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> (Objec
 offer f (oid, face, facing) = (\x -> (x, face, facing)) <$> f oid
 
 candidateCost :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> CandidateCost.CandidateCost -> f CandidateCost.CandidateCost
-candidateCost f (CandidateCost.MkCandidateCost named price reductions instantSpeed arms printedAlternative granted windowIf spendOnly entersWith instanced printedChoices prototyped permittedBy stated additionArms alternative) =
+candidateCost f (CandidateCost.MkCandidateCost named price reductions instantSpeed arms printedAlternative granted windowIf spendOnly entersWith instanced printedChoices prototyped permittedBy stated additionArms alternative additional) =
   (\named' price' granted' instanced' permittedBy' -> CandidateCost.MkCandidateCost named' price' reductions instantSpeed arms printedAlternative granted' windowIf spendOnly entersWith instanced' printedChoices prototyped permittedBy')
     <$> traverse (keyword f) named
     <*> cost f price
@@ -353,6 +353,7 @@ candidateCost f (CandidateCost.MkCandidateCost named price reductions instantSpe
     <*> traverse (component f) stated
     <*> traverse (\(source, controller, name) -> (\source' -> (source', controller, name)) <$> f source) additionArms
     <*> pure alternative
+    <*> pure additional
 
 freeCast :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> FreeCast.FreeCast -> f FreeCast.FreeCast
 freeCast f (FreeCast.MkFreeCast spells price instead amount from onlyNth limit asThoughFlash) =

@@ -97,6 +97,7 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.PlayerFacesDilemma _ -> False
   TriggerCondition.PlayerCommitsCrime _ -> False
   TriggerCondition.PlayerExpends _ -> False
+  TriggerCondition.CostAnswered _ -> False
   TriggerCondition.SelfBecomesPlotted -> False
   -- Not even where the act needs the ACTIVE player's turn (CR 508.1g's exert,
   -- CR 508.1a's training): a stolen creature is exerted, or trains, on its
@@ -190,7 +191,7 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.CountersChange _ -> False
   TriggerCondition.SelfBecomesClassLevel _ -> False
   -- CR 601.2i, CR 117.1a: the condition's own TurnScope (CR 603.3a, CR 109.5).
-  TriggerCondition.SpellCast (SpellCast.MkSpellCast _ scope _ _ _ _ _ _ _) -> Turn.isControllersTurn scope
+  TriggerCondition.SpellCast (SpellCast.MkSpellCast _ scope _ _ _ _ _ _ _ _) -> Turn.isControllersTurn scope
   -- CR 117.1b.
   TriggerCondition.AbilityActivated _ -> False
   TriggerCondition.PutOntoStack _ -> False

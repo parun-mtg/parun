@@ -67,6 +67,9 @@ import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.Copies as Copies
+import qualified Parun.Types.CostAnswer as CostAnswer
+import qualified Parun.Types.CostAnswered as CostAnswered
+import qualified Parun.Types.CostAnsweredTrigger as CostAnsweredTrigger
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -236,6 +239,13 @@ counterPutter event = case event of
   GameEvent.CountersPut placed -> Just (CountersPlaced.putter placed)
   _ -> Nothing
 
+-- CR 120.3h: which players this relation admits took an event's counters off an
+-- object, themselves or by damage from a source each controlled.
+counterTakers :: GameState.GameState -> PlayerId.PlayerId -> PlayerRelation.PlayerRelation -> GameEvent.GameEvent -> Set.Set PlayerId.PlayerId
+counterTakers gs you relation event = case event of
+  GameEvent.CountersRemoved change -> Set.filter (PlayerRelation.holds (Game.teams gs) relation you) (maybe id Set.insert (CounterChange.remover change) (CounterChange.damagers change))
+  _ -> Set.empty
+
 -- CR 122.6a / 603.2c: whether a counter trigger names one permanent that its
 -- Filter requires the putter to control. Several players may put one
 -- permanent's counters at once, but it has one controller, so only then is the
@@ -312,7 +322,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
               _ -> amount
             withKinds = maybe id (\kind -> Binding.setThoseKinds (Map.singleton kind number)) (objectCounterKind event)
             withPutter = if heldByPutter counterTrigger then maybe id Binding.setPutter (counterPutter event) else id
-         in withPutter (withKinds (withObject (withAmount Map.empty)))
+            withTakers = case CounterTrigger.motion counterTrigger of
+              CounterMotion.TakenOff relation -> Binding.setCounterTakers (counterTakers gs you relation event)
+              _ -> id
+         in withTakers (withPutter (withKinds (withObject (withAmount Map.empty))))
   -- CR 603.2c's batch reading: the damagers' CONTROLLER, off the same
   -- `postEventView` the matcher read the Filter through, and the DAMAGED PLAYER
   -- under `triggerPlayer`; `batchPartition` splits by both. No controller where
@@ -453,17 +466,19 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
     | LifeTrigger.batching lifeTrigger == Batching.EachOccurrence,
       Just (pid, amount) <- Game.lifeChangeOf (LifeTrigger.direction lifeTrigger) event ->
         Binding.setTriggerPlayer pid (Binding.setEventAmount amount Map.empty)
+  (TriggerCondition.CostAnswered _, GameEvent.CostAnswered answered)
+    | CostAnswer.Paid amount <- CostAnswered.answer answered -> Binding.setEventAmount amount Map.empty
   -- CR 601.2i's spell, as the STACK object, and its caster (CR 112.2). The
   -- caster, targets and X are stamped now because the spell can be gone by
   -- resolution (CR 608.2h). Also the other player who helped pay and the
   -- permanents sacrificed to, where any.
   --
   -- A Self subject binds nothing: it takes the fallthrough.
-  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _ sacrificed)) ->
+  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _ sacrificed _)) ->
     Binding.setSacrificed sacrificed (Binding.setAssistingPlayer (Game.assistantOf spell caster gs) (Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty)))))
   -- CR 707.10: magecraft's "or copy" binds the copy, who copied it, and the
   -- copy's X and targets.
-  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy)) ->
+  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _ _), GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy)) ->
     Binding.setTriggerPlayer copier (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs copy) (Binding.setCastSpellX (castX gs copy) (Binding.setCastSpell copy Map.empty)))
   -- CR 305.1's player and the land as it arrived (CR 400.7), under the cast
   -- spell's slot: CR 603.1b's AnyOf "play a land or cast a spell" needs one
@@ -1399,6 +1414,8 @@ eventBindingSlots cond = case cond of
   -- CR 700.13's player, Tarnation's "they".
   TriggerCondition.PlayerCommitsCrime _ -> Set.singleton Binding.triggerPlayer
   TriggerCondition.PlayerExpends _ -> Set.empty
+  -- "The amount of mana they paid"; a cost declined has none.
+  TriggerCondition.CostAnswered t -> if Maybe.isNothing (CostAnsweredTrigger.declined t) then Set.singleton Binding.eventAmount else Set.empty
   TriggerCondition.PlacesSticker _ -> Set.singleton Binding.became
   -- CR 706.2's number, on every event the condition admits (eventBindings' arm),
   -- and what a roll to visit is always rolled for.
@@ -1519,7 +1536,10 @@ eventBindingSlots cond = case cond of
           _ -> Set.singleton Binding.eventAmount
         kinds = if watchesPlayers counterTrigger then Set.empty else Set.singleton Binding.thoseKinds
         putter = if heldByPutter counterTrigger then Set.singleton Binding.putter else Set.empty
-     in object <> amount <> kinds <> putter
+        takers = case CounterTrigger.motion counterTrigger of
+          CounterMotion.TakenOff _ -> Set.singleton Binding.counterTakers
+          _ -> Set.empty
+     in object <> amount <> kinds <> putter <> takers
   TriggerCondition.SelfBecomesClassLevel _ -> Set.empty
   -- CR 709.5h's permanent is the bearer (CR 113.7a). The HALF is not bound: no
   -- printing says "that door".

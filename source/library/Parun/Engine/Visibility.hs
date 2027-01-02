@@ -174,6 +174,7 @@ witnessed viewpoint logged =
     GameEvent.Instructed {} -> Visibility.Visible
     GameEvent.CommittedCrime {} -> Visibility.Visible
     GameEvent.Expended {} -> Visibility.Visible
+    GameEvent.CostAnswered {} -> Visibility.Visible
     GameEvent.DieResultSettled {} -> Visibility.Visible
     GameEvent.RolledToVisit {} -> Visibility.Visible
     GameEvent.PlanarDieRolled {} -> Visibility.Visible
