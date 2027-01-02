@@ -3218,7 +3218,7 @@ playSubgame = do
   State.modify' (\g -> g {GameState.match = (GameState.match g) {MatchScope.subgamesThisMatch = 1 + MatchScope.subgamesThisMatch (GameState.match g)}})
   counted <- State.get
   let -- A starting life total the instruction states replaces all of it.
-      raised = if Maybe.isJust (Scratch.subgameLife (GameState.scratch counted)) then id else Setup.increaseStartingLife
+      raised = if Maybe.isJust (Scratch.subgameLife (GameState.scratch counted)) then id else Setup.commandStartingLife
       sub0 = raised (Setup.subgameStateFrom starter counted)
   -- CR 730.1a: every question the subgame raises passes outward through this
   -- frame, the one place that knows both games, so this is where the parent is

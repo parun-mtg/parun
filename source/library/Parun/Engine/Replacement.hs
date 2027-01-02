@@ -4142,11 +4142,12 @@ oneEventPerRecipient = fmap fst . oneThreadPerRecipient (\_ _ -> Set.empty) . fm
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md.
 oneThreadPerRecipient :: (Bool -> DamageEvent.DamageEvent -> Set.Set CandidateId.CandidateId) -> [DamageThread] -> [DamageThread]
 oneThreadPerRecipient perPlayer threads =
-  let key event = event {DamageEvent.amount = 0, DamageEvent.target = Recipient.referent (DamageEvent.target event)}
+  let -- One event however many of its parts are a bite, which makes it one.
+      key event = event {DamageEvent.amount = 0, DamageEvent.fightOrBite = False, DamageEvent.target = Recipient.referent (DamageEvent.target event)}
       sharing event = filter (\(other, _) -> key other == key event) threads
       join thread = case sharing (fst thread) of
         parts@(_ : _ : _) ->
-          let joined = (fst thread) {DamageEvent.amount = Foldable.sum (fmap (DamageEvent.amount . fst) parts)}
+          let joined = (fst thread) {DamageEvent.amount = Foldable.sum (fmap (DamageEvent.amount . fst) parts), DamageEvent.fightOrBite = Foldable.any (DamageEvent.fightOrBite . fst) parts}
            in (joined, Set.difference (Set.unions (fmap snd parts)) (perPlayer True joined))
         _ -> (fst thread, Set.difference (snd thread) (perPlayer False (fst thread)))
    in fmap join (ListUtils.nubOrdOn (key . fst) threads)
