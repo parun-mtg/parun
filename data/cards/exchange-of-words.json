@@ -73,7 +73,8 @@
                             }
                           },
                           "modification": {
-                            "type": "ExchangeTextBoxes"
+                            "type": "MoveTextBoxes",
+                            "value": "Exchange"
                           },
                           "ref": {
                             "type": "InSlot",

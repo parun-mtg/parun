@@ -26,7 +26,6 @@ import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Activate.Announce as Announce
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
-import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
@@ -141,7 +140,6 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
-import qualified Parun.Types.ManaAdded as ManaAdded
 import qualified Parun.Types.ManaAddedCause as ManaAddedCause
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -459,14 +457,17 @@ modified board resolution (ModifyTarget.MkModifyTarget duration modification ref
                   (_, objs) -> Foldable.foldl' (\h (given, those) -> stored those h given) g (Replacement.replacingBonuses gs duration m objs)
                 stored objs g m =
                   let (ts, g1) = Game.freshTimestamp g
+                      boxes = Projection.movedTextBoxes (Resolution.source resolution) m objs g
                       eff =
                         ContinuousEffect.MkContinuousEffect
                           { ContinuousEffect.source = Resolution.source resolution,
                             ContinuousEffect.timestamp = ts,
                             ContinuousEffect.expiry = expiry,
                             ContinuousEffect.modification = m,
-                            ContinuousEffect.textBoxes = Projection.exchangedTextBoxes m objs g,
-                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (\(reach, f) -> reach (Common.liveClass resolution gs f)) live
+                            ContinuousEffect.textBoxes = boxes,
+                            -- CR 612.5: a steal affects the object it gives a
+                            -- text box to as well.
+                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.union (Set.fromList objs) (foldMap Map.keysSet boxes))) (\(reach, f) -> reach (Common.liveClass resolution gs f)) live
                           }
                    in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
                 -- CR 608.2h: a granted ability's AtGrant seats and objects are
@@ -568,22 +569,11 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
           }
       -- CR 614.1a: False Dawn, applied to the type each unit is added as.
       final manaType = ManaUnit.manaType (Replacement.resolutionUnit gs0 (Resolution.controller resolution) (Resolution.source resolution) (unitOf manaType))
-      -- CR 605.1b's event, per recipient; none where the instruction added no
-      -- mana.
-      recordAdded pid manaTypes =
-        Monad.when (howMany > 0) $
-          State.modify'
-            ( Event.recordEvent
-                ( GameEvent.ManaAdded
-                    ( ManaAdded.MkManaAdded
-                        { ManaAdded.player = pid,
-                          ManaAdded.source = Resolution.source resolution,
-                          ManaAdded.mana = manaTypes,
-                          ManaAdded.cause = ManaAddedCause.Resolution
-                        }
-                    )
-                )
-            )
+      -- One recipient's mana, added by whoever CR 614.1a has add it, and CR
+      -- 605.1b's event for each; none where the instruction added no mana.
+      adding pid manaTypes =
+        Monad.unless (Foldable.null manaTypes) $
+          State.modify' (Cost.addingMana ManaAddedCause.Resolution (Resolution.source resolution) (Replacement.manaAdders gs0 (Just (Resolution.controller resolution)) (Resolution.source resolution) pid (fmap unitOf manaTypes)))
       -- CR 608.2c: the "that color" a later instruction reads is the colour of
       -- the mana added. With several recipients the last one's stands; no
       -- printing has both. Synthetic Prism Myr reaches this
@@ -604,13 +594,11 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
     -- doubled pool. An empty run is nothing chosen (CR 607.2d), nothing noted
     -- or an empty pool, and adds nothing.
     Production.Settles printed ->
-      let run = fmap final printed
-          units = Foldable.concat (replicate howMany (fmap unitOf run))
+      let run = Foldable.concat (replicate howMany (fmap final printed))
           recipients = Slots.playerRefPlayers resolution gs0 ref
-       in Monad.unless (Foldable.null run) $ do
-            State.modify' (\gs -> Foldable.foldr (\pid -> Mana.addMana pid units) gs recipients)
-            Foldable.traverse_ (\pid -> recordAdded pid (Set.fromList run)) recipients
-            Monad.unless (Foldable.null recipients) (choose (Foldable.concat (replicate howMany run)))
+       in Monad.unless (Foldable.null printed) $ do
+            Foldable.traverse_ (\pid -> adding pid run) recipients
+            Monad.unless (Foldable.null recipients) (choose run)
     -- CR 105.4: the choice is the RECIPIENT's (CR 106.3, 106.4), in APNAP order
     -- (CR 101.4).
     --
@@ -633,8 +621,7 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
             ColorSpread.OneColor -> fmap (replicate howMany) pick
             ColorSpread.AnyCombination -> Monad.replicateM howMany pick
             ColorSpread.DifferentColors perColor -> pickDistinct (Production.colorRuns perColor howMany) (NonEmpty.toList offered)
-        State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
-        recordAdded pid (Set.fromList manaTypes)
+        adding pid manaTypes
         choose manaTypes
     -- CR 106.8: each hybrid symbol asks the recipient which half it adds, once
     -- per unit of the count, in printed order; Elemental Resonance's ruling
@@ -648,8 +635,7 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
        in Foldable.for_ choosers $ \pid -> do
             manaTypes <- fmap final . Foldable.concat <$> Monad.replicateM howMany (Foldable.concat <$> traverse (added pid) symbols)
             Monad.unless (Foldable.null manaTypes) $ do
-              State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
-              recordAdded pid (Set.fromList manaTypes)
+              adding pid manaTypes
               choose manaTypes
 
 -- CR 608.2c's instruction carried out by the player it names, so every choice
@@ -744,8 +730,8 @@ moveMana settle resolution (MoveMana.MkMoveMana fromRef toRef mTally) = do
   lost <- Mana.moveMana settle (Common.apnapPlayersOf fromRef resolution gs) (foldMap (\ref -> Common.apnapPlayersOf ref resolution gs) toRef)
   Foldable.for_ mTally $ \slot -> State.modify' (Common.bindAmountSlot (Resolution.resolving resolution) slot lost)
 
-search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Search.Search -> Game.Type.Game ()
-search settle performManaAbility runSubgame resolution (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
+search :: Settle.Settle -> (Maybe OpenSearch.OpenSearch -> Maybe (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> Game.Type.Game (Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId)) -> Resolution.Resolution -> Search.Search -> Game.Type.Game ()
+search settle whileSearching resolution (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
   -- CR 701.23a: each candidate is matched through its own CR 613 projection,
   -- under effectContext rather than Filter.contextFor so a filter naming a slot
   -- or CR 201.4's chosen names is answerable (data/scenarios/resolve's
@@ -891,15 +877,14 @@ search settle performManaAbility runSubgame resolution (Search.MkSearch searcher
           -- portion that search was replaced with
           -- (claim-jumper-s-second-search-stays-in-aven-mindcensor-s-first-top-four)
           continuing <- State.gets (Foldable.find (\x -> OpenSearch.searcher x == searcher && OpenSearch.owner x == owner) . Scratch.openSearches . GameState.scratch)
-          narrowed <- State.gets $ \g -> case continuing of
+          narrowed0 <- State.gets $ \g -> case continuing of
             Just begun -> OpenSearch.portion begun
             Nothing -> fmap (\n -> Set.fromList (List.genericTake n (Game.cardsIn Zone.Library owner g))) (PlayerEffect.searchPortion searcher g)
-          portion <- State.gets $ \g ->
+          portion0 <- State.gets $ \g ->
             let library = Game.cardsIn Zone.Library owner g
                 topOf n = Set.fromList (List.genericTake n library)
-                parts = fmap topOf (Maybe.maybeToList printedTop) <> fmap (Set.intersection (Set.fromList library)) (Maybe.maybeToList narrowed <> Maybe.maybeToList (printedAmong g))
+                parts = fmap topOf (Maybe.maybeToList printedTop) <> fmap (Set.intersection (Set.fromList library)) (Maybe.maybeToList narrowed0 <> Maybe.maybeToList (printedAmong g))
              in if Foldable.null parts then Nothing else Just (List.foldl1' Set.intersection parts)
-          let inPortion zone oid = zone /= Zone.Library || maybe True (Set.member oid) portion
           -- The printed "and/or": the searcher picks which named zones to look
           -- through, and the rest of the instruction, the shuffle included,
           -- follows the CHOICE. Filtered, not trusted, and never empty: an
@@ -967,15 +952,19 @@ search settle performManaAbility runSubgame resolution (Search.MkSearch searcher
           -- Both come AHEAD of the zero-cap shortcut below: a search for zero
           -- cards still looks and may cast
           -- (visibility/cr-701-23a-private-look-oreskos-explorer-s-search-for-none-still-looks)
+          --
+          -- CR 701.23a: recorded before the find, so a search that finds
+          -- nothing is still one, and of their own library alone (Ob Nixilis,
+          -- Unshackled's ruling, 2014-07-18). Not for an instruction
+          -- continuing a search (CR 701.23h;
+          -- clarion-ultimatum-is-one-search-to-archivist-of-oghma,
+          -- tithe-s-two-searches-are-one-to-archivist-of-oghma)
+          Monad.when (ownLibrary && Maybe.isNothing continuing) (State.modify' (Event.recordAct PlayerAction.SearchLibrary searcher))
+          followed <- if ownLibrary then whileSearching continuing portion0 searcher else pure id
+          let narrowed = fmap followed narrowed0
+              portion = fmap followed portion0
+              inPortion zone oid = zone /= Zone.Library || maybe True (Set.member oid) portion
           Monad.unless (Set.null searchedZones) $ do
-            -- CR 701.23a: recorded before the find, so a search that finds
-            -- nothing is still one, and of their own library alone (Ob Nixilis,
-            -- Unshackled's ruling, 2014-07-18). Not for an instruction
-            -- continuing a search (CR 701.23h;
-            -- clarion-ultimatum-is-one-search-to-archivist-of-oghma,
-            -- tithe-s-two-searches-are-one-to-archivist-of-oghma)
-            Monad.when (ownLibrary && Maybe.isNothing continuing) (State.modify' (Event.recordAct PlayerAction.SearchLibrary searcher))
-            Monad.when (searcher == owner && Set.member Zone.Library searchedZones) (Cast.castWhileSearching portion (performManaAbility runSubgame) searcher)
             looking <- State.get
             Foldable.for_ (Set.toAscList searchedZones) $ \zone -> Foldable.traverse_ (Event.look searcher) (filter (inPortion zone) (Game.cardsIn zone owner looking))
           Foldable.for_ searchController (State.modify' . Common.popControl searcher . searchControl)
@@ -1364,6 +1353,14 @@ restartGame performHandAction runSubgame resolution exempt = do
         Nothing -> Set.empty
         Just ref -> Set.fromList (Slots.objectRefObjects resolution gs ref)
   Setup.restartGame (performHandAction runSubgame) exempted (Resolution.controller resolution)
+
+-- CR 103.1. One player at most: of several named, none is the one.
+becomeStartingPlayer :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
+becomeStartingPlayer resolution ref = do
+  named <- State.gets (\gs -> Slots.playerRefPlayers resolution gs ref)
+  case named of
+    [pid] -> Setup.changeStartingPlayer pid
+    _ -> pure ()
 
 -- CR 730.1/730.5: run the nested game to completion, then bind its WINNERS
 -- (CR 730.1b, 104.2c). A Drawn subgame binds nothing, which

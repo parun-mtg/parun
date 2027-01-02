@@ -13,7 +13,7 @@
 - **Rejected**: Following the other creature's text box live for the effects
   older than the exchange: the received text would then change with no effect
   touching the creature that has it.
-- **Site**: `Parun.Engine.Projection.exchangedTextBoxes`;
+- **Site**: `Parun.Engine.Projection.movedTextBoxes`;
   `data/scenarios/projection/cr-612-5-the-piker-keeps-a-sprayed-kird-ape-s-text-after-the-spray-ends.json`
   proves it.
 - **Issue**: #15744.

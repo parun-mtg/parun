@@ -697,7 +697,7 @@ putSticker resolution chosen (PutSticker.MkPutSticker player ref kinds cap free 
   placers <- State.gets (\gs -> Slots.playerRefPlayers resolution gs player)
   Foldable.for_ placers $ \placer -> Foldable.for_ (ListUtils.nubOrd named) $ \oid -> do
     gs <- State.get
-    picked <- Sticker.place optional placer oid kinds (Common.ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from)
+    picked <- Sticker.place False optional placer oid kinds (Common.ticketCapOf resolution gs cap) free (fmap (Slots.objectRefObjects resolution gs) from)
     Foldable.for_ picked (\placed -> Foldable.for_ bound (\slot -> State.modify' (Common.bindStickerSlot (Resolution.resolving resolution) slot placed)))
 
 -- CR 701.24a: randomize the named libraries, APNAP (CR 608.2f) and once per
@@ -713,10 +713,11 @@ shuffle leftOut resolution ref = do
   Foldable.for_ (Common.apnapPlayersOf ref resolution gs) (Event.shuffleLibraryExcept leftOut)
 
 offerCastArm :: (Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]) -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> OfferCast.OfferCast -> Game.Type.Game ()
-offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving slot) = do
+offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref outsideTheGame caster optionality verb offer repetition copied controlWhileResolving targeting slot) = do
   -- Named here, so offerCast takes the objects and never the reference
   -- (CR 608.2g). Asked, since CR 608.2d's choice may name the card.
   named <- maybe (pure []) (Common.askingObjects Common.Present Nothing resolution chosen) ref
+  targets <- traverse (Common.askingObjects Common.Present Nothing resolution chosen) targeting
   gs <- State.get
   let -- The SAME context the reference above was gathered through, so an offer
       -- whose restriction reads the source (CR 702.85a) answers what the walk
@@ -751,6 +752,8 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
   -- CR 400.11: each card outside the game is stood in by an object
   -- (Event.holdOwned, Event.holdSideboard) the cast brings in. CR 101.4:
   -- several casters take their offers in APNAP order.
+  let confining only = State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.offeredTargets = only}})
+  confining (fmap Set.fromList targets)
   spells <-
     Foldable.concat
       <$> Traversable.for
@@ -763,6 +766,7 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
             live <- State.get
             offerCast runSubgame context evaluate (Common.onePerAdmits resolution gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just (Resolution.controller resolution) else Nothing) repetition copied offer
         )
+  confining Nothing
   -- CR 400.7h: the rest of the effect names the spells.
   Common.bindObjects (Resolution.resolving resolution) slot spells
 

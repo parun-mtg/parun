@@ -21,6 +21,7 @@ import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.EntrySticker as EntrySticker
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
@@ -32,6 +33,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TypeLine as TypeLine
@@ -42,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just EntryAttack.Chosen, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just EntryAttack.Chosen, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = []}
       " {\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}} "
   -- CR 702.49c's specified attack: whatever the slot's object was attacking.
   Spec.it s "MkEntryRiders, attacking what a slot's object attacked" $
@@ -59,7 +61,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Just (EntryBlock.Specified (SlotName.MkSlotName (Text.pack "target"))), EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Just (EntryBlock.Specified (SlotName.MkSlotName (Text.pack "target"))), EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = []}
       " {\"blocking\":{\"type\":\"Specified\",\"value\":\"target\"}} "
   -- CR 712.11a's rider, which no other rider implies: a card returned
   -- transformed is not tapped and not attacking by that fact.
@@ -67,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = True, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = True, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = []}
       " {\"transformed\":true} "
   -- CR 110.5b's flipped status.
   Spec.it s "MkEntryRiders, flipped alone" $
@@ -90,6 +92,13 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
       (EntryRiders.codec Common.text)
       EntryRiders.defaultValue {EntryRiders.tappedIf = Just (Filter.HasCardType CardType.Land)}
       " {\"tappedIf\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
+  -- CR 123.3: Animate Object's, the second declinable.
+  Spec.it s "MkEntryRiders, stickers alone" $
+    CommonSpec.assertCodec
+      s
+      (EntryRiders.codec Common.text)
+      EntryRiders.defaultValue {EntryRiders.stickers = [EntrySticker.MkEntrySticker StickerKind.PowerToughness False, EntrySticker.MkEntrySticker StickerKind.Name True]}
+      " {\"stickers\":[{\"kind\":\"PowerToughness\"},{\"kind\":\"Name\",\"optional\":true}]} "
   -- CR 101.1's override of CR 400.4a (Animate Spell).
   Spec.it s "MkEntryRiders, admitsInstantOrSorcery alone" $
     CommonSpec.assertCodec
@@ -110,7 +119,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.fromList [(EntryCounter.unconditional CounterKind.PlusOnePlusOne, Quantity.Literal 2), (EntryCounter.unconditional CounterKind.MinusOneMinusOne, Quantity.Literal 1)], EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.fromList [(EntryCounter.unconditional CounterKind.PlusOnePlusOne, Quantity.Literal 2), (EntryCounter.unconditional CounterKind.MinusOneMinusOne, Quantity.Literal 1)], EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = []}
       " {\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Literal\",\"value\":2}},{\"kind\":{\"type\":\"MinusOneMinusOne\"},\"count\":{\"type\":\"Literal\",\"value\":1}}]} "
   -- CR 107.3: the count need not be a literal at all -- Printlifter Ooze's X,
   -- defined by the ability's own text, which is why this field is a Quantity.
@@ -118,7 +127,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.singleton (EntryCounter.unconditional CounterKind.PlusOnePlusOne) (Quantity.Measure Measure.Power), EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.singleton (EntryCounter.unconditional CounterKind.PlusOnePlusOne) (Quantity.Measure Measure.Power), EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = []}
       " {\"counters\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"count\":{\"type\":\"Measure\",\"value\":\"Power\"}}]} "
   -- CR 614.12: a kind conditioned on the entrant, Chief Montgomery Scott's "if
   -- it's a Spacecraft"; the same kind under another gate is another key.
@@ -144,7 +153,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Stated Nothing, EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Stated Nothing, EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = []}
       " {\"under\":{\"type\":\"Owner\"}} "
   -- CR 110.2a: the player the effect instructs, when it is not the controller --
   -- Endless Whispers' "that player puts".
@@ -168,7 +177,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = True, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = True, EntryRiders.attachedTo = Nothing, EntryRiders.faceDown = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = []}
       " {\"exiledFaceDown\":true} "
   -- CR 708.3's rider, and the one above it are two different keys because they
   -- are two different rules (CR 110.5d): Soul Summons manifests and says nothing
@@ -177,7 +186,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Manifested, FaceDownState.listed = FaceDownCharacteristics.defaultValue, FaceDownState.turnsUpBefore = Set.empty}}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = [], EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Manifested, FaceDownState.listed = FaceDownCharacteristics.defaultValue, FaceDownState.turnsUpBefore = Set.empty}}
       " {\"faceDown\":{\"reason\":\"Manifested\",\"listed\":{}}} "
   -- CR 708.2a's "unless otherwise specified": Yedora, Grave Gardener's "It's a
   -- Forest land", whose listing has no power or toughness (CR 208.3) and whose
@@ -186,7 +195,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
     CommonSpec.assertCodec
       s
       (EntryRiders.codec Common.text)
-      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.EnteredFaceDown, FaceDownState.listed = FaceDownCharacteristics.defaultValue {FaceDownCharacteristics.typeLine = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Land, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Forest]}, FaceDownCharacteristics.power = Nothing, FaceDownCharacteristics.toughness = Nothing}, FaceDownState.turnsUpBefore = Set.empty}}
+      EntryRiders.MkEntryRiders {EntryRiders.tapped = TapState.Untapped, EntryRiders.attacking = Nothing, EntryRiders.blocking = Nothing, EntryRiders.transformed = False, EntryRiders.counters = Map.empty, EntryRiders.under = EntryController.Instructed (PlayerRef.Relative PlayerRelation.You), EntryRiders.exiledFaceDown = False, EntryRiders.attachedTo = Nothing, EntryRiders.flipped = False, EntryRiders.noted = False, EntryRiders.characteristics = Seq.empty, EntryRiders.admitsInstantOrSorcery = False, EntryRiders.countersOf = Nothing, EntryRiders.tappedIf = Nothing, EntryRiders.stickers = [], EntryRiders.faceDown = Just FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.EnteredFaceDown, FaceDownState.listed = FaceDownCharacteristics.defaultValue {FaceDownCharacteristics.typeLine = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Land, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Forest]}, FaceDownCharacteristics.power = Nothing, FaceDownCharacteristics.toughness = Nothing}, FaceDownState.turnsUpBefore = Set.empty}}
       " {\"faceDown\":{\"reason\":\"EnteredFaceDown\",\"listed\":{\"power\":null,\"toughness\":null,\"typeLine\":{\"subtypes\":[\"Forest\"],\"types\":[\"Land\"]}}}} "
   Spec.describe s "defaultValue" $ do
     -- An explicit null is tolerated only for a Maybe field, composed with

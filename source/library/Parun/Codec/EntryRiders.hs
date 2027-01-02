@@ -8,6 +8,7 @@ import qualified Parun.Codec.EntryAttack as EntryAttack
 import qualified Parun.Codec.EntryBlock as EntryBlock
 import qualified Parun.Codec.EntryController as EntryController
 import qualified Parun.Codec.EntryHost as EntryHost
+import qualified Parun.Codec.EntrySticker as EntrySticker
 import qualified Parun.Codec.FaceDownState as FaceDownState
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
@@ -44,6 +45,7 @@ codec abilityCodec =
       <*> Fields.defaulted "admitsInstantOrSorcery" (EntryRiders.admitsInstantOrSorcery EntryRiders.defaultValue) Common.boolean EntryRiders.admitsInstantOrSorcery
       <*> Fields.defaulted "countersOf" (EntryRiders.countersOf EntryRiders.defaultValue) (Common.maybe SlotName.codec) EntryRiders.countersOf
       <*> Fields.defaulted "tappedIf" (EntryRiders.tappedIf EntryRiders.defaultValue) (Common.maybe (Filter.codec Keyword.codec)) EntryRiders.tappedIf
+      <*> Fields.defaulted "stickers" (EntryRiders.stickers EntryRiders.defaultValue) (Common.list EntrySticker.codec) EntryRiders.stickers
 
 -- | One kind, the entrant it is conditioned on, and its count: WithCounters'
 -- kind/count pair (Parun.Codec.WithCounters.counter) plus an elided `onlyIf`

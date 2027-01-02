@@ -180,6 +180,7 @@ codec =
           Arm.nullary "TurnEffectsDontEnd" PlayerEffect.TurnEffectsDontEnd,
           Arm.nullary "StackReversed" PlayerEffect.StackReversed,
           Arm.nullary "TurnOrderReversed" PlayerEffect.TurnOrderReversed,
+          Arm.nullary "LibraryTurnedOver" PlayerEffect.LibraryTurnedOver,
           Arm.payload "DrawsDuringDrawSteps" PlayerRelation.codec PlayerEffect.DrawsDuringDrawSteps (\x -> case x of PlayerEffect.DrawsDuringDrawSteps y -> Just y; _ -> Nothing),
           Arm.payload "EntriesTrigger" EntriesTrigger.codec PlayerEffect.EntriesTrigger (\x -> case x of PlayerEffect.EntriesTrigger y -> Just y; _ -> Nothing),
           Arm.payload "BearersTrigger" BearersTrigger.codec PlayerEffect.BearersTrigger (\x -> case x of PlayerEffect.BearersTrigger y -> Just y; _ -> Nothing),
@@ -263,6 +264,7 @@ tagOf x = case x of
   PlayerEffect.TurnEffectsDontEnd {} -> "TurnEffectsDontEnd"
   PlayerEffect.StackReversed {} -> "StackReversed"
   PlayerEffect.TurnOrderReversed {} -> "TurnOrderReversed"
+  PlayerEffect.LibraryTurnedOver {} -> "LibraryTurnedOver"
   PlayerEffect.DrawsDuringDrawSteps {} -> "DrawsDuringDrawSteps"
   PlayerEffect.EntriesTrigger {} -> "EntriesTrigger"
   PlayerEffect.BearersTrigger {} -> "BearersTrigger"

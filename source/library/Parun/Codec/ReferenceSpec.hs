@@ -23,6 +23,9 @@ spec s = Spec.describe s "Parun.Codec.Reference" $ do
     CommonSpec.assertCodec s Reference.codec (Reference.Type.Printed Existence.Live (CardName.Type.MkCardName (Text.pack "Grizzly Bears")) 1) " \"Grizzly Bears\" "
   Spec.it s "a later one carries its occurrence after #" $
     CommonSpec.assertCodec s Reference.codec (Reference.Type.Printed Existence.Live (CardName.Type.MkCardName (Text.pack "Grizzly Bears")) 2) " \"Grizzly Bears#2\" "
+  Spec.it s "one with no name is named by its occurrence alone" $ do
+    CommonSpec.assertCodec s Reference.codec (Reference.Type.Printed Existence.Live (CardName.Type.MkCardName Text.empty) 1) " \"#1\" "
+    CommonSpec.assertCodec s Reference.codec (Reference.Type.Printed Existence.Departed (CardName.Type.MkCardName Text.empty) 2) " \"departed #2\" "
   Spec.it s "an ability on the stack is named by its kind and source" $
     CommonSpec.assertCodec s Reference.codec (Reference.Type.TriggerOf (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "bear")))) " \"trigger of $bear\" "
   Spec.it s "an activated one names a printed source too" $

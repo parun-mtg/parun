@@ -9,6 +9,7 @@ module Parun.Engine.Projection.View where
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.List as List
@@ -87,6 +88,7 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.ExileMark as ExileMark
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
@@ -116,6 +118,8 @@ import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingFacts as PrintingFacts
+import qualified Parun.Types.PrintingMark as PrintingMark
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -300,6 +304,7 @@ viewOfCardLapsed lapsed face =
           -- The CARD's too, and a reader holding its printing takes
           -- viewOfPrinting.
           Filter.printing = Nothing,
+          Filter.textMarks = Nothing,
           Filter.counters = Map.empty,
           Filter.stickers = Seq.empty,
           Filter.ringBearerFor = Nothing,
@@ -824,6 +829,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.combined = Foldable.any (Game.sourceIsCombined . Object.source) (Game.lookupObject oid gs),
       -- CR 109.3, as `doubleFaced` is; Count.lastKnownView answers over it.
       Filter.printing = Game.shownPrintingOf oid gs,
+      Filter.textMarks = textMarksOf oid pc gs,
       Filter.transformed =
         Game.isTransformedPermanent oid gs,
       Filter.counters = counters,
@@ -1694,18 +1700,176 @@ abilityFaceOfId :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face 
 abilityFaceOfId oid gs = Game.lookupObject oid gs >>= \obj -> abilityFaceOf oid obj gs
 
 -- CR 612.5: copiableOrFaceOf's answer for the text box `oid` carries: the one
--- an exchange put on it (Game.textBoxOn), as the exchange took it, or its own.
+-- an effect put on it (Game.textBoxOn), as that effect took it, or its own, with
+-- every one it has beside that (addedTextBoxes).
 -- A text box in play is read off the box alone, so the other creature leaving
 -- or becoming a copy changes nothing here
 -- (data/scenarios/projection/cr-612-5-the-sentry-keeps-akiri-s-pump-after-she-dies.json,
 -- cr-612-5-the-sentry-keeps-akiri-s-pump-after-she-becomes-a-copy.json).
 carriedOrFaceOf :: ObjectId.ObjectId -> GameState.GameState -> Either (Maybe (Face.Face Card.Type.Card)) PC.ProjectedCharacteristics
-carriedOrFaceOf oid gs = maybe (copiableOrFaceOf oid gs) (Right . TextBox.text . snd) (Game.textBoxOn oid gs)
+carriedOrFaceOf oid gs = case addedTextBoxes oid gs of
+  [] -> ownTextOf oid gs
+  added -> Right (withTextBoxes (fmap (TextBox.text . snd) added) (Either.fromRight (copiableCharacteristics oid gs) (ownTextOf oid gs)))
 
--- CR 613.7a: the timestamp of the effects `carrier`'s static abilities generate
+-- carriedOrFaceOf without the text boxes `oid` has beside that one.
+ownTextOf :: ObjectId.ObjectId -> GameState.GameState -> Either (Maybe (Face.Face Card.Type.Card)) PC.ProjectedCharacteristics
+ownTextOf oid gs = maybe (copiableOrFaceOf oid gs) (Right . TextBox.text . snd) (Game.textBoxOn oid gs)
+
+-- The text boxes `oid` has beside its own, the most recently added last, each
+-- with the timestamp of the effect that gave it (CR 613.7a): those an effect
+-- took from other objects (Game.textBoxesBeside), and those of the cards exiled
+-- with it, which its own text may say it has.
+--
+-- PROJECTION-FREE, as staticAbilitiesOf requires.
+addedTextBoxes :: ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, TextBox.TextBox)]
+addedTextBoxes oid gs =
+  let taken = Game.textBoxesBeside oid gs
+      own = either (foldMap Face.staticAbilities) PC.staticAbilities (ownTextOf oid gs)
+      -- The earliest static ability that says so; another says it over again
+      -- (docs/decisions/whether-a-second-do-it-yourself-seraph-text-adds-the-text-boxes-again.md).
+      saysSo :: [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
+      saysSo = Foldable.any hasExiledTextBoxes
+      said = if saysSo own then Foldable.toList (fmap (\obj -> staticTimestampOf oid obj gs) (Game.lookupObject oid gs)) else []
+      saying = said <> fmap fst (filter (saysSo . PC.staticAbilities . TextBox.text . snd) taken)
+      exiled = case saying of
+        stamp : _ | Set.member oid (GameState.battlefield gs) -> exiledTextBoxes stamp oid gs
+        _ -> []
+   in if Foldable.null exiled then taken else fmap snd (inOrderAdded (fmap (\(ts, box) -> (ts, (ts, box))) taken <> exiled))
+
+-- | By when each was added, whichever effect added it.
+inOrderAdded :: [(Timestamp.Timestamp, a)] -> [(Timestamp.Timestamp, a)]
+inOrderAdded = List.sortOn fst
+
+-- Does this static ability give the text boxes of the cards exiled with its
+-- source (Modification.HasExiledTextBoxes)?
+hasExiledTextBoxes :: StaticAbility.StaticAbility ability -> Bool
+hasExiledTextBoxes sa =
+  Foldable.any
+    ( \m -> case m of
+        Modification.HasExiledTextBoxes -> True
+        _ -> False
+    )
+    (StaticAbility.modifications sa)
+
+-- CR 607.2a: the text boxes of the cards exiled with `src`, given by its static
+-- ability timestamped `stamp`, each under when it was added: as the card was
+-- exiled, or as the ability came. Read live, off the cards' copiable values, and
+-- without the ability itself, which the reader has already.
+exiledTextBoxes :: Timestamp.Timestamp -> ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, (Timestamp.Timestamp, TextBox.TextBox))]
+exiledTextBoxes stamp src gs = do
+  card <- Game.linkedPile Nothing Nothing (Game.acquisitionOf src gs) ExiledPile.OwnAbilities src gs
+  obj <- Maybe.maybeToList (Game.lookupObject card gs)
+  Monad.guard (not (Object.exiledFaceDown obj))
+  let text = copiableCharacteristics card gs
+  pure
+    ( max stamp (Object.timestamp obj),
+      ( stamp,
+        TextBox.MkTextBox
+          { TextBox.holder = card,
+            TextBox.acquisition = Game.acquisitionOf card gs,
+            TextBox.text = text {PC.staticAbilities = filter (not . hasExiledTextBoxes) (PC.staticAbilities text)},
+            TextBox.wordChanges = [],
+            TextBox.marks = printedTextMarks card gs,
+            TextBox.beside = True
+          }
+      )
+    )
+
+-- CR 207.2: the marks of the text box `oid`'s own printing bears.
+printedTextMarks :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PrintingMark.PrintingMark
+printedTextMarks oid gs = Set.filter Filter.inTextBox (foldMap PrintingFacts.marks (Game.shownPrintingOf oid gs >>= Printing.facts))
+
+-- CR 207.2 / 612.5: the marks of the text box `oid` has, where an effect moved
+-- it or gave it another; Nothing where its printing answers.
+--
+-- CR 612.6: under a full text, the top card's, and those of the text boxes
+-- gained since.
+textMarksOf :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> GameState.GameState -> Maybe (Set.Set PrintingMark.PrintingMark)
+textMarksOf oid pc gs =
+  let added = addedTextBoxes oid gs
+      marksOf :: [(Timestamp.Timestamp, TextBox.TextBox)] -> Set.Set PrintingMark.PrintingMark
+      marksOf = foldMap (TextBox.marks . snd)
+      -- The graveyard is its controller's in the one card that reads one.
+      top = controllerOf oid gs >>= \pid -> Game.topOfGraveyard pid gs
+   in case Game.textBoxOn oid gs of
+        _ | PC.hasFullText pc -> Just (foldMap (\card -> printedTextMarks card gs) top <> marksOf (textBoxesStanding True oid gs))
+        Nothing | Foldable.null added -> Nothing
+        moved -> Just (maybe (printedTextMarks oid gs) (TextBox.marks . snd) moved <> marksOf added)
+
+-- addedTextBoxes, but where the object has a full text only those added since,
+-- CR 612.6 having replaced the others.
+textBoxesStanding :: Bool -> ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, TextBox.TextBox)]
+textBoxesStanding fullText oid gs = sinceFullText fullText oid gs (addedTextBoxes oid gs)
+
+sinceFullText :: Bool -> ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, a)] -> [(Timestamp.Timestamp, a)]
+sinceFullText fullText oid gs added = case fullTextSince oid gs of
+  Just since | fullText -> filter ((> since) . fst) added
+  _ -> added
+
+-- CR 612.6 / 613.7a: the timestamp of the full-text effect `oid`'s own rules
+-- text generates, if it does; the latest one's.
+fullTextSince :: ObjectId.ObjectId -> GameState.GameState -> Maybe Timestamp.Timestamp
+fullTextSince oid gs =
+  let gives m = case m of
+        Modification.HasFullText _ -> True
+        _ -> False
+   in case fmap fst (filter (Foldable.any gives . StaticAbility.modifications . snd) (stampedStaticsOf oid gs)) of
+        [] -> Nothing
+        first : rest -> Just (Foldable.foldl' max first rest)
+
+-- CR 612.5: `base` with these text boxes beside its own, the most recently added
+-- last.
+withTextBoxes :: [PC.ProjectedCharacteristics] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withTextBoxes added base = definedBy added (Foldable.foldl' (flip withTextBox) base added)
+
+-- CR 612.5: `base` with `donor`'s rules text beside its own. What the two
+-- define apart (CR 604.3) is definedBy's.
+--
+-- PC.textChangedKeywords takes them too, this being layer 3.
+withTextBox :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withTextBox donor base =
+  let both = withMergedAbilities donor base
+   in both
+        { -- No graft: the copiable values are untouched (CR 707.2).
+          PC.mergedDonors = PC.mergedDonors base,
+          PC.colors = PC.colors base,
+          PC.characteristicPT = PC.characteristicPT base,
+          PC.characteristicColors = PC.characteristicColors base,
+          PC.textChangedKeywords = PC.keywords both,
+          PC.rewordedKeywords = Map.unionWith (Map.unionWith (+)) (PC.rewordedKeywords base) (PC.rewordedKeywords donor)
+        }
+
+-- CR 604.3: `base` with the characteristics these text boxes define, the last
+-- winning (Do-It-Yourself Seraph's and Phoebe, Head of S.N.E.A.K.'s rulings).
+definedBy :: [PC.ProjectedCharacteristics] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+definedBy added base =
+  let define pc donor =
+        pc
+          { PC.characteristicPT = Foldable.asum [fmap (definedOver pc) (PC.characteristicPT donor), PC.characteristicPT pc],
+            PC.characteristicColors = Foldable.asum [PC.characteristicColors donor, PC.characteristicColors pc]
+          }
+   in Foldable.foldl' define base added
+
+-- CR 604.3: another object's power- and toughness-defining ability, over an
+-- object it isn't printed on. It defines only the box its own object prints a
+-- star in (CR 208.2): the other, a number here (seedCharacteristicPT), stays
+-- the receiver's.
+definedOver :: PC.ProjectedCharacteristics -> CharacteristicPT.CharacteristicPT -> CharacteristicPT.CharacteristicPT
+definedOver receiver defining =
+  let side box defined printed = case box defining of
+        Quantity.Type.Literal _ -> maybe (Quantity.Type.Literal (Maybe.fromMaybe 0 (printed receiver))) defined (PC.characteristicPT receiver)
+        quantity -> quantity
+   in CharacteristicPT.MkCharacteristicPT
+        { CharacteristicPT.power = side CharacteristicPT.power CharacteristicPT.power PC.power,
+          CharacteristicPT.toughness = side CharacteristicPT.toughness CharacteristicPT.toughness PC.toughness
+        }
+
+-- CR 613.7a: the timestamp of the effects generated by the static abilities of
+-- the text box `carrier` carries
 -- -- its own, or the later timestamp of the exchange that put another object's
 -- text box on it, which is the effect that gave it those abilities
--- (data/scenarios/projection's "a levelled Student's text box").
+-- (data/scenarios/projection's "a levelled Student's text box"). One it has
+-- beside that has a timestamp of its own (stampedStaticsOf).
 staticTimestampOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Timestamp.Timestamp
 staticTimestampOf carrier obj gs = Foldable.foldl' max (Object.timestamp obj) (Game.textBoxMovedAt carrier gs)
 
@@ -1732,7 +1896,11 @@ staticTimestampOf carrier obj gs = Foldable.foldl' max (Object.timestamp obj) (G
 -- static abilities with it
 -- (data/scenarios/projection/cr-612-5-akiri-s-pump-moves-with-her-text-box.json).
 staticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)]
-staticAbilitiesOf carrier gs =
+staticAbilitiesOf carrier gs = fmap snd (stampedStaticsOf carrier gs)
+
+-- staticAbilitiesOf, each with the timestamp CR 613.7a gives its effects.
+stampedStaticsOf :: ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card))]
+stampedStaticsOf carrier gs =
   let isOwn which = case which of
         KeywordInstance.Own _ -> True
         KeywordInstance.Granted {} -> False
@@ -1751,8 +1919,17 @@ staticAbilitiesOf carrier gs =
         Just keyword ->
           let chosen m = if m == Modification.GainChosenKeyword then Modification.GainKeyword keyword else m
            in fmap (\sa -> sa {StaticAbility.modifications = fmap chosen (StaticAbility.modifications sa)}) abilities
-   in reading $ case carriedOrFaceOf carrier gs of
-        Right snapshot -> withMinted (PC.keywords snapshot) (PC.staticAbilities snapshot)
+      textOf snapshot = withMinted (PC.keywords snapshot) (PC.staticAbilities snapshot)
+      -- Its own text box may say what one beside it says again.
+      once seen statics = case statics of
+        [] -> []
+        (ts, sa) : rest
+          | hasExiledTextBoxes sa -> if seen then once True rest else (ts, sa) : once True rest
+          | otherwise -> (ts, sa) : once seen rest
+      beside = Foldable.concatMap (\(ts, box) -> fmap ((,) ts) (reading (textOf (TextBox.text box)))) (addedTextBoxes carrier gs)
+      ownStamp = maybe (Timestamp.MkTimestamp 0) (\obj -> staticTimestampOf carrier obj gs) (Game.lookupObject carrier gs)
+   in (\own -> if Foldable.null beside then own else once False (own <> beside)) . fmap ((,) ownStamp) . reading $ case ownTextOf carrier gs of
+        Right snapshot -> textOf snapshot
         -- The printed read reaches a copied Room too, and has to: Game.faceOf
         -- answers with the copied card's halves subtracted by THIS object's
         -- designations (CR 709.5).
@@ -1956,6 +2133,7 @@ noCharacteristics =
       PC.counterability = Counterability.Counterable,
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
+      PC.textSymbols = Set.empty,
       PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing
@@ -2172,6 +2350,7 @@ baseCharacteristics printed oid gs = case printed of
               -- enchant's reason (data/scenarios/copy's "a Vesuva copying a
               -- Cryptic Spires").
               PC.circled = Game.circledOf oid gs,
+              PC.textSymbols = foldMap (Set.fromList . ManaSymbolText.textSymbols) (Face.oracleText face),
               -- CR 607.2p: copiable, for enchant's reason.
               PC.characteristicColors = Face.characteristicColors face,
               -- CR 707.2: copiable.
@@ -2301,6 +2480,8 @@ withMergedAbilities donor base =
           -- one.
           PC.delayedAbilities = Map.union (PC.delayedAbilities base) (PC.delayedAbilities donor),
           PC.enchant = PC.enchant base <> PC.enchant donor,
+          -- With the abilities they are written in.
+          PC.textSymbols = Set.union (PC.textSymbols base) (PC.textSymbols donor),
           PC.castingPermissions = PC.castingPermissions base <> PC.castingPermissions donor,
           -- CR 613.11's families, through Parun.Types.RuleAbilities' Semigroup,
           -- so a new family cannot be added and left out here.
@@ -2308,7 +2489,7 @@ withMergedAbilities donor base =
           -- One box, so at most one side may carry one: the mutating spell's
           -- never does (MTGJSON of 2026-08-23, cards with mutate and a * in
           -- either box, no hit). Base first is arbitrary.
-          PC.characteristicPT = Foldable.asum [PC.characteristicPT base, PC.characteristicPT donor],
+          PC.characteristicPT = Foldable.asum [PC.characteristicPT base, fmap (definedOver base) (PC.characteristicPT donor)],
           -- CR 604.3 / 607.2p: a component's colour-defining ability, its
           -- choice read off the commander card among them
           -- (Commander.chosenColorOf;
@@ -2788,7 +2969,7 @@ controlGrants gs =
               keeps sa = Foldable.any grantsControl (StaticAbility.modifications sa) && functionsFromZone Zone.Battlefield sa
            in -- A granted ability too, at CR 613.7a's later of the two
               -- timestamps.
-              Foldable.concatMap (toGrants (staticTimestampOf permId permObj gs)) (filter keeps (staticAbilitiesOf permId gs))
+              Foldable.concatMap (uncurry toGrants) (filter (keeps . snd) (stampedStaticsOf permId gs))
                 <> Foldable.concatMap (\(ts, sa) -> toGrants (max (Object.timestamp permObj) ts) sa) (filter (keeps . snd) (grantedStaticAbilitiesOf permId gs))
    in Foldable.concatMap grantsOf (abilitySources gs)
 

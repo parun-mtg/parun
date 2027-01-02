@@ -1048,7 +1048,7 @@ applyDamage settle events = Event.holdingDraws settle $ do
 -- record has to name what the player actually gained.
 processDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [(PlayerId.PlayerId, Natural.Type.Natural)])
 processDamage settle events = do
-  (resolved, prevented) <- Event.resolveDamageBatch events
+  (resolved, prevented) <- Event.resolveDamageBatch settle events
   -- The state the whole batch is read against: recipients are classified off it
   -- (Projection.damagedCardTypes), the commander tally is asked of it, and `counterResults`
   -- reads each source's controller out of it. CR 510.2's simultaneity, which no
@@ -1472,7 +1472,7 @@ payLinks settle dealt = do
       owed rider = List.sortOn (\((_, pid), _) -> List.elemIndex pid seats) (bySource (\ev -> Monad.guard (rider ev) *> DamageEvent.dealtByController ev) dealt)
       creating rider token =
         Foldable.for_ (owed rider) $ \((_, pid), n) ->
-          Event.simultaneously (Event.createTokens settle pid (NonEmpty.singleton (token, Nothing, n)) Nothing TapState.Untapped Map.empty Nothing Set.empty False)
+          Event.simultaneously (Event.createTokens settle pid (NonEmpty.singleton (token, Nothing, n)) Nothing TapState.Untapped Map.empty [] Nothing Set.empty False)
   creating DamageEvent.dealtBySquirrellink Keyword.Engine.squirrelToken
   creating DamageEvent.dealtByOnionfect Keyword.Engine.foodToken
   Foldable.for_ (owed DamageEvent.dealtByProliferatelink) $ \((source, pid), n) -> Settle.proliferate settle source pid n

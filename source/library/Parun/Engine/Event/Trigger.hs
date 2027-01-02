@@ -531,7 +531,8 @@ mayBearStateTrigger gs =
       brings m = case m of
         Modification.GainCardAbilities lend -> CardAbilities.triggered lend
         Modification.HasFullText _ -> True
-        Modification.ExchangeTextBoxes -> True
+        Modification.MoveTextBoxes _ -> True
+        Modification.HasExiledTextBoxes -> True
         _ -> Projection.grantsAbilityWhere (\g -> case g of GrantedAbility.Triggered ability -> states ability; _ -> False) m
       granted = Projection.grantInForce brings gs
    in \oid -> granted || merged oid || Foldable.any (Foldable.any states . Face.triggeredAbilities) (Projection.abilityFaceOfId oid gs)
@@ -801,7 +802,7 @@ participants event =
         GameEvent.ManaAdded m -> ([ManaAdded.source m], [ManaAdded.player m])
         GameEvent.ManaAbilityResolved m -> one (ManaAbilityResolved.permanent m)
         GameEvent.CoinFlipped c -> player (CoinFlipped.flipper c)
-        GameEvent.StickerPut put -> ([StickerPut.object put], [StickerPut.placer put])
+        GameEvent.StickerPut put -> (Maybe.maybeToList (StickerPut.object put), [StickerPut.placer put])
         GameEvent.ActivatedAbilityResolved a -> one (ActivatedAbilitySource.source a)
         GameEvent.TriggeredAbilityResolved t -> one (TriggeredAbilitySource.source t)
 
@@ -1194,6 +1195,7 @@ arrivalsIfRead matching delayed ability bindings =
         TriggerCondition.PermanentSacrificed {} -> slot == Binding.became
         TriggerCondition.AbilityActivated {} -> slot == Binding.became || slot == Binding.sacrificedPermanent
         TriggerCondition.Enters {} -> slot == Binding.attachedHost
+        TriggerCondition.PlayerRollsResult {} -> slot == Binding.rolledFor
         TriggerCondition.SpellCast {} -> slot == Binding.castSpellTargets || slot == Binding.sacrificedPermanent
         TriggerCondition.AnyOf conditions -> Foldable.all (unnamed slot) (filter (binds slot) conditions)
         TriggerCondition.CausedBy narrowed -> unnamed slot (CausedBy.condition narrowed)
@@ -1206,6 +1208,7 @@ arrivalsIfRead matching delayed ability bindings =
           [ (Binding.became, ifNamed Binding.became),
             (Binding.departedCard, ifNamed Binding.departedCard),
             (Binding.sacrificedPermanent, ifNamed Binding.sacrificedPermanent),
+            (Binding.rolledFor, ifNamed Binding.rolledFor),
             (Binding.attachedHost, Referent.hostReferredTo delayed (Right ability)),
             (Binding.castSpellTargets, Foldable.all (not . Foldable.null) described)
           ]

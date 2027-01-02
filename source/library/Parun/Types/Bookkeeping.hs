@@ -82,6 +82,8 @@ data Bookkeeping = MkBookkeeping
     -- Parun.Engine.Resolve.Common.happenedBetween discounts those slots.
     loopGroups :: !(Map.Map ObjectId.ObjectId (Set.Set SlotName.SlotName)),
     -- | CR 101.4: whether static abilities reverse the turn order, sampled for Parun.Engine.Turn.
-    turnOrderReversedByStatic :: !Bool
+    turnOrderReversedByStatic :: !Bool,
+    -- | CR 401.2: the players whose libraries static abilities hold turned over, as last sampled.
+    librariesTurnedOver :: !(Set.Set PlayerId.PlayerId)
   }
   deriving (Eq, Ord, Show)

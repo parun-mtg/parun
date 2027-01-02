@@ -239,6 +239,7 @@ import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.RevealTiming as RevealTiming
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
+import qualified Parun.Types.RollCause as RollCause
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollTrigger as RollTrigger
@@ -1634,7 +1635,7 @@ representativeEvents cond =
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _ _) -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob Nothing))
         -- CR 603.9's own event, the PlayerActs arm's shape and reasoning.
         TriggerCondition.PlayerLosesGame _ -> one (GameEvent.LostTheGame S.bob)
-        TriggerCondition.PlacesSticker _ -> one (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = S.bob, StickerPut.object = departed, StickerPut.kind = StickerKind.Art})
+        TriggerCondition.PlacesSticker _ -> one (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = S.bob, StickerPut.object = Just departed, StickerPut.kind = StickerKind.Art})
         -- CR 305.1's own event, binding its player and land.
         TriggerCondition.PlayerPlaysLand p -> one (GameEvent.LandPlayed (LandPlayed.MkLandPlayed S.bob departed (CastOrigin.FromZone (Maybe.fromMaybe Zone.Hand (PlaysLand.from p))) Nothing Nothing))
         -- TWO: CR 701.62b's manifest dread that binned nothing, and one that
@@ -1651,12 +1652,19 @@ representativeEvents cond =
         -- CR 706.2's per-die event, or CR 701.52a's for a roll to visit,
         -- carrying the number the condition states, read as it reads it.
         TriggerCondition.PlayerRollsResult watched ->
-          let rolled = DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 20, DieResult.result = case RollTrigger.result watched of RolledNumber.Stated n -> n; RolledNumber.Highest -> 20; RolledNumber.Unread -> 20, DieResult.reading = RollTrigger.reading watched, DieResult.nth = Nothing}
+          let rolled = DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 20, DieResult.result = case RollTrigger.result watched of RolledNumber.Stated n -> n; RolledNumber.Highest -> 20; RolledNumber.Unread -> 20, DieResult.reading = RollTrigger.reading watched, DieResult.nth = Nothing, DieResult.cause = Nothing}
+              causedBy cause = rolled {DieResult.cause = Just cause}
            in case RollTrigger.roll watched of
-                RollKind.AnyRoll -> one (GameEvent.DieResultSettled rolled)
-                RollKind.ToVisit -> one (GameEvent.RolledToVisit (VisitRoll.MkVisitRoll rolled Set.empty))
+                -- Three: a final result's cause, by kind, which parts the floor
+                -- from the ceiling.
+                RollKind.AnyRoll
+                  | RollTrigger.reading watched == RollReading.FinalResult ->
+                      noTable (GameEvent.DieResultSettled rolled)
+                        :| fmap (noTable . GameEvent.DieResultSettled . causedBy) [RollCause.Resolving departed, RollCause.Visiting]
+                  | otherwise -> one (GameEvent.DieResultSettled rolled)
+                RollKind.ToVisit -> one (GameEvent.RolledToVisit (VisitRoll.MkVisitRoll (causedBy RollCause.Visiting) Set.empty))
         -- CR 701.52a's own event, and the only one this condition admits.
-        TriggerCondition.Visit -> one (GameEvent.RolledToVisit (VisitRoll.MkVisitRoll DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing} Set.empty))
+        TriggerCondition.Visit -> one (GameEvent.RolledToVisit (VisitRoll.MkVisitRoll DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult, DieResult.nth = Nothing, DieResult.cause = Nothing} Set.empty))
         -- CR 311.7's own event, chaos ensuing.
         TriggerCondition.ChaosEnsues -> one (GameEvent.ChaosEnsued Nothing)
         -- CR 732.1a's own event, day becoming night.

@@ -982,6 +982,7 @@ engineMintedDamage rewrite = case rewrite of
   -- it instead.
   DamageRewrite.TurnFaceUp -> True
   DamageRewrite.AlsoToSourceController -> True
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- The destruction half of the same question. CR 701.19a's regeneration IS printed
@@ -1244,6 +1245,7 @@ preventsDamage rewrite = case rewrite of
   -- Illusionary Mask's damage is dealt, to or from the face-up permanent.
   DamageRewrite.TurnFaceUp -> False
   DamageRewrite.AlsoToSourceController -> False
+  DamageRewrite.AddDieRoll _ -> False
   DamageRewrite.HealSourceFirst -> False
 
 -- The non-vacuity half of riderWithoutPreventionOffends' lint, isPhaseR's shape.
@@ -1415,6 +1417,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
+  PlayerEffect.LibraryTurnedOver -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
   PlayerEffect.BearersTrigger _ -> False
@@ -1509,6 +1512,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.BlankPlanarDieRollsAreChaos -> False
   PlayerEffect.DrawsFrom _ -> False
   PlayerEffect.TurnOrderReversed -> False
+  PlayerEffect.LibraryTurnedOver -> False
   PlayerEffect.DrawsDuringDrawSteps _ -> False
   PlayerEffect.EntriesTrigger _ -> False
   PlayerEffect.BearersTrigger _ -> False
@@ -1987,6 +1991,7 @@ effectObjectRefs effect =
         Effect.ResetCommanderTax {} -> []
         Effect.AddCompanions {} -> []
         Effect.GiveFromOutsideTheGame {} -> []
+        Effect.BecomeStartingPlayer {} -> []
         Effect.RemoveCommanderDamage x -> read_ [RemoveCommanderDamage.commanders x]
         Effect.RemoveFromGame x -> case x of
           RemoveFromGame.Objects ref -> read_ [ref]
@@ -2178,7 +2183,7 @@ effectObjectRefs effect =
         -- Word of Command's "choose a card from it", out of the hand it looked at.
         -- And Arcane Savant's "a card you exiled with cards named Arcane Savant",
         -- chosen in exile, and Mysterious Stranger's "choose one of them at random".
-        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer))
+        Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer)) <> read_ (Maybe.maybeToList (OfferCast.targeting offer))
         Effect.GrantPlayFromExile grant -> read_ [GrantPlayFromExile.ref grant]
         -- Chandra, Pyromaster's "an instant or sorcery card exiled this way" and Sylvan Library's
         -- "choose two cards in your hand", asked by
@@ -4282,6 +4287,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Guards against a vacuous sweep. Silver Surfer, Cosmic Voyager prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any conditions . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning its lands tapped"
     Spec.assertEqWith s "only a move onto the battlefield enters tapped on a condition (CR 614.12)" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: EntryRiders.stickers anywhere but a Create, the one carrier that
+  -- reads it.
+  Spec.it s "only a created token enters with stickers" $ do
+    let offends effect = case effect of
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> not (Foldable.null (EntryRiders.stickers riders))
+          Effect.CreateCopy copy -> not (Foldable.null (EntryRiders.stickers (CreateCopy.riders copy)))
+          Effect.Meld meld -> not (Foldable.null (EntryRiders.stickers (Meld.riders meld)))
+          _ -> False
+        creates effect = case effect of
+          Effect.Create create -> not (Foldable.null (EntryRiders.stickers (Create.riders create)))
+          _ -> False
+        offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+    -- Guards against a vacuous sweep. Animate Object prints them.
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any creates . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a stickered token"
+    Spec.assertEqWith s "only a created token enters with stickers (CR 123.3)" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 101.1's override of CR 400.4a is about a CARD entering the battlefield,
   -- so it rides the MoveToZone road alone and only to the battlefield.
   Spec.it s "only a move onto the battlefield admits an instant or sorcery" $ do
