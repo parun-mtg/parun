@@ -55,6 +55,8 @@ data Object = MkObject
   { -- | CR 108.3: who owns it. Change it through Game.setOwner, which pins control first.
     owner :: PlayerId.PlayerId,
     -- | CR 108.3: which card this is, across CR 400.7; Nothing if no card represents it (CR 111.6).
+    --
+    -- A token an effect made a commander has one too (Parun.Engine.Commander.designateToken).
     identity :: Maybe CardIdentity.CardIdentity,
     -- | CR 110.2: the player it arrived under the control of, by default; Nothing is the owner.
     --
@@ -217,6 +219,8 @@ data Object = MkObject
     unannounced :: Bool,
     -- | CR 702.47a: the printings spliced onto this spell, in the order chosen (CR 702.47b).
     spliced :: Seq.Seq PrintingId.PrintingId,
+    -- | CR 101.2 / 500.7: the player this spell can't cause to take extra turns (CastOffer.withoutExtraTurns).
+    extraTurnsWithheldFrom :: Maybe PlayerId.PlayerId,
     -- | CR 601.2b: how many of its spell's Phyrexian symbols (CR 107.4f) life was announced for.
     phyrexianLifePaid :: Natural.Natural,
     -- | CR 601.2h / 602.2b: the mana spent on this spell or ability, or on the spell it was.
@@ -353,6 +357,7 @@ new o s z t =
       boughtBack = False,
       unannounced = False,
       spliced = Seq.empty,
+      extraTurnsWithheldFrom = Nothing,
       phyrexianLifePaid = 0,
       manaSpent = Mana.MkMana [],
       announcedX = Nothing,

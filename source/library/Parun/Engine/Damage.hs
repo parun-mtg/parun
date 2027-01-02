@@ -1133,12 +1133,12 @@ processDamage settle events = do
         Recipient.ToPlayer pid
           | DamageEvent.kind ev == DamageKind.Combat ->
               -- Each of the commanders the source is: Brisela is both (CR 903.3b).
-              let count player (_, identity) =
+              let count player identity =
                     player
                       { Player.commanderDamage =
                           Map.insertWith (+) identity (DamageEvent.amount ev * PlayerEffect.commanderDamageFactor pid board) (Player.commanderDamage player)
                       }
-                  counted player = Foldable.foldl' count player (Commander.commanderCardsOf (DamageEvent.source ev) board)
+                  counted player = Foldable.foldl' count player (Commander.commandersOn (DamageEvent.source ev) board)
                in g {GameState.players = Map.adjust counted pid (GameState.players g)}
         _ -> g
       -- CR 119.2: damage dealt to a player CAUSES that player to lose that much

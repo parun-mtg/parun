@@ -4988,7 +4988,7 @@ movable sources pid gs =
       -- A token on top of a merged permanent leaves the cards under it (CR 731.3).
       represented candidate = case foldMap (Foldable.toList . Game.componentsOf . Object.source) (Game.lookupObject candidate gs) of
         [] -> not (Game.isToken candidate gs)
-        components -> Foldable.any (\component -> case component of MergeComponent.OfToken _ -> False; _ -> True) components
+        components -> Foldable.any (\component -> case component of MergeComponent.OfToken _ _ -> False; _ -> True) components
       joins candidate = represented candidate && Foldable.elem (Game.zoneOf candidate gs) [Just Zone.Battlefield, Just Zone.Hand] && fmap Object.owner (Game.lookupObject candidate gs) == Just pid
       -- Whether this route's resolution sacrifices its source, each clause's
       -- "if" asked with the cost's counters off it (Peat Bog's last one).
@@ -10564,7 +10564,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
             Event.gainLifeTotal player settled
           PlayerCostAction.DrawCards n -> Event.drawInstruction (ManaAbilityPerformer.settle perform) DrawKind.Other Set.empty player n
           PlayerCostAction.CreateToken token ->
-            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty))
+            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty False))
         pure bindsNothing
   -- CR 106.3 / 106.4: one mana of the type into the payer's pool. CR 605.5a:
   -- paid while a triggered ability resolves, which is no mana ability, so the

@@ -13,7 +13,9 @@ import qualified Parun.Types.PlayerAction as PlayerAction
 -- Parun.Engine.Interchangeable.Mentions classifies the effect DSL. Loop-local,
 -- so no codec.
 data HistoryRead
-  = -- | Acts of these kinds taken (CR 603.2), Parun.Types.PlayerAction.
+  = -- | Abilities activated onto the stack, and abilities that triggered (CR 602.2, 603.2).
+    AbilityUses
+  | -- | Acts of these kinds taken (CR 603.2), Parun.Types.PlayerAction.
     Acts (Set.Set PlayerAction.PlayerAction)
   | -- | Activations begun this turn, TurnRegisters.activationsThisTurn (CR 602.2).
     Activations

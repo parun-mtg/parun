@@ -6863,7 +6863,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
                               Create.also = [],
-                              Create.named = False
+                              Create.named = False,
+                              Create.alsoCommander = False
                             }
                       ]
                       Map.empty
@@ -7018,7 +7019,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                               Create.triggeredAbilitiesOf = Nothing,
                               Create.individually = False,
                               Create.also = [],
-                              Create.named = False
+                              Create.named = False,
+                              Create.alsoCommander = False
                             }
                       ]
                       Map.empty
