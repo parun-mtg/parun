@@ -220,6 +220,7 @@ encode p answer = case p of
   Prompt.ChooseLibraryEnd {} -> Response.ChoseLibraryEnd answer
   Prompt.ArrangeLibraryArrivals {} -> Response.ArrangedLibraryArrivals answer
   Prompt.ArrangeLibraryCards {} -> Response.ArrangedLibraryCards answer
+  Prompt.ArrangeHandCards {} -> Response.ArrangedHandCards answer
   Prompt.ArrangeGraveyardCards {} -> Response.ArrangedGraveyardCards answer
   Prompt.ChooseModes {} -> Response.ChoseModes answer
   Prompt.ChooseCopyTarget {} -> Response.ChoseCopyTarget answer
@@ -932,6 +933,9 @@ decode p response = case p of
   Prompt.ArrangeLibraryCards {} -> case response of
     Response.ArrangedLibraryCards order -> Just order
     _ -> Nothing
+  Prompt.ArrangeHandCards {} -> case response of
+    Response.ArrangedHandCards order -> Just order
+    _ -> Nothing
   Prompt.ArrangeGraveyardCards {} -> case response of
     Response.ArrangedGraveyardCards arrangement -> Just arrangement
     _ -> Nothing
@@ -1406,6 +1410,7 @@ defaultAnswer p = case p of
   -- CR 401.4: the canonical order.
   Prompt.ArrangeLibraryArrivals _ _ _ oids -> zipWith const [0 ..] oids
   Prompt.ArrangeLibraryCards _ _ oids -> zipWith const [0 ..] oids
+  Prompt.ArrangeHandCards _ _ oids -> zipWith const [0 ..] oids
   -- CR 404.3.
   Prompt.ArrangeGraveyardCards {} -> GraveyardArrangement.AnyOrder
 

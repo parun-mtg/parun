@@ -496,6 +496,8 @@ chosen naming view o =
           <> each ObjectChoices.keyword (foldMap (\w -> [(Text.unpack w, "Chosen keyword: " <> Text.unpack w)]) . Maybe.listToMaybe . Oracle.Keyword.printed (Text.pack "this creature"))
           <> each ObjectChoices.printed (foldMap (\(quality, w) -> [(Text.unpack w, "Chosen " <> (case quality of PrintedQuality.Watermark -> "watermark"; PrintedQuality.Set -> "set") <> ": " <> Text.unpack w)]) . Map.toList)
           <> each ObjectChoices.names named
+          -- Not implemented: the card chosen (ObjectChoices.card), whose name the view
+          -- does not carry (#17024).
           <> each ObjectChoices.players (fmap (uncurry picked) . Map.toList)
           <> each ObjectChoices.number (\ns -> let w = joined (fmap show (NonEmpty.toList ns)) in [(w, "Chosen number: " <> w)])
           <> each ObjectChoices.numberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
@@ -866,6 +868,7 @@ loyaltyNow o =
   let literal l = case l of
         Loyalty.Literal n -> show n
         Loyalty.Variable -> "X"
+        Loyalty.Star -> "*"
    in fmap (\l -> maybe (literal l) show (Map.lookup CounterKind.Loyalty (ObjectView.counters o))) (ObjectView.characteristics o >>= ProjectedCharacteristics.loyalty)
 
 -- | The object's defense, likewise its counters on the battlefield (CR
@@ -1401,6 +1404,7 @@ printedStats f =
       loyalty l = case l of
         Loyalty.Literal n -> show n
         Loyalty.Variable -> "X"
+        Loyalty.Star -> "*"
    in foldMap (\(p, t) -> [Element.el "span" ["pt"] [Element.attr "title" (Text.pack "Power and toughness")] [Element.string (number (Power.unwrap p) <> "/" <> number (Toughness.unwrap t))]]) ((,) <$> Face.power f <*> Face.toughness f)
         <> foldMap (\l -> [Element.el "span" ["pt", "loyalty"] [Element.attr "title" (Text.pack "Loyalty")] [Element.string (loyalty l)]]) (Face.loyalty f)
         <> foldMap (\d -> [Element.el "span" ["pt", "defense"] [Element.attr "title" (Text.pack "Defense")] [Element.string (show (Defense.unwrap d))]]) (Face.defense f)

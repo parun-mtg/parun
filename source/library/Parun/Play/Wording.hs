@@ -414,6 +414,7 @@ characteristicLines c =
       loyalty l = case l of
         Loyalty.Literal n -> Text.pack (show n)
         Loyalty.Variable -> Text.pack "X"
+        Loyalty.Star -> Text.pack "*"
    in (Monad.guard (not (Foldable.null title) || Maybe.isJust (ProjectedCharacteristics.manaCost c)) *> [Text.unwords (title <> foldMap (pure . manaCost) (ProjectedCharacteristics.manaCost c))])
         <> [Text.unwords (supertypes <> types <> if Foldable.null subtypes then [] else Text.pack "\8212" : subtypes)]
         <> foldMap (\(p, t) -> [Text.pack (show p <> "/" <> show t)]) ((,) <$> ProjectedCharacteristics.power c <*> ProjectedCharacteristics.toughness c)

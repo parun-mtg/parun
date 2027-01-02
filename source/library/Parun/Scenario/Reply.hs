@@ -529,6 +529,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseLibraryEnd {} -> viaCodec Codec.LibraryPosition.codec
   Prompt.ArrangeLibraryArrivals {} -> list natural
   Prompt.ArrangeLibraryCards {} -> list natural
+  Prompt.ArrangeHandCards {} -> list natural
   Prompt.ArrangeGraveyardCards {} -> graveyardArrangement
   Prompt.ChooseModes {} -> seqOf (wrapped ModeIndex.MkModeIndex ModeIndex.unwrap)
   Prompt.ChooseCopyTarget {} -> maybeOf object

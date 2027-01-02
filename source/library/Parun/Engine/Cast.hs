@@ -24,6 +24,7 @@ import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.CardAdvantage as CardAdvantage
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Companion as Companion
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
@@ -31,6 +32,7 @@ import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Event
 import qualified Parun.Engine.Event.Caused as Event
+import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Delayed as Event
@@ -1659,15 +1661,15 @@ candidateInZone pid oid name proposed candidate =
         _ -> False
 
 -- CR 400.11 / 601.3: may this player cast this stand-in for a card outside the
--- game (Event.offerOutside)? Only a CastFrom permission opening outside the game
--- allows it, or, for a copy a StoredEffects.copyCasts row stands in
--- (GameState.copyStandIns), the open permission the copy carries; no rule does.
--- That row's is a permission to cast "a spell with that name", so it admits
--- only the face `name` is the row's name.
+-- game (Event.offerOutside)? A CastFrom permission opening outside the game
+-- allows it, or the open permission the stand-in carries: a companion's
+-- (Companion.offer), or, for a copy a StoredEffects.copyCasts row stands in
+-- (GameState.copyStandIns), the row's. The row's is a permission to cast "a
+-- spell with that name", so it admits only the face `name` is the row's name.
 permittedOutside :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> GameState.GameState -> Bool
 permittedOutside choice pid oid name gs =
   not (Foldable.null (PlayerEffect.castPermissionsFrom choice pid CastOrigin.OutsideTheGame oid gs))
-    || (fmap ActiveCopyCast.name (Game.copyCastOf oid gs) == Just name && not (Foldable.null (Expiry.openPermissions pid oid gs)))
+    || (maybe (Map.member oid (GameState.outsideFinds gs)) ((== name) . ActiveCopyCast.name) (Game.copyCastOf oid gs) && not (Foldable.null (Expiry.openPermissions pid oid gs)))
 
 -- CR 601.3: the zones a spell can be cast from at all, in the engine's
 -- canonical order. A permission scoped to a search is castableWhileSearching's.
@@ -3411,6 +3413,9 @@ castWays linked pid oid origin face gs castFor =
         -- rider, a cost) reaches a plotted card.
         CastOrigin.FromZone Zone.Exile -> exileOpen (family == Just KeywordFamily.Foretell) pid oid face gs
         CastOrigin.FromZone Zone.Graveyard -> permitsCastUnderPermission pid oid face gs || PlayerEffect.mayPlayFromOwnGraveyard Map.empty PermissionVerb.Cast pid oid gs
+        -- CR 702.139a: a companion's own, a way apart from a wish's:
+        -- companion/old-companion-cast-under-playtest-wish-leaves-the-companion-s-one-cast
+        CastOrigin.OutsideTheGame -> permitsCastUnderPermission pid oid face gs
         _ -> False
       -- CR 118.8: a cast an effect offers never asks, that offer being the
       -- permission it is made under:
@@ -3463,7 +3468,8 @@ ownGraveyardWays pid oid face gs family =
             CastFromZone.creatureTypes = Set.empty,
             CastFromZone.outsideTheGame = False,
             CastFromZone.asThoughYours = False,
-            CastFromZone.spendOnly = Nothing
+            CastFromZone.spendOnly = Nothing,
+            CastFromZone.intoCommanderGames = False
           }
       )
 
@@ -5174,6 +5180,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- CR 601.3: and the card's own held permission's
                               -- budget.
                               Monad.when usedHeld (spendPlayBudget pid sid ownHeld)
+                              -- CR 702.139a: and the one use of a companion cast
+                              -- from outside the game (Companion.offer).
+                              Monad.when usedHeld (State.modify' (Companion.markCast pid oid before))
                               -- CR 601.2c / 702.21a: each chosen object became
                               -- a target of this spell. Here rather than beside
                               -- `chosen` above, since everything between the
