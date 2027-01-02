@@ -1930,7 +1930,7 @@ entries =
         ],
     entry "each player chooses a creature controlled by the player to their left. each player creates a token that's a copy of the creature they chose, except it has menace" $
       Instructed
-        [ loop (eachOf (PlayerRef.Relative PlayerRelation.AnyPlayer)) (slot "player") False [picking (PlayerRef.InSlot (slot "player")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) (Just (slot "player")))]) (slot "chosen"), Effect.CreateCopy (CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot (slot "chosen")), CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Just (slot "token"), CreateCopy.exceptions = [CopyException.GainKeywords (Set.singleton Keyword.Menace)], CreateCopy.creator = PlayerRef.InSlot (slot "player"), CreateCopy.linked = False, CreateCopy.linkExiled = Nothing})]
+        [ loop (eachOf (PlayerRef.Relative PlayerRelation.AnyPlayer)) (slot "player") False [picking (PlayerRef.InSlot (slot "player")) HowMany.one Zone.Battlefield (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Neighbor (Neighbor.MkNeighbor (Just SeatSide.Leftward) PlayerRelation.AnyPlayer) (Just (slot "player")))]) (slot "chosen"), Effect.CreateCopy (CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot (slot "chosen")), CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Just (slot "token"), CreateCopy.exceptions = [CopyException.GainKeywords (Set.singleton Keyword.Menace)], CreateCopy.creator = PlayerRef.InSlot (slot "player"), CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield})]
         ],
     entry "each player secretly chooses a number. then those numbers are revealed. each player with the highest number loses that much life. if you are one of those players, put two +1/+1 counters on ~" $
       Told
@@ -1956,7 +1956,7 @@ entries =
         ],
     aiming [(slot "target", (TargetSlot.required Pool.Creatures (Just (Filter.ControllerRelatesToBound PlayerRelation.Opponent Hop.Itself (slot "thatDepartedPermanent")))) {TargetSlot.chooser = Just (SlotChooser.MkSlotChooser (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "thatDepartedPermanent")) Nothing)})] "its controller chooses target creature one of their opponents controls. return ~ from its owner's graveyard to the battlefield attached to that creature" $
       Instructed
-        [ Effect.MoveToZone (MoveToZone.MkMoveToZone {MoveToZone.ref = ObjectRef.InSlot (slot "became"), MoveToZone.zone = Zone.Battlefield, MoveToZone.riders = EntryRiders.defaultValue {EntryRiders.attachedTo = Just (EntryHost.Specified (slot "target"))}, MoveToZone.slot = Nothing, MoveToZone.origin = Just Zone.Graveyard, MoveToZone.placement = LibraryPlacement.Stated LibraryPosition.Bottom, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled})
+        [ Effect.MoveToZone (MoveToZone.MkMoveToZone {MoveToZone.ref = ObjectRef.InSlot (slot "became"), MoveToZone.zone = Zone.Battlefield, MoveToZone.riders = EntryRiders.defaultValue {EntryRiders.attachedTo = Just (EntryHost.Specified False (slot "target"))}, MoveToZone.slot = Nothing, MoveToZone.origin = Just Zone.Graveyard, MoveToZone.placement = LibraryPlacement.Stated LibraryPosition.Bottom, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled})
         ],
     aiming [(slot "target", (TargetSlot.required Pool.Permanents (Just (Filter.And [Filter.Not (Filter.ControllerRelatesToBound PlayerRelation.You Hop.Itself (slot "became")), Filter.Shares (Trait.CardType Nothing) (Anchor.Bound Nothing (slot "became"))]))) {TargetSlot.chooser = Just (SlotChooser.MkSlotChooser (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "became")) Nothing)})] "its controller chooses target permanent another player controls that shares a card type with it. exchange control of those permanents" $
       Instructed
@@ -2268,7 +2268,7 @@ entries =
           apart = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus greatest (less greatest (among (Aggregation.Total life)))))
           line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.fromList [CardType.Artifact, CardType.Creature], TypeLine.subtypes = [Subtype.Listed ListedSubtype.Horror]}
           horror = Oracle.Face.bare (CardName.MkCardName (Text.pack "Horror Token")) Nothing Nothing Set.empty line (Just (Power.MkPower apart)) (Just (Toughness.MkToughness apart)) Map.empty
-       in Told [(clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = horror :| []})]) {Clause.condition = Just (least 2 (among Aggregation.Members))}],
+       in Told [(clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.variant = Nothing, Card.layout = Layout.Normal, Card.faces = horror :| []})]) {Clause.condition = Just (least 2 (among Aggregation.Members))}],
     -- Asked of the card in exile, or of a library with no card to exile.
     after [exiled] "if it's a permanent card, you may put it onto the battlefield under your control. if you don't, create a 1/1 blue Fish creature token" $
       let held fs = least 1 (Quantity.Count (Count.MkCount (Scope.Type.InZone (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.And (Filter.IsBound exiled : fs)) Aggregation.Members))
@@ -2278,13 +2278,13 @@ entries =
           none = Condition.Compares (Compares.MkCompares (Quantity.WasBound exiled) Comparison.Exactly (Quantity.Literal 0))
        in Told
             [ (clause [moving Zone.Battlefield (ObjectRef.InSlot exiled) Nothing LibraryPlacement.defaultValue]) {Clause.condition = Just (held [lasting]), Clause.optionality = Optionality.Optional you MayPass.AllSeatsFirst},
-              (clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = fish :| []})]) {Clause.condition = Just (Condition.Any [held [], none])}
+              (clause [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.variant = Nothing, Card.layout = Layout.Normal, Card.faces = fish :| []})]) {Clause.condition = Just (Condition.Any [held [], none])}
             ],
     -- The color ahead of the size.
     entry "create a white 2/2 Cat creature token with flying" $
       let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Listed ListedSubtype.Cat]}
           cat = Oracle.Face.bare (CardName.MkCardName (Text.pack "Cat Token")) Nothing Nothing (Set.singleton Color.White) line (Just (Power.MkPower (Quantity.Literal 2))) (Just (Toughness.MkToughness (Quantity.Literal 2))) (Map.singleton Keyword.Flying 1)
-       in Instructed [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.layout = Layout.Normal, Card.faces = cat :| []})],
+       in Instructed [Effect.Create (created Card.MkCard {Card.synthetic = False, Card.unCard = False, Card.variant = Nothing, Card.layout = Layout.Normal, Card.faces = cat :| []})],
     entry "put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield" $
       let cheaper = Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.LessThan (Operand.OfBound (BoundMeasure.MkBoundMeasure (slot "thatDepartedPermanent") Measure.ManaValue)))
           kin = (anyOne (Filter.And [Filter.IsCard, Filter.HasCardType CardType.Creature, owned, cheaper])) {ChosenPermanents.zone = Zone.Command, ChosenPermanents.ownZones = Set.singleton Zone.Hand}
@@ -2780,7 +2780,7 @@ created card = Create.MkCreate {Create.quantity = Quantity.Literal 1, Create.car
 
 -- | One token that is a copy of that (CR 707.2), created by whom.
 copied :: CopyOriginal.CopyOriginal Card.Card -> PlayerRef.PlayerRef -> CreateCopy.CreateCopy Card.Card (GrantedAbility.GrantedAbility Card.Card)
-copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+copied original who = CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = original, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield}
 
 -- | A card of the reference conjured by you somewhere, into a slot.
 conjuring :: Filter.Filter Keyword.Keyword -> Maybe Quantity.Quantity -> ConjureDestination.ConjureDestination -> Maybe SlotName.SlotName -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)

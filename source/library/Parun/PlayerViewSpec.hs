@@ -107,6 +107,7 @@ import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLooker as ExileLooker
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
@@ -940,7 +941,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     let (permanent, g1) = S.addPermanent eater S.alice (Setup.emptyGame S.bothPlayers)
         (copy, g2) = S.addExiledCard eater S.alice g1
         prepared = Map.adjust (\o -> o {Object.designations = Set.insert Designation.Prepared (Object.designations o)}) permanent
-        gs = g2 {GameState.objects = prepared (Map.adjust (\o -> o {Object.preparedCopyOf = Just permanent}) copy (GameState.objects g2))}
+        gs = g2 {GameState.objects = prepared (Map.adjust (\o -> o {Object.exiledCopy = Just (ExiledCopy.PreparedFor permanent)}) copy (GameState.objects g2))}
         unprepared = gs {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.delete Designation.Prepared (Object.designations o)}) permanent (GameState.objects gs)}
     linkedBoth s gs copy (ObjectLink.PreparedCopyOf permanent) "Prepared copy of Adventurous Eater" "Its prepared copy: Adventurous Eater"
     Spec.assertEqWith s "once the Eater is no longer prepared, the copy links to nothing" (linksOf S.bob unprepared copy) []

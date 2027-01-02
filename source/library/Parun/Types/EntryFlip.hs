@@ -8,8 +8,8 @@ import qualified Parun.Types.EntryOption as EntryOption
 --
 -- Both fields have the same type, so construct with brace syntax: a positional
 -- swap is silent.
-data EntryFlip = MkEntryFlip
-  { heads :: EntryOption.EntryOption,
-    tails :: EntryOption.EntryOption
+data EntryFlip ability = MkEntryFlip
+  { heads :: EntryOption.EntryOption ability,
+    tails :: EntryOption.EntryOption ability
   }
   deriving (Eq, Ord, Show)

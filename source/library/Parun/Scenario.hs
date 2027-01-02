@@ -79,7 +79,6 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
-import qualified Parun.Ingest as Ingest
 import qualified Parun.Interpreter as Interpreter
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -1114,7 +1113,7 @@ placeAll registry zone deck owner placements board = case placements of
 printedThere :: Registry.Registry m -> Card.Card -> PrintingIdentity.PrintingIdentity -> Maybe Printing.Printing
 printedThere registry card identity = do
   entry <- Registry.printingAt registry identity
-  Monad.guard (PrintingEntry.card entry == Ingest.cardKey card)
+  Monad.guard (PrintingEntry.card entry == Engine.Card.cardKey card)
   pure (Registry.printedAs card identity entry)
 
 -- | CR 708.2: a placed face-down permanent's status, listing what the rules
@@ -1864,6 +1863,15 @@ answerActionChoice key verb choices asked =
                   updateChoices (\current -> current {Choices.modes = Nothing})
                   pure modes
             _ -> unexpected
+        -- Asked again of a cast made again with its draws standing
+        -- (Parun.Engine.Cast.castSpellWith), once the move's own X is spent:
+        -- the Answer its key schedules.
+        Prompt.Type.ChooseX {}
+          | Maybe.isNothing (Choices.x choices) -> do
+              found <- takeAnswer gs (Just (When.player key)) kind
+              case found of
+                Just (answerKey, index, timed) -> answerGeneric gs answerKey kind index timed prompt
+                Nothing -> unexpected
         Prompt.Type.ChooseX _ _ _ _ minimumX maximumX -> do
           undoing <- State.gets reversing
           case Choices.x choices of

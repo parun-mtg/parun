@@ -13,14 +13,16 @@ const sorted = (object) => Object.entries(object).sort(([a], [b]) => order(a, b)
 const write = (directory, name, records) => fs.writeFileSync(path.join(directory, `${name}.bundle`), records.map(([key, json]) => `${key}\0${json}\0`).join(""));
 
 // Four bundles (Parun.Registry.bundlePaths), each in path order: the cards
-// with several faces, then the rest in three of equal count.
+// with several faces and the variants, whose names their files are not named
+// for, then the rest in three of equal count.
 function cards(directory) {
   const root = "data/cards";
   const several = [];
   const rest = [];
   for (const file of fs.readdirSync(root).filter((name) => name.endsWith(".json")).sort(order)) {
     const json = minify(fs.readFileSync(path.join(root, file), "utf8"));
-    (JSON.parse(json).faces.length > 1 ? several : rest).push([file, json]);
+    const { faces, variant } = JSON.parse(json);
+    (faces.length > 1 || variant ? several : rest).push([file, json]);
   }
   const slice = Math.ceil(rest.length / 3);
   write(directory, "cards-0", several);

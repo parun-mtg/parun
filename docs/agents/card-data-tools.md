@@ -59,6 +59,12 @@ throughout. Rules only: the incidents behind them are in git history.
   adding a silver-bordered or acorn card, `script/ingest/un-cards.sh` marks it
   (`docs/decisions/which-cards-are-un-cards.md`).
 
+- The second card of a name or a file slug says what tells it apart in
+  `variant`, its set's name or `playtest`, which its file, its printings and its
+  legalities are keyed by (`Parun.Engine.Card.cardKey`): `Joven and Chandler
+  (Unknown Event)` is `joven-and-chandler-unknown-event.json`. `parun ingest`
+  stamps no text on it, so check its text by hand.
+
 - A card is read from its Oracle text before it is hand-written: `parun read
   CANDIDATES (NAME | @FILE | --set CODE)...`, CANDIDATES being the
   `candidates.jq` output. It writes only cards whose every passage is read,

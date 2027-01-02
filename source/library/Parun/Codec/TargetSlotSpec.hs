@@ -2,13 +2,15 @@
 
 module Parun.Codec.TargetSlotSpec where
 
+import qualified Data.Either as Either
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.TargetSlot as TargetSlot
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
-import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.Filter as Filter
@@ -22,6 +24,7 @@ import qualified Parun.Types.SlotChooser as SlotChooser
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TargetSelection as TargetSelection
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.ZoneScope as ZoneScope
@@ -62,8 +65,13 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
     CommonSpec.assertCodec
       s
       TargetSlot.codec
-      ((TargetSlot.required Pool.Players Nothing) {TargetSlot.selection = CardSelection.AtRandom})
+      ((TargetSlot.required Pool.Players Nothing) {TargetSlot.selection = TargetSelection.AtRandom})
       " {\"pool\":{\"type\":\"Players\"},\"selection\":\"AtRandom\"} "
+  -- CR 601.2c / 601.2d: the random draws no card prints are refused.
+  Spec.it s "refuses several targets of a random controller, and up to a total divided at random" $ do
+    let refuses json = Spec.assertBool s (Either.isLeft (Common.parse (Text.pack json) >>= Codec.decode TargetSlot.codec)) json
+    refuses "{\"pool\":{\"type\":\"Creatures\"},\"selection\":\"OfRandomController\",\"count\":{\"type\":\"Printed\",\"value\":{\"least\":2,\"most\":2}}}"
+    refuses "{\"pool\":{\"type\":\"Creatures\"},\"selection\":\"WithNumberAtRandom\",\"divided\":{\"type\":\"Literal\",\"value\":2},\"dividedBound\":\"UpTo\"}"
   -- CR 115.1: a slot another player announces, its chooser binding no seat.
   Spec.it s "a required spec: chosen by an opponent" $
     CommonSpec.assertCodec
