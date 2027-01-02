@@ -3646,6 +3646,7 @@ library
     Parun.Types.ExchangeZones
     Parun.Types.Exert
     Parun.Types.ExileCardsTotalling
+    Parun.Types.ExiledCopy
     Parun.Types.ExiledPile
     Parun.Types.ExiledToGraveyard
     Parun.Types.ExileFromGraveyard

@@ -988,8 +988,8 @@ objectRefPositions =
         ("connive", Effect.Connive (Connive.MkConnive (Quantity.Type.Literal 1) (plantedRef "cn")), [plantedRef "cn"]),
         ("set-x", Effect.SetX (SetX.MkSetX (NewX.Becomes (Quantity.Type.Literal 5)) (plantedRef "sx")), [plantedRef "sx"]),
         ("discard-these", Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard (plantedRef "di") Nothing)), [plantedRef "di"]),
-        ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject (plantedRef "cc")) plainRiders Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing), [plantedRef "cc"]),
-        ("become-copy", Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject (plantedRef "bc-original")) (plantedRef "bc-subject") Nothing [] False), [plantedRef "bc-original", plantedRef "bc-subject"]),
+        ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject (plantedRef "cc")) plainRiders Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield), [plantedRef "cc"]),
+        ("become-copy", Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject (plantedRef "bc-original")) (plantedRef "bc-subject") Nothing [] False False), [plantedRef "bc-original", plantedRef "bc-subject"]),
         ("copy-spell", Effect.CopyStackObject (CopyStackObject.MkCopyStackObject (plantedRef "cs") CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing Nothing), [plantedRef "cs"]),
         -- CR 707.10d names a SECOND ref, the candidates', which the sweep must
         -- reach: a copy effect whose candidate description reads a slot no clause
@@ -1114,7 +1114,7 @@ playerRefPositions =
         ("increase-speed", Effect.IncreaseSpeed (playerQuantity "is"), [plantedPlayer "is"]),
         ("decrease-speed", Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease (plantedPlayer "ds") one 0), [plantedPlayer "ds"]),
         ("create", Effect.Create (Create.MkCreate one () EntryRiders.defaultValue Nothing (plantedPlayer "cr") False False Nothing Nothing False [] False False), [plantedPlayer "cr"]),
-        ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing), [plantedPlayer "ccp"]),
+        ("create-copy", Effect.CreateCopy (CreateCopy.MkCreateCopy one (CopyOriginal.OfObject (plantedRef "cp")) EntryRiders.defaultValue Nothing [] (plantedPlayer "ccp") False Nothing Zone.Battlefield), [plantedPlayer "ccp"]),
         ("conjure", Effect.Conjure (Conjure.MkConjure one (ConjureCards.Written (NonEmpty.singleton ())) Conjure.defaultSelection False ConjureDestination.Hand Nothing (plantedPlayer "cj") (Just (plantedPlayer "co")) []), [plantedPlayer "cj", plantedPlayer "co"]),
         ("create-emblem", Effect.CreateEmblem (CreateEmblem.MkCreateEmblem () (plantedPlayer "ce")), [plantedPlayer "ce"]),
         ("skip-phase", Effect.SkipPhase SkipPhase.MkSkipPhase {SkipPhase.player = plantedPlayer "sn", SkipPhase.selector = SkipWindow.PartOfTurn PhaseSelector.CombatPhase, SkipPhase.uses = Uses.Once, SkipPhase.duration = Duration.Indefinite, SkipPhase.count = SkipPhase.defaultCount}, [plantedPlayer "sn"]),
@@ -6187,7 +6187,7 @@ effectFilters effect = case effect of
   -- An EachMatching ref's Filter is card text like RequireBlock's below, and the
   -- count's and the riders' Filters are as much card text as Create's. The
   -- exceptions frame themselves, BecomeCopy's arm below.
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) ->
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _ _) ->
     frame Unframed (quantityFilters quantity <> riderFilters ChosenEntryHostFramed riders <> copyOriginalReferenceFilters original)
       <> frame SourceHostFramed (copyOriginalFilters original)
       <> Foldable.concatMap (copyExceptionFilters quantityFilters) exceptions
@@ -6200,7 +6200,7 @@ effectFilters effect = case effect of
   -- The exceptions beside them carry Filters through a KEYWORD, and frame them
   -- themselves (copyExceptionFilters) -- EntryRewrite's AsCopy arm takes the same
   -- walk over the same list.
-  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions _) ->
+  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions _ _) ->
     frame SourceHostFramed (copyOriginalFilters original <> objectRefFilters subject)
       <> frame Unframed (foldMap durationFilters duration <> copyOriginalReferenceFilters original)
       <> Foldable.concatMap (copyExceptionFilters quantityFilters) exceptions
@@ -9166,8 +9166,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         subject = ObjectRef.EachMatching Filter.Type.IsSource
         stated toughness = [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Type.Literal 1) toughness))]
         copying toughness =
-          [ Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject subject) EntryRiders.defaultValue Nothing (stated toughness) (PlayerRef.Relative PlayerRelation.You) False Nothing),
-            Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject subject) subject Nothing (stated toughness) False),
+          [ Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject subject) EntryRiders.defaultValue Nothing (stated toughness) (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield),
+            Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject subject) subject Nothing (stated toughness) False False),
             Effect.CopyStackObject (CopyStackObject.MkCopyStackObject subject CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier (stated toughness) Nothing Nothing)
           ]
         thrice = replicate 3

@@ -1978,13 +1978,13 @@ effectObjectRefs effect =
         -- Twilight Diviner's "a copy of one of them", I Am Never Alone's
         -- "your commander" (CR 702.124e) and Orvar, the All-Form's "a copy of
         -- one of those permanents", asked by Resolve.Common.askingObjects.
-        Effect.CreateCopy (CreateCopy.MkCreateCopy _ original _ _ _ _ _ _) -> do
+        Effect.CreateCopy (CreateCopy.MkCreateCopy _ original _ _ _ _ _ _ _) -> do
           CopyOriginal.OfObject ref <- [original]
           pure ([CardFromAmong, ChosenAmong, OnePermanent], ref)
         -- Volatile Chimera's "choose a card at random", Olag, Ludevic's
         -- Hubris's "a creature card exiled with it" and Spirit of Resilience's
         -- "a card from among those cards", the original alone.
-        Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject _ _ _) ->
+        Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject _ _ _ _) ->
           ( do
               CopyOriginal.OfObject ref <- [original]
               pure ([CardFromAmong, RandomAmong, ChosenAmong], ref)
@@ -2425,7 +2425,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any (Foldable.any becomesRandom . CardSpec.surveyedAuthoredEffects) . snd) pool)
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
-    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+    Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False False))) "a random BecomeCopy offends"
   -- CastingCosts.becomesAsPaid names a card for each option of the first choice,
   -- and one the reference lacks would leave the spell as it is.
   Spec.it s "a spell that becomes a card as it is paid for names one in the pool for each option" $ do
@@ -2473,7 +2473,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         sets = Maybe.mapMaybe FromReference.set . picks
         unknown = filter (\code -> Map.notMember code table) . sets
         named f = filter (not . Foldable.null . snd) (fmap (\(printing, surveys) -> (S.nameOf (Printing.card printing), Foldable.concatMap (Foldable.concatMap f . CardSpec.surveyedAuthoredEffects) surveys)) pool)
-        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
+        doctored code = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing (Just (Text.pack code)))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield)
     Spec.assertBool s (not (Foldable.null (named sets))) "no card names a set"
     Spec.assertEqWith s "a set the table lacks" (named unknown) []
     -- Not vacuous: a doctored code offends, its case counting, and a real one does not.
@@ -3434,7 +3434,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Twilight Diviner's "a copy of one of them", I Am Never Alone's one of
     -- two commanders and Orvar, the All-Form's "one of those permanents" are
     -- the questions a copy asks.
-    let tokenCopies ref = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject ref) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
+    let tokenCopies ref = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject ref) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing Zone.Battlefield)
         oneOfYours = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard anyCard)
     Spec.assertEqWith s "a copy allows one card from among them, one chosen among, one permanent, and no other chosen arm" (inert (fmap tokenCopies [inGraveyard, inHand, fromAmong, atRandom, anyFromAmong, oneOfYours, onePermanent, anyNumber])) [True, True, False, True, True, False, False, True]
     -- An exact count other than one: a move's test (Split the Party), a tap's
@@ -3980,7 +3980,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> (specified riders || chosenAmong riders) && zone /= Zone.Battlefield
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> chosenAmong riders
-          Effect.CreateCopy (CreateCopy.MkCreateCopy _ original riders _ _ _ _ _) -> case (EntryRiders.attachedTo riders, original) of
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ original riders _ _ _ _ _ _) -> case (EntryRiders.attachedTo riders, original) of
             (Nothing, _) -> False
             (Just (EntryHost.Specified _), _) -> False
             (_, CopyOriginal.OfObject _) -> True
@@ -3988,10 +3988,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             (Just _, _) -> True
           _ -> False
         copies effect = case effect of
-          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> chosenAmong riders
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _ _) -> chosenAmong riders
           _ -> False
         copiesOnto effect = case effect of
-          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> specified riders
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _ _) -> specified riders
           _ -> False
         creates effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> specified riders
@@ -4241,7 +4241,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let carries riders = not (Seq.null (EntryRiders.characteristics riders))
         offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> carries riders && zone /= Zone.Battlefield
-          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> carries riders
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _ _) -> carries riders
           _ -> False
         defines effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ _ _ _) -> carries riders
@@ -4279,14 +4279,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Each of the rest is inert rather than merely unwired: `under` by CR 111.2,
   -- `transformed` and `faceDown` because a token is not a card (CR 111.1) and
   -- copy rules decide a copy token's face (CR 707.8a), and `exiledFaceDown`
-  -- because a token is created onto the battlefield.
+  -- because no effect says it of a copy created in exile.
   Spec.it s "no CreateCopy carries an entry rider but counters, countersOf, tapped, attacking, blocking and attachedTo" $ do
     let bare riders = riders == EntryRiders.defaultValue {EntryRiders.counters = EntryRiders.counters riders, EntryRiders.countersOf = EntryRiders.countersOf riders, EntryRiders.tapped = EntryRiders.tapped riders, EntryRiders.attacking = EntryRiders.attacking riders, EntryRiders.blocking = EntryRiders.blocking riders, EntryRiders.attachedTo = EntryRiders.attachedTo riders}
         offends effect = case effect of
-          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> not (bare riders)
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _ _) -> not (bare riders)
           _ -> False
         counters effect = case effect of
-          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> not (Map.null (EntryRiders.counters riders))
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _ _) -> not (Map.null (EntryRiders.counters riders))
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     -- Guards against a vacuous sweep: with no copy token carrying a rider at all
@@ -4294,6 +4294,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any counters . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a copy token with counters on it"
     Spec.assertEqWith s "a copy token reads only counters, countersOf, tapped, attacking, blocking and attachedTo" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: a copy created anywhere but the battlefield or exile, or created
+  -- in exile with what the battlefield alone gives a meaning.
+  -- Parun.Engine.Resolve.Arms.Objects.createCopy would take the one for the
+  -- battlefield, and reads no rider in exile.
+  Spec.it s "no CreateCopy creates outside the battlefield and exile, nor in exile with a rider or a link" $ do
+    let offends effect = case effect of
+          Effect.CreateCopy c -> case CreateCopy.zone c of
+            Zone.Battlefield -> False
+            Zone.Exile -> CreateCopy.riders c /= EntryRiders.defaultValue || CreateCopy.linked c || Maybe.isJust (CreateCopy.linkExiled c)
+            _ -> True
+          _ -> False
+        offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
+        into :: Zone.Zone -> Bool -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+        into zone linked = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) CopyOriginal.ChosenName EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) linked Nothing zone)
+    Spec.assertEqWith s "a copy is created on the battlefield, or plainly in exile" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertBool s (not (offends (into Zone.Exile False))) "a plain copy in exile does not offend"
+    Spec.assertBool s (offends (into Zone.Exile True)) "a linked copy in exile offends"
+    Spec.assertBool s (offends (into Zone.Hand False)) "a copy in a hand offends"
   -- Unprinted: a meld rider other than CR 110.5b's tap state and CR 508.4's
   -- attacking (Mishra, Claimed by Gix's "It enters tapped and attacking"), which
   -- are all Parun.Engine.Resolve's Meld arm reads.
@@ -4318,7 +4336,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let gated riders = Foldable.any (Maybe.isJust . EntryCounter.onlyIf) (Map.keys (EntryRiders.counters riders))
         offends effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> gated riders
-          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> gated riders
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _ _) -> gated riders
           _ -> False
         doctored = EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.MkEntryCounter CounterKind.PlusOnePlusOne (Just (Filter.Type.HasCardType CardType.Creature))) (Quantity.Type.Literal 1)}
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
@@ -4396,7 +4414,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offends effect = case effect of
           Effect.MoveToZone move -> divided effect && MoveToZone.zone move /= Zone.Battlefield
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _ _ _) -> divides riders
-          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> divides riders
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _ _) -> divides riders
           Effect.Meld (Meld.MkMeld _ _ riders) -> divides riders
           _ -> False
         effectsOf entry = Foldable.concatMap (Foldable.toList . CardSpec.surveyedResolutionEffects) (snd entry)
@@ -7122,7 +7140,7 @@ boundPlurally effect = case effect of
   -- appending a Soldier.
   Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _ _) -> Maybe.maybeToList mSlot
   -- Create's arm and Create's test: Resolve.bindObjects binds both.
-  Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _) -> Maybe.maybeToList mSlot
+  Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ _ mSlot _ _ _ _ _) -> Maybe.maybeToList mSlot
   -- CR 701.36a's copy, through the same Resolve.bindObjects.
   Effect.Populate mSlot -> Maybe.maybeToList mSlot
   -- CR 707.10's copies, bound through Resolve.bindObjects as well:

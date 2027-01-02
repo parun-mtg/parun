@@ -116,6 +116,7 @@ import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
+import qualified Parun.Types.ExiledCopy as ExiledCopy
 import qualified Parun.Types.ExtraVotes as ExtraVotes
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
@@ -729,8 +730,9 @@ offerCastArm offerCast runSubgame resolution chosen (OfferCast.MkOfferCast ref o
       -- (CR 112.1a) or of a card (CR 707.10a) is not offered
       -- (data/scenarios/guile/cr-707-10a-*). An id no longer live passes, for
       -- offerCastOnce's first question and CastOffer's `copied`
-      -- (Common.castableCopy) to answer.
-      isCard board oid = maybe True (Game.sourceIsCard . Object.source) (Game.lookupObject oid board)
+      -- (Common.castableCopy) to answer. So does a copy created in exile to be
+      -- cast from there (docs/decisions/what-tokens-created-in-exile-are.md).
+      isCard board oid = maybe True (\obj -> Game.sourceIsCard (Object.source obj) || Object.exiledCopy obj == Just ExiledCopy.Suspended) (Game.lookupObject oid board)
       -- CR 607.3: a caster named as an owner is offered their own cards alone
       -- (data/scenarios/exiled-cards's Spell Queller scenario).
       theirs pid oid = case caster of
