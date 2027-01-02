@@ -34,6 +34,7 @@ import qualified Parun.Exceptions.Unseated as Unseated
 import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Legality as Legality
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Protocol as Protocol
@@ -158,7 +159,9 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
         case sequenceA listed of
           Left _ -> pure (Left (foldMap (Either.fromLeft []) listed))
           Right lists -> do
-            settled <- Command.settle Browser.dataRoot settings Nothing (zip (fmap fst (NonEmpty.toList seats)) (NonEmpty.toList lists))
+            -- The page has no data/legalities.json, only the table as `table` loads it.
+            let lookUp name = table >>= either (pure . Left) (\loaded -> Legality.namedIn Browser.dataRoot loaded name)
+            settled <- Command.settleBy lookUp Browser.dataRoot settings Nothing (zip (fmap fst (NonEmpty.toList seats)) (NonEmpty.toList lists))
             pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe playing pooled -> fmap (Bifunctor.bimap (fmap (Bifunctor.first Just)) (\recorded -> (Command.rendered recorded, Command.pickedIn recorded))) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe playing pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
       MkBranched scenario at _ ->
         let format = case Scenario.Type.start scenario of
