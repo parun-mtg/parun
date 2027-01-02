@@ -344,6 +344,9 @@ createsToken effect = case effect of
   Effect.ChoosePlayerAtRandom {} -> False
   Effect.ChoosePermanents {} -> False
   Effect.ChooseSides {} -> False
+  Effect.HoldTurnEffect {} -> False
+  -- CR 603.2: the ability it triggers is another permanent's.
+  Effect.TriggerAbilityOf {} -> False
   Effect.ChooseDamageSource {} -> False
   Effect.ChooseCastSpell {} -> False
   Effect.ChooseGroup {} -> False
