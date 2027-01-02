@@ -1329,7 +1329,7 @@ entries =
             ],
     -- CR 903.4: from each color while that identity lacks it.
     entry "protection from each color that's not in your commander's color identity" $
-      Gained (fmap (\color -> (Condition.Compares (Compares.MkCompares (Quantity.CommanderColors (CommanderColors.MkCommanderColors you (Set.singleton color))) Comparison.Exactly (Quantity.Literal 0)), Keyword.Protection (Protection.MkProtection (Filter.Unwritten (Filter.HasColor color)) Nothing))) [minBound .. maxBound]),
+      Gained (fmap (\color -> (Condition.Compares (Compares.MkCompares (Quantity.CommanderColors (CommanderColors.MkCommanderColors you (Set.singleton color))) Comparison.Exactly (Quantity.Literal 0)), Keyword.Protection (Protection.MkProtection (Filter.Unwritten (Filter.HasColor color)) Nothing))) Color.five),
     -- Of each, where there are two (CR 903.3).
     entry "then, it deals damage to defending player equal to the number of cards in their hand and you gain 1 life for each card in your hand" $
       let held who = Quantity.Count (standing (Filter.And [])) {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Hand who)}
@@ -2582,7 +2582,7 @@ prismatic :: Modification.Modification (GrantedAbility.GrantedAbility Card.Card)
 prismatic =
   Modification.GainAbility . GrantedAbility.SelfSpendManaAsThough $
     SpendManaAsThough.MkSpendManaAsThough
-      { SpendManaAsThough.asThough = Set.fromList (fmap ManaType.Colored [minBound .. maxBound]),
+      { SpendManaAsThough.asThough = Set.fromList (fmap ManaType.Colored Color.five),
         SpendManaAsThough.only = False,
         SpendManaAsThough.which = ManaFilter.Any,
         SpendManaAsThough.scope = SpendScope.EveryPayment,

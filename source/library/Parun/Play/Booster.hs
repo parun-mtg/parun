@@ -39,7 +39,7 @@ drawn coloured n sheet =
 
 -- | Every colour, each of which a balanced draw has.
 colors :: [Color.Color]
-colors = [minBound .. maxBound]
+colors = Color.five
 
 -- | Whether these hold a card of each colour alone.
 balance :: (PrintingIdentity.PrintingIdentity -> Set.Set Color.Color) -> [PrintingIdentity.PrintingIdentity] -> Bool

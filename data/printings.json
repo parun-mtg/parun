@@ -37839,6 +37839,9 @@
       "30": {"card":"Wild Pair","rarity":"rare"},
       "4": {"card":"Winged Sliver","marks":"f"}
     },
+    "H17": {
+      "3": {"card":"Sword of Dungeons & Dragons","rarity":"mythic","border":"silver","watermark":"d&d"}
+    },
     "H1R": {
       "7": {"card":"Archmage's Charm","rarity":"rare","watermark":"wotc","marks":"ob"},
       "19": {"card":"Ayula, Queen Among Bears","rarity":"rare","watermark":"wotc","marks":"fob"},
@@ -105833,6 +105836,7 @@
       "7": {"card":"Rules Lawyer","rarity":"rare","border":"silver","watermark":"orderofthewidget","marks":"r"},
       "8": {"card":"Staying Power","rarity":"rare","border":"silver","marks":"f"},
       "30": {"card":"Steamflogger of the Month","rarity":"rare","border":"silver","watermark":"goblinexplosioneers","marks":"fr"},
+      "61": {"card":"Sword of Dungeons & Dragons","rarity":"mythic","border":"silver"},
       "28": {"card":"The Countdown Is at One","rarity":"rare","border":"silver","watermark":"leagueofdastardlydoom"},
       "31": {"card":"Three-Headed Goblin","rarity":"rare","border":"silver","watermark":"goblinexplosioneers","marks":"fr"}
     },
@@ -106136,6 +106140,7 @@
       "59": {"card":"Super-Duper Death Ray","rarity":"uncommon","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"},
       "91": {"card":"Swamp"},
       "92": {"card":"Swamp"},
+      "84": {"card":"Sword of Dungeons & Dragons","rarity":"mythic","border":"silver"},
       "28": {"card":"Time Out","border":"silver","watermark":"agentsofsneak","marks":"f"},
       "73": {"card":"Timmy, Power Gamer","rarity":"rare","border":"silver","marks":"f"},
       "29": {"card":"Topsy Turvy","rarity":"uncommon","border":"silver","marks":"f"},
@@ -106304,6 +106309,8 @@
       "212f": {"card":"Fortune Teller","lights":[4,5,6],"marks":"fa"},
       "213a": {"card":"Gallery of Legends","rarity":"rare","lights":[3,6],"marks":"a"},
       "213b": {"card":"Gallery of Legends","rarity":"rare","lights":[5,6],"marks":"a"},
+      "214a": {"card":"Gift Shop","rarity":"rare","lights":[2,3,6],"marks":"a"},
+      "214b": {"card":"Gift Shop","rarity":"rare","lights":[4,5,6],"marks":"a"},
       "334": {"card":"Glitterflitter","marks":"fb"},
       "48": {"card":"Glitterflitter","marks":"f"},
       "108": {"card":"Goblin Airbrusher","rarity":"uncommon","marks":"fr"},
@@ -106416,6 +106423,8 @@
       "57": {"card":"Prize Wall","marks":"f"},
       "120": {"card":"Proficient Pyrodancer","rarity":"uncommon","marks":"f"},
       "406": {"card":"Proficient Pyrodancer","rarity":"uncommon","marks":"fb"},
+      "224a": {"card":"Push Your Luck","rarity":"rare","lights":[2,3,6],"marks":"a"},
+      "224b": {"card":"Push Your Luck","rarity":"rare","lights":[4,5,6],"marks":"a"},
       "371": {"card":"Quick Fixer","rarity":"uncommon","marks":"frb"},
       "85": {"card":"Quick Fixer","rarity":"uncommon","marks":"fr"},
       "121": {"card":"Rad Rascal","marks":"fr"},
@@ -107392,6 +107401,7 @@
       "97": {"card":"Super-Duper Death Ray","rarity":"uncommon","border":"silver","watermark":"leagueofdastardlydoom","marks":"f"},
       "47": {"card":"Suspicious Nanny","rarity":"uncommon","border":"silver","watermark":"agentsofsneak","marks":"fr"},
       "214": {"card":"Swamp","border":"borderless"},
+      "163": {"card":"Sword of Dungeons & Dragons","rarity":"mythic","border":"silver"},
       "98a": {"card":"Target Minotaur","border":"silver","marks":"fr"},
       "98b": {"card":"Target Minotaur","border":"silver","marks":"fr"},
       "98c": {"card":"Target Minotaur","border":"silver","marks":"fr"},
@@ -114140,6 +114150,7 @@
     "GTC": {"name":"Gatecrash","released":"2013-02-01","type":"expansion"},
     "GVL": {"name":"Duel Decks Anthology: Garruk vs. Liliana","released":"2014-12-05","type":"duel_deck"},
     "H09": {"name":"Premium Deck Series: Slivers","released":"2009-11-20","type":"premium_deck"},
+    "H17": {"name":"HasCon 2017","released":"2017-09-20","type":"funny"},
     "H1R": {"name":"Modern Horizons 1 Timeshifts","released":"2021-06-18","type":"draft_innovation"},
     "H2R": {"name":"Modern Horizons 2 Timeshifts","released":"2024-06-14","type":"draft_innovation"},
     "HA1": {"name":"Historic Anthology 1","released":"2019-11-21","type":"box","digital":true},

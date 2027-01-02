@@ -453,6 +453,8 @@ manaType t = Text.pack $ case t of
   ManaType.Colored Color.Black -> "B"
   ManaType.Colored Color.Red -> "R"
   ManaType.Colored Color.Green -> "G"
+  ManaType.Colored Color.Gold -> "Gold"
+  ManaType.Colored Color.Pink -> "Pink"
   ManaType.Colorless -> "C"
 
 -- | How much of each type a pool holds (CR 106.4), in WUBRG order and then

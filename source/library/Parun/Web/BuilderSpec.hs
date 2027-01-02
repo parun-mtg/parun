@@ -73,7 +73,7 @@ spec s =
         Spec.describe s "view" $ do
           Spec.it s "names each colour filter by its colour, and every button" $ do
             let names = fmap Html.spoken (Html.elements (Text.pack "button") (Builder.view fresh))
-            Spec.assertEqWith s "colours" (filter (\x -> Foldable.elem x (fmap (Text.pack . show) [minBound .. maxBound :: Color.Color])) names) (fmap Text.pack ["White", "Blue", "Black", "Red", "Green"])
+            Spec.assertEqWith s "colours" (filter (\x -> Foldable.elem x (fmap (Text.pack . show) Color.five)) names) (fmap Text.pack ["White", "Blue", "Black", "Red", "Green"])
             Spec.assertEqWith s "unnamed" (filter (Text.null . Text.strip) names) []
 
           Spec.it s "draws its colour filters and menus as the decks screen does" $ do

@@ -66,6 +66,9 @@
   --card-multi: #f8f1d9;
   --card-multi-line: #a38320;
   --band-multi: #a78620;
+  --card-pink: #fbe9f1;
+  --card-pink-line: #cc6191;
+  --band-pink: #c64d83;
   --card-land: #f4efe6;
   --card-land-line: #a0835e;
   --band-land: #a0835e;
@@ -168,6 +171,9 @@
   --card-multi: #2d2817;
   --card-multi-line: #76662e;
   --band-multi: #e0bd4a;
+  --card-pink: #30212a;
+  --card-pink-line: #93576f;
+  --band-pink: #f2a0c2;
   --card-land: #29261f;
   --card-land-line: #736550;
   --band-land: #b59c76;
@@ -4621,7 +4627,9 @@ body.dragging .sheet-backdrop {
 .c-b { --c: var(--band-b); --cbg: var(--card-b); --cline: var(--card-b-line); }
 .c-r { --c: var(--band-r); --cbg: var(--card-r); --cline: var(--card-r-line); }
 .c-g { --c: var(--band-g); --cbg: var(--card-g); --cline: var(--card-g-line); }
-.c-multi { --c: var(--band-multi); --cbg: var(--card-multi); --cline: var(--card-multi-line); }
+.c-multi,
+.c-gold { --c: var(--band-multi); --cbg: var(--card-multi); --cline: var(--card-multi-line); }
+.c-pink { --c: var(--band-pink); --cbg: var(--card-pink); --cline: var(--card-pink-line); }
 .c-land { --c: var(--band-land); --cbg: var(--card-land); --cline: var(--card-land-line); }
 .c-none { --c: var(--band-none); --cbg: var(--card-none); --cline: var(--card-none-line); }
 

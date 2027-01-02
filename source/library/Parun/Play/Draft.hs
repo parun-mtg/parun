@@ -565,7 +565,7 @@ asDrafted cards many i card ability =
         -- CR 905.2b: the player to the right, the drafter, then the one to the left.
         DraftAbility.NoteColors -> do
           let choosing chosen j = do
-                answer <- asking' cards j (MkColorFor card i) (fmap MkColor (filter (\color -> Foldable.notElem color chosen) [minBound .. maxBound]))
+                answer <- asking' cards j (MkColorFor card i) (fmap MkColor (filter (\color -> Foldable.notElem color chosen) Color.five))
                 pure (chosen <> Maybe.maybeToList (case answer of MkColor color -> Just color; _ -> Nothing))
           chosen <- Foldable.foldlM choosing [] [beside MkRight many i, i, beside MkLeft many i]
           Foldable.for_ chosen (seating i . noting cards card . DraftNote.Color)
