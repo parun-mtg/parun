@@ -99,7 +99,6 @@ section 6 says what is out of scope and why.
 | Cardpecker | UNH | Impossible | What a player says, does, knows or is |  |
 | Carnival Barker | UNF | Impossible | People outside the game |  |
 | Carnivorous Death-Parrot | UND, UNH | Impossible | What a player says, does, knows or is |  |
-| Catch of the Day | MB2 | Not yet | A triggered ability picked as it enters that copies as part of the card (its ruling) | #16673 |
 | Censorship | UGL | Impossible | What a player says, does, knows or is |  |
 | Centrifuge | UNF | Not yet | Each player draws from the library of the player to their right, so a hand holds a card that is not its owner's (its rulings) | #16689 |
 | Chandra's Dragonmech | UNK | Impossible | Which team (Cloudspire or Speed Demons) a player was on at one 2025 event |  |
@@ -156,7 +155,6 @@ section 6 says what is out of scope and why.
 | Distract the Hydra | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Dockbreacher | UNK | Not yet | An opponent's Treasures beyond the first each turn replaced by your drawing a card | #16705 |
 | Do-It-Yourself Seraph | ULST, UST | Not yet | The whole text box of each exiled card, not only its activated abilities | #16689 |
-| Domesticated Mammoth | CMB1, CMB2 | Not yet | Enters with a token attached, at the same time (its ruling) | #16663 |
 | Don't Try This at Home | UNF | Impossible | Its art |  |
 | Don't Worry About It | MB2 | Not yet | An Aura enchanting a card in a hand | #16673 |
 | Do-Over | CMB1, CMB2 | Impossible | Restarting the turn from its beginning |  |
@@ -300,7 +298,6 @@ section 6 says what is out of scope and why.
 | Interplanar Brushwagg | CMB1, CMB2 | Impossible | A permanent nobody controls |  |
 | Interrogation Robot | UNK | Not yet | A name chosen on resolution among Who, What, When, Where and Why, none twice, and a copy of the card with it | #16714 |
 | Intervention of Keranos | TBTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
-| Investi-Gate | UNK | Not yet | Two of ten guilds named on resolution, and one creation of both Guildgates' copies | #16714 |
 | Irrefutable Evidence | UNK | Not yet | A mana value of 10 in a graveyard, which no `Modification` sets, and a trigger on the card itself being exiled to collect evidence | #16714 |
 | It That Gets Left Hanging | UST | Impossible | People outside the game |  |
 | Item Crate | UNK | Not yet | Tokens with no card type | #16714 |
@@ -310,7 +307,6 @@ section 6 says what is out of scope and why.
 | Joven and Chandler (Unknown Event) | UNK | Not yet | A name another card has, which `Parun.Registry` refuses | #16663 |
 | Juggletron | UNF | Impossible | Its art |  |
 | Just Desserts | UST | Impossible | π damage; every amount is a finite whole number |  |
-| Kallist Rhoka | UNK | Not yet | A spell and a permanent that become copies of each other at once | #16714 |
 | Keeper of the Sacred Word | UNH | Impossible | What a player says, does, knows or is |  |
 | Keeper of the Secret Lair | PH19 | Not yet | Secret Lair spells | #16682 |
 | Kill! Destroy! | UNH | Impossible | What a player says, does, knows or is |  |
@@ -341,7 +337,6 @@ section 6 says what is out of scope and why.
 | Lona, Tracker of the Known | UNK | Not yet | How many different English-language releases a card was printed in | #16727 |
 | Look at Me, I'm R&D | UND, UNH | Not yet | A number changed everywhere in the text of every card | #16631 |
 | Look at Me, I'm the DCI | UGL, UND | Not yet | A card banned for the rest of the match | #16630 |
-| Loopy Lobster | CMB1, CMB2 | Not yet | Four-faced, stages with their own size and abilities that advance as it becomes tapped | #16663 |
 | Loose Lips | UNH | Impossible | What a player says, does, knows or is |  |
 | Lord of Atlanta | UNK | Not yet | Whether a card is a playtest card, which neither card data nor a filter records (Fear of the Unknown on #16714 wants the same) | #16727 |
 | Lutri, Pauper Otter | MB2 | Impossible | The colors of expansion symbols, which its ruling tells apart from rarity |  |
@@ -539,7 +534,6 @@ section 6 says what is out of scope and why.
 | Spike, Tournament Grinder | ULST, UST | Not yet | Whether a card was ever banned or restricted in a Constructed format | #16689 |
 | Spirit of the Season | UND | Impossible | The players' surroundings or belongings (the season) |  |
 | Splendid Genesis | PCEL | Impossible | People outside the game |  |
-| Split into Three Parts | UNK | Not yet | Token copies made in exile, suspended | #16731 |
 | Split Screen | ULST, UST | Impossible | Four libraries |  |
 | Spuzzem Strategist | MB2 | Not yet | An ability saying only what the rules already do, its ruling says, but for a game with R&D's Secret Lair. Written with no ability, it renders as an empty text, and `Parun.IngestSpec`'s "each card that renders says what its Oracle text says" exempts no card | #16691 |
 | Spy Eye | UST | Not yet | A card in a hand that isn't its owner's | #16689 |
@@ -569,7 +563,6 @@ section 6 says what is out of scope and why.
 | Super-Duper Lost | UNF | Impossible | The players' surroundings or belongings |  |
 | Supersize | UNH | Impossible | ½ power or toughness; every amount is a finite whole number |  |
 | Surgeon General Commander | ULST, UND | Not yet | Augment: a card combined with a host | #16624 |
-| Surprise, Nerd! | UNK | Not yet | A bonus until end of turn turned into a penalty as it would apply | #16731 |
 | Surprise Party | UNF | Impossible | A physical act or object |  |
 | Swallow the Hero Whole | TFTH | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | Symbol Status | UNH | Not yet | The different expansion symbols among your permanents | #16682 |
@@ -661,7 +654,6 @@ section 6 says what is out of scope and why.
 | The Secret Lair | PH20 | Impossible | What a player says, does, knows or is (a secret word) |  |
 | The Slayer | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Snapstone Wielder | UNK | Not yet | A deck rule without lands, counters spent as mana, and a random card cast with random targets | #16731 |
-| The Sprinkler of Stardust | UNK | Not yet | An instant or sorcery card on the battlefield, which CR 304.4 and 307.4 forbid | #16731 |
 | The Strixhaven-Lorwyn Rover | UNK | Not yet | A college and a creature type chosen before the game, the college giving its color identity | #16705 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
 | The Tokenator | UNK | Not yet | A token whose creator chooses its color, type and how a sum divides between power and toughness | #16731 |
@@ -706,7 +698,6 @@ section 6 says what is out of scope and why.
 | Trivia Contest | UNF | Impossible | What a player says, does, knows or is |  |
 | Truss, Chief Engineer | UNF | Not yet | A number changed in a text | #16631 |
 | Tug of War | UNF | Not yet | A subgame that begins with up to three permanent cards of each library, with different names, on the battlefield; the winner then puts one of them onto the main battlefield, wherever the subgame left it | #16726 |
-| Uh, Squen & Cragg Made a Card | UNK | Not yet | What +1/+1 and -1/-1 counters give, exchanged | #16731 |
 | Unclaimed Battle Axe | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |
 | Unclaimed Bird | UNK | Impossible | Which team a player was on at one 2023 event |  |
 | Unclaimed Blessing | UNK | Impossible | Which team (Mirran or Phyrexian) a player was on at one 2023 event |  |

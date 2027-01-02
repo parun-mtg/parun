@@ -330,9 +330,9 @@ original =
 -- ability" (CR 707.4), its duration first or last.
 becoming :: Grammar [Modification] -> Mood.Mood -> Grammar Effect
 becoming quotation mood =
-  let make (d, ((s, r), es)) = Effect.BecomeCopy BecomeCopy.MkBecomeCopy {BecomeCopy.original = CopyOriginal.OfObject r, BecomeCopy.subject = s, BecomeCopy.duration = Monad.guard (d /= Duration.Indefinite) *> Just d, BecomeCopy.exceptions = es, BecomeCopy.newTargets = False}
+  let make (d, ((s, r), es)) = Effect.BecomeCopy BecomeCopy.MkBecomeCopy {BecomeCopy.original = CopyOriginal.OfObject r, BecomeCopy.subject = s, BecomeCopy.duration = Monad.guard (d /= Duration.Indefinite) *> Just d, BecomeCopy.exceptions = es, BecomeCopy.newTargets = False, BecomeCopy.exchange = False}
       match e = case e of
-        Effect.BecomeCopy c | CopyOriginal.OfObject r <- BecomeCopy.original c -> Just (Maybe.fromMaybe Duration.Indefinite (BecomeCopy.duration c), ((BecomeCopy.subject c, r), BecomeCopy.exceptions c))
+        Effect.BecomeCopy c | not (BecomeCopy.exchange c), CopyOriginal.OfObject r <- BecomeCopy.original c -> Just (Maybe.fromMaybe Duration.Indefinite (BecomeCopy.duration c), ((BecomeCopy.subject c, r), BecomeCopy.exceptions c))
         _ -> Nothing
       verbs n = case n of
         Oracle.Filter.Singular | mood /= Mood.Had -> [" becomes a copy of "]
@@ -369,10 +369,11 @@ duplicate quotation who =
               CreateCopy.exceptions = es,
               CreateCopy.creator = who,
               CreateCopy.linked = False,
-              CreateCopy.linkExiled = Nothing
+              CreateCopy.linkExiled = Nothing,
+              CreateCopy.zone = Zone.Battlefield
             }
       match e = case e of
-        Effect.CreateCopy c | CopyOriginal.OfObject r <- CreateCopy.original c -> Just ((CreateCopy.quantity c, (EntryRiders.tapped (CreateCopy.riders c), EntryRiders.attacking (CreateCopy.riders c))), (r, CreateCopy.exceptions c))
+        Effect.CreateCopy c | CreateCopy.zone c == Zone.Battlefield, CopyOriginal.OfObject r <- CreateCopy.original c -> Just ((CreateCopy.quantity c, (EntryRiders.tapped (CreateCopy.riders c), EntryRiders.attacking (CreateCopy.riders c))), (r, CreateCopy.exceptions c))
         _ -> Nothing
       one = Quantity.Literal 1
       states = [("", (TapState.Untapped, Nothing)), ("tapped ", (TapState.Tapped, Nothing)), ("tapped and attacking ", (TapState.Tapped, Just EntryAttack.Chosen))]
@@ -392,7 +393,7 @@ duplicate quotation who =
 -- | "A Tarmogoyf token", a copy of the card of that name (CR 707.13).
 entitled :: PlayerRef.PlayerRef -> Grammar Effect
 entitled who =
-  let make called = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.Named called, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+  let make called = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.Named called, CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.exceptions = [], CreateCopy.creator = who, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield}
       names = fmap Text.pack ["Mana Crypt", "Tarmogoyf"]
    in Grammar.embed make (\e -> case e of Effect.CreateCopy c | CopyOriginal.Named called <- CreateCopy.original c -> Just called; _ -> Nothing) (Grammar.before "a " (Grammar.after (Grammar.spelled (fmap (\title -> (title, CardName.MkCardName title)) names)) " token"))
 
@@ -465,7 +466,7 @@ mirrored quotation who =
 duplicatePicked :: Grammar [Effect]
 duplicatePicked =
   let slot = SlotName.MkSlotName (Text.pack "chosen")
-      made = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot slot), CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+      made = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot slot), CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield}
       choosing c = Effect.ChoosePermanents ChoosePermanents.MkChoosePermanents {ChoosePermanents.permanents = c, ChoosePermanents.slot = slot, ChoosePermanents.pileChooser = Nothing, ChoosePermanents.rest = Nothing, ChoosePermanents.linked = False, ChoosePermanents.act = Nothing, ChoosePermanents.secret = False}
       make f = [choosing (Picking.pick HowMany.one f), made]
    in Reference.forgetting $
@@ -478,7 +479,7 @@ duplicatePicked =
 -- a card of the reference (CR 108.1).
 duplicateRandom :: Grammar Effect
 duplicateRandom =
-  let made from = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.AtRandom CopyPart.Whole from, CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing}
+  let made from = Effect.CreateCopy CreateCopy.MkCreateCopy {CreateCopy.quantity = Quantity.Literal 1, CreateCopy.original = CopyOriginal.AtRandom CopyPart.Whole from, CreateCopy.exceptions = [], CreateCopy.riders = EntryRiders.defaultValue, CreateCopy.slot = Nothing, CreateCopy.creator = Reference.you, CreateCopy.linked = False, CreateCopy.linkExiled = Nothing, CreateCopy.zone = Zone.Battlefield}
       picked =
         Grammar.partial
           (\(_, (cards, _)) -> case cards of ConjureCards.Reference r -> Just r; _ -> Nothing)

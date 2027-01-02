@@ -1915,6 +1915,7 @@ noCharacteristics =
       PC.goadedBy = Set.empty,
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
+      PC.countersExchanged = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
       PC.castingCosts = CastingCosts.none,
@@ -2110,6 +2111,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.goadedBy = Set.empty,
               PC.tapCounts = Map.empty,
               PC.loyaltyIsToughness = False,
+              PC.countersExchanged = False,
               PC.lethalDamage = Set.empty,
               PC.notesExiled = False,
               -- CR 707.2: copiable, so a card carrying a copy stamp or a

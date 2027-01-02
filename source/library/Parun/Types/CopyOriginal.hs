@@ -14,7 +14,7 @@ data CopyOriginal card
     OfObject ObjectRef.ObjectRef
   | -- | CR 108.1 / 707.2: the card the Oracle reference gives this name.
     Named CardName.CardName
-  | -- | CR 201.4 / 108.1: the card with the name chosen for the source, in the Oracle reference.
+  | -- | CR 201.4 / 108.1: the card with each name chosen for the source, in the Oracle reference.
     ChosenName
   | -- | A card the effect itself defines, whose characteristics are the copiable values.
     Defined card

@@ -974,12 +974,13 @@ checkOnce given instead = do
           -- CR 704.5e / 707.10a. What reaches it is the copy's own resolution
           -- (CR 608.2n), CR 725.1b's exile and CR 701.6a's countering.
           Source.OfSpellCopy _ -> Object.zone obj /= Zone.Stack
-          -- CR 704.5e's SECOND sentence; CR 723.3c adds exile for as long as
-          -- its condition holds. The condition is read live here, so this pass
+          -- CR 704.5e's SECOND sentence; CR 723.3c, or the effect that created
+          -- it there, adds exile for as long as its condition holds
+          -- (Prepare.copyStands). The condition is read live here, so this pass
           -- is also what ENDS the copy (Parun.PreparationSpec's "CR 723.3c the
           -- copy leaves exile when the Aviator leaves the battlefield").
           Source.OfCardCopy _
-            | Object.zone obj == Zone.Exile -> not (Prepare.copyStands obj departed)
+            | Object.zone obj == Zone.Exile -> not (Prepare.copyStands oid departed)
             | otherwise -> Foldable.notElem (Object.zone obj) [Zone.Stack, Zone.Battlefield]
           _ -> False
       vanishing = filter isVanishing (Map.keys (GameState.objects departed))
