@@ -60,6 +60,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Ward as Ward
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -201,6 +202,12 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.Tantrum
       " {\"type\":\"Tantrum\"} "
+  Spec.it s "Deworded" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      Keyword.Deworded
+      " {\"type\":\"Deworded\"} "
   Spec.it s "Nimble" $ CommonSpec.assertCodec s Keyword.codec Keyword.Nimble " {\"type\":\"Nimble\"} "
   Spec.it s "Thoughtweft" $ CommonSpec.assertCodec s Keyword.codec Keyword.Thoughtweft " {\"type\":\"Thoughtweft\"} "
   -- CR 702.161a. Nullary on the wire, the rule stating no parameter.
@@ -1705,8 +1712,14 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      Keyword.Convoke
+      (Keyword.Convoke TapState.Tapped)
       " {\"type\":\"Convoke\"} "
+  Spec.it s "Convoke by untapping" $
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Convoke TapState.Untapped)
+      " {\"type\":\"Convoke\",\"value\":\"Untapped\"} "
   Spec.it s "Improvise" $
     CommonSpec.assertCodec
       s

@@ -34,6 +34,7 @@ import qualified Parun.Types.Reinforce as Reinforce
 import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Ward as Ward
 
 -- | CR 702. A keyword is a CITATION, not an effect, so casing on this is NOT a
@@ -96,6 +97,8 @@ data Keyword
     TrampleOverPlaneswalkers
   | -- | Tantrum (Toddler's Rage): trample's CR 702.19b division, for a blocking creature.
     Tantrum
+  | -- | Deworded (Muraganda Eldrazi): this creature counts as having no abilities, everywhere.
+    Deworded
   | -- | Nimble (Brigid, Who's Seen Some Stuff): can't be blocked by creatures with power 3 or greater.
     Nimble
   | -- | Thoughtweft (Brigid, Who's Seen Some Stuff): has each keyword ability printed on its controller's other creatures with thoughtweft.
@@ -176,7 +179,9 @@ data Keyword
     --
     -- (data/scenarios/cost's "the entry trigger grows the creatures that
     -- convoked")
-    Convoke
+    --
+    -- Tapped taps the creatures; Untapped untaps them (Shadowmoor Draw Spell).
+    Convoke TapState.TapState
   | -- | 702.52a: dredge N, replacing a draw, from a graveyard only.
     Dredge Natural.Natural
   | -- | 702.54a: bloodthirst N; Nothing is rule 702.54b's X, which states no condition.

@@ -448,6 +448,7 @@ import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
@@ -1910,6 +1911,7 @@ stripsHandAbilities :: (Surveyable a) => a -> Bool
 stripsHandAbilities card =
   let removes m = case m of
         Modification.LoseAllAbilities _ -> True
+        Modification.CantHaveAbilities _ -> True
         _ -> Projection.setsLandSubtype m
       reachesHand affected = case affected of
         Affected.MatchingAnywhere f -> not (excludesHand f)
@@ -3642,6 +3644,7 @@ keywordPayloadFilters keyword = case keyword of
   -- the damage event, not the keyword.
   Keyword.Lifelink -> []
   Keyword.Tantrum -> []
+  Keyword.Deworded -> []
   Keyword.Nimble -> []
   Keyword.Thoughtweft -> []
   Keyword.LivingMetal -> []
@@ -3866,7 +3869,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Epic -> []
   Keyword.Paradigm -> []
   Keyword.Cipher -> []
-  Keyword.Convoke -> []
+  Keyword.Convoke _ -> []
   Keyword.Delve -> []
   Keyword.Improvise -> []
   -- CR 702.41a's [text], which is a Filter rather than a Cost. KeywordFramed like
@@ -4022,6 +4025,7 @@ costComponentFilters component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.UnstoreResult _ -> []
   CostComponent.GiveUpLandPlay -> []
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
@@ -4034,7 +4038,8 @@ costComponentFilters component = case component of
   CostComponent.Waterbend _ -> []
   CostComponent.WaterbendInstead _ -> []
   -- Heirloom Epic's "an untapped creature you control".
-  CostComponent.TapInsteadOfMana f -> [f]
+  CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent f) -> [f]
+  CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty f) -> [f]
   CostComponent.VariableAtLeast _ -> []
   CostComponent.VariableIs _ -> []
   CostComponent.OneInstruction _ -> []
@@ -4559,6 +4564,7 @@ modificationFilters amounts modification = case modification of
   Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness p t) -> frame amounts (quantityFilters p <> quantityFilters t)
   Modification.Intensify n -> frame amounts (quantityFilters n)
   Modification.LoseAllAbilities _ -> []
+  Modification.CantHaveAbilities _ -> []
   Modification.LoseNamedAbility _ -> []
   -- CR 702.14a again, from the other side: a removal names the keyword in full,
   -- so its Filter is card text this sweep has to reach.
@@ -7043,13 +7049,16 @@ facePlayerEffects surveyed =
       Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ effect) <- surveyedAuthoredEffects surveyed
       pure (Just duration, effect)
 
--- An increase or decrease of a die roll (CR 706.2b) whose cost has mana in it.
+-- An increase or decrease of a die roll (CR 706.2b) whose cost has mana in it, or
+-- a swap of its result with any cost.
 shiftsRollForMana :: (Surveyable a) => a -> Bool
 shiftsRollForMana face =
   let shifts effect = case effect of
         PlayerEffect.ModifyDieRoll offer -> case ModifiedRoll.modifier offer of
           RollModifier.Shift _ -> Foldable.any (not . Cost.requiresNoMana) (ModifiedRoll.cost offer >>= Cost.Type.mana)
           RollModifier.Reroll _ -> False
+          -- No cost at all: the numbers offered are read before one is paid.
+          RollModifier.Swap _ -> Maybe.isJust (ModifiedRoll.cost offer)
         _ -> False
    in Foldable.any (shifts . snd) (surveyedPlayerEffects (survey face))
 
@@ -7246,7 +7255,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
               tapped = foldMap turnedAsCost (spellCostsOf card)
               counted = Set.fromList (Foldable.concatMap Cost.announcedCounts (spellCostsOf card))
               convoking =
-                if Map.member Keyword.Convoke (Face.keywords card)
+                if Foldable.any ((== Just KeywordFamily.Convoke) . KeywordEngine.familyOf) (Map.keys (Face.keywords card))
                   then Set.singleton Binding.convokers
                   else Set.empty
               recorded = Set.unions (fmap Cost.announcedRecords (spellCostsOf card))
@@ -7277,7 +7286,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- CR 702.51c: a pair differing in the convoke the slot is bound by.
     let convokedReading keywords = oneFaced ((vanillaFace "Convoked" instantLine) {Face.keywords = keywords, Face.spell = lintModal [Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.convokers))] []})
     Spec.assertBool s (sweeps (convokedReading Map.empty)) "a spell without convoke reading its convokers is caught"
-    Spec.assertBool s (not (sweeps (convokedReading (Map.singleton Keyword.Convoke 1)))) "and one with it is accepted"
+    Spec.assertBool s (not (sweeps (convokedReading (Map.singleton (Keyword.Convoke TapState.Tapped) 1)))) "and one with it is accepted"
     -- CR 608.2c: shared clauses (Call Damage Control's) read the modes' slots,
     -- and only those. The first reading is a mode's slot only they read; the
     -- second is a name no mode declares, beside a mode reading its own.
@@ -8430,16 +8439,21 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (gateMixesX doctored) "Power Sink's {X} or {1} is rejected"
   -- Unprinted: an increase or decrease of a die roll with a mana cost, whose
   -- payment Parun.Engine.Resolve.Effect.throwSettled's `adjusting` does not run
-  -- with the roll open. None in data/cards (2026-12-31).
-  Spec.it s "CR 706.2a no card writes an increase or decrease of a die roll with a mana cost" $ do
+  -- with the roll open; or a swap of its result with any cost, whose payment
+  -- could change the numbers it offers. None in data/cards (2027-01-01).
+  Spec.it s "CR 706.2a no card writes an increase or decrease of a die roll with a mana cost, or a swap with any" $ do
     shift <- S.printingOf s registry "Night Shift of the Living Dead"
+    whacker <- S.printingOf s registry "Vedalken Squirrel-Whacker"
     let face = S.combinedFace shift
         priced effect = case effect of
           PlayerEffect.ModifyDieRoll offer -> PlayerEffect.ModifyDieRoll offer {ModifiedRoll.cost = Just (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) [])}
           _ -> effect
-        doctored = face {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = priced (PlayerStaticAbility.effect ability)}) (Face.playerAbilities face)}
+        doctored printed = printed {Face.playerAbilities = fmap (\ability -> ability {PlayerStaticAbility.effect = priced (PlayerStaticAbility.effect ability)}) (Face.playerAbilities printed)}
+        swapping = S.combinedFace whacker
     Spec.assertBool s (not (shiftsRollForMana face)) "Night Shift of the Living Dead's 1 life is accepted"
-    Spec.assertBool s (shiftsRollForMana doctored) "Night Shift of the Living Dead for {1} is rejected"
+    Spec.assertBool s (shiftsRollForMana (doctored face)) "Night Shift of the Living Dead for {1} is rejected"
+    Spec.assertBool s (not (shiftsRollForMana swapping)) "Vedalken Squirrel-Whacker's free exchange is accepted"
+    Spec.assertBool s (shiftsRollForMana (doctored swapping)) "Vedalken Squirrel-Whacker for {1} is rejected"
     Spec.assertEqWith s "no shift for mana" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any shiftsRollForMana . snd) pool)) []
   -- Unprinted: a branch naming the option paid outside a CR 608.2f loop's
   -- per-member offer, whose reading in Parun.Engine.Resolve.Effect.payOffers no

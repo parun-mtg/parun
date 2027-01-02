@@ -30,3 +30,5 @@ codec =
       <*> Fields.defaulted "roller" RollDie.defaultRoller PlayerRef.codec RollDie.roller
       <*> Fields.defaulted "extreme" Nothing (Common.maybe RollExtreme.codec) RollDie.extreme
       <*> Fields.defaulted "store" Nothing (Common.maybe SlotName.codec) RollDie.store
+      <*> Fields.defaulted "emptying" False Common.boolean RollDie.emptying
+      <*> Fields.defaulted "natural" Nothing (Common.maybe SlotName.codec) RollDie.natural

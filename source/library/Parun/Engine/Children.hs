@@ -407,6 +407,7 @@ import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.ManaSubstitute as ManaSubstitute
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
@@ -1643,7 +1644,7 @@ effectChildren c effect = case effect of
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act secret) ->
     fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked <*> traverse (pickedActChildren c) act <*> pure secret)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
-  Effect.RollDie (RollDie.MkRollDie sides count keep modifier reading named other roller extreme store) ->
+  Effect.RollDie (RollDie.MkRollDie sides count keep modifier reading named other roller extreme store emptying natural) ->
     fmap
       Effect.RollDie
       ( RollDie.MkRollDie sides
@@ -1656,6 +1657,8 @@ effectChildren c effect = case effect of
           <*> onPlayer c roller
           <*> traverse (\(RollExtreme.MkRollExtreme end players) -> RollExtreme.MkRollExtreme end <$> onSlot c players) extreme
           <*> traverse (onSlot c) store
+          <*> pure emptying
+          <*> traverse (onSlot c) natural
       )
   Effect.Rethrow -> pure effect
   Effect.RerollStoredResults named -> fmap Effect.RerollStoredResults (onSlot c named)
@@ -1871,6 +1874,7 @@ conjureDestinationChildren c destination = case destination of
   ConjureDestination.Library _ -> pure destination
   ConjureDestination.Graveyard -> pure destination
   ConjureDestination.Exile _ -> pure destination
+  ConjureDestination.Command -> pure destination
   ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host counters) ->
     ConjureDestination.Battlefield
       <$> ( ConjureEntry.MkConjureEntry tapped attacking
@@ -2361,6 +2365,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Landwalk filter_ -> fmap Keyword.Landwalk (keywordFilter c filter_)
   Keyword.Lifelink -> pure keyword_
   Keyword.Tantrum -> pure keyword_
+  Keyword.Deworded -> pure keyword_
   Keyword.Nimble -> pure keyword_
   Keyword.Thoughtweft -> pure keyword_
   Keyword.LivingMetal -> pure keyword_
@@ -2405,7 +2410,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Ninjutsu (Ninjutsu.MkNinjutsu cost variant) -> fmap (\paid -> Keyword.Ninjutsu (Ninjutsu.MkNinjutsu paid variant)) (keywordCost c cost)
   Keyword.Epic -> pure keyword_
   Keyword.Paradigm -> pure keyword_
-  Keyword.Convoke -> pure keyword_
+  Keyword.Convoke _ -> pure keyword_
   Keyword.Dredge _natural -> pure keyword_
   Keyword.Bloodthirst _natural -> keyword_ <$ keywordLooksBack c HistoryRead.Damage
   Keyword.Haunt -> pure keyword_
@@ -2677,6 +2682,7 @@ costComponentChildren c component = case component of
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
+  CostComponent.UnstoreResult _ -> pure component
   CostComponent.GiveUpLandPlay -> pure component
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, left as written rather than through
@@ -2684,7 +2690,8 @@ costComponentChildren c component = case component of
   CostComponent.ChooseQuality quality -> CostComponent.ChooseQuality <$> chosenQualityChildren pure (costColor c) (costFilter c) quality
   CostComponent.Waterbend amount -> CostComponent.Waterbend <$> costAmountChildren c amount
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
-  CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
+  CostComponent.InsteadOfMana (ManaSubstitute.TapPermanent criterion) -> CostComponent.InsteadOfMana . ManaSubstitute.TapPermanent <$> costFilter c criterion
+  CostComponent.InsteadOfMana (ManaSubstitute.SpendLoyalty criterion) -> CostComponent.InsteadOfMana . ManaSubstitute.SpendLoyalty <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
   CostComponent.VariableIs _ -> pure component
   CostComponent.OneInstruction _ -> pure component
@@ -4465,6 +4472,7 @@ modificationChildren c modification = case modification of
     fmap Modification.GainLentKeyword ((\k -> LentKeyword.MkLentKeyword k instances lender triggered) <$> modificationKeyword c held <*> traverse (modificationRestriction c) restrictions)
   Modification.GainAbilitiesOfStickers stickered -> Modification.GainAbilitiesOfStickers <$> modificationFilter c stickered
   Modification.LoseAllAbilities _ -> pure modification
+  Modification.CantHaveAbilities _ -> pure modification
   Modification.LoseNamedAbility name -> Modification.LoseNamedAbility <$> modificationAbilityName c name
   Modification.LoseKeyword lost -> Modification.LoseKeyword <$> modificationKeyword c lost
   Modification.LoseKeywordFamily _ -> pure modification

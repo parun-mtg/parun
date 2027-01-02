@@ -714,7 +714,8 @@ startGameFromCards perform exemptions = Restart.untilDecided $ do
       -- counters come along (Skullbriar, the Walking Grave), by the same rulings
       -- (Parun.CommanderSpec's "CR 730.2c/730.5c Skullbriar").
       toCommandCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Command}
-      rebuilt = Map.filter isCard (Map.withoutKeys (GameState.objects gs) exempt)
+      -- A plane or scheme no card represents is no card to start with.
+      rebuilt = Map.filter (\obj -> isCard obj && Maybe.isJust (Object.identity obj)) (Map.withoutKeys (GameState.objects gs) exempt)
       -- CR 903.6 / 103.2c. Held back BEFORE the libraries are built, because rule
       -- 903.6 shuffles "the remaining cards of their deck".
       --
@@ -1437,8 +1438,10 @@ funnelBack finalSub parent =
       -- CR 730.5a: each of these began the subgame in a supplementary deck
       -- (subgameStateFrom's `suppIds`), and goes back to it, turned face down.
       subBacked = Map.filterWithKey (\oid obj -> isCard obj && Maybe.isJust (Game.sideDeckBack oid finalSub)) (Map.withoutKeys subObjects subCmdIds)
-      subPlanar = Map.filterWithKey (\oid obj -> isCard obj && Plane.isPlanarCard oid finalSub) subObjects
-      subSchemes = Map.filterWithKey (\oid obj -> isCard obj && Scheme.isScheme oid finalSub) subObjects
+      -- One no card represents was in no deck.
+      represented obj = isCard obj && Maybe.isJust (Object.identity obj)
+      subPlanar = Map.filterWithKey (\oid obj -> represented obj && Plane.isPlanarCard oid finalSub) subObjects
+      subSchemes = Map.filterWithKey (\oid obj -> represented obj && Scheme.isScheme oid finalSub) subObjects
       backFromSub =
         fmap
           toCommandCard

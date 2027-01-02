@@ -239,11 +239,14 @@ forgetObject gs oid = case lastKnownRecord gs oid of
      in cleared {GameState.snapshots = (GameState.snapshots cleared) {Snapshots.lastKnown = Map.insert oid known (Snapshots.lastKnown (GameState.snapshots cleared))}}
 
 -- | CR 400.9: turn a face-up command-zone card face down and put it on the
--- bottom of this holder's supplementary deck of this kind, a new object.
--- Unknown ids are left alone.
+-- bottom of this holder's supplementary deck of this kind, a new object. One no
+-- card represents (ConjureDestination.Command) belongs to no deck, and ceases to
+-- exist (docs/decisions/where-a-plane-or-scheme-no-deck-held-goes.md). Unknown
+-- ids are left alone.
 turnFaceDownToBottom :: SideDeck.SideDeck -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 turnFaceDownToBottom kind holder oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
+  Just obj | Maybe.isNothing (Object.identity obj) -> forgetObject gs oid
   Just obj ->
     let (fresh, minted) = Game.freshObjectId gs
      in (Game.overSideDecks kind (Map.insertWith (flip (<>)) holder (Seq.singleton fresh)) minted)

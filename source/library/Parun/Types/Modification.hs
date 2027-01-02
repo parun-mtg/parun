@@ -104,6 +104,11 @@ data Modification ability
     LoseKeywordFamily KeywordFamily.KeywordFamily
   | -- | Layer 6, CR 613.1f / 113.11: loses this keyword, or family (CR 702.11d), and can't have it.
     CantHaveKeyword (KeywordDesignator.KeywordDesignator Keyword.Keyword)
+  | -- | Layer 6, CR 613.1f / 113.11: loses its abilities of this kind, as LoseAllAbilities, and can't have any.
+    --
+    -- Unprinted: naming a kind; Parun.FilterPositionLintSpec's "CR 113.11 no
+    -- card bars only one kind of ability" keeps it out of card data.
+    CantHaveAbilities (Maybe AbilityKind.AbilityKind)
   | SetBasePowerToughness SetBasePowerToughness.SetBasePowerToughness -- layer 7b
   | ModifyPowerToughness ModifyPowerToughness.ModifyPowerToughness -- layer 7c
   | -- | Layer 4, CR 305.7: its land subtype becomes this one, stripping abilities, or it gains it.

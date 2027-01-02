@@ -1403,6 +1403,8 @@ library
     Parun.Codec.ManaSpendingSpec
     Parun.Codec.ManaSpent
     Parun.Codec.ManaSpentSpec
+    Parun.Codec.ManaSubstitute
+    Parun.Codec.ManaSubstituteSpec
     Parun.Codec.ManaSymbol
     Parun.Codec.ManaSymbolKind
     Parun.Codec.ManaSymbolKindSpec
@@ -2145,6 +2147,8 @@ library
     Parun.Codec.SuspendCounters
     Parun.Codec.SuspendCountersSpec
     Parun.Codec.SuspendSpec
+    Parun.Codec.SwapSource
+    Parun.Codec.SwapSourceSpec
     Parun.Codec.TakeExtraTurn
     Parun.Codec.TakeExtraTurnSpec
     Parun.Codec.Taking
@@ -3867,6 +3871,7 @@ library
     Parun.Types.ManaSpecification
     Parun.Types.ManaSpending
     Parun.Types.ManaSpent
+    Parun.Types.ManaSubstitute
     Parun.Types.ManaSymbol
     Parun.Types.ManaSymbolKind
     Parun.Types.ManaType
@@ -4372,6 +4377,7 @@ library
     Parun.Types.Surveil
     Parun.Types.Suspend
     Parun.Types.SuspendCounters
+    Parun.Types.SwapSource
     Parun.Types.TakeExtraTurn
     Parun.Types.Taking
     Parun.Types.Tally
@@ -4404,6 +4410,7 @@ library
     Parun.Types.Throw
     Parun.Types.ThrowKind
     Parun.Types.ThrownBeside
+    Parun.Types.ThrownDie
     Parun.Types.ThrowResult
     Parun.Types.Ties
     Parun.Types.Timed

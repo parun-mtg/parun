@@ -364,10 +364,12 @@ printedHasNamedAbility name face =
 
 printedHasAnyAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> Face.Face Card.Type.Card -> Bool
 printedHasAnyAbility activated face =
-  not (Foldable.null activated)
-    || not (Map.null (Face.keywords face))
-    || not (Foldable.null (Face.enchant face))
-    || printedHasNonkeywordAbility face
+  not (Map.member Keyword.Type.Deworded (Face.keywords face))
+    && ( not (Foldable.null activated)
+           || not (Map.null (Face.keywords face))
+           || not (Foldable.null (Face.enchant face))
+           || printedHasNonkeywordAbility face
+       )
 
 -- Count.characteristicsHaveNonkeywordAbility off the face's own lists.
 printedHasNonkeywordAbility :: Face.Face Card.Type.Card -> Bool
@@ -1879,6 +1881,7 @@ noCharacteristics =
       PC.lostAbilities = Set.empty,
       PC.lostRulesText = False,
       PC.barredKeywords = Set.empty,
+      PC.barredAbilities = Set.empty,
       PC.lentKeywords = [],
       PC.hasFullText = False,
       PC.wordChanges = [],
@@ -2072,6 +2075,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.lostAbilities = Set.empty,
               PC.lostRulesText = False,
               PC.barredKeywords = Set.empty,
+              PC.barredAbilities = Set.empty,
               -- CR 707.2: what Vecna's text records, so a copy has it too.
               PC.lentKeywords = Face.lentKeywords face,
               PC.hasFullText = False,

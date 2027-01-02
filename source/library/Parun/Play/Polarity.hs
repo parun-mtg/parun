@@ -169,6 +169,7 @@ modification m = case m of
     _ -> Nothing
   Modification.GainKeyword _ -> Just Polarity.Helps
   Modification.LoseAllAbilities _ -> Just Polarity.Harms
+  Modification.CantHaveAbilities _ -> Just Polarity.Harms
   Modification.SetControllerToSource _ -> Just Polarity.Harms
   _ -> Nothing
 
