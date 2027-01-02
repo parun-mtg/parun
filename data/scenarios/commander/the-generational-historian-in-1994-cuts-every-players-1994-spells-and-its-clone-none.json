@@ -1,0 +1,271 @@
+{
+  "description": "With 1994 chosen, The Generational Historian takes {1} and {W}{U}{B}{R}{G} off each player's spells released that year, and a Clone of it takes off nothing",
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "The Generational Historian {year: 1994}",
+        "Deck",
+        "Grizzly Bears (3ED) 201",
+        "Lightning Bolt (3ED) 162",
+        "Giant Growth (10E) 266",
+        "20 Forest (3ED) 304"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Shimatsu the Bloodcloaked",
+        "Deck",
+        "Clone (3ED) 51",
+        "2 Hill Giant (3ED) 158",
+        "20 Island (3ED) 295"
+      ],
+      "name": "bob"
+    }
+  ],
+  "note": "alice's lands are tapped, so only what costs nothing is offered: Revised's Grizzly Bears and Lightning Bolt, not Tenth Edition's. bob's Revised Clone costs {2}. It copies the ability and not the year (CR 607.5a), so each of his Hill Giants still costs {2}, and two Islands cast only one.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Grizzly Bears",
+            "Lightning Bolt",
+            "Giant Growth",
+            "Forest",
+            "Forest#2",
+            "Forest#3",
+            "Forest#4",
+            "Forest#5",
+            "Forest#6",
+            "Forest#7",
+            "Forest#8",
+            "Forest#9",
+            "Forest#10",
+            "Forest#11",
+            "Forest#12",
+            "Forest#13",
+            "Forest#14",
+            "Forest#15",
+            "Forest#16",
+            "Forest#17",
+            "Forest#18",
+            "Forest#19",
+            "Forest#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Clone",
+            "Hill Giant",
+            "Hill Giant#2",
+            "Island",
+            "Island#2",
+            "Island#3",
+            "Island#4",
+            "Island#5",
+            "Island#6",
+            "Island#7",
+            "Island#8",
+            "Island#9",
+            "Island#10",
+            "Island#11",
+            "Island#12",
+            "Island#13",
+            "Island#14",
+            "Island#15",
+            "Island#16",
+            "Island#17",
+            "Island#18",
+            "Island#19",
+            "Island#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#20"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Island#19"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "PlayLand": "Forest#18"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Forest#18",
+            "Forest#20"
+          ],
+          "object": "The Generational Historian"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast Grizzly Bears",
+            "Cast Lightning Bolt"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "PlayLand": "Island#17"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Island#18",
+            "Island#20"
+          ],
+          "object": "Clone"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": {
+        "ChooseCopyTarget": "The Generational Historian"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "check": {
+        "Names": {
+          "names": [
+            "The Generational Historian"
+          ],
+          "object": "Clone"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 4
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 5
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Island#17",
+            "Island#19"
+          ],
+          "object": "Hill Giant"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 6
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "bob"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 6
+    }
+  ]
+}

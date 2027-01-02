@@ -28,17 +28,17 @@ spec s = Spec.describe s "Parun.Codec.NamedCopySource" $ do
     CommonSpec.assertCodec
       s
       NamedCopySource.codec
-      (NamedCopySource.Choosing (FromReference.MkFromReference (Filter.HasCardType CardType.Planeswalker) Nothing Nothing))
+      (NamedCopySource.Choosing (FromReference.MkFromReference (Filter.HasCardType CardType.Planeswalker) Nothing Nothing Nothing))
       " {\"type\":\"Choosing\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Planeswalker\"}}} "
   Spec.it s "AtRandom" $
     CommonSpec.assertCodec
       s
       NamedCopySource.codec
-      (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing Nothing))
+      (NamedCopySource.AtRandom (FromReference.MkFromReference (Filter.HasCardType CardType.Instant) Nothing Nothing Nothing))
       " {\"type\":\"AtRandom\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Instant\"}}} "
   Spec.it s "SameManaCostAs" $
     CommonSpec.assertCodec
       s
       NamedCopySource.codec
-      (NamedCopySource.SameManaCostAs (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (FromReference.MkFromReference (Filter.And []) Nothing Nothing))
+      (NamedCopySource.SameManaCostAs (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (FromReference.MkFromReference (Filter.And []) Nothing Nothing Nothing))
       " {\"type\":\"SameManaCostAs\",\"value\":{\"objects\":{\"type\":\"InSlot\",\"value\":\"self\"},\"from\":{\"filter\":{\"type\":\"And\",\"value\":[]}}}} "

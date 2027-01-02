@@ -324,7 +324,15 @@ definedColors chosen defined =
 -- designated card is, so a copy of a commander and another deck's copy of its
 -- card made no choice (CR 607.5a).
 chosenColorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Color.Color
-chosenColorOf oid gs = Maybe.listToMaybe (Maybe.mapMaybe (\(printingId, _) -> Game.printingOf printingId gs >>= Printing.chosenColor) (commanderCardsOf oid gs))
+chosenColorOf = chosenBefore Printing.chosenColor
+
+-- | chosenColorOf's reading of the year chosen for a commander card.
+chosenYearOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Type.Natural
+chosenYearOf = chosenBefore Printing.chosenYear
+
+-- What was chosen before the game for this object's commander card.
+chosenBefore :: (Printing.Printing -> Maybe a) -> ObjectId.ObjectId -> GameState.GameState -> Maybe a
+chosenBefore choice oid gs = Maybe.listToMaybe (Maybe.mapMaybe (\(printingId, _) -> Game.printingOf printingId gs >>= choice) (commanderCardsOf oid gs))
 
 -- | CR 903.10a / CR 704.6c.
 --

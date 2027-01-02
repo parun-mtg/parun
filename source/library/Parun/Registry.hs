@@ -33,6 +33,7 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.Card as Card
+import qualified Parun.Codec.LegalityTable as LegalityTable.Codec
 import qualified Parun.Codec.PrintingArt as PrintingArt.Codec
 import qualified Parun.Codec.PrintingIdentity as PrintingIdentity.Codec
 import qualified Parun.Codec.PrintingTable as PrintingTable.Codec
@@ -56,6 +57,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.LegalityTable as LegalityTable
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingArt as PrintingArt
 import qualified Parun.Types.PrintingEntry as PrintingEntry
@@ -86,6 +88,10 @@ data Registry m = MkRegistry
     -- reads (#4118), as does a reference pick from one set. Data rather than a
     -- lookup in m: its bytes are read before the registry exists.
     printings :: PrintingTable.PrintingTable,
+    -- | The pool's cards' legalities, which a reference pick from one format's
+    -- cards reads. Lazy: the shipped table is decoded when one first does. A
+    -- registry without one, or whose file will not parse, has none legal.
+    legalities :: LegalityTable.LegalityTable,
     -- | Each card's first printing in `printings` ('firstPrintings'), the
     -- printing a deck list's bare name means, built once per registry rather
     -- than per list: seconds over the shipped decks in the browser (#12373).
@@ -102,7 +108,7 @@ data Registry m = MkRegistry
 
 -- The same registry answering in another monad, each lookup carried over.
 hoist :: (forall a. m a -> n a) -> Registry m -> Registry n
-hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards = lift (cards registry), characteristics = lift (characteristics registry), printings = printings registry, firstPrinted = firstPrinted registry, printedIn = printedIn registry, stickerSheets = stickerSheets registry}
+hoist lift registry = MkRegistry {fetchCard = lift . fetchCard registry, cards = lift (cards registry), characteristics = lift (characteristics registry), printings = printings registry, legalities = legalities registry, firstPrinted = firstPrinted registry, printedIn = printedIn registry, stickerSheets = stickerSheets registry}
 
 -- A card by name ("Goblin Piker") or by slug ("goblin-piker") -- a file-backed
 -- registry slugifies, and slugify is idempotent, so both are the same lookup.
@@ -118,7 +124,7 @@ rootIn dataRoot = DataRoot.unwrap dataRoot <> "/cards"
 
 -- The registry parun ships: 'registryOver' the cards 'loadRoot' read from
 -- 'rootIn' the data directory, knowing the printings its printings.json holds,
--- drawn as its printing-art.json says,
+-- drawn as its printing-art.json says, the legalities its legalities.json holds,
 -- and the sheets its sticker-sheets does. Taking the cards loaded lets a
 -- caller that also reads them, the test suite's lints, share each file's one
 -- parse with it.
@@ -128,7 +134,8 @@ defaultRegistry dataRoot loaded = do
   table <- loadPrintings path
   known <- either (failing . (,) path) pure table
   art <- loadTable PrintingArt.Codec.codec (artPath dataRoot) >>= either (failing . (,) (artPath dataRoot)) pure
-  withShippedSheets dataRoot (withPrintings known {PrintingTable.art = art} (registryOver (rootIn dataRoot) loaded))
+  legal <- loadLegalities (legalitiesPath dataRoot)
+  withShippedSheets dataRoot (withPrintings known {PrintingTable.art = art} (registryOver (rootIn dataRoot) loaded)) {legalities = Either.fromRight LegalityTable.empty legal}
 
 -- | 'defaultRegistry' from the bundles the web client ships
 -- (script/bundle-data.js) in place of printings.json: each set's printings are
@@ -142,6 +149,7 @@ bundledRegistry dataRoot loaded = do
   credits <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/credits.bundle")
   drawn <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/printing-art.bundle")
   released <- ByteString.readFile (DataRoot.unwrap dataRoot <> "/sets.bundle")
+  legal <- loadLegalityBundle (legalityBundlePath dataRoot)
   let known =
         PrintingTable.empty
           { PrintingTable.printings = Bundle.orEmpty (Bundle.table PrintingTable.Codec.setCodec sets),
@@ -159,7 +167,7 @@ bundledRegistry dataRoot loaded = do
         pure (identity, entry)
       others = Bundle.orEmpty (Bundle.table (Fields.object (Fields.defaulted "others" Set.empty (Common.set Common.text) id)) firsts)
       within key = Map.findWithDefault Set.empty key others <> foldMap (\(identity, entry) -> if PrintingTable.inEnglish entry then Set.singleton (PrintingIdentity.set identity) else Set.empty) (first key)
-  withShippedSheets dataRoot (registryOver (rootIn dataRoot) loaded) {printings = known, firstPrinted = first, printedIn = within}
+  withShippedSheets dataRoot (registryOver (rootIn dataRoot) loaded) {printings = known, legalities = legal, firstPrinted = first, printedIn = within}
 
 -- The registry over the bundles in the web client's data directory, each name
 -- looked up as 'withCharacteristics' does, with every card file whole, and
@@ -319,6 +327,23 @@ withCharacteristics root several loaded read' registry =
 loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
 loadPrintings = loadTable PrintingTable.Codec.codec
 
+-- | Where a data directory's legality table is.
+legalitiesPath :: DataRoot.DataRoot -> FilePath
+legalitiesPath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.json"
+
+-- | The legality table a file holds.
+loadLegalities :: FilePath -> IO (Either Text.Text LegalityTable.LegalityTable)
+loadLegalities = loadTable LegalityTable.Codec.codec
+
+-- | Where the web client's bundle of the table is.
+legalityBundlePath :: DataRoot.DataRoot -> FilePath
+legalityBundlePath dataRoot = DataRoot.unwrap dataRoot <> "/legalities.bundle"
+
+-- | 'loadLegalities' from a bundle of each card's legalities, each decoded when
+-- one first asks for it. It holds no date.
+loadLegalityBundle :: FilePath -> IO LegalityTable.LegalityTable
+loadLegalityBundle path = fmap (\bytes -> LegalityTable.empty {LegalityTable.cards = Bundle.orEmpty (Bundle.table LegalityTable.Codec.poolsCodec bytes)}) (ByteString.readFile path)
+
 -- What a table's file holds.
 loadTable :: Codec.Codec a -> FilePath -> IO (Either Text.Text a)
 loadTable codec path = do
@@ -360,7 +385,7 @@ registryOver root loaded =
       near = nearby root loaded
       find name = near name >>= maybe (fmap (answerTo name) whole) (Right . Just)
       every = fmap (const (Maybe.mapMaybe referenceCard loaded)) whole
-   in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, firstPrinted = const Nothing, printedIn = const Set.empty, stickerSheets = Map.empty}
+   in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, legalities = LegalityTable.empty, firstPrinted = const Nothing, printedIn = const Set.empty, stickerSheets = Map.empty}
 
 -- A lookup among the files whose names hold the name's slug as a run of words,
 -- indexed at most once by a lazy thunk per run, which an application to the

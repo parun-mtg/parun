@@ -86,6 +86,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.JoinAttack as JoinAttack
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LifeExchange as LifeExchange
 import qualified Parun.Types.LifeLoss as LifeLoss
@@ -230,7 +231,7 @@ data Effect card ability
   | -- | CR 701.20a: reveal the cards named until this resolution ends; nothing moves (CR 701.20b).
     Reveal Reveal.Reveal
   | -- | CR 400.11c: fetch cards you own from outside the game, the Filter read on the printed face.
-    FromOutsideTheGame FromOutsideTheGame.FromOutsideTheGame
+    FromOutsideTheGame (FromOutsideTheGame.FromOutsideTheGame Keyword.Keyword)
   | -- | CR 608.2n: this spell goes to exile now, instead of to its owner's graveyard afterwards.
     ExileThisSpell
   | -- | CR 701.20e: one player looks at the cards named, which the slot binds for later clauses.

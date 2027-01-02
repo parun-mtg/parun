@@ -48,6 +48,7 @@ import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateScope as CandidateScope
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSide as CardSide
 import qualified Parun.Types.CardType as CardType
@@ -107,6 +108,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.NamePlace as NamePlace
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.ObjectId as ObjectId
@@ -1582,6 +1584,10 @@ data Context = MkContext
     -- and NameStickerTest.BeginningWithChosenLetter. Filled where
     -- sourceChosenColors is.
     sourceChosenNumbers :: Maybe (NonEmpty.NonEmpty Natural.Natural),
+    -- | The year chosen for the SOURCE's card as its deck's commander
+    -- (Commander.chosenYearOf), for Operand.ChosenYear. Filled by
+    -- Parun.Engine.SourceContext.framedWith.
+    sourceChosenYear :: Maybe Natural.Natural,
     -- CR 607.2d: the objects the SOURCE last chose (ObjectChoices.objects), for
     -- IsChosenObject. Filled where sourceExiled is.
     sourceChosenObjects :: Set.Set ObjectId.ObjectId,
@@ -1702,7 +1708,7 @@ data Context = MkContext
 -- An atom added here owes both halves: which way its unfilled read answers, and
 -- what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceWatermarks = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceLinked = const Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, notesOn = \_ _ -> Seq.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenPrinted = Map.empty, sourceChosenNumbers = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceWatermarks = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceLinked = const Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, notesOn = \_ _ -> Seq.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenPrinted = Map.empty, sourceChosenNumbers = Nothing, sourceChosenYear = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game, filled from the state: its teams (CR 102.4), active
 -- players (CR 102.1, 805.4a), designations (CR 726.3, 727.3), notes (CR
@@ -1867,6 +1873,7 @@ readsUndefinedChoice context predicate = case predicate of
   Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
   Filter.NameHasChosenLetter _ -> Maybe.isNothing (sourceChosenNumbers context)
   Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
+  Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenYear) -> Maybe.isNothing (sourceChosenYear context)
   Filter.HeldBy _ (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> Map.notMember SourcePlayer.Chosen (sourcePlayers context)
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsUndefinedChoice context)) predicate))
 
@@ -1930,6 +1937,7 @@ measureOf measure = case measure of
   Measure.TotalKeywordValue f -> Just . toInteger . Keyword.totalValue f . keywords
   Measure.CastOrdinal -> fmap toInteger . castOrdinal
   Measure.CollectorNumber -> \view -> fmap toInteger (identityOf view >>= PrintingIdentity.numeral)
+  Measure.ReleaseYear -> fmap toInteger . releaseYear
   Measure.CapitalLetterCount -> Just . toInteger . RulesText.capitalLetters . rulesText
   Measure.NamedAbilityCount -> Just . toInteger . Set.size . namedAbilities
   Measure.NameWords -> Just . toInteger . Foldable.sum . fmap NameWords.wordCount . Set.toList . names
@@ -1993,6 +2001,7 @@ operandValue context view operand = case operand of
       -- no Context carries; the same lint keeps it out of card data.
       PlayerMeasure.TopCardOfLibrary _ -> Nothing
   Operand.ChosenNumber -> toInteger <$> sourceChosenNumber context
+  Operand.ChosenYear -> toInteger <$> sourceChosenYear context
 
 -- CR 208.1 / 202.3 / 122.1: the Measures and HasCounters atoms' one comparison
 -- (see the Measures arm of `matches`). OfEachOtherCandidate compares against
@@ -2569,6 +2578,8 @@ printedAs fact view =
           | Just box <- textBoxPrint view, inTextBox mark -> Set.member mark (TextBoxPrint.marks box)
           | otherwise -> Foldable.any (Set.member mark . PrintingFacts.marks) facts
         PrintedFact.Watermarked wanted -> maybe (not . Set.null) Set.member wanted (watermarks view)
+        -- docs/decisions/which-spells-have-landscape-orientation.md
+        PrintedFact.Landscape -> Maybe.isJust identified && (Set.member CardType.Battle (cardTypes view) || Foldable.any (flip Foldable.elem [Layout.Split, Layout.Room Nothing] . Card.layout . Printing.card) (printing view))
 
 -- CR 207.2: is this mark something the text box holds?
 inTextBox :: PrintingMark.PrintingMark -> Bool
@@ -2616,7 +2627,11 @@ matches context view predicate = case predicate of
     Set.member n (names view)
       || (zone view == Just Zone.Graveyard && Set.member n (countsAsNamedFor view) && Set.member n (sourceNames context))
   -- All its names together (It Came from Planet Glurg's ruling, 2022-10-07).
-  Filter.NameContains text -> Foldable.any (Text.isInfixOf (Text.toLower text) . Text.toLower . CardName.unwrap) (names view)
+  Filter.NameContains place text ->
+    let holds name = case place of
+          NamePlace.Anywhere -> Text.isInfixOf (Text.toLower text) (Text.toLower (CardName.unwrap name))
+          NamePlace.FirstWord -> NameWords.firstWordIs text name
+     in Foldable.any holds (names view)
   Filter.TextHasWord word -> RulesText.hasWord word (rulesText view)
   Filter.NameAlliterates -> Foldable.any NameWords.alliterative (names view)
   -- Any of the letters chosen, for a card choosing two (Leading Performance).
@@ -3570,6 +3585,7 @@ manaValueThresholds predicate = case predicate of
       Measure.NameWords -> []
       Measure.ReleaseCount -> []
       Measure.CollectorNumber -> []
+      Measure.ReleaseYear -> []
       Measure.CapitalLetterCount -> []
       Measure.NamedAbilityCount -> []
       Measure.Power -> []
@@ -3594,6 +3610,7 @@ manaValueThresholds predicate = case predicate of
     Operand.OfEachOtherCandidate _ -> []
     Operand.Yours _ -> []
     Operand.ChosenNumber -> []
+    Operand.ChosenYear -> []
   Filter.And fs -> Foldable.concatMap manaValueThresholds fs
   Filter.Or fs -> Foldable.concatMap manaValueThresholds fs
   Filter.Not f -> manaValueThresholds f
@@ -3617,7 +3634,7 @@ manaValueThresholds predicate = case predicate of
   Filter.ProducesColorOf _ -> []
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
-  Filter.NameContains _ -> []
+  Filter.NameContains {} -> []
   Filter.TextHasWord _ -> []
   Filter.NameAlliterates -> []
   Filter.NameHasChosenLetter _ -> []
@@ -3812,7 +3829,7 @@ statesAQuality predicate = case predicate of
   Filter.ProducesColorOf _ -> True
   Filter.CouldProduceTypeOf _ -> True
   Filter.HasName _ -> True
-  Filter.NameContains _ -> True
+  Filter.NameContains {} -> True
   Filter.TextHasWord _ -> True
   Filter.NameAlliterates -> True
   Filter.NameHasChosenLetter _ -> True
@@ -4027,7 +4044,7 @@ readsSourceValues predicate = case predicate of
   -- countsAsNamedFor). A wish's candidates are outside the game, and no
   -- DrawRewrite.FromGraveyardOrLose in data/cards/ names one.
   Filter.HasName _ -> False
-  Filter.NameContains _ -> False
+  Filter.NameContains {} -> False
   Filter.TextHasWord _ -> False
   Filter.NameAlliterates -> False
   Filter.NameHasChosenLetter _ -> True
@@ -4355,6 +4372,7 @@ operandReadsSource operand = case operand of
   Operand.OfEachOtherCandidate _ -> False
   Operand.Yours _ -> False
   Operand.ChosenNumber -> True
+  Operand.ChosenYear -> True
 
 -- The numbers a target slot's Filter compares against `operand`, each as its
 -- reader off a candidate's view: a Measures atom's measure and a HasCounters

@@ -51,6 +51,7 @@ import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedZones as ExchangedZones
 import qualified Parun.Types.ForEachNumber as ForEachNumber
+import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -70,6 +71,7 @@ import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.Quantity as Quantity
@@ -226,6 +228,11 @@ costMovesLibraryCard component = case component of
   CostComponent.UnstoreResult _ -> False
   CostComponent.GiveUpLandPlay -> False
   CostComponent.GiveFromOutsideTheGame _ -> False
+  CostComponent.FromOutsideTheGame payload -> case FromOutsideTheGame.destination payload of
+    OutsideDestination.Hand -> False
+    OutsideDestination.LibraryTop -> True
+    OutsideDestination.LibraryShuffled -> True
+    OutsideDestination.Exile -> False
   -- CR 701.20b leaves the card in the hand.
   CostComponent.RevealThis -> False
   CostComponent.DiscardCards {} -> False
@@ -331,6 +338,7 @@ costFills component = case component of
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.GiveFromOutsideTheGame _ -> Nothing
+  CostComponent.FromOutsideTheGame payload -> Monad.guard (FromOutsideTheGame.destination payload == OutsideDestination.Hand) *> Just Zone.Hand
   CostComponent.RevealThis -> Nothing
   CostComponent.RevealCardsFromHand _ -> Nothing
   CostComponent.Behold _ -> Nothing

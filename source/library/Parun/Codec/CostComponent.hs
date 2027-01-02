@@ -22,6 +22,7 @@ import qualified Parun.Codec.ExileMaterials as ExileMaterials
 import qualified Parun.Codec.ExilePermanents as ExilePermanents
 import qualified Parun.Codec.ExileTopFromGraveyard as ExileTopFromGraveyard
 import qualified Parun.Codec.Filter as Filter
+import qualified Parun.Codec.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Codec.Gift as Gift
 import qualified Parun.Codec.ManaCostSource as ManaCostSource
 import qualified Parun.Codec.ManaSubstitute as ManaSubstitute
@@ -124,6 +125,7 @@ codec keywordCodec =
       Arm.nullary "RevealSecretChoice" CostComponent.RevealSecretChoice,
       Arm.payload "UnstoreResult" Common.natural CostComponent.UnstoreResult (\x -> case x of CostComponent.UnstoreResult y -> Just y; _ -> Nothing),
       Arm.payload "GiveFromOutsideTheGame" (Filter.codec keywordCodec) CostComponent.GiveFromOutsideTheGame (\x -> case x of CostComponent.GiveFromOutsideTheGame y -> Just y; _ -> Nothing),
+      Arm.payload "FromOutsideTheGame" (FromOutsideTheGame.slotless keywordCodec) CostComponent.FromOutsideTheGame (\x -> case x of CostComponent.FromOutsideTheGame y -> Just y; _ -> Nothing),
       Arm.nullary "GiveUpLandPlay" CostComponent.GiveUpLandPlay,
       Arm.payload "ChooseOpponent" Gift.codec CostComponent.ChooseOpponent (\x -> case x of CostComponent.ChooseOpponent y -> Just y; _ -> Nothing),
       Arm.payload "ChooseQuality" (chosenQuality keywordCodec) CostComponent.ChooseQuality (\x -> case x of CostComponent.ChooseQuality y -> Just y; _ -> Nothing),
@@ -190,6 +192,7 @@ tagOf x = case x of
   CostComponent.UnstoreResult {} -> "UnstoreResult"
   CostComponent.GiveUpLandPlay {} -> "GiveUpLandPlay"
   CostComponent.GiveFromOutsideTheGame {} -> "GiveFromOutsideTheGame"
+  CostComponent.FromOutsideTheGame {} -> "FromOutsideTheGame"
   CostComponent.ChooseOpponent {} -> "ChooseOpponent"
   CostComponent.ChooseQuality {} -> "ChooseQuality"
   CostComponent.Waterbend {} -> "Waterbend"

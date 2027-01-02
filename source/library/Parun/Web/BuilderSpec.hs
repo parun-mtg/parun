@@ -556,19 +556,28 @@ spec s =
                 added = tap (Builder.MkAdd DeckList.Main character) (Builder.withIndex (Seq.singleton entry) fresh)
                 pick n = tap (Builder.MkChoose DeckList.Main character (DeckList.Option (Text.pack n)))
                 menu n = Builder.update (Builder.MkOption DeckList.Main character) (Text.pack n)
-                called = Builder.update (Builder.MkCall DeckList.Main character) (Text.pack "Zed {the} Lost") added
+                called = Builder.update (Builder.MkCall DeckList.Main character DeckList.NewName) (Text.pack "Zed {the} Lost") added
                 made = pick "equip" (pick "surveil" (menu "type-9" (menu "type-7" (menu "type-3" (pick "red" (pick "blue" (pick "white" called)))))))
                 list = Text.pack "1 Your Favorite Missing Character {options: blue equip type-3 type-7 white} {name: Zed the Lost}\n"
             Spec.assertEqWith s "a third colour and a third type refused, a second ability in place of the first" (Builder.listText made) list
             Spec.assertEqWith s "read back" (Builder.listText (Builder.open Nothing Text.empty list (Builder.withIndex (Seq.singleton entry) fresh))) list
-            Spec.assertEqWith s "unnamed again" (Builder.chosenFor DeckList.Main character DeckList.NewName (Builder.update (Builder.MkCall DeckList.Main character) (Text.pack " ") made)) Set.empty
+            Spec.assertEqWith s "unnamed again" (Builder.chosenFor DeckList.Main character DeckList.NewName (Builder.update (Builder.MkCall DeckList.Main character DeckList.NewName) (Text.pack " ") made)) Set.empty
             Spec.assertEqWith s "each offered" (filter (not . flip Text.isInfixOf (page added) . Text.pack) ["Choose 2", "Choose up to 2", "Choose one", "Name it", "type-30"]) []
+
+          Spec.it s "takes the year typed for a commander, and no word" $ do
+            let historian = named "The Generational Historian"
+                entry = (card "The Generational Historian") {CardIndex.choices = Map.singleton (DeckList.Commander, DeckList.CommanderYear) [DeckList.MkOffer [] 1 1]}
+                added = tap (Builder.MkAdd DeckList.Commander historian) (Builder.withIndex (Seq.singleton entry) fresh)
+                typing text = Builder.update (Builder.MkCall DeckList.Commander historian DeckList.CommanderYear) (Text.pack text)
+            Spec.assertBool s (Text.isInfixOf (Text.pack "Choose a year") (page added)) "offered"
+            Spec.assertBool s (Text.isInfixOf (Text.pack "The Generational Historian {year: 1994}") (Builder.listText (typing " 1994" added))) "chosen"
+            Spec.assertEqWith s "a word is no year" (Builder.chosenFor DeckList.Commander historian DeckList.CommanderYear (typing "soon" (typing "1994" added))) Set.empty
 
           Spec.it s "a problem answered by a name typed rebuilds no section, so the box typed in stays" $ do
             let character = named "Your Favorite Missing Character"
                 entry = (card "Your Favorite Missing Character") {CardIndex.choices = Map.singleton (DeckList.Main, DeckList.NewName) [DeckList.MkOffer [] 1 1]}
                 added = tap (Builder.MkAdd DeckList.Main character) (Builder.withIndex (Seq.singleton entry) fresh)
-                called = Builder.update (Builder.MkCall DeckList.Main character) (Text.pack "Z") added
+                called = Builder.update (Builder.MkCall DeckList.Main character DeckList.NewName) (Text.pack "Z") added
                 section html = filter (\patch -> case patch of Patch.MkReplace _ node -> Text.isInfixOf (Text.pack "Name it") (Html.toText node); Patch.MkTruncate path _ -> Seq.length path == 2; _ -> False) (Foldable.toList html)
             Spec.assertEqWith s "nothing rebuilt" (Foldable.length (section (Diff.diff (Builder.view added {Builder.problems = [Text.pack "needs a name of its own"]}) (Builder.view called {Builder.problems = []})))) 0
 

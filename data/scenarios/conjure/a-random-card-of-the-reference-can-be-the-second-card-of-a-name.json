@@ -65,6 +65,18 @@
       "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ReferenceCards",
@@ -90,6 +102,24 @@
       "turn": 1
     },
     {
+      "do": {
+        "ChooseTargets": {
+          "backupRecipient": [
+            "Joven and Chandler"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Joven and Chandler",
@@ -99,7 +129,7 @@
         }
       },
       "player": "alice",
-      "step": "PostcombatMain",
+      "step": "PrecombatMain",
       "turn": 1
     },
     {
@@ -111,7 +141,7 @@
         }
       },
       "player": "alice",
-      "step": "PostcombatMain",
+      "step": "PrecombatMain",
       "turn": 1
     }
   ]

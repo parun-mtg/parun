@@ -104,3 +104,4 @@ loyaltyAmountOf component = case component of
   CostComponent.UnstoreResult _ -> Nothing
   CostComponent.GiveUpLandPlay -> Nothing
   CostComponent.GiveFromOutsideTheGame _ -> Nothing
+  CostComponent.FromOutsideTheGame _ -> Nothing

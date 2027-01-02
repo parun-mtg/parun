@@ -21,7 +21,7 @@ data DrawRewrite effect
   = -- | CR 614.1a: the player who would have drawn, never the row's controller, gains this life.
     GainLife Natural.Natural
   | -- | CR 400.11c: the player who would have drawn takes a card from outside the game to hand.
-    FromOutsideTheGame FromOutsideTheGame.FromOutsideTheGame
+    FromOutsideTheGame (FromOutsideTheGame.FromOutsideTheGame Keyword.Keyword)
   | -- | CR 702.52a: dredge N; the would-be drawer mills N and returns the row's own source.
     Dredge Natural.Natural
   | -- | CR 614.6 / 614.10: the row's controller draws in the skipped draw's place.

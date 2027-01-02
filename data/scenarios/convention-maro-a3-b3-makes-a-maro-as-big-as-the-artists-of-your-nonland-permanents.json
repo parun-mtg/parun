@@ -1,0 +1,183 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Convention Maro",
+            "label": "maro",
+            "options": [
+              "a3",
+              "b3"
+            ],
+            "printing": {
+              "number": "2",
+              "set": "PF24"
+            }
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "printing": {
+              "number": "201",
+              "set": "3ED"
+            }
+          },
+          {
+            "card": "Merfolk of the Pearl Trident",
+            "printing": {
+              "number": "68",
+              "set": "3ED"
+            }
+          },
+          {
+            "card": "Hill Giant",
+            "printing": {
+              "number": "158",
+              "set": "3ED"
+            }
+          },
+          {
+            "card": "Forest",
+            "printing": {
+              "number": "304",
+              "set": "3ED"
+            },
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shock"
+          },
+          {
+            "card": "Giant Growth"
+          }
+        ],
+        "library": [
+          {
+            "card": "Shivan Dragon"
+          },
+          {
+            "card": "Shivan Dragon"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Air Elemental",
+            "label": "air",
+            "printing": {
+              "number": "47",
+              "set": "3ED"
+            }
+          }
+        ],
+        "library": [
+          {
+            "card": "Shivan Dragon"
+          },
+          {
+            "card": "Shivan Dragon"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Convention Maro with A3 and B3 chosen makes a Maro for a spell that targets a creature you control, as big as the number of artists among your nonland, nontoken permanents",
+  "note": "Shock targets bob's creature and makes none. Mark Rosewater drew Maro, Jeff A. Menges two of alice's creatures and Dan Frazier the third, so three artists; Christopher Rush drew only her Forest, and Richard Thomas only bob's Air Elemental.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Mountain",
+            null
+          ],
+          "object": "Shock",
+          "targets": [
+            "$air"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Maro",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Forest"
+          ],
+          "object": "Giant Growth",
+          "targets": [
+            "$bears"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Maro",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Maro",
+          "power": 3,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

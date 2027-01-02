@@ -74,6 +74,7 @@ import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
+import qualified Parun.Types.NamePlace as NamePlace
 import qualified Parun.Types.NoteList as NoteList
 import qualified Parun.Types.NotePeriod as NotePeriod
 import qualified Parun.Types.ObjectId as ObjectId
@@ -136,8 +137,14 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       (Filter.codec Keyword.codec)
-      (Filter.NameContains (Text.pack "T"))
-      " {\"type\":\"NameContains\",\"value\":\"T\"} "
+      (Filter.NameContains NamePlace.Anywhere (Text.pack "T"))
+      " {\"type\":\"NameContains\",\"value\":{\"text\":\"T\"}} "
+  Spec.it s "NameContains carries its place" $
+    CommonSpec.assertCodec
+      s
+      (Filter.codec Keyword.codec)
+      (Filter.NameContains NamePlace.FirstWord (Text.pack "The"))
+      " {\"type\":\"NameContains\",\"value\":{\"place\":\"FirstWord\",\"text\":\"The\"}} "
   Spec.it s "NameHasChosenLetter carries where the letter is" $
     CommonSpec.assertCodec
       s
@@ -1133,6 +1140,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.Printed (PrintedFact.Watermarked Nothing))
       " {\"type\":\"Printed\",\"value\":{\"type\":\"Watermarked\"}} "
+  Spec.it s "Printed Landscape" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed PrintedFact.Landscape)
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"Landscape\"}} "
   Spec.it s "IsExiledFaceDown" $
     CommonSpec.assertCodec
       s

@@ -182,8 +182,8 @@ data Event
     MkChoose DeckList.Section CardName.CardName DeckList.Value
   | -- | Toggles the option typed, one of those a card in a zone lists in a menu.
     MkOption DeckList.Section CardName.CardName
-  | -- | Gives a card in a zone the name typed.
-    MkCall DeckList.Section CardName.CardName
+  | -- | Gives a card in a zone the name or year typed, for a choice its player writes.
+    MkCall DeckList.Section CardName.CardName DeckList.Choice
   | MkRead CardName.CardName
   | MkCloseCard
   | MkFormat
@@ -338,10 +338,13 @@ update what typed builder =
                    in withChoice section card choice toggled builder
                 [] -> builder
         MkOption section card -> if Text.null typed then builder else update (MkChoose section card (DeckList.Option typed)) Text.empty builder
-        MkCall section card ->
+        MkCall section card choice ->
           -- A brace would end the deck list's annotation.
           let name = Text.filter (\c -> not (Foldable.elem c "{}")) typed
-           in withChoice section card DeckList.NewName (if Text.null (Text.strip name) then Set.empty else Set.singleton (DeckList.Written name)) builder
+              value
+                | choice == DeckList.CommanderYear = DeckList.yearIn (Text.strip typed)
+                | otherwise = DeckList.Written name <$ Monad.guard (not (Text.null (Text.strip name)))
+           in withChoice section card choice (foldMap Set.singleton value) builder
         MkRead card -> builder {reading = Just card}
         MkCloseCard -> builder {reading = Nothing}
         MkFormat ->
@@ -538,6 +541,7 @@ view builder =
                 | most < Foldable.length (DeckList.offering offer) -> "Choose up to " <> show most
                 | otherwise -> "Choose any (points)"
               DeckList.NewName -> "Name it"
+              DeckList.CommanderYear -> "Choose a year"
             value' (value, points) =
               let on = Set.member value picked
                   event' = MkChoose section card value
@@ -550,6 +554,7 @@ view builder =
                         [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" event']
                         [Element.text (name <> (if points == 0 then Text.empty else Text.pack (" (" <> show points <> ")")))]
                     DeckList.Written name -> Element.text name
+                    DeckList.Year _ -> Element.text (DeckList.valueWord value)
             menuLabel = Text.pack prompt <> Text.pack " for " <> named card
             -- Every creature type is a menu, with a button for each picked.
             (shown, menued) = if Foldable.length (DeckList.offering offer) > 20 then List.partition (\(value, _) -> Set.member value picked) (DeckList.offering offer) else (DeckList.offering offer, [])
@@ -567,8 +572,8 @@ view builder =
                 )
             field :: [Html.Html Event]
             field = do
-              Monad.guard (choice == DeckList.NewName)
-              pure (Element.el "input" ["new-name"] [Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "aria-label" menuLabel, Element.attr "value" (foldMap DeckList.valueWord picked), Element.on "input" (MkCall section card)] [])
+              Monad.guard (Foldable.null (DeckList.offering offer))
+              pure (Element.el "input" ["new-name"] [Element.attr "type" (Text.pack "text"), Element.attr "autocomplete" (Text.pack "off"), Element.attr "aria-label" menuLabel, Element.attr "value" (foldMap DeckList.valueWord picked), Element.on "input" (MkCall section card choice)] [])
          in [ Element.el "div" ["choice"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack prompt <> Text.pack " for " <> named card)] $
                 Element.el "span" ["choice-prompt"] [] [Element.string prompt]
                   : fmap value' shown <> menu <> field
