@@ -24,6 +24,7 @@ import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ListedSubtype as ListedSubtype
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -196,12 +197,12 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
       (ChosenQuality.codec Keyword.codec)
       (ChosenQuality.CardName (Filter.HasCardType CardType.Creature))
       " {\"type\":\"CardName\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
-  Spec.it s "Watermark" $
+  Spec.it s "Printed" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      ChosenQuality.Watermark
-      " {\"type\":\"Watermark\"} "
+      (ChosenQuality.Printed PrintedQuality.Watermark)
+      " {\"type\":\"Printed\",\"value\":\"Watermark\"} "
   Spec.it s "Keyword" $
     CommonSpec.assertCodec
       s

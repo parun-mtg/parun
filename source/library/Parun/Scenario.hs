@@ -1114,7 +1114,7 @@ printedThere :: Registry.Registry m -> Card.Card -> PrintingIdentity.PrintingIde
 printedThere registry card identity = do
   entry <- Registry.printingAt registry identity
   Monad.guard (PrintingEntry.card entry == Engine.Card.cardKey card)
-  pure (Registry.printedAs card identity entry)
+  pure (Registry.printedAs (Registry.printings registry) card identity entry)
 
 -- | CR 708.2: a placed face-down permanent's status, listing what the rules
 -- that allowed it list -- CR 702.168b's and CR 701.58a's ward {2}, else CR
@@ -1200,7 +1200,7 @@ recorded prompt = case prompt of
   Prompt.Type.LookUpCard {} -> False
   Prompt.Type.ReferenceCards {} -> False
   Prompt.Type.ReferenceNames {} -> False
-  Prompt.Type.ReferenceWatermarks -> False
+  Prompt.Type.ReferencePrinted _ -> False
   _ -> True
 
 answerScheduled :: Asked.Asked GameState.GameState r -> Run r
@@ -1335,7 +1335,7 @@ answerDedicated decider asked =
           table <- State.gets printingTable
           fmap (Interpreter.referenceCards table gs predicate amount set) (referenceWhole Whole)
         Prompt.Type.ReferenceNames reading predicate -> fmap (Interpreter.referenceNames gs reading predicate) (referenceWhole (if Engine.Filter.readsCharacteristicsOnly predicate then Characteristics else Whole))
-        Prompt.Type.ReferenceWatermarks -> State.gets (PrintingTable.watermarks . printingTable)
+        Prompt.Type.ReferencePrinted quality -> State.gets (PrintingTable.choosable quality . printingTable)
         -- CR 724.6: keyed on the conceding player, whom no one decides for.
         -- Taken at the question asked where the player would act at
         -- priority, as theirs or as Grand Melee's player without it (CR

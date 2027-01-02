@@ -676,7 +676,7 @@ printingNamed text = case List.reverse (Text.words text) of
 -- Parun.Engine.Card.cardKey.
 printingOf :: PrintingTable.PrintingTable -> (Text.Text -> Maybe (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry)) -> Natural.Natural -> CardName.CardName -> Maybe (Text.Text, Text.Text) -> Card.Card -> Either Problem Printing.Printing
 printingOf table first number name at card =
-  let being (identity, entry) = Registry.printedAs card identity entry
+  let being (identity, entry) = Registry.printedAs table card identity entry
    in case at of
         Nothing -> Right (maybe (Printing.ofCard card) being (first (EngineCard.cardKey card)))
         Just (set, collector) -> case Map.lookup set (PrintingTable.printings table) >>= Map.lookup collector of

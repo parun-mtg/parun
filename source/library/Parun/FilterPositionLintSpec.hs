@@ -282,6 +282,7 @@ import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Pool as Pool
+import qualified Parun.Types.PrintedQuality as PrintedQuality
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.ProducedType as ProducedType
@@ -828,7 +829,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.HasChosenColor {} -> False
   Filter.Type.HasChosenSubtype {} -> False
   Filter.Type.HasChosenCardType {} -> False
-  Filter.Type.HasChosenWatermark -> False
+  Filter.Type.HasChosenPrinted _ -> False
   Filter.Type.Noted {} -> False
   Filter.Type.IsExiledWithSource {} -> False
   Filter.Type.IsLastExiledWithSource {} -> False
@@ -1824,7 +1825,7 @@ writesColors quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
-  ChosenQuality.Watermark -> False
+  ChosenQuality.Printed _ -> False
 
 -- Whether a choice of this quality answers HasChosenSubtype, writesColors' twin.
 writesSubtype :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1839,7 +1840,7 @@ writesSubtype quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
-  ChosenQuality.Watermark -> False
+  ChosenQuality.Printed _ -> False
 
 -- Whether a choice of this quality answers HasChosenCardType, writesColors' twin.
 writesCardType :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
@@ -1854,7 +1855,7 @@ writesCardType quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
-  ChosenQuality.Watermark -> False
+  ChosenQuality.Printed _ -> False
 
 -- Whether a choice of this quality answers NameHasChosenLetter,
 -- writesColors' twin. A number is a letter's position only where Letter wrote it.
@@ -1870,26 +1871,37 @@ writesLetter quality = case quality of
   ChosenQuality.ExiledCard _ _ -> False
   ChosenQuality.CardName _ -> False
   ChosenQuality.Keyword _ -> False
-  ChosenQuality.Watermark -> False
+  ChosenQuality.Printed _ -> False
 
 -- CR 607.2d's chosen letter in the source-framed positions, where
 -- Filter.Context.sourceChosenNumbers is filled.
 nameHasChosenLetterCounts :: CardSpec.Surveyed -> (Int, Int)
 nameHasChosenLetterCounts = chosenValueCounts sourceFramed writesLetter nameHasChosenLetterTag
 
--- CR 607.2d's chosen-watermark tag, spelled once.
-hasChosenWatermarkTag :: Text.Text
-hasChosenWatermarkTag = Text.pack "HasChosenWatermark"
+-- CR 607.2d's chosen-printed-quality tag, spelled once.
+hasChosenPrintedTag :: Text.Text
+hasChosenPrintedTag = Text.pack "HasChosenPrinted"
 
--- Whether a choice of this quality answers HasChosenWatermark, writesColors'
+-- Whether a choice of this quality answers HasChosenPrinted, writesColors'
 -- twin.
-writesWatermark :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
-writesWatermark = (== ChosenQuality.Watermark)
+writesPrinted :: ChosenQuality.ChosenQuality Keyword.Keyword -> Bool
+writesPrinted quality = case quality of
+  ChosenQuality.Colors {} -> False
+  ChosenQuality.Subtype {} -> False
+  ChosenQuality.CardType {} -> False
+  ChosenQuality.Number {} -> False
+  ChosenQuality.Parity -> False
+  ChosenQuality.Word _ -> False
+  ChosenQuality.Letter {} -> False
+  ChosenQuality.ExiledCard _ _ -> False
+  ChosenQuality.CardName _ -> False
+  ChosenQuality.Keyword _ -> False
+  ChosenQuality.Printed _ -> True
 
--- CR 607.2d's chosen watermark in the source-framed positions, where
--- Filter.Context.sourceChosenWatermark is filled.
-hasChosenWatermarkCounts :: CardSpec.Surveyed -> (Int, Int)
-hasChosenWatermarkCounts = chosenValueCounts sourceFramed writesWatermark hasChosenWatermarkTag
+-- CR 607.2d's chosen watermark or set in the source-framed positions, where
+-- Filter.Context.sourceChosenPrinted is filled.
+hasChosenPrintedCounts :: CardSpec.Surveyed -> (Int, Int)
+hasChosenPrintedCounts = chosenValueCounts sourceFramed writesPrinted hasChosenPrintedTag
 
 -- CR 105.2's chosen colour is answerable only where Filter.Context.sourceChosenColors
 -- is filled: every source-framed position (sourceFramed), plus a static grant's
@@ -7321,12 +7333,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- asking ability's SOURCE supplies its choice, and a silent False elsewhere.
   -- See chosenValueCounts for the positions and chosenValueOffends for the two
   -- offences.
-  Spec.it s "CR 607.2d no card asks HasChosenColor, HasChosenSubtype, HasChosenCardType, HasChosenWatermark or NameHasChosenLetter outside an admitted position" $ do
+  Spec.it s "CR 607.2d no card asks HasChosenColor, HasChosenSubtype, HasChosenCardType, HasChosenPrinted or NameHasChosenLetter outside an admitted position" $ do
     let offends faces =
           Foldable.any (chosenValueOffends hasChosenColorCounts hasChosenColorTag) faces
             || Foldable.any (chosenValueOffends hasChosenSubtypeCounts hasChosenSubtypeTag) faces
             || Foldable.any (chosenValueOffends hasChosenCardTypeCounts hasChosenCardTypeTag) faces
-            || Foldable.any (chosenValueOffends hasChosenWatermarkCounts hasChosenWatermarkTag) faces
+            || Foldable.any (chosenValueOffends hasChosenPrintedCounts hasChosenPrintedTag) faces
             || Foldable.any (chosenValueOffends nameHasChosenLetterCounts nameHasChosenLetterTag) faces
     Spec.assertEqWith s "the atoms sit only where the source's choice is supplied" (fmap (S.nameOf . Printing.card . fst) (filter (offends . snd) pool)) []
     -- NOT vacuous: a card per admitted position is ACCEPTED rather than skipped,
@@ -7343,7 +7355,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Pillar of Origins", hasChosenSubtypeCounts, "a mana restriction", (1, 0)),
         ("Umori, the Collector", hasChosenCardTypeCounts, "a player effect's cost change", (1, 0)),
         ("Serra's Emissary", hasChosenCardTypeCounts, "a player's and a static grant's protection quality", (2, 0)),
-        ("Stamp of Approval", hasChosenWatermarkCounts, "an affected set", (1, 0)),
+        ("Stamp of Approval", hasChosenPrintedCounts, "an affected set", (1, 0)),
         ("Throne of Eldraine", hasChosenColorCounts, "a mana restriction", (1, 0)),
         ("Kindred Discovery", hasChosenSubtypeCounts, "two trigger conditions", (2, 0)),
         ("Brass Herald", hasChosenSubtypeCounts, "an affected set and a resolution's own filter", (2, 0)),
@@ -7411,7 +7423,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- The rejecting direction, for both atoms: each buried under all three
   -- combinators and planted in a spell's positions, which cannot answer, then
   -- in source-framed ones, which can.
-  Spec.it s "the lint itself catches HasChosenColor, HasChosenSubtype, HasChosenCardType, HasChosenWatermark and NameHasChosenLetter outside an admitted position" $ do
+  Spec.it s "the lint itself catches HasChosenColor, HasChosenSubtype, HasChosenCardType, HasChosenPrinted and NameHasChosenLetter outside an admitted position" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let base = S.combinedFace piker
@@ -7466,7 +7478,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing CardSelection.ByChoice, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag),
-        (Filter.Type.HasChosenWatermark, ChosenQuality.Watermark, hasChosenWatermarkCounts, hasChosenWatermarkTag),
+        (Filter.Type.HasChosenPrinted PrintedQuality.Watermark, ChosenQuality.Printed PrintedQuality.Watermark, hasChosenPrintedCounts, hasChosenPrintedTag),
         (Filter.Type.NameHasChosenLetter LetterPlace.AtStart, ChosenQuality.Letter ChoiceOrdinal.First Nothing, nameHasChosenLetterCounts, nameHasChosenLetterTag)
       ]
       $ \(atom, quality, counts, tag) -> do

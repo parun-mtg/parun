@@ -96,6 +96,7 @@ import qualified Parun.Codec.PregameExileSpec
 import qualified Parun.Codec.PreventAllDamageSpec
 import qualified Parun.Codec.PreventNextDamageSpec
 import qualified Parun.Codec.PrintedCardSpec
+import qualified Parun.Codec.PrintedQualitySpec
 import qualified Parun.Codec.PrintedReplacementSpec
 import qualified Parun.Codec.PrintedTextsSpec
 import qualified Parun.Codec.PrintingIdSpec
@@ -215,6 +216,7 @@ spec s = do
   Parun.Codec.PreventAllDamageSpec.spec s
   Parun.Codec.PreventNextDamageSpec.spec s
   Parun.Codec.PrintedCardSpec.spec s
+  Parun.Codec.PrintedQualitySpec.spec s
   Parun.Codec.PrintedReplacementSpec.spec s
   Parun.Codec.PrintedTextsSpec.spec s
   Parun.Codec.PrintingIdSpec.spec s

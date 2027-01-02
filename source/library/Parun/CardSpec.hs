@@ -5938,7 +5938,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
   ChosenQuality.Keyword holders -> unframed [holders]
-  ChosenQuality.Watermark -> []
+  ChosenQuality.Printed _ -> []
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).

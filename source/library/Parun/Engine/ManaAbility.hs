@@ -899,7 +899,7 @@ settles effect = case effect of
     ChosenQuality.ExiledCard {} -> Nothing
     ChosenQuality.CardName {} -> Nothing
     ChosenQuality.Keyword {} -> Nothing
-    ChosenQuality.Watermark -> Nothing
+    ChosenQuality.Printed _ -> Nothing
   Effect.FromOutsideTheGame _ -> Nothing
   Effect.ExileThisSpell -> Nothing
   Effect.Bolster _ -> Nothing
