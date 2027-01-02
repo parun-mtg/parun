@@ -21,5 +21,5 @@ data TurnUpRewrite ability effect
   | -- | CR 707.4 / 708.11: it may become a copy; Parun.CardSpec holds the entry riders absent.
     AsCopy (AsCopy.AsCopy ability effect)
   | -- | CR 208.2b / 614.1e: the controller chooses one of these shapes as it is turned face up.
-    ChoiceOf [EntryOption.EntryOption]
+    ChoiceOf [EntryOption.EntryOption ability]
   deriving (Eq, Ord, Show)

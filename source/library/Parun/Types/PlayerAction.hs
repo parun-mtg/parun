@@ -80,4 +80,8 @@ data PlayerAction
     Seek
   | -- | CR 106.4 / 106.13 / 500.5: the player lost one or more unspent mana, once however many.
     LoseUnspentMana
+  | -- | In no CR rule: the player's spell or ability gave another player a permanent of theirs.
+    --
+    -- docs/decisions/what-donating-a-permanent-is.md.
+    Donate
   deriving (Bounded, Enum, Eq, Ord, Show)

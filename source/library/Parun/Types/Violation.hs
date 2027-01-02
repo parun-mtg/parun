@@ -58,6 +58,6 @@ data Violation
     PregameExileCount CardName.CardName Natural.Natural
   | -- | CR 607.2n: a card exiled before the game that cards of the second name don't exile.
     PregameExileMismatch CardName.CardName CardName.CardName
-  | -- | CR 101.1 / 315.5a: a starting-deck card a conspiracy or vanguard forbids; then that one.
+  | -- | CR 101.1 / 315.5a / 903.5e: a starting-deck card a commander, conspiracy or vanguard forbids; then that one.
     ProhibitedCard CardName.CardName CardName.CardName
   deriving (Eq, Ord, Show)

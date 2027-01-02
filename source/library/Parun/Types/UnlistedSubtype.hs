@@ -41,6 +41,7 @@ data UnlistedSubtype
   | Athlete -- Jeskai Baller
   | Attendee -- Svega, the Unconventional
   | Autobot -- Optimus Prime, Inspiring Leader
+  | Booster -- The Mystery Booster
   | Brainiac -- Painiac
   | Cephalid -- Khod, Etlan Shiis Envoy
   | Chef -- The Master of Cuisine
@@ -60,6 +61,7 @@ data UnlistedSubtype
   | Killbot -- Curious Killbot
   | Koala -- Drop Bear
   | LocusCreature -- Swarm of Locus
+  | Mammoth -- Domesticated Mammoth
   | Naga -- Hish of the Snake Cult's text
   | Nautilid -- Khod, Etlan Shiis Envoy
   | Pigeon -- New Coopenna
@@ -121,6 +123,7 @@ word subtype = case subtype of
   Athlete -> Text.pack "Athlete"
   Attendee -> Text.pack "Attendee"
   Autobot -> Text.pack "Autobot"
+  Booster -> Text.pack "Booster"
   Brainiac -> Text.pack "Brainiac"
   Cephalid -> Text.pack "Cephalid"
   Chef -> Text.pack "Chef"
@@ -140,6 +143,7 @@ word subtype = case subtype of
   Killbot -> Text.pack "Killbot"
   Koala -> Text.pack "Koala"
   LocusCreature -> Text.pack "Locus"
+  Mammoth -> Text.pack "Mammoth"
   Naga -> Text.pack "Naga"
   Nautilid -> Text.pack "Nautilid"
   Pigeon -> Text.pack "Pigeon"
@@ -200,6 +204,7 @@ cardTypes subtype = case subtype of
   Athlete -> Set.fromList [CardType.Creature, CardType.Kindred]
   Attendee -> Set.fromList [CardType.Creature, CardType.Kindred]
   Autobot -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Booster -> Set.fromList [CardType.Creature, CardType.Kindred]
   Brainiac -> Set.fromList [CardType.Creature, CardType.Kindred]
   Cephalid -> Set.fromList [CardType.Creature, CardType.Kindred]
   Chef -> Set.fromList [CardType.Creature, CardType.Kindred]
@@ -219,6 +224,7 @@ cardTypes subtype = case subtype of
   Killbot -> Set.fromList [CardType.Creature, CardType.Kindred]
   Koala -> Set.fromList [CardType.Creature, CardType.Kindred]
   LocusCreature -> Set.fromList [CardType.Creature, CardType.Kindred]
+  Mammoth -> Set.fromList [CardType.Creature, CardType.Kindred]
   Naga -> Set.fromList [CardType.Creature, CardType.Kindred]
   Nautilid -> Set.fromList [CardType.Creature, CardType.Kindred]
   Pigeon -> Set.fromList [CardType.Creature, CardType.Kindred]

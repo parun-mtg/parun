@@ -1775,7 +1775,7 @@ splitReliquary s registry = do
                 }
           }
       run ability gs = S.runPure S.identityAnswer gs (Activate.activateAbility S.alice reliquaryId ability >> Stack.resolveTop)
-      untap gs = S.runPure S.identityAnswer gs (Event.untap reliquaryId)
+      untap gs = S.runPure S.identityAnswer gs (Event.untap S.alice reliquaryId)
   case Face.activatedAbilities (S.combinedFace reliquary) of
     [warden, scholar, back] -> do
       let exiled = untap (run scholar (untap (run warden board)))
@@ -1822,7 +1822,7 @@ subgameSpellOn borrowed name effects gs0 =
   let (spellPrintingId, gs0b) = Game.intern (Printing.ofCard card) gs0
       (spellId, gs1) = Game.freshObjectId gs0b
       (ts, gs2) = Game.freshTimestamp gs1
-      card = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
+      card = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.unCard = False, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
       face =
         Face.MkFace
           { Face.name = CardName.MkCardName $ Text.pack name,

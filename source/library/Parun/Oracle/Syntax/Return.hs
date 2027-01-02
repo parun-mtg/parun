@@ -303,12 +303,13 @@ riding mine_ number_ =
             EntryRiders.transformed = transformed,
             EntryRiders.under = under,
             EntryRiders.counters = Map.fromList (fmap (\(n, kind) -> (EntryCounter.unconditional kind, n)) counters),
-            EntryRiders.attachedTo = fmap EntryHost.Specified host
+            EntryRiders.attachedTo = fmap (EntryHost.Specified False) host
           }
       match r = do
         host <- case EntryRiders.attachedTo r of
           Nothing -> Just Nothing
-          Just (EntryHost.Specified slot) -> Just (Just slot)
+          Just (EntryHost.Specified False slot) -> Just (Just slot)
+          Just (EntryHost.Specified True _) -> Nothing
           Just (EntryHost.Chosen {}) -> Nothing
         let counters = fmap (\(kind, n) -> (n, EntryCounter.kind kind)) (Map.toList (EntryRiders.counters r))
         Just ((parts r, counters), host)

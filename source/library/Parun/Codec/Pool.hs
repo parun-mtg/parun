@@ -30,6 +30,7 @@ codec =
           -- One nullary arm per PermanentPartner: neither half carries a payload.
           Arm.nullary "PermanentsAndPlayers" (Pool.PermanentsAnd PermanentPartner.Players),
           Arm.nullary "PermanentsAndExiledCards" (Pool.PermanentsAnd PermanentPartner.ExiledCards),
+          Arm.nullary "PermanentsAndCommanders" (Pool.PermanentsAnd PermanentPartner.Commanders),
           Arm.payload "CardsInGraveyard" ZoneScope.codec Pool.CardsInGraveyard (\x -> case x of Pool.CardsInGraveyard y -> Just y; _ -> Nothing),
           -- Nullary: CR 400.1's shared zones have no per-player copy for a payload
           -- to select among.
@@ -57,6 +58,7 @@ tagOf x = case x of
   Pool.PermanentsAnd partner -> case partner of
     PermanentPartner.Players -> "PermanentsAndPlayers"
     PermanentPartner.ExiledCards -> "PermanentsAndExiledCards"
+    PermanentPartner.Commanders -> "PermanentsAndCommanders"
   Pool.CardsInGraveyard {} -> "CardsInGraveyard"
   Pool.CardsInExile {} -> "CardsInExile"
   Pool.CardsInAnte {} -> "CardsInAnte"

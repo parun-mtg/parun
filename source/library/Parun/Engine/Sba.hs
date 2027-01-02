@@ -386,7 +386,7 @@ fallsOff pools oid =
               Nothing -> True
               Just recipient ->
                 Recipient.objectOf recipient == Just oid
-                  || not (stillLegalEnchant pools oid slot recipient)
+                  || not (stillLegalEnchant pools oid slot recipient || Foldable.any (staysOnCommander pcs oid gs) (Recipient.objectOf recipient))
                   -- CR 303.4c's "and other applicable effects":
                   -- the HOST's own prohibition on what may
                   -- enchant it (Consecrate Land's ruling). CR
@@ -400,6 +400,16 @@ fallsOff pools oid =
                   || Maybe.maybe False (\pid -> PlayerEffect.protectedFrom oid pid gs) (Recipient.playerOf recipient)
                   -- CR 801.8.
                   || outOfReach grants gs oid recipient
+
+-- Commander enchantment (Taught by Serra): off the battlefield, its Aura stays on
+-- a commander creature wherever that lies face up, whoever owns it, where the
+-- enchant slot admits only your own in the command zone.
+staysOnCommander :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
+staysOnCommander pcs aura gs host =
+  Projection.hasKeywordGiven pcs Keyword.CommanderEnchantment aura gs
+    && Game.zoneOf host gs /= Just Zone.Battlefield
+    && Commander.isFaceUpCommander host gs
+    && Set.member CardType.Creature (Projection.cardTypesOf host gs)
 
 -- CR 303.4c: is `recipient` still one the enchanting Aura `source`'s enchant slot
 -- ADMITS? Admission, NOT target legality: shroud and hexproof do not detach, and
@@ -964,12 +974,13 @@ checkOnce given instead = do
           -- CR 704.5e / 707.10a. What reaches it is the copy's own resolution
           -- (CR 608.2n), CR 725.1b's exile and CR 701.6a's countering.
           Source.OfSpellCopy _ -> Object.zone obj /= Zone.Stack
-          -- CR 704.5e's SECOND sentence; CR 723.3c adds exile for as long as
-          -- its condition holds. The condition is read live here, so this pass
+          -- CR 704.5e's SECOND sentence; CR 723.3c, or the effect that created
+          -- it there, adds exile for as long as its condition holds
+          -- (Prepare.copyStands). The condition is read live here, so this pass
           -- is also what ENDS the copy (Parun.PreparationSpec's "CR 723.3c the
           -- copy leaves exile when the Aviator leaves the battlefield").
           Source.OfCardCopy _
-            | Object.zone obj == Zone.Exile -> not (Prepare.copyStands obj departed)
+            | Object.zone obj == Zone.Exile -> not (Prepare.copyStands oid departed)
             | otherwise -> Foldable.notElem (Object.zone obj) [Zone.Stack, Zone.Battlefield]
           _ -> False
       vanishing = filter isVanishing (Map.keys (GameState.objects departed))

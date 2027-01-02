@@ -295,7 +295,7 @@ component self named c =
               stat n = Quantity.Literal (toInteger n)
               name = CardName.MkCardName (Text.unwords (fmap Subtype.subtypeWord (VanillaCreatureToken.subtypes token) <> [Text.pack "Token"]))
               face = Face.bare name Nothing Nothing (Set.fromList colors) typeLine (Just (Power.MkPower (stat (VanillaCreatureToken.power token)))) (Just (Toughness.MkToughness (stat (VanillaCreatureToken.toughness token)))) Map.empty
-          (one, _) <- Face.token (const []) Card.MkCard {Card.layout = Layout.Normal, Card.synthetic = False, Card.faces = pure face}
+          (one, _) <- Face.token (const []) Card.MkCard {Card.layout = Layout.Normal, Card.synthetic = False, Card.unCard = False, Card.faces = pure face}
           [Text.pack "Have an opponent create " <> Prose.article one <> Text.pack " " <> one]
         -- The codec admits only a player a slot names: a target (Tresserhorn's
         -- Lord, Returned), or the resolving controller, whom only an "unless"
@@ -458,6 +458,7 @@ playerCounterWord kind = Text.pack $ case kind of
   PlayerCounterKind.Point -> "point"
   PlayerCounterKind.Contract -> "contract"
   PlayerCounterKind.Merch -> "merch"
+  PlayerCounterKind.Spark -> "spark"
 
 -- | One object of a filter, named as a card: "land card", "Shrine card".
 singular :: (k -> [Text.Text]) -> Filter.Noun -> Filter.Type.Filter k -> [Text.Text]

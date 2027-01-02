@@ -246,6 +246,7 @@ import qualified Parun.Test.ContextSpec
 import qualified Parun.Test.FlagSpec
 import qualified Parun.Test.Runner as Runner
 import qualified Parun.Test.RunnerSpec
+import qualified Parun.TokenMakingSpec
 import qualified Parun.TransformSpec
 import qualified Parun.TriggerSpec
 import qualified Parun.TurnSpec
@@ -585,6 +586,7 @@ spec s dataRoot reference cards corpus = do
   Parun.Test.ContextSpec.spec s
   Parun.Test.FlagSpec.spec s
   Parun.Test.RunnerSpec.spec s
+  Parun.TokenMakingSpec.spec s registry
   Parun.TransformSpec.spec s registry
   Parun.TriggerSpec.spec s registry
   Parun.TurnSpec.spec s registry
