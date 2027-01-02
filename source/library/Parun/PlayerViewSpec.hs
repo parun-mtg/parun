@@ -2566,6 +2566,13 @@ spec s registry = Spec.describe s "PlayerView" $ do
         [Set.empty]
     Spec.assertBool s (not (List.isInfixOf "Ainok Tracker" (encodedFor S.bob gs))) "CR 708.5 no name in bob's encoded view"
     Spec.assertBool s (Foldable.elem (Text.pack "Player 1 casts a face-down card.") (drawnFor S.bob gs)) "drawn"
+  Spec.it s "CR 709.5d a token copy of a Room is told as created with its doors locked, not as a face-down card" $ do
+    let setup = S.board (S.battlefield S.alice [S.settled "p1" "Plains", S.settled "p2" "Plains", S.settled "yenna" "Yenna, Redtooth Regent", S.settled "room" "Roaring Furnace"] :| [S.playerSetup S.bob]) S.alice S.precombatMain
+        choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) ["p1", "p2"])}
+        script = S.turn 1 [S.on S.precombatMain S.alice (S.activateAction (S.aliasRef "yenna") choices)]
+    gs <- S.play s registry setup script S.priorityGame
+    Foldable.for_ [S.alice, S.bob] $ \pid ->
+      Spec.assertEqWith s (seatWords pid <> "the token") (filter (Text.isSuffixOf (Text.pack "is created.")) (drawnFor pid gs)) [Text.pack "Roaring Furnace // Steaming Sauna (locked) is created."]
 
 -- Alice's face-down Ainok Tracker, read off the zone `zoneOf` lists from both
 -- seats: the CR 708.2a values to each, the card to alice alone, no name of it
