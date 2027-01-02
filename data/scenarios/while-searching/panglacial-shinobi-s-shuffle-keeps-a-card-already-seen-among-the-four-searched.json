@@ -25,13 +25,7 @@
             "ready": true
           },
           {
-            "card": "Mountain",
-            "label": "m1",
-            "ready": true
-          },
-          {
-            "card": "Mountain",
-            "label": "m2",
+            "card": "Courser of Kruphix",
             "ready": true
           }
         ],
@@ -39,10 +33,6 @@
           {
             "card": "Worldly Tutor",
             "label": "tutor"
-          },
-          {
-            "card": "Magma Jet",
-            "label": "jet"
           }
         ],
         "library": [
@@ -82,8 +72,8 @@
     ],
     "step": "DeclareAttackers"
   },
-  "description": "The Hill Giant Magma Jet's scry showed alice is a new object once Panglacial Shinobi's shuffle moves it, and still one of the four cards Aven Mindcensor leaves her to search",
-  "note": "Without the scry no card of the library has been seen, and the shuffle leaves each the object it was.",
+  "description": "The Hill Giant Courser of Kruphix keeps revealed on top is a new object once Panglacial Shinobi's shuffle moves it, and still one of the four cards Aven Mindcensor leaves alice to search",
+  "note": "Without the Courser no card of the library has been seen, and the shuffle leaves each the object it was.",
   "timeline": [
     {
       "do": {
@@ -100,53 +90,6 @@
         "Block": {}
       },
       "player": "bob",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Cast": {
-          "mana": [
-            "$m1",
-            "$m2",
-            null
-          ],
-          "object": "$jet",
-          "targets": [
-            "$bob"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "bob",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseScry",
-          "with": [
-            [],
-            [
-              "$giant",
-              "$shin"
-            ]
-          ]
-        }
-      },
-      "player": "alice",
       "step": "DeclareBlockers",
       "turn": 1
     },
@@ -180,7 +123,7 @@
       "do": {
         "Answer": {
           "prompt": "ActivateWhileSearching",
-          "with": "Panglacial Shinobi"
+          "with": "$shin"
         }
       },
       "player": "alice",
@@ -219,7 +162,7 @@
             "$wall",
             "Hill Giant",
             "$i2",
-            "Panglacial Shinobi"
+            "$shin"
           ]
         }
       },
@@ -249,7 +192,7 @@
             "$wall",
             "Island#3",
             "Island#4",
-            "Panglacial Shinobi"
+            "$shin"
           ]
         }
       },
@@ -261,7 +204,7 @@
       "check": {
         "View": {
           "is": [
-            "ability of Panglacial Shinobi"
+            "ability of $shin"
           ],
           "of": "Stack"
         }
