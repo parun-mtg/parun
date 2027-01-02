@@ -270,9 +270,10 @@ candidateName self candidate =
               Just m <- [Protocol.field "mana" candidate >>= decoded Codec.ManaCost.codec]
               Monad.guard (not (Foldable.null (ManaCost.unwrap m)))
               pure (Wording.manaCost m)
-            -- CostComponent.OneInstruction groups parts and names nothing.
-            grouping component = (Protocol.field "type" component >>= textOf) == Just (Text.pack "OneInstruction")
-            components = foldMap (fmap (componentName self) . filter (not . grouping)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
+            -- CostComponent.OneInstruction groups parts and InsteadOfMana
+            -- licenses what the candidates taking it name: neither is a payment.
+            unpaid component = Foldable.elem (Protocol.field "type" component >>= textOf) (fmap (Just . Text.pack) ["OneInstruction", "InsteadOfMana"])
+            components = foldMap (fmap (componentName self) . filter (not . unpaid)) (Protocol.field "components" candidate >>= Protocol.arrayOf)
          in if Foldable.null (mana <> components) then plainName candidate else Text.intercalate (Text.pack ", ") (mana <> components)
    in Maybe.fromMaybe piecewise (decoded (Codec.Cost.codec Codec.Keyword.codec) candidate >>= Maybe.listToMaybe . Oracle.Cost.cost self (Oracle.Keyword.keywordWord self))
 
@@ -628,6 +629,7 @@ unitName unit =
                  pure (Text.pack "from " <> article (Oracle.Filter.cardType Oracle.Filter.Singular ct))
              )
           <> (Monad.guard (Set.member ProductionTag.Rainbow (ManaUnit.tags unit)) *> [Text.pack "from a source of two or more colors"])
+          <> (Monad.guard (Set.member ProductionTag.CostLife (ManaUnit.tags unit)) *> [Text.pack "that cost you life"])
           <> ( do
                  Monad.guard (ManaUnit.retention unit == ManaRetention.UntilEndOfTurn)
                  [Text.pack "kept until end of turn"]

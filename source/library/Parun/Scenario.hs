@@ -1863,6 +1863,15 @@ answerActionChoice key verb choices asked =
                   updateChoices (\current -> current {Choices.modes = Nothing})
                   pure modes
             _ -> unexpected
+        -- Asked again of a cast made again with its draws standing
+        -- (Parun.Engine.Cast.castSpellWith), once the move's own X is spent:
+        -- the Answer its key schedules.
+        Prompt.Type.ChooseX {}
+          | Maybe.isNothing (Choices.x choices) -> do
+              found <- takeAnswer gs (Just (When.player key)) kind
+              case found of
+                Just (answerKey, index, timed) -> answerGeneric gs answerKey kind index timed prompt
+                Nothing -> unexpected
         Prompt.Type.ChooseX _ _ _ _ minimumX maximumX -> do
           undoing <- State.gets reversing
           case Choices.x choices of

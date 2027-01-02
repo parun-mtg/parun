@@ -1,0 +1,1 @@
+On a creature, "[+1]" and "[-3]" are costs in spark counters its controller gets or spends, not loyalty abilities.

@@ -56,6 +56,7 @@ soldierToken =
   Card.MkCard
     { Card.layout = Layout.Normal,
       Card.synthetic = False,
+      Card.unCard = False,
       Card.variant = Nothing,
       Card.faces =
         NonEmpty.singleton

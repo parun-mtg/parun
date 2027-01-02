@@ -30,7 +30,9 @@ spec s = Spec.describe s "Parun.Codec.FromOutsideTheGame" $ do
             FromOutsideTheGame.filter = Filter.HasCardType CardType.Sorcery,
             FromOutsideTheGame.reveal = True,
             FromOutsideTheGame.differentIn = Set.empty,
-            FromOutsideTheGame.pick = Nothing
+            FromOutsideTheGame.pick = Nothing,
+            FromOutsideTheGame.sample = Nothing,
+            FromOutsideTheGame.exiledFaceDown = False
           }
       )
       " {\"count\":1,\"destination\":\"Hand\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Sorcery\"},\"reveal\":true,\"upTo\":false} "
@@ -50,7 +52,9 @@ spec s = Spec.describe s "Parun.Codec.FromOutsideTheGame" $ do
             FromOutsideTheGame.filter = Filter.And [],
             FromOutsideTheGame.reveal = False,
             FromOutsideTheGame.differentIn = Set.empty,
-            FromOutsideTheGame.pick = Nothing
+            FromOutsideTheGame.pick = Nothing,
+            FromOutsideTheGame.sample = Nothing,
+            FromOutsideTheGame.exiledFaceDown = False
           }
       )
       " {\"count\":4,\"destination\":\"LibraryShuffled\",\"filter\":{\"type\":\"And\",\"value\":[]},\"reveal\":false,\"upTo\":true} "
@@ -67,7 +71,28 @@ spec s = Spec.describe s "Parun.Codec.FromOutsideTheGame" $ do
             FromOutsideTheGame.filter = Filter.And [],
             FromOutsideTheGame.reveal = True,
             FromOutsideTheGame.differentIn = Set.singleton DifferentIn.Names,
-            FromOutsideTheGame.pick = Just (OutsidePick.MkOutsidePick PlayerRelation.Opponent 1)
+            FromOutsideTheGame.pick = Just (OutsidePick.MkOutsidePick PlayerRelation.Opponent 1),
+            FromOutsideTheGame.sample = Nothing,
+            FromOutsideTheGame.exiledFaceDown = False
           }
       )
       " {\"count\":2,\"destination\":\"Hand\",\"differentIn\":[\"Names\"],\"filter\":{\"type\":\"And\",\"value\":[]},\"pick\":{\"chooser\":\"Opponent\",\"count\":1},\"reveal\":true,\"upTo\":false} "
+  -- Compleated Clone Shell's shape: four random sideboard cards, one exiled
+  -- face down.
+  Spec.it s "MkFromOutsideTheGame, a random sample, exiled face down" $
+    CommonSpec.assertCodec
+      s
+      FromOutsideTheGame.codec
+      ( FromOutsideTheGame.MkFromOutsideTheGame
+          { FromOutsideTheGame.count = 1,
+            FromOutsideTheGame.upTo = False,
+            FromOutsideTheGame.destination = OutsideDestination.Exile,
+            FromOutsideTheGame.filter = Filter.And [],
+            FromOutsideTheGame.reveal = False,
+            FromOutsideTheGame.differentIn = Set.empty,
+            FromOutsideTheGame.pick = Nothing,
+            FromOutsideTheGame.sample = Just 4,
+            FromOutsideTheGame.exiledFaceDown = True
+          }
+      )
+      " {\"count\":1,\"destination\":\"Exile\",\"exiledFaceDown\":true,\"filter\":{\"type\":\"And\",\"value\":[]},\"reveal\":false,\"sample\":4,\"upTo\":false} "

@@ -49,6 +49,8 @@ data KeywordFamily
     Amplify
   | -- | CR 702.41a: affinity for [text].
     Affinity
+  | -- | CR 702.51a: convoke, by tapping or by untapping.
+    Convoke
   | -- | CR 702.42a: entwine [cost].
     Entwine
   | -- | CR 702.43a: modular N.
@@ -223,6 +225,10 @@ data KeywordFamily
     Specialize
   | -- | Augment [cost].
     Augment
+  | -- | Motivate [cost].
+    Motivate
+  | -- | Ransom--[cost].
+    Ransom
   | -- | CR 717.2: a class level bar, whatever its level (CR 717.2c).
     ClassLevel
   | -- | CR 701.43d: exert, gated or not.

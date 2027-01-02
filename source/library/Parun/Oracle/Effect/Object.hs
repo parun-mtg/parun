@@ -97,6 +97,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TargetSelection as TargetSelection
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.Uses as Uses
@@ -231,7 +232,7 @@ placed context p
 offeredCopy :: OfferCast.OfferCast -> [Predicate.Predicate]
 offeredCopy o
   | OfferCast.ref o == Just (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False)),
-    not (OfferCast.outsideTheGame o),
+    Maybe.isNothing (OfferCast.outsideTheGame o),
     OfferCast.caster o == PlayerRef.Relative PlayerRelation.You,
     OfferCast.verb o == PermissionVerb.Cast,
     -- CR 607.3: "the" exiled card is each card of the pile.
@@ -717,7 +718,7 @@ supported context p = case PutCounters.ref p of
       Maybe.isNothing (TargetSlot.amount slot),
       Maybe.isNothing (TargetSlot.total slot),
       Maybe.isNothing (TargetSlot.divided slot),
-      TargetSlot.selection slot == CardSelection.ByChoice ->
+      TargetSlot.selection slot == TargetSelection.ByChoice ->
         [Predicate.MkPredicate Nothing (Text.pack ("support " <> show n)) [] [s] Nothing False]
   _ -> []
 

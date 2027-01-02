@@ -41,6 +41,7 @@ fields project =
     <*> Fields.required "faces" (Common.nonEmpty (Face.codec codec)) (Card.faces . project)
     -- A real card says nothing, so the key is a default.
     <*> Fields.defaulted "synthetic" False Common.boolean (Card.synthetic . project)
+    <*> Fields.defaulted "unCard" False Common.boolean (Card.unCard . project)
     -- Only the second card of a name or file slug says anything.
     <*> Fields.defaulted "variant" Nothing (Common.maybe Common.text) (Card.variant . project)
 

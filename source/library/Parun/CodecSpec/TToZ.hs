@@ -23,6 +23,7 @@ import qualified Parun.Codec.TappedPermanentSpec
 import qualified Parun.Codec.TappedToPaySpec
 import qualified Parun.Codec.TargetCountSpec
 import qualified Parun.Codec.TargetRestrictionSpec
+import qualified Parun.Codec.TargetSelectionSpec
 import qualified Parun.Codec.TargetSlotSpec
 import qualified Parun.Codec.TargetStanceSpec
 import qualified Parun.Codec.TargetedSubjectSpec
@@ -74,6 +75,7 @@ import qualified Parun.Codec.UntapRSpec
 import qualified Parun.Codec.UntapRestrictionSpec
 import qualified Parun.Codec.UntapRewriteSpec
 import qualified Parun.Codec.UntapScopeSpec
+import qualified Parun.Codec.UntapSpec
 import qualified Parun.Codec.UntargetableSpec
 import qualified Parun.Codec.UntilPaidSpec
 import qualified Parun.Codec.UpToCastsSpec
@@ -141,6 +143,7 @@ spec s = do
   Parun.Codec.TapCauseSpec.spec s
   Parun.Codec.TargetCountSpec.spec s
   Parun.Codec.TargetRestrictionSpec.spec s
+  Parun.Codec.TargetSelectionSpec.spec s
   Parun.Codec.TargetSlotSpec.spec s
   Parun.Codec.TargetStanceSpec.spec s
   Parun.Codec.TeamIdSpec.spec s
@@ -189,6 +192,7 @@ spec s = do
   Parun.Codec.UntapScopeSpec.spec s
   Parun.Codec.UntargetableSpec.spec s
   Parun.Codec.UntapRSpec.spec s
+  Parun.Codec.UntapSpec.spec s
   Parun.Codec.UsesSpec.spec s
   Parun.Codec.VanguardSpec.spec s
   Parun.Codec.VanillaCreatureTokenSpec.spec s

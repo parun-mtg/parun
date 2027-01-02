@@ -21,6 +21,10 @@ data Card = MkCard
     faces :: NonEmpty.NonEmpty (Face.Face Card),
     -- | A synthetic test card, outside the Oracle card reference; the rules never read this.
     synthetic :: Bool,
+    -- | Whether its only paper printings are silver-bordered or acorn-stamped.
+    --
+    -- (docs/decisions/which-cards-are-un-cards.md, script/ingest/un-cards.jq)
+    unCard :: Bool,
     -- | What tells this card from another of its name or file slug, in its key's brackets; the rules never read this.
     variant :: Maybe Text.Text
   }

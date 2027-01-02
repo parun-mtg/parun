@@ -233,6 +233,7 @@ import qualified Parun.Types.TurnTrait as TurnTrait
 import qualified Parun.Types.TurnsSince as TurnsSince
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.WhichCounters as WhichCounters
@@ -385,7 +386,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- CR 601.2d: damage divided among a slot's targets.
   Spec.it s "render prints damage divided among targets" $ do
     let slot = (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 1 (Just 3)), TargetSlot.divided = Just (Quantity.Literal 3)}
-        arc = spell [clause [Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot target) (Quantity.Share target))) Nothing Nothing Nothing Nothing Nothing Nothing False)]] [(target, slot)]
+        arc = spell [clause [Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot target) (Quantity.Share target))) Nothing Nothing Nothing Nothing Nothing Nothing False False)]] [(target, slot)]
     Spec.assertEq s (Just (Text.pack "Spark deals 3 damage divided as you choose among one, two, or three targets.")) (Oracle.render arc)
 
   -- CR 701.8 / 608.2c: "destroy", and "can't be regenerated" after it; the
@@ -510,7 +511,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s [[Text.pack "Spark deals 1 damage to any target and 1 damage to you.", Text.pack "Spark deals 1 damage to any target and you."]] (Oracle.abilities brothers)
     let tomb = ring {ActivatedAbility.modal = payload [clause [addMana 1, damage [(you, 2)]]] []}
     Spec.assertEq s [[Text.pack "{T}: Add {G}. Spark deals 2 damage to you.", Text.pack "{T}: Add {G}. Then Spark deals 2 damage to you.", Text.pack "{T}: Add {G}. It deals 2 damage to you.", Text.pack "{T}: Add {G}. Then it deals 2 damage to you.", Text.pack "{T}: Add {G} and Spark deals 2 damage to you.", Text.pack "{T}: Add {G} and it deals 2 damage to you.", Text.pack "{T}: Add {G}, then Spark deals 2 damage to you.", Text.pack "{T}: Add {G}, then it deals 2 damage to you."]] (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [tomb]})))
-    let earthquake = spell [clause [Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList [DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Quantity.Literal 2), DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Literal 2)]) Nothing Nothing Nothing Nothing Nothing Nothing False)]] []
+    let earthquake = spell [clause [Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList [DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) (Quantity.Literal 2), DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) (Quantity.Literal 2)]) Nothing Nothing Nothing Nothing Nothing Nothing False False)]] []
     Spec.assertEq s [[Text.pack "Spark deals 2 damage to each creature and each player.", Text.pack "Spark deals 2 damage to each creature and 2 damage to each player."]] (Oracle.abilities earthquake)
     let jagged = spell [clause [damage [(target, 3)]]] [(target, (TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 2 (Just 2))})]
     Spec.assertEq s (Just (Text.pack "Spark deals 3 damage to each of two target creatures.")) (Oracle.render jagged)
@@ -550,7 +551,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "At the beginning of the upkeep of enchanted creature's controller, that player draws a card.")) (Oracle.render (at upkeep hostController [draw (PlayerRef.InSlot thatPlayer) 1]))
     Spec.assertEq s (Just (Text.pack "At the beginning of the end step of enchanted creature's controller, Spark deals 1 damage to that player.")) (Oracle.render (at end hostController [damage [(thatPlayer, 1)]]))
     -- Erosion's "that land", the host as the step began.
-    let onHost = withFace (\f -> (typed [CardType.Enchantment] [Subtype.Listed ListedSubtype.Aura] f) {Face.enchant = [TargetSlot.required Pool.Permanents (Just (Filter.HasCardType CardType.Land))], Face.triggeredAbilities = [triggered (TriggerCondition.StepBegins (StepBegins.MkStepBegins upkeep Nothing hostController)) [clause [Effect.Untap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost")))]] []]})
+    let onHost = withFace (\f -> (typed [CardType.Enchantment] [Subtype.Listed ListedSubtype.Aura] f) {Face.enchant = [TargetSlot.required Pool.Permanents (Just (Filter.HasCardType CardType.Land))], Face.triggeredAbilities = [triggered (TriggerCondition.StepBegins (StepBegins.MkStepBegins upkeep Nothing hostController)) [clause [Effect.Untap (Untap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatHost"))))]] []]})
     Spec.assertEq s (Just (Text.pack "Enchant land\nAt the beginning of the upkeep of enchanted land's controller, untap that land.")) (Oracle.render onHost)
 
   -- CR 508.3a / 509.3a / 510.2: the source's combat events, which can recur
@@ -918,12 +919,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- A permanent picked at random is not a chosen one, so it renders nothing.
   Spec.it s "render taps and untaps" $ do
     Spec.assertEq s (Just (Text.pack "Tap another target creature.")) (Oracle.render (spell [clause [Effect.Tap (Tap.plain (ObjectRef.InSlot target))]] [(target, TargetSlot.required Pool.Creatures (Just (Filter.Not Filter.IsSource)))]))
-    let untapYours = spell [clause [Effect.Untap (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))]] []
+    let untapYours = spell [clause [Effect.Untap (Untap.plain (ObjectRef.EachMatching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])))]] []
     Spec.assertEq s [[Text.pack "Untap all creatures you control.", Text.pack "Untap each creature you control."]] (Oracle.abilities untapYours)
     let lands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 4))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-    Spec.assertEq s (Just (Text.pack "Untap up to four lands.")) (Oracle.render (spell [clause [Effect.Untap lands]] []))
+    Spec.assertEq s (Just (Text.pack "Untap up to four lands.")) (Oracle.render (spell [clause [Effect.Untap (Untap.plain lands)]] []))
     let randomLands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 4))) Nothing Zone.Battlefield Set.empty CardSelection.AtRandom Set.empty)
-    Spec.assertEq s Nothing (Oracle.render (spell [clause [Effect.Untap randomLands]] []))
+    Spec.assertEq s Nothing (Oracle.render (spell [clause [Effect.Untap (Untap.plain randomLands)]] []))
 
   -- CR 701.9: a player discards cards of their choice or at random; "you"
   -- discards in the imperative.
@@ -978,7 +979,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let theirs = countOf (Filter.And [Filter.HasCardType CardType.Land, Filter.HeldByRecipient Holder.Controller]) (onBattlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
     Spec.assertEq s (Just (Text.pack "Spark deals 1 damage to each player for each land they control.")) (Oracle.render (spell [clause [damageBy [(ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing), theirs)]]] []))
     let dealer = SlotName.MkSlotName (Text.pack "dealer")
-        fire = Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot target) (powerOf dealer))) (Just dealer) Nothing Nothing Nothing Nothing Nothing False)
+        fire = Effect.DealDamage (DealDamage.MkDealDamage (Seq.singleton (DamagePart.MkDamagePart (ObjectRef.InSlot target) (powerOf dealer))) (Just dealer) Nothing Nothing Nothing Nothing Nothing False False)
         slots = [(dealer, TargetSlot.required Pool.Creatures (Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))), (target, TargetSlot.required Pool.AnyTarget Nothing)]
     Spec.assertEq s [[Text.pack "Target creature you control deals damage equal to its power to any target.", Text.pack "Target creature you control deals X damage to any target, where X is its power.", Text.pack "Target creature you control deals damage to any target equal to its power.", Text.pack "Target creature you control deals damage equal to that creature's power to any target.", Text.pack "Target creature you control deals X damage to any target, where X is that creature's power.", Text.pack "Target creature you control deals damage to any target equal to that creature's power."]] (Oracle.abilities (spell [clause [fire]] slots))
     let victim f = [(dealer, TargetSlot.required Pool.Creatures (Just (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)))), (target, TargetSlot.required Pool.Creatures (Just f))]
@@ -1184,7 +1185,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
         horde = triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [mayDiscard, notDone] []
     Spec.assertEq s [[Text.pack "When Spark enters, sacrifice it unless you discard a card.", Text.pack "When Spark enters, sacrifice Spark unless you discard a card."]] (Oracle.abilities (withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [horde]})))
     let either' i c = (clause [c]) {Clause.optionality = Optionality.Optional (PlayerRef.Relative PlayerRelation.You) MayPass.AllSeatsFirst, Clause.orElse = Just (OrElse.MkOrElse (Set.singleton (ClauseIndex.MkClauseIndex i)) (PlayerRef.Relative PlayerRelation.You) False CardSelection.ByChoice 1 False Nothing)}
-        twiddle = spell [either' 1 (Effect.Tap (Tap.plain (ObjectRef.InSlot target))), either' 0 (Effect.Untap (ObjectRef.InSlot target))] [(target, TargetSlot.required Pool.Permanents Nothing)]
+        twiddle = spell [either' 1 (Effect.Tap (Tap.plain (ObjectRef.InSlot target))), either' 0 (Effect.Untap (Untap.plain (ObjectRef.InSlot target)))] [(target, TargetSlot.required Pool.Permanents Nothing)]
     Spec.assertEq s (Just (Text.pack "You may tap or untap target permanent.")) (Oracle.render twiddle)
 
   -- CR 700.2: modes as a bulleted list after the instruction to choose, each
@@ -1227,9 +1228,9 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- Shield).
   Spec.it s "render strings three instructions and names an object again" $ do
     let lands = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents (Filter.HasCardType CardType.Land) (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo (Just (Quantity.Literal 3))) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
-        search = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, discard (PlayerRef.Relative PlayerRelation.You) 2, Effect.Untap lands]] []
+        search = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2, discard (PlayerRef.Relative PlayerRelation.You) 2, Effect.Untap (Untap.plain lands)]] []
     Spec.assertBool s (Oracle.says search spark (Text.pack "Draw two cards, then discard two cards. Untap up to three lands.")) "Frantic Search's wording unsaid"
-    let pore = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, Effect.Untap lands, discard (PlayerRef.Relative PlayerRelation.You) 1]] []
+    let pore = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, Effect.Untap (Untap.plain lands), discard (PlayerRef.Relative PlayerRelation.You) 1]] []
     Spec.assertBool s (Oracle.says pore spark (Text.pack "Draw three cards, untap up to three lands, then discard a card.")) "Pore Over the Pages's wording unsaid"
     let creature = [(target, TargetSlot.required Pool.Creatures Nothing)]
         stasis = spell [clause [Effect.Tap (Tap.plain (ObjectRef.InSlot target)), counters CounterKind.Stun 1 (ObjectRef.InSlot target)]] creature
@@ -1388,7 +1389,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let beyond = CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2, green]) [] (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount target) (Quantity.Literal (-1))))) Nothing Nothing False
         anyNumber = (TargetSlot.required Pool.Creatures Nothing) {TargetSlot.count = SlotCount.Printed (TargetCount.MkTargetCount 0 Nothing)}
         flare = spell [clause [Effect.Prohibit (Prohibit.MkProhibit Prohibition.Block Duration.UntilEndOfTurn (RestrictedCreatures.Named (ObjectRef.InSlot target)))]] [(target, anyNumber)]
-        harness = spell [clause [Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (ObjectRef.InSlot target) Nothing (PlayerRef.Relative PlayerRelation.You)), Effect.Untap (ObjectRef.InSlot target)]] [(target, anyNumber)]
+        harness = spell [clause [Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (ObjectRef.InSlot target) Nothing (PlayerRef.Relative PlayerRelation.You)), Effect.Untap (Untap.plain (ObjectRef.InSlot target))]] [(target, anyNumber)]
     Spec.assertEq s [[Text.pack "Any number of target creatures can't block this turn."]] (Oracle.abilities flare)
     Spec.assertEq s (Just (Text.pack "Gain control of any number of target creatures until end of turn and untap those creatures.")) (Oracle.render harness)
     Spec.assertEq s [[Text.pack "This spell costs {2}{G} more to cast for each target beyond the first."]] (Oracle.abilities (withFace (\f -> f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = [beyond CostDirection.More]}})))
@@ -1478,7 +1479,7 @@ powerOf slot = Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.Me
 
 -- Damage of these amounts to these objects.
 damageBy :: [(ObjectRef.ObjectRef, Quantity.Quantity)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-damageBy parts = Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList (fmap (uncurry DamagePart.MkDamagePart) parts)) Nothing Nothing Nothing Nothing Nothing Nothing False)
+damageBy parts = Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList (fmap (uncurry DamagePart.MkDamagePart) parts)) Nothing Nothing Nothing Nothing Nothing Nothing False False)
 
 -- You gain this much life.
 gainLifeBy :: Quantity.Quantity -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -1500,7 +1501,7 @@ graveyard whose = TargetSlot.required (Pool.CardsInGraveyard (ZoneScope.Scoped (
 token :: String -> [Color.Color] -> [Subtype.Subtype] -> Integer -> [Keyword.Keyword] -> Card.Card
 token name colours subtypes size keywords =
   let face = Oracle.Face.bare (CardName.MkCardName (Text.pack name)) Nothing Nothing (Set.fromList colours) (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) subtypes) (Just (Power.MkPower (Quantity.Literal size))) (Just (Toughness.MkToughness (Quantity.Literal size))) (Map.fromList (fmap (\k -> (k, 1)) keywords))
-   in Card.MkCard Layout.Normal (NonEmpty.singleton face) False Nothing
+   in Card.MkCard Layout.Normal (NonEmpty.singleton face) False False Nothing
 
 -- An instruction creating this many of the token.
 create :: Integer -> Card.Card -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
@@ -1567,7 +1568,7 @@ addMana :: Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Car
 addMana n = Effect.AddMana (ManaAddition.MkManaAddition (PlayerRef.Relative PlayerRelation.You) (ManaProduction.OfType (ManaType.Colored Color.Green)) (Quantity.Literal n) ManaRetention.Ordinary Nothing Nothing Nothing False)
 
 damage :: [(SlotName.SlotName, Integer)] -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
-damage parts = Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList (fmap (\(slot, n) -> DamagePart.MkDamagePart (ObjectRef.InSlot slot) (Quantity.Literal n)) parts)) Nothing Nothing Nothing Nothing Nothing Nothing False)
+damage parts = Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList (fmap (\(slot, n) -> DamagePart.MkDamagePart (ObjectRef.InSlot slot) (Quantity.Literal n)) parts)) Nothing Nothing Nothing Nothing Nothing Nothing False False)
 
 destroy :: ObjectRef.ObjectRef -> Regenerability.Regenerability -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 destroy ref regenerability = Effect.Destroy (Destroy.MkDestroy ref regenerability Nothing Nothing Nothing)
@@ -1619,7 +1620,7 @@ activated cost e = ActivatedAbility.MkActivatedAbility cost [] [] Nothing (paylo
 
 -- A normal card of one face named Spark, changed as given.
 withFace :: (Face.Face Card.Card -> Face.Face Card.Card) -> Card.Card
-withFace change = Card.MkCard Layout.Normal (NonEmpty.singleton (change (blank []))) False Nothing
+withFace change = Card.MkCard Layout.Normal (NonEmpty.singleton (change (blank []))) False False Nothing
 
 -- A card of the given layout whose faces carry the given keywords and nothing
 -- else.
@@ -1628,6 +1629,7 @@ card layout keywords =
   Card.MkCard
     { Card.layout = layout,
       Card.synthetic = False,
+      Card.unCard = False,
       Card.variant = Nothing,
       Card.faces = NonEmpty.fromList (fmap blank keywords)
     }

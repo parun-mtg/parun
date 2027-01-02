@@ -13,12 +13,14 @@
   is offered. A dungeon, yes: it is in no sideboard (CR 309.2) and any player
   may use any one (the ruling on Nadaar, Selfless Paladin, 2021-07-23), so
   choosing one shows nothing CR 724.4 hides. Likewise a companion, already
-  revealed (CR 702.139a), and an opponent's pick among cards already revealed
-  (Extrapolate the Impossible).
+  revealed (CR 702.139a), an opponent's pick among cards already revealed
+  (Extrapolate the Impossible), and the cast of a card his sideboard revealed at
+  random (Wormhole Warp). What counts is who would look, not whose cards they
+  are: Bob made to cast Command the Chaff at Carol sees nothing of hers.
 - **Rejected**: Letting her play or cast one unseen: the offer names the card,
   which CR 724.4 keeps from her. Refusing the dungeon on the ruling's last
   words alone: they follow from the sideboard being hidden, and a venture would
   do nothing.
-- **Site**: `Parun.Engine.Event.Outside.eligible`; the scenarios named
+- **Site**: `Parun.Engine.Event.Outside.seesOutside`; the scenarios named
   `cr-724-4-mindslaver-s-controller-*` prove it.
 - **Issue**: #14880.

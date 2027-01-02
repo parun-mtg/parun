@@ -96,6 +96,11 @@ spec s = Spec.describe s "Parun.Codec.CountersFromPermanents" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Time\"}},\"whichPermanent\":{\"type\":\"IsSource\"},\"partner\":\"Players\"}")))
       "expected a decode failure"
+  Spec.it s "rejects commanders" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":{\"type\":\"Fixed\",\"value\":1},\"kind\":{\"type\":\"OfKind\",\"value\":{\"type\":\"Time\"}},\"whichPermanent\":{\"type\":\"IsSource\"},\"partner\":\"Commanders\"}")))
+      "expected a decode failure"
   Spec.it s "rejects every counter off one permanent" $
     Spec.assertBool
       s

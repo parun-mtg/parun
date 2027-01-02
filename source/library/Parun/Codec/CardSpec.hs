@@ -120,6 +120,7 @@ mountainCard =
   Card.MkCard
     { Card.layout = Layout.Normal,
       Card.synthetic = False,
+      Card.unCard = False,
       Card.variant = Nothing,
       Card.faces =
         NonEmpty.singleton
@@ -151,6 +152,7 @@ spec s = Spec.describe s "Parun.Codec.Card" $ do
           Card.MkCard
             { Card.layout = Layout.Normal,
               Card.synthetic = False,
+              Card.unCard = False,
               Card.variant = Nothing,
               Card.faces = face "Wax" :| [face "Wane"]
             }
@@ -168,6 +170,12 @@ spec s = Spec.describe s "Parun.Codec.Card" $ do
       Card.codec
       mountainCard {Card.synthetic = True}
       " {\"faces\":[{\"name\":\"Mountain\",\"typeLine\":{\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"Mountain\"]}}],\"synthetic\":true} "
+  Spec.it s "an Un-card says so, after its faces" $
+    CommonSpec.assertCodec
+      s
+      Card.codec
+      mountainCard {Card.unCard = True}
+      " {\"faces\":[{\"name\":\"Mountain\",\"typeLine\":{\"supertypes\":[\"Basic\"],\"types\":[\"Land\"],\"subtypes\":[\"Mountain\"]}}],\"unCard\":true} "
   Spec.it s "a card sharing another's name says what tells it apart, after its faces" $
     CommonSpec.assertCodec
       s

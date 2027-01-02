@@ -57,6 +57,8 @@ data DealDamage = MkDealDamage
     -- (CR 120.4a).
     excessTally :: Maybe SlotName.SlotName,
     -- | CR 615.12: THIS instruction's damage can't be prevented; False says nothing.
-    unpreventable :: Bool
+    unpreventable :: Bool,
+    -- | The Countering Runner's "psychic damage": no life is lost, and 20 loses the game.
+    psychic :: Bool
   }
   deriving (Eq, Ord, Show)

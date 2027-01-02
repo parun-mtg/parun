@@ -17,6 +17,7 @@ import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
+import qualified Parun.Types.OutsideOffer as OutsideOffer
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -32,7 +33,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       OfferCast.codec
       ( OfferCast.MkOfferCast
           { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-            OfferCast.outsideTheGame = False,
+            OfferCast.outsideTheGame = Nothing,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -51,7 +52,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       OfferCast.codec
       ( OfferCast.MkOfferCast
           { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-            OfferCast.outsideTheGame = False,
+            OfferCast.outsideTheGame = Nothing,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer =
@@ -86,7 +87,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       OfferCast.codec
       ( OfferCast.MkOfferCast
           { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "revealed"))),
-            OfferCast.outsideTheGame = False,
+            OfferCast.outsideTheGame = Nothing,
             OfferCast.caster = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer")),
             OfferCast.optionality = CastObligation.Mandatory,
             OfferCast.offer =
@@ -121,7 +122,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       OfferCast.codec
       ( OfferCast.MkOfferCast
           { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-            OfferCast.outsideTheGame = False,
+            OfferCast.outsideTheGame = Nothing,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -140,7 +141,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       OfferCast.codec
       ( OfferCast.MkOfferCast
           { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-            OfferCast.outsideTheGame = False,
+            OfferCast.outsideTheGame = Nothing,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -159,7 +160,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       OfferCast.codec
       ( OfferCast.MkOfferCast
           { OfferCast.ref = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))),
-            OfferCast.outsideTheGame = False,
+            OfferCast.outsideTheGame = Nothing,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -179,7 +180,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
       OfferCast.codec
       ( OfferCast.MkOfferCast
           { OfferCast.ref = Nothing,
-            OfferCast.outsideTheGame = True,
+            OfferCast.outsideTheGame = Just OutsideOffer.Owned,
             OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
             OfferCast.optionality = CastObligation.Optional,
             OfferCast.offer = CastOffer.defaultValue,
@@ -190,7 +191,7 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
             OfferCast.slot = Nothing
           }
       )
-      " {\"outsideTheGame\":true} "
+      " {\"outsideTheGame\":{\"type\":\"Owned\"}} "
   -- An offer of nothing: neither a ref nor outsideTheGame.
   Spec.it s "rejects an offer naming no cards" $
     Spec.assertBool
