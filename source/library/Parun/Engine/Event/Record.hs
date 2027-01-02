@@ -198,7 +198,7 @@ recordAct action pid gs = recordEvent (actEvent gs action pid) gs
 recordEventOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
 recordEventOver sample event gs =
   let group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
-      logged = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}
+      logged = LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event, LoggedEvent.audience = Visibility.eventAudience event gs}
       recorded =
         ( Game.overTurn
             (\registers -> registers {TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> logged})

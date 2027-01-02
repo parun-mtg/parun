@@ -178,6 +178,7 @@ codec keywordCodec =
       Arm.payload "Noted" NoteList.codec Filter.Noted (\x -> case x of Filter.Noted y -> Just y; _ -> Nothing),
       -- A bare tag is the first choice, a card's only one.
       Arm.optionalPayload "HasChosenSubtype" ChoiceReading.codec (Filter.HasChosenSubtype . Maybe.fromMaybe (ChoiceReading.Type.At ChoiceOrdinal.First)) (\x -> case x of Filter.HasChosenSubtype (ChoiceReading.Type.At ChoiceOrdinal.First) -> Just Nothing; Filter.HasChosenSubtype reading -> Just (Just reading); _ -> Nothing),
+      Arm.nullary "HasChosenWatermark" Filter.HasChosenWatermark,
       Arm.optionalPayload "HasChosenCardType" ChoiceOrdinal.codec (Filter.HasChosenCardType . Maybe.fromMaybe ChoiceOrdinal.First) (\x -> case x of Filter.HasChosenCardType ChoiceOrdinal.First -> Just Nothing; Filter.HasChosenCardType ordinal -> Just (Just ordinal); _ -> Nothing),
       Arm.payload "IsExiledWithSource" ExiledPile.codec Filter.IsExiledWithSource (\x -> case x of Filter.IsExiledWithSource y -> Just y; _ -> Nothing),
       Arm.nullary "IsLastExiledWithSource" Filter.IsLastExiledWithSource,
@@ -254,6 +255,7 @@ codec keywordCodec =
       -- representing the candidate rather than the candidate.
       Arm.payload "RepresentedByCard" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Shown) (\x -> case x of Filter.RepresentedByCard CardSide.Shown y -> Just y; _ -> Nothing),
       Arm.payload "HasBackFace" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Back) (\x -> case x of Filter.RepresentedByCard CardSide.Back y -> Just y; _ -> Nothing),
+      Arm.payload "WasOriginally" (codec keywordCodec) (Filter.RepresentedByCard CardSide.Original) (\x -> case x of Filter.RepresentedByCard CardSide.Original y -> Just y; _ -> Nothing),
       Arm.nullary "IsExiledFaceDown" Filter.IsExiledFaceDown,
       Arm.payload "HasExileMark" ExileMark.codec Filter.HasExileMark (\x -> case x of Filter.HasExileMark y -> Just y; _ -> Nothing),
       Arm.nullary "Transformed" Filter.Transformed,
@@ -514,6 +516,7 @@ tagOf x = case x of
   Filter.Noted {} -> "Noted"
   Filter.HasChosenSubtype {} -> "HasChosenSubtype"
   Filter.HasChosenCardType {} -> "HasChosenCardType"
+  Filter.HasChosenWatermark -> "HasChosenWatermark"
   Filter.IsExiledWithSource {} -> "IsExiledWithSource"
   Filter.IsLastExiledWithSource -> "IsLastExiledWithSource"
   Filter.IsChosenObject -> "IsChosenObject"
@@ -578,6 +581,7 @@ tagOf x = case x of
   Filter.IsFaceDown {} -> "IsFaceDown"
   Filter.RepresentedByCard CardSide.Shown _ -> "RepresentedByCard"
   Filter.RepresentedByCard CardSide.Back _ -> "HasBackFace"
+  Filter.RepresentedByCard CardSide.Original _ -> "WasOriginally"
   Filter.IsExiledFaceDown {} -> "IsExiledFaceDown"
   Filter.HasExileMark {} -> "HasExileMark"
   Filter.Transformed {} -> "Transformed"

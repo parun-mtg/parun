@@ -254,6 +254,11 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Ingest" $ do
 
   -- CR 306.5a, CR 310.4a, CR 107.3: a printed loyalty, which may be an X, and
   -- defense.
+  Spec.it s "printed reads a supertype MTGJSON lists among the types" $ do
+    let line = Common.parse (Text.pack "{\"name\":\"X\",\"manaCost\":null,\"supertypes\":[],\"types\":[\"Poly\",\"Artifact\"],\"subtypes\":[],\"text\":null}") >>= Ingest.printed >>= \(face, _, _) -> Right (Face.typeLine face)
+    orb <- Registry.named registry "Orb of Origin"
+    Spec.assertEq s (fmap Just line) (either (const (Right Nothing)) (Right . fmap (Face.typeLine . NonEmpty.head . Card.faces)) orb)
+
   Spec.it s "printed reads a loyalty and a defense" $ do
     let numbers field = Common.parse (Text.pack ("{\"name\":\"X\",\"manaCost\":null,\"supertypes\":[],\"types\":[],\"subtypes\":[],\"text\":null," <> field <> "}")) >>= Ingest.printed >>= \(face, _, _) -> Right (Face.loyalty face, Face.defense face)
     Spec.assertEq s (numbers "\"loyalty\":\"5\"") (Right (Just (Loyalty.Literal 5), Nothing))

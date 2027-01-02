@@ -3158,7 +3158,7 @@ firesWithout gone pending gs =
 -- question: nothing is recorded.
 triggersOn :: GameEvent.GameEvent -> GameState.GameState -> [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 triggersOn event gs =
-  let logged = LoggedEvent.MkLoggedEvent {LoggedEvent.group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs), LoggedEvent.event = event}
+  let logged = LoggedEvent.MkLoggedEvent {LoggedEvent.group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs), LoggedEvent.event = event, LoggedEvent.audience = Nothing}
       after = Game.overTurn (\registers -> registers {TurnRegisters.events = TurnRegisters.events registers |> logged}) gs
    in fmap (\pending -> (PendingTrigger.source pending, PendingTrigger.controller pending, PendingTrigger.ability pending)) (filter (interveningHolds after) (eventTriggers [logged] after))
 

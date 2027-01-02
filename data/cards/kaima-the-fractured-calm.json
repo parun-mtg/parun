@@ -56,106 +56,46 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "Opponent"
-                                    }
-                                  },
-                                  {
-                                    "type": "HasAttached",
-                                    "value": {
-                                      "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "HasSubtype",
-                                          "value": "Aura"
-                                        },
-                                        {
-                                          "type": "HeldBy",
-                                          "value": {
-                                            "holder": "Controller",
-                                            "relation": "You"
-                                          }
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ]
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Battlefield"
-                                }
-                              }
-                            }
-                          },
-                          "slot": "goaded"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "Goad",
                         "value": {
-                          "type": "EachMatching",
-                          "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "HeldBy",
-                                "value": {
-                                  "holder": "Controller",
-                                  "relation": "Opponent"
-                                }
-                              },
-                              {
-                                "type": "HasAttached",
-                                "value": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Aura"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
+                          "goaded": "goaded",
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "Opponent"
+                                  }
+                                },
+                                {
+                                  "type": "HasAttached",
+                                  "value": {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Aura"
+                                      },
+                                      {
+                                        "type": "HeldBy",
+                                        "value": {
+                                          "holder": "Controller",
+                                          "relation": "You"
+                                        }
                                       }
-                                    }
-                                  ]
+                                    ]
+                                  }
                                 }
-                              }
-                            ]
+                              ]
+                            }
                           }
                         }
                       }
@@ -170,8 +110,20 @@
                             "type": "PlusOnePlusOne"
                           },
                           "quantity": {
-                            "type": "InSlot",
-                            "value": "goaded"
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "goaded"
+                              }
+                            }
                           },
                           "ref": {
                             "type": "InSlot",

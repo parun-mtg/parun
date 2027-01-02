@@ -410,7 +410,7 @@ everyCarrier source gs0 =
   let (ts, gs1) = Game.freshTimestamp (S.withEffect source (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 0) (Quantity.Literal 0))) gs0)
       gs2 = S.addPlayerEffect Expiry.AtCleanup (AffectedPlayers.Named S.bob) PlayerEffect.CantCastSpells S.alice gs1
       creature = RestrictedCreatures.Named source
-      choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
+      choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Nothing Acquisition.Own Nothing
       replacement = ActiveReplacement.MkActiveReplacement exileInstead source S.alice ts Expiry.AtCleanup Uses.Unlimited ReplacementOrigin.Other Nothing Nothing Nothing Map.empty choices
       exileInstead =
         ReplacementEffect.ZoneChangeR

@@ -3,7 +3,8 @@
 # faces' names joined with " // " (Parun.Ingest.cardKey's key), a meld card by
 # its own face (cardKey); its rarity unless common, MTGJSON's "bonus" (9
 # printings) written as "special", there being no such Parun.Types.Rarity;
-# the numbers CR 718.1 says it lights; its border unless black; its watermark;
+# the numbers CR 718.1 says it lights; its border unless black; its watermark,
+# every set's symbol ("set (LEA)") being the one "set";
 # its marks, a letter each (Parun.Codec.PrintingMark), read over all its faces;
 # and its year where that isn't its set's. Then the sets those printings are of,
 # each by its name, release date, type and whether it is digital-only. An artist
@@ -47,7 +48,7 @@ def entry:
 | [.data[] | .code as $set | .name as $titled | (.releaseDate[:4] | tonumber) as $year | .cards[] | (.promoTypes // [] | index("playtest")) as $playtest | (if .layout == "meld" then .faceName elif .layout == "reversible_card" then .name | sided else .name end) as $plain
     | ([" (\($titled))", (if $playtest then " (playtest)" else empty end)] | map($plain + .) | map(select($known[.])) | first // $plain) as $name | select($known[$name])
     | {set: $set, name: $name, funny: (.isFunny // false), oracle: .identifiers.scryfallOracleId, number, rarity: (if .rarity == "bonus" then "special" else .rarity end), lights: (.attractionLights // []),
-       border: .borderColor, watermark, marks: marks($set), permanent: permanent, year: (.originalReleaseDate // "" | .[:4] | if . == "" or tonumber == $year then null else tonumber end)}]
+       border: .borderColor, watermark: (.watermark | if . and startswith("set (") then "set" else . end), marks: marks($set), permanent: permanent, year: (.originalReleaseDate // "" | .[:4] | if . == "" or tonumber == $year then null else tonumber end)}]
 | (reduce (.[] | select(.funny | not)) as $printing ({}; .[$printing.name][$printing.oracle] = true)) as $real
 | map(select($real[.name] == null or $real[.name][.oracle]) | {set, number, card: .name, rarity, lights, border, watermark, marks, permanent, year})
 | group_by([.set, .card, .lights, .number])

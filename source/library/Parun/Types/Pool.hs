@@ -42,7 +42,7 @@ data Pool
     -- Filter: a card in a graveyard has no controller (CR 108.4), so
     -- Filter.HeldBy Holder.Controller is False for every one of them.
     --
-    -- Unprinted: a target in a hand or a library. No pool reaches either.
+    -- Unprinted: a target in a library. No pool reaches it.
     CardsInGraveyard ZoneScope.ZoneScope
   | -- | CR 406.1: the cards in the exile zone (ToObject), DISJOINT from every other pool.
     --
@@ -55,6 +55,8 @@ data Pool
     CardsInExile
   | -- | CR 115.2 / 407: the cards in the ante (ToObject).
     CardsInAnte
+  | -- | CR 402.1: the cards in the chooser's own hand (ToObject), which no opponent is shown.
+    CardsInHand
   | -- | CR 115.2: CardsInGraveyard and the GraveyardPartner's candidates, each tagged as its own.
     --
     -- One slot, because the printed count covers both halves at once

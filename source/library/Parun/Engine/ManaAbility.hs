@@ -544,7 +544,7 @@ manaProduced effect = case effect of
   Effect.Unattach _ -> Nothing
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
-  Effect.Goad _ -> Nothing
+  Effect.Goad {} -> Nothing
   Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -777,7 +777,7 @@ playerChoice effect = case effect of
   Effect.Unattach _ -> Nothing
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
-  Effect.Goad _ -> Nothing
+  Effect.Goad {} -> Nothing
   Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -901,6 +901,7 @@ settles effect = case effect of
     ChosenQuality.ExiledCard {} -> Nothing
     ChosenQuality.CardName {} -> Nothing
     ChosenQuality.Keyword {} -> Nothing
+    ChosenQuality.Watermark -> Nothing
   Effect.FromOutsideTheGame _ -> Nothing
   Effect.ExileThisSpell -> Nothing
   Effect.Bolster _ -> Nothing
@@ -1026,7 +1027,7 @@ settles effect = case effect of
   Effect.Unattach _ -> Nothing
   Effect.Host _ -> Nothing
   Effect.Detain _ -> Nothing
-  Effect.Goad _ -> Nothing
+  Effect.Goad {} -> Nothing
   Effect.TriggerAbilityOf _ -> Nothing
   Effect.ChooseSides _ -> Nothing
   Effect.Pair _ -> Nothing
@@ -1341,7 +1342,7 @@ movesLibraryCard effect = case effect of
   Effect.Unattach _ -> False
   Effect.Host _ -> False
   Effect.Detain _ -> False
-  Effect.Goad _ -> False
+  Effect.Goad {} -> False
   Effect.TriggerAbilityOf _ -> False
   Effect.ChooseSides _ -> False
   Effect.Pair _ -> False

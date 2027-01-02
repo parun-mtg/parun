@@ -36,6 +36,7 @@ codec =
           -- to select among.
           Arm.nullary "CardsInExile" Pool.CardsInExile,
           Arm.nullary "CardsInAnte" Pool.CardsInAnte,
+          Arm.nullary "CardsInHand" Pool.CardsInHand,
           -- One arm per GraveyardPartner, told apart by the tag alone as
           -- Parun.Codec.ZoneScope's slot-named arms are: each carries only the
           -- graveyard half's ZoneScope.
@@ -62,6 +63,7 @@ tagOf x = case x of
   Pool.CardsInGraveyard {} -> "CardsInGraveyard"
   Pool.CardsInExile {} -> "CardsInExile"
   Pool.CardsInAnte {} -> "CardsInAnte"
+  Pool.CardsInHand {} -> "CardsInHand"
   Pool.CardsInGraveyardAnd partner _ -> case partner of
     GraveyardPartner.BattlefieldCreatures -> "CreaturesAndCardsInGraveyard"
     GraveyardPartner.ExiledCards -> "CardsInGraveyardAndExile"

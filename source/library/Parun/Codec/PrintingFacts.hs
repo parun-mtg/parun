@@ -19,4 +19,5 @@ codec =
     PrintingFacts.MkPrintingFacts
       <$> Fields.required "rarity" Rarity.codec PrintingFacts.rarity
       <*> Fields.defaulted "border" PrintingBorder.MkBlack PrintingBorder.Codec.codec PrintingFacts.border
+      <*> Fields.defaulted "watermark" Nothing (Common.maybe Common.text) PrintingFacts.watermark
       <*> Fields.defaulted "marks" Set.empty (Common.set PrintingMark.codec) PrintingFacts.marks

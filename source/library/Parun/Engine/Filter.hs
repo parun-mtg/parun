@@ -152,6 +152,7 @@ import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TextBoxPrint as TextBoxPrint
 import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -177,6 +178,9 @@ data View = MkView
     -- (Parun.Types.Face.countsAsNamedFor), read off the projection, so a
     -- layer-6 wipe empties it.
     countsAsNamedFor :: Set.Set CardName.CardName,
+    -- | CR 113.3d: how many creatures the candidate is to Parun.Engine.Count's
+    -- counts of creatures (Parun.Types.Face.countsAsCreatures); Nothing is one.
+    countsAsCreatures :: Maybe Natural.Natural,
     cardTypes :: Set.Set CardType.CardType,
     supertypes :: Set.Set Supertype.Supertype,
     colors :: Set.Set Color.Color,
@@ -627,7 +631,10 @@ data View = MkView
     --
     -- CardSide.Back is absent for a card with no back face (Card.backFace).
     --
-    -- Empty for an object with no card behind it. Empty at
+    -- CardSide.Original is a card's front face or what a token was created
+    -- with, the one side a token has.
+    --
+    -- Empty for an object neither a card nor a token. Empty at
     -- Parun.Engine.Projection.View.viewOfCard's own site too, where the
     -- candidate IS a printed face and a nest would recur forever.
     representedCard :: Map.Map CardSide.CardSide View,
@@ -661,9 +668,9 @@ data View = MkView
     -- characteristic (CR 109.3) and not copiable (CR 707.2). Nothing for a
     -- candidate with no card of its own, or face down.
     printing :: Maybe Printing.Printing,
-    -- The marks its text box bears (CR 207.2) where an effect moved one (CR
-    -- 612.5), else Nothing, for `printing`'s own.
-    textMarks :: Maybe (Set.Set PrintingMark.PrintingMark),
+    -- What its text box bears beside rules text (CR 207.2, 207.3) where an
+    -- effect moved one (CR 612.5), else Nothing, for `printing`'s own.
+    textBoxPrint :: Maybe TextBoxPrint.TextBoxPrint,
     -- | CR 122.1: the counters on the candidate, counted per kind. Not a
     -- characteristic (CR 109.3).
     --
@@ -920,6 +927,7 @@ nobodyView =
     { -- CR 109.1 / 109.3: only an object has a name.
       names = Set.empty,
       countsAsNamedFor = Set.empty,
+      countsAsCreatures = Nothing,
       cardTypes = Set.empty,
       supertypes = Set.empty,
       colors = Set.empty,
@@ -1034,7 +1042,7 @@ nobodyView =
       doubleFaced = False,
       combined = False,
       printing = Nothing,
-      textMarks = Nothing,
+      textBoxPrint = Nothing,
       -- CR 122.1: a player's counters are Player.counters, read by
       -- Quantity.PlayerCounters. This field is the OBJECT half.
       counters = Map.empty,
@@ -1121,6 +1129,10 @@ data Context = MkContext
     -- Source. Filled with sourceMeasures; empty where unfilled and for a source
     -- in no sector alike.
     sourceSectors :: Set.Set Designation.Designation,
+    -- The SOURCE's watermarks, for Shares Watermark Source. Filled with
+    -- sourceMeasures, and by Parun.Engine.Mana.admitsUnder off the MANA UNIT
+    -- (Parun.Types.ManaUnit.sourceWatermarks) for sourceChosenSubtype's reason.
+    sourceWatermarks :: Set.Set Text.Text,
     -- CR 201.1 / 709.4a: the NAMES of the SOURCE, for Shares Name Source.
     -- Filled with sourceMeasures, and inside the layer fold by
     -- Parun.Engine.Projection's modificationContext and affectedContext; a SET
@@ -1542,6 +1554,9 @@ data Context = MkContext
     -- CR 205.2a: the card type the SOURCE chose as it entered (CR 614.1c), for
     -- HasChosenCardType. Filled where sourceChosenColors is.
     sourceChosenCardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
+    -- CR 607.2d: the watermark the SOURCE chose as it entered, for
+    -- HasChosenWatermark. Filled where sourceChosenColors is.
+    sourceChosenWatermark :: Maybe Text.Text,
     -- CR 607.2d: the numbers the SOURCE chose, in order, for Quantity.ChosenNumber
     -- and NameStickerTest.BeginningWithChosenLetter. Filled where
     -- sourceChosenColors is.
@@ -1666,7 +1681,7 @@ data Context = MkContext
 -- An atom added here owes both halves: which way its unfilled read answers, and
 -- what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceLinked = const Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, notesOn = \_ _ -> Seq.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumbers = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceWatermarks = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceLinked = const Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, notesOn = \_ _ -> Seq.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenWatermark = Nothing, sourceChosenNumbers = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, libraryViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game, filled from the state: its teams (CR 102.4), active
 -- players (CR 102.1, 805.4a), designations (CR 726.3, 727.3), notes (CR
@@ -1824,6 +1839,7 @@ readsUndefinedChoice context predicate = case predicate of
   Filter.HasChosenColor _ | Set.null (sourceChosenColors context) -> True
   Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading (const True)) (sourceChosenSubtype context))
   Filter.HasChosenCardType ordinal -> Maybe.isNothing (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
+  Filter.HasChosenWatermark -> Maybe.isNothing (sourceChosenWatermark context)
   Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
   Filter.NameHasChosenLetter _ -> Maybe.isNothing (sourceChosenNumbers context)
   Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
@@ -2091,6 +2107,7 @@ sharesAnchored trait anchor =
           Trait.ManaValue -> Nothing
           -- CR 508.1b (the Kitesail Skirmisher scenarios).
           Trait.Attacked -> Just (\context view -> meets (attackTargets view) (sourceAttacked context))
+          Trait.Watermark -> Just (\context view -> meets (watermarks view) (sourceWatermarks context))
         -- The slot narrowed to the members the candidate's controller controls,
         -- so a group's other members lend the candidate nothing (the Winnowing
         -- scenarios). Bound's posture below for an unbound slot; a candidate
@@ -2109,6 +2126,7 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Watermark -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
         Anchor.Bound (Just Holder.CastFromPile) _ -> Nothing
@@ -2141,6 +2159,7 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Watermark -> Nothing
         Anchor.Evaluated -> case trait of
           -- The object the surrounding quantity is aimed at (CR 613.4c), and
           -- vacuously FALSE where nothing aims one: no CR 601.2c offer stands
@@ -2161,6 +2180,7 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Watermark -> Nothing
         -- Some object of the pool the nest admits, matched in the OUTER
         -- context, so its "you", its "another" and an IsExiledWithSource's pile
         -- are the outer match's. Vacuously False where nothing fills the pool's
@@ -2254,6 +2274,7 @@ sharesAnchored trait anchor =
                 Trait.NameInitial -> Nothing
                 Trait.CardTypeSet -> Nothing
                 Trait.Attacked -> Nothing
+                Trait.Watermark -> Nothing
                 Trait.Owner -> Nothing
                 Trait.Sector -> Nothing
         -- A commander with no creature type, or a player with no commander,
@@ -2272,6 +2293,7 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Watermark -> Nothing
         -- CR 700.9: the candidate's own host, off attachedToView, so an
         -- attacher reached through Filter.HasAttached compares against the
         -- permanent it sits on.
@@ -2289,6 +2311,7 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Watermark -> Nothing
         -- A slot naming nothing, or a spell nothing was spliced onto, leaves
         -- the spliced side empty (the Minamo's Meddling scenario).
         Anchor.Spliced slot -> case trait of
@@ -2305,6 +2328,7 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Watermark -> Nothing
         -- CR 106.1a / 106.1b: colourless mana adds no colour, so a payment of
         -- it alone shares a colour with nothing (the Protective Sphere
         -- scenarios). Parun.FilterPositionLintSpec keeps the anchor to a chosen
@@ -2323,6 +2347,7 @@ sharesAnchored trait anchor =
           Trait.NameInitial -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
+          Trait.Watermark -> Nothing
 
 -- CR 701.3a / 301.5a: does a candidate attached to this object or player relate
 -- to the anchor? Neither Source nor Evaluated is a player, so a candidate
@@ -2469,7 +2494,7 @@ reachesTapping reach tapping = case reach of
 
 -- Filter.Printed's question of the printing a card is: False of a card made by
 -- name alone, which has neither an identity nor facts. A mark of the text box
--- is asked of the one the candidate has now.
+-- or a watermark is asked of the one the candidate has now.
 printedAs :: PrintedFact.PrintedFact -> View -> Bool
 printedAs fact view =
   let identified = printing view >>= Printing.identity
@@ -2479,8 +2504,9 @@ printedAs fact view =
         PrintedFact.AtRarity rarity -> fmap PrintingFacts.rarity facts == Just rarity
         PrintedFact.Bordered border -> fmap PrintingFacts.border facts == Just border
         PrintedFact.Marked mark
-          | Just marks <- textMarks view, inTextBox mark -> Set.member mark marks
+          | Just box <- textBoxPrint view, inTextBox mark -> Set.member mark (TextBoxPrint.marks box)
           | otherwise -> Foldable.any (Set.member mark . PrintingFacts.marks) facts
+        PrintedFact.Watermarked wanted -> maybe (not . Set.null) Set.member wanted (watermarks view)
 
 -- CR 207.2: is this mark something the text box holds?
 inTextBox :: PrintingMark.PrintingMark -> Bool
@@ -2770,6 +2796,7 @@ matches context view predicate = case predicate of
   Filter.HasChosenSubtype reading -> Foldable.any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading (\pid -> owner view == Just pid)) (sourceChosenSubtype context))
   -- CR 205.2a.
   Filter.HasChosenCardType ordinal -> maybe False (\x -> Set.member x (cardTypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
+  Filter.HasChosenWatermark -> maybe False (\x -> Set.member x (watermarks view)) (sourceChosenWatermark context)
   -- CR 607.2d by identity: what the source chose names an object, not a quality.
   Filter.IsChosenObject -> maybe False (\x -> Set.member x (sourceChosenObjects context)) (identity view)
   -- CR 607.2n's pile is the candidate's own row and no link to the source:
@@ -3408,8 +3435,8 @@ bakeRelations related predicate = case predicate of
 -- was. Not descended into a keyword, for bakeBound's reason.
 --
 -- Unprinted: an anchored HasChosenColor in a stored class, which no Filter atom
--- could bake it to, a HasChosenCardType there, or a HasChosenSubtype
--- CandidateOwner; each is left reading the source.
+-- could bake it to, a HasChosenCardType or a HasChosenWatermark there, or a
+-- HasChosenSubtype CandidateOwner; each is left reading the source.
 bakeChosen :: Context -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 bakeChosen context predicate = case predicate of
   Filter.HasChosenColor Nothing -> Filter.Or (fmap Filter.HasColor (Set.toList (sourceChosenColors context)))
@@ -3555,6 +3582,7 @@ manaValueThresholds predicate = case predicate of
   Filter.Noted _ -> []
   Filter.HasChosenSubtype _ -> []
   Filter.HasChosenCardType _ -> []
+  Filter.HasChosenWatermark -> []
   Filter.IsExiledWithSource _ -> []
   Filter.IsLastExiledWithSource -> []
   Filter.IsChosenObject -> []
@@ -3743,6 +3771,7 @@ statesAQuality predicate = case predicate of
   Filter.Noted _ -> True
   Filter.HasChosenSubtype _ -> True
   Filter.HasChosenCardType _ -> True
+  Filter.HasChosenWatermark -> True
   Filter.IsExiledWithSource _ -> True
   Filter.IsLastExiledWithSource -> True
   Filter.IsChosenObject -> True
@@ -3881,8 +3910,8 @@ readsSourceValues predicate = case predicate of
   Filter.HasCardType _ -> False
   Filter.HasSupertype _ -> False
   Filter.HasColor _ -> False
-  -- The SOURCE's colours and names, which a printed face carries; not an owner,
-  -- which a card outside the game lacks, nor a sector, which CR 702.158b gives
+  -- The SOURCE's colours, names and watermark, which a printed card carries; not
+  -- an owner, which a card outside the game lacks, nor a sector, which CR 702.158b gives
   -- only a permanent, nor what it is attacking, nor anything another anchor
   -- names.
   Filter.Shares trait anchor -> case anchor of
@@ -3900,6 +3929,7 @@ readsSourceValues predicate = case predicate of
       Trait.NameInitial -> False
       Trait.ManaValue -> False
       Trait.Attacked -> False
+      Trait.Watermark -> True
     Anchor.Bound _ _ -> False
     Anchor.Evaluated -> False
     Anchor.AnyObject _ _ _ group -> readsSourceValues group
@@ -3950,6 +3980,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasChosenColor _ -> True
   Filter.HasChosenSubtype _ -> True
   Filter.HasChosenCardType _ -> True
+  Filter.HasChosenWatermark -> True
   -- The PERSPECTIVE player's notes, not the source's: two sources one player
   -- controls read the same ones.
   Filter.Noted _ -> False
@@ -4116,6 +4147,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasChosenColor {} -> False
   Filter.HasChosenSubtype {} -> False
   Filter.HasChosenCardType {} -> False
+  Filter.HasChosenWatermark -> False
   Filter.Noted {} -> False
   Filter.IsExiledWithSource {} -> False
   Filter.IsLastExiledWithSource {} -> False
@@ -4283,6 +4315,13 @@ traitValues trait view = case trait of
   Trait.CardTypeSet -> if Set.null (cardTypes view) then Set.empty else Set.singleton (DifferingValue.MkCardTypeSet (cardTypes view))
   Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
   Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
+  Trait.Watermark -> Set.map DifferingValue.MkWord (watermarks view)
+
+-- The watermarks of the text box the candidate has, its printing's own unless an
+-- effect moved one. None for a candidate with no printing
+-- (docs/decisions/what-has-no-printing-for-a-card-that-asks.md).
+watermarks :: View -> Set.Set Text.Text
+watermarks view = maybe (foldMap Set.singleton (printing view >>= Printing.facts >>= PrintingFacts.watermark)) TextBoxPrint.watermarks (textBoxPrint view)
 
 -- CR 508.1b: the player or planeswalker the candidate is attacking, at most one,
 -- and never a battle.

@@ -22,6 +22,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Optionality as Optionality
@@ -55,6 +56,7 @@ drawOne =
     )
     (ModeSelection.ChooseExactly 1)
     ModeMemory.NoMemory
+    ModeListing.Bulleted
     Seq.empty
 
 -- One constructor, so two cases: a room with arrows and an ability, and a room

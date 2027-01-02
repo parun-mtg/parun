@@ -219,6 +219,7 @@ codec =
       -- nothing on the wire for WasForetold's reason: the object is whichever one the
       -- quantity is evaluated against.
       Arm.nullary "WasToken" Quantity.WasToken,
+      Arm.nullary "LaterPaymentsOffered" Quantity.LaterPaymentsOffered,
       Arm.optionalPayload "WasAttacking" AloneAmong.codec Quantity.WasAttacking (\x -> case x of Quantity.WasAttacking y -> Just y; _ -> Nothing),
       Arm.optionalPayload "WasBlocking" BlockCompany.codec (Quantity.WasBlocking . Maybe.fromMaybe BlockCompanyType.AnyCompany) projectWasBlocking,
       -- CR 509.1h's status read as a look-back, nullary for the same reason and
@@ -533,6 +534,7 @@ tagOf x = case x of
   Quantity.NotedNumber {} -> "NotedNumber"
   Quantity.ManaSpent {} -> "ManaSpent"
   Quantity.WasToken {} -> "WasToken"
+  Quantity.LaterPaymentsOffered {} -> "LaterPaymentsOffered"
   Quantity.WasAttacking {} -> "WasAttacking"
   Quantity.WasBlocking {} -> "WasBlocking"
   Quantity.WasBlockedThisTurn {} -> "WasBlockedThisTurn"

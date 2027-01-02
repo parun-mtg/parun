@@ -61,19 +61,21 @@
                       {
                         "type": "Goad",
                         "value": {
-                          "type": "EachMatching",
-                          "value": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "HasDesignation",
-                                "value": "Suspected"
-                              }
-                            ]
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasDesignation",
+                                  "value": "Suspected"
+                                }
+                              ]
+                            }
                           }
                         }
                       }

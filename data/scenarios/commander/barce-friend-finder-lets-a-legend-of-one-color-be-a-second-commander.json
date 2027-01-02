@@ -1,0 +1,42 @@
+{
+  "description": "CR 101.1, 903.4: Barce, Friend Finder lets Isamaru, a legend whose color identity is white alone, be a commander beside her",
+  "final": [
+    {
+      "Count": {
+        "card": "Barce, Friend Finder",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Isamaru, Hound of Konda",
+        "count": 1,
+        "player": "alice",
+        "zone": "Command"
+      }
+    }
+  ],
+  "format": {
+    "rules": "Commander"
+  },
+  "game": [
+    {
+      "deck": [
+        "Commander",
+        "Barce, Friend Finder",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Commander",
+        "Isamaru, Hound of Konda"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": []
+}

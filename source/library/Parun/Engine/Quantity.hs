@@ -37,6 +37,7 @@ import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
+import qualified Parun.Types.ActiveLaterPayment as ActiveLaterPayment
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
 import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Types.AgainstSlot as AgainstSlot
@@ -131,6 +132,7 @@ import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.PowerToughnessSticker as PowerToughnessSticker
+import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Recipient as Recipient
@@ -837,6 +839,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.MotivatedBy ref -> case (playersOf ref, mOid) of
           (Just [pid], Just oid) -> Just (if Foldable.any (Set.member pid . Object.motivatedBy) (Game.lookupObject oid gs) then 1 else 0)
           _ -> Nothing
+        -- Off the BOARD: an offer outlives the object that made it (CR 611.2).
+        Quantity.LaterPaymentsOffered -> fmap (\oid -> toInteger (Foldable.length (filter ((== oid) . PreventionRider.source . ActiveLaterPayment.payoff) (StoredEffects.laterPayments (GameState.stored gs))))) mOid
         -- CR 120.1's damage by the other side of each event, read off the event
         -- log for the object the quantity is aimed at
         -- (Game.damageDealtThisTurn) rather than off its view: CR 608.2i makes
@@ -1704,6 +1708,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.ControlGained _ _ -> False
   Quantity.PlayedBy _ -> False
   Quantity.MotivatedBy _ -> False
+  Quantity.LaterPaymentsOffered -> False
   Quantity.DamageDealtThisTurn damage -> Maybe.isJust (ObjectDamage.to damage)
   Quantity.OpponentsAttacked _ _ -> False
   Quantity.AttackersDeclaredThisTurn _ -> False

@@ -85,6 +85,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ModeListing as ModeListing
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
@@ -153,6 +154,7 @@ minimalModal =
     (Seq.singleton (Mode.MkMode Seq.empty Map.empty))
     (ModeSelection.ChooseExactly 1)
     ModeMemory.NoMemory
+    ModeListing.Bulleted
     Seq.empty
 
 -- | CR 603.6a's simplest trigger. The shape does not matter here, only that it
@@ -194,6 +196,7 @@ baseFace =
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
       Face.countsAsNamedFor = Set.empty,
+      Face.countsAsCreatures = Nothing,
       Face.keywords = Map.empty,
       Face.staticAbilities = [],
       Face.spell = minimalModal,
@@ -271,6 +274,7 @@ minimalFace =
       Face.pregameExile = Nothing,
       Face.draftAbilities = [],
       Face.countsAsNamedFor = Set.empty,
+      Face.countsAsCreatures = Nothing,
       Face.keywords = Map.empty,
       Face.colorIndicator = Set.empty,
       Face.characteristicPT = Nothing,
@@ -801,6 +805,9 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
   Spec.it s "a card counting as a named Burst in a graveyard decodes the name" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Pardic Firecat\",\"typeLine\":{\"types\":[\"Creature\"]},\"countsAsNamedFor\":[\"Flame Burst\"]} "
     Spec.assertEq s (Face.countsAsNamedFor <$> decodeFace v) (Right (Set.singleton (CardName.MkCardName (Text.pack "Flame Burst"))))
+  Spec.it s "a card counting as five creatures decodes the number" $ do
+    v <- CommonSpec.assertJson s " {\"name\":\"Five Kids in a Trenchcoat\",\"typeLine\":{\"types\":[\"Creature\"]},\"countsAsCreatures\":5} "
+    Spec.assertEq s (Face.countsAsCreatures <$> decodeFace v) (Right (Just 5))
   -- CR 100.2a: Nazgûl's "A deck can have up to nine cards named Nazgûl.", and
   -- Nothing for a face that prints no such line.
   Spec.it s "MkFace, a deck limit" $ do

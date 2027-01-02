@@ -516,6 +516,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HasChosenCardType ChoiceOrdinal.First)
       " {\"type\":\"HasChosenCardType\"} "
+  Spec.it s "HasChosenWatermark" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Filter.HasChosenWatermark
+      " {\"type\":\"HasChosenWatermark\"} "
   Spec.it s "HasChosenCardType Third" $
     CommonSpec.assertCodec
       s
@@ -1043,6 +1049,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.RepresentedByCard CardSide.Back (Filter.HasCardType CardType.Creature))
       " {\"type\":\"HasBackFace\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
+  Spec.it s "RepresentedByCard, as it originally was" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.RepresentedByCard CardSide.Original (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"WasOriginally\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "Printed, in a set" $
     CommonSpec.assertCodec
       s
@@ -1067,6 +1079,18 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.Printed (PrintedFact.Marked PrintingMark.Playtest))
       " {\"type\":\"Printed\",\"value\":{\"type\":\"Marked\",\"value\":\"Playtest\"}} "
+  Spec.it s "Printed, with a watermark" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.Watermarked (Just (Text.pack "boros"))))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"Watermarked\",\"value\":\"boros\"}} "
+  Spec.it s "Printed, with any watermark" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.Printed (PrintedFact.Watermarked Nothing))
+      " {\"type\":\"Printed\",\"value\":{\"type\":\"Watermarked\"}} "
   Spec.it s "IsExiledFaceDown" $
     CommonSpec.assertCodec
       s
