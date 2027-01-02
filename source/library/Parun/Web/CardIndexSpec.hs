@@ -161,7 +161,7 @@ entry name colours value kinds rules =
       CardIndex.types = Set.fromList kinds,
       CardIndex.folded = Text.toCaseFold (Text.unwords [Text.pack name, Text.pack rules]),
       CardIndex.basic = False,
-      CardIndex.choices = Set.empty,
+      CardIndex.choices = Map.empty,
       CardIndex.buildable = True
     }
 

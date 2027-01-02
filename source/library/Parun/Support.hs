@@ -228,6 +228,7 @@ objectSetup name =
       Placement.lights = Set.empty,
       Placement.printing = Nothing,
       Placement.circled = Set.empty,
+      Placement.options = Set.empty,
       Placement.exiledWith = Nothing,
       Placement.designations = Set.empty,
       Placement.stickers = []

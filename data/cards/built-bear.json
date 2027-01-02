@@ -1,0 +1,180 @@
+{
+  "faces": [
+    {
+      "deckOptions": {
+        "options": [
+          {
+            "keywords": [
+              {
+                "type": "Flash"
+              }
+            ],
+            "name": "flash",
+            "points": 1
+          },
+          {
+            "keywords": [
+              {
+                "type": "Deathtouch"
+              }
+            ],
+            "name": "deathtouch",
+            "points": 1
+          },
+          {
+            "keywords": [
+              {
+                "type": "Reach"
+              }
+            ],
+            "name": "reach",
+            "points": 1
+          },
+          {
+            "keywords": [
+              {
+                "type": "Vigilance"
+              }
+            ],
+            "name": "vigilance",
+            "points": 1
+          },
+          {
+            "keywords": [
+              {
+                "type": "Ward",
+                "value": {
+                  "cost": {
+                    "mana": [
+                      {
+                        "type": "Generic",
+                        "value": 2
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "name": "ward",
+            "points": 1
+          },
+          {
+            "activatedAbilities": [
+              {
+                "cost": {
+                  "components": [
+                    {
+                      "type": "TapThis"
+                    }
+                  ],
+                  "mana": []
+                },
+                "modal": {
+                  "modes": [
+                    {
+                      "clauses": [
+                        {
+                          "effects": [
+                            {
+                              "type": "AddMana",
+                              "value": {
+                                "production": {
+                                  "type": "AnyColor"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "name": "mana",
+            "points": 2
+          },
+          {
+            "name": "+1/+1",
+            "points": 3,
+            "power": 1,
+            "toughness": 1
+          },
+          {
+            "name": "+0/+2",
+            "points": 3,
+            "toughness": 2
+          },
+          {
+            "name": "draw",
+            "points": 4,
+            "triggeredAbilities": [
+              {
+                "condition": {
+                  "type": "Enters",
+                  "value": {}
+                },
+                "modal": {
+                  "modes": [
+                    {
+                      "clauses": [
+                        {
+                          "effects": [
+                            {
+                              "type": "Draw",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                },
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Built Bear",
+      "oracleText": "Legacy (During deckbuilding, circle any number of the following. You can spend 1 point for free. For every 2 points spent beyond that, increase this card's mana cost by {1}.)\n1 point each → Flash; deathtouch; reach; vigilance; or ward {2}\n2 points → {T}: Add one mana of any color.\n3 points each → +1/+1; or +0/+2\n4 points → When this creature enters the battlefield, draw a card.",
+      "power": {
+        "type": "Literal",
+        "value": 2
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 2
+      },
+      "typeLine": {
+        "subtypes": [
+          "Bear"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

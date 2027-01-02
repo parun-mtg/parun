@@ -80,7 +80,8 @@ soldierToken =
               Face.additionalHand = Nothing,
               Face.startingHandSize = Nothing,
               Face.anteOnly = False,
-              Face.circlesTwo = False,
+              Face.circles = 0,
+              Face.deckOptions = Nothing,
               Face.deckLimit = Nothing,
               Face.banned = False,
               Face.deckRules = Set.empty,
@@ -174,4 +175,4 @@ recruit settle pid = do
   Monad.when (Foldable.any nonland moved) $ do
     -- CR 603.8: the card is discarded before the token is created.
     State.modify' Trigger.fileBoards
-    Monad.void (Event.createTokens settle pid (NonEmpty.singleton (soldierToken, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty)
+    Monad.void (Event.createTokens settle pid (NonEmpty.singleton (soldierToken, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty False)

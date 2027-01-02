@@ -18,29 +18,41 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.RollModifier as RollModifier
 import qualified Parun.Types.RollShift as RollShift
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.ShownDie as ShownDie
+import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.StoredResult as StoredResult
+import qualified Parun.Types.SwapSource as SwapSource
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -87,16 +99,19 @@ shownDieRerolls gs =
     pure (stated, offer, die, roller)
 
 -- | CR 706.2b's SECOND step: which of the modifiers in force offer to increase
--- or decrease the result of a die of `sides`.
+-- or decrease the result of a die of `sides`, or to swap it for another number
+-- where the die is `numbered` (CR 706.7).
 --
 -- `natural` is not read: it is a reroll's narrowing, and no increase-or-decrease
 -- printing states one.
-adjustOffers :: Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, RollShift.RollShift)]
-adjustOffers sides modifiers =
-  let shiftOf (stated, modifier) = case ModifiedRoll.modifier modifier of
+adjustOffers :: Bool -> Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, Either SwapSource.SwapSource RollShift.RollShift)]
+adjustOffers numbered sides modifiers =
+  let reaches modifier = Foldable.all (== sides) (ModifiedRoll.sides modifier)
+      shiftOf (stated, modifier) = case ModifiedRoll.modifier modifier of
         RollModifier.Reroll _ -> Nothing
         RollModifier.Shift shift ->
-          if not (RollShift.mandatory shift) && Foldable.all (== sides) (ModifiedRoll.sides modifier) then Just (stated, modifier, shift) else Nothing
+          if not (RollShift.mandatory shift) && reaches modifier then Just (stated, modifier, Right shift) else Nothing
+        RollModifier.Swap source -> if numbered && reaches modifier then Just (stated, modifier, Left source) else Nothing
    in Maybe.mapMaybe shiftOf modifiers
 
 -- | CR 706.2a: how far the modifiers in force that nobody is asked about move
@@ -110,7 +125,53 @@ mandatoryShift sides modifiers =
               RollAdjustment.Increase -> toInteger (RollShift.amount shift)
               RollAdjustment.Decrease -> negate (toInteger (RollShift.amount shift))
           | otherwise -> 0
+        RollModifier.Swap _ -> 0
    in Foldable.sum (fmap moved modifiers)
+
+-- | The numbers a swap off this permanent can put in place of a die's result,
+-- each with the characteristic it is, or Nothing for a stored result: a
+-- creature's base power and toughness, none where it is no creature (CR 208.3;
+-- vedalken-squirrel-whacker-that-is-no-creature-exchanges-nothing), or the
+-- results stored on it of a die of `sides`
+-- (docs/decisions/which-dice-a-stored-result-can-be-used-for.md).
+swapNumbers :: Natural.Natural -> Maybe ObjectId.ObjectId -> GameState.GameState -> SwapSource.SwapSource -> [(Maybe Measure.Measure, Integer)]
+swapNumbers sides stated gs source = case stated of
+  Nothing -> []
+  Just oid -> case source of
+    SwapSource.BasePowerOrToughness ->
+      let projected = Projection.project oid gs
+       in Maybe.catMaybes
+            [ fmap ((,) (Just Measure.BasePower)) (ProjectedCharacteristics.basePower projected),
+              fmap ((,) (Just Measure.BaseToughness)) (ProjectedCharacteristics.baseToughness projected)
+            ]
+    SwapSource.StoredResult -> do
+      stored <- foldMap (Map.keys . Game.storedResultsUnder (Game.acquisitionOf oid gs)) (Game.lookupObject oid gs)
+      Monad.guard (StoredResult.sides stored == sides)
+      pure (Nothing, toInteger (StoredResult.value stored))
+
+-- | What a swap does to the permanent, `result` being the number the die gives
+-- up: an exchanged characteristic becomes it, as CR 701.12g's layer-7b effect,
+-- for as long as the permanent is that object, and a stored result stops being
+-- stored.
+takeSwapped :: ObjectId.ObjectId -> Natural.Natural -> (Maybe Measure.Measure, Integer) -> Integer -> GameState.GameState -> GameState.GameState
+takeSwapped oid sides (measure, given) result gs = case measure of
+  Nothing ->
+    let used = StoredResult.MkStoredResult {StoredResult.sides = sides, StoredResult.value = Integer.toNaturalSaturating given}
+     in gs {GameState.objects = Map.adjust (Game.unstoring (Game.acquisitionOf oid gs) (Map.singleton used 1)) oid (GameState.objects gs)}
+  Just which ->
+    let new = Just (Quantity.Literal result)
+        setting = if which == Measure.BasePower then SetBasePowerToughness.MkSetBasePowerToughness new Nothing else SetBasePowerToughness.MkSetBasePowerToughness Nothing new
+        (ts, stamped) = Game.freshTimestamp gs
+        eff =
+          ContinuousEffect.MkContinuousEffect
+            { ContinuousEffect.source = oid,
+              ContinuousEffect.timestamp = ts,
+              ContinuousEffect.expiry = Expiry.Never,
+              ContinuousEffect.modification = Modification.SetBasePowerToughness setting,
+              ContinuousEffect.textBoxes = Nothing,
+              ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
+            }
+     in stamped {GameState.stored = (GameState.stored stamped) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored stamped)}}
 
 -- | CR 706.2b: which of the competing modifiers `roller` applies next, each
 -- tagged with its payer and the object that states it, and the rest. Every
