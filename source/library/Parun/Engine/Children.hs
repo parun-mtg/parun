@@ -4650,6 +4650,7 @@ modificationChildren c modification = case modification of
         <*> traverse (modificationCreatureSubtype c) (VanillaCreatureToken.subtypes token)
   Modification.ExchangeCounterBonuses -> pure modification
   Modification.NotesExiled -> pure modification
+  Modification.SetPrinted {} -> pure modification
   Modification.CantBeGoaded -> pure modification
   Modification.SharesBonuses filter_ -> Modification.SharesBonuses <$> modificationFilter c filter_
   Modification.LethalDamage _ -> pure modification

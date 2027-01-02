@@ -39,7 +39,7 @@ data DistinctOf
     Names
   | -- | CR 201.1: the letters of the English alphabet in their names.
     NameLetters
-  | -- | CR 206.1: expansion symbols, a member with no printing adding none.
+  | -- | CR 206.1: expansion symbols, a member with none adding none.
     ExpansionSymbols
   | -- | The years their printings were released (PrintingFacts.year), likewise.
     ReleaseYears
