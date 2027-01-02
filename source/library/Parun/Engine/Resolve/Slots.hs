@@ -994,7 +994,7 @@ effectPlayerRefs effect = case effect of
   Effect.Proliferate _ -> []
   Effect.Rethrow -> []
   Effect.RerollStoredResults _ -> []
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _ likeness) -> ref : foldMap (objectRefPlayerRefs . NameLikeness.objectOf) likeness
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName ref _ _ _ _ likeness _) -> ref : foldMap (objectRefPlayerRefs . NameLikeness.objectOf) likeness
   Effect.ChooseQuality choice -> case ChooseQuality.chooser choice of
     QualityChooser.Player ref -> [ref]
     QualityChooser.EachPlayer ref _ -> [ref]
@@ -1193,10 +1193,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Proliferate targeted -> foldMap (\slot -> Map.singleton slot SlotArity.Many) (targeted >>= AnotherCounter.slotOf)
   Effect.Rethrow -> Map.empty
   Effect.RerollStoredResults slot -> oneSlot slot
-  -- CR 201.4's name is not an object, so the choice binds no slot. No card's
-  -- restriction Filter reads one, so it is not reported. The group is the
-  -- names' source, and the likeness's object is what a name is measured by.
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _ likeness) -> joinTwo (foldMap (\y -> Map.singleton y SlotArity.Many) among) (maybe Map.empty (objectRefSlots . NameLikeness.objectOf) likeness)
+  -- No card's restriction Filter reads a slot, so it is not reported. The group
+  -- is the names' source, and the likeness's object is what a name is measured
+  -- by.
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName _ _ among _ _ likeness _) -> joinTwo (foldMap (\y -> Map.singleton y SlotArity.Many) among) (maybe Map.empty (objectRefSlots . NameLikeness.objectOf) likeness)
   Effect.ChooseQuality choice -> foldMap (\y -> Map.singleton (QualitiesHeld.slot y) SlotArity.Many) (ChooseQuality.among choice)
   -- No slot: the card comes from outside the game, where CR 400.11c lets
   -- nothing target.
@@ -2740,8 +2740,7 @@ boundSlots effect = case effect of
   Effect.Proliferate targeted -> foldMap Set.singleton (targeted >>= AnotherCounter.boundOf)
   Effect.Rethrow -> Set.empty
   Effect.RerollStoredResults _ -> Set.empty
-  -- The name goes on the SOURCE (ObjectChoices.names), not in a slot.
-  Effect.ChooseCardName _ -> Set.empty
+  Effect.ChooseCardName choice -> foldMap Set.singleton (ChooseCardName.bound choice)
   Effect.ChooseQuality _ -> Set.empty
   Effect.FromOutsideTheGame _ -> Set.empty
   Effect.ExileThisSpell -> Set.empty
@@ -3509,7 +3508,7 @@ resolvingBindings resolving gs = case Game.lookupObject resolving gs of
 effectContext :: GameState.GameState -> Resolution.Resolution -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContext gs resolution bindings =
   -- CR 115.1's "could target".
-  framedByRetargets gs bindings . framedByMana bindings $
+  framedByRetargets gs bindings . framedByMana bindings . framedByNames bindings $
     Projection.framedBySlots
       gs
       (Binding.recipientsBySlot (Resolution.legal resolution) bindings)
@@ -3552,6 +3551,11 @@ framedByMana :: Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 framedByMana bindings context =
   context {Filter.slotColors = Map.unionWith Set.union (Filter.slotColors context) (Map.mapMaybe (fmap ManaSymbolText.colorsOf . Binding.Type.mana) bindings)}
 
+-- CR 201.4: a slot holding chosen names has them, for Shares Name Bound.
+framedByNames :: Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context -> Filter.Context
+framedByNames bindings context =
+  context {Filter.slotNames = Map.unionWith Set.union (Filter.slotNames context) (Map.mapMaybe Binding.Type.names bindings)}
+
 -- CR 106.1a: the colours of the mana spent to cast or activate the resolving
 -- spell or ability, none for an object nothing paid for.
 spentColorsOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Color.Color
@@ -3560,12 +3564,16 @@ spentColorsOf resolving = maybe Set.empty (ManaSymbolText.colorsOf . Object.mana
 -- effectContext with `slot` naming `oid` alone, for an effect applied once per
 -- object. Re-framed through Projection.framedBySlots rather than by overriding
 -- slotObjects, so every slot-derived field reads that one object too.
+--
+-- framedByNames here is a regression fence: no card applies an effect once per
+-- object and compares a name it chose.
 effectContextNaming :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> Resolution.Resolution -> Map.Map SlotName.SlotName Binding.Type.Binding -> Filter.Context
 effectContextNaming slot oid gs resolution bindings =
-  Projection.framedBySlots
-    gs
-    (Map.insert slot (Set.singleton (Recipient.ToObject oid)) (Binding.recipientsBySlot (Resolution.legal resolution) bindings))
-    (effectContext gs resolution bindings)
+  framedByNames bindings $
+    Projection.framedBySlots
+      gs
+      (Map.insert slot (Set.singleton (Recipient.ToObject oid)) (Binding.recipientsBySlot (Resolution.legal resolution) bindings))
+      (effectContext gs resolution bindings)
 
 -- Every object a resolution's TARGET slots name, CR 608.2b's legal ones only.
 effectTargetObjects :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set ObjectId.ObjectId

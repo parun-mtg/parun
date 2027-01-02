@@ -1726,11 +1726,11 @@ effectChildren c effect = case effect of
           AnotherCounter.EachKind each -> AnotherCounter.EachKind <$> onSlotStep each
           AnotherCounter.ChosenKind chosen -> AnotherCounter.ChosenKind <$> onSlotStep chosen
      in fmap Effect.Proliferate (traverse anotherCounter targeted)
-  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier likeness) ->
+  Effect.ChooseCardName (ChooseCardName.MkChooseCardName who restriction among selection earlier likeness bound) ->
     let onLikeness x = case x of
           NameLikeness.SameManaCost ref -> NameLikeness.SameManaCost <$> onObjectRef c ref
           NameLikeness.SameManaValue ref -> NameLikeness.SameManaValue <$> onObjectRef c ref
-     in fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier <*> traverse onLikeness likeness)
+     in fmap Effect.ChooseCardName (ChooseCardName.MkChooseCardName <$> onPlayer c who <*> onFilter c restriction <*> traverse (onSlot c) among <*> pure selection <*> pure earlier <*> traverse onLikeness likeness <*> traverse (onSlot c) bound)
   Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality linked secret chooser among) -> fmap Effect.ChooseQuality (ChooseQuality.MkChooseQuality <$> chosenQualityChildren (onSubtype c) (onColor c) (onFilter c) quality <*> pure linked <*> pure secret <*> qualityChooserChildren (onPlayer c) chooser <*> traverse (\(QualitiesHeld.MkQualitiesHeld holding share) -> flip QualitiesHeld.MkQualitiesHeld share <$> onSlot c holding) among)
   Effect.Bolster (Bolster.MkBolster quantity named) -> fmap Effect.Bolster (Bolster.MkBolster <$> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Adapt quantity -> fmap Effect.Adapt (onQuantity c quantity)
@@ -4574,7 +4574,7 @@ modificationChildren c modification = case modification of
   Modification.AddNamesMatching filter_ -> Modification.AddNamesMatching <$> modificationFilter c filter_
   Modification.HasFullText (FullText.MkFullText graveyard alsoHas) ->
     fmap Modification.HasFullText (FullText.MkFullText <$> modificationPlayer c graveyard <*> traverse (modificationAbility c) alsoHas)
-  Modification.SetName _ -> pure modification
+  Modification.SetName {} -> pure modification
   Modification.InsertNameWords _ -> pure modification
   Modification.SetController _ -> pure modification
   Modification.SetControllerToSource _ -> pure modification

@@ -3571,6 +3571,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "each author's atom is in an admitted position"
       framedNameCounts
       [ ("Exterminator Magmarch", 2), -- its intervening if's count and its loop's ref
+        ("Xantcha, Contains Multitudes", 4), -- its four ObjectRefs, against the name its choice bound
         ("Diviner of Fates", 1), -- its seek's ObjectRef, CardType against its discarded cards
         ("Circadian Struggle", 1), -- its seek's ObjectRef, Color at AnyPermanent
         ("Harness the Storm", 1), -- its trigger's target slot
@@ -7196,7 +7197,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.enchant = [TargetSlot.required Pool.Permanents (Just buried)]}
             ),
             ( "CR 201.4a's own restriction on the choosing effect",
-              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing)] Map.empty}
+              base {Face.spell = spellOf [Effect.ChooseCardName (ChooseCardName.MkChooseCardName (PlayerRef.Relative PlayerRelation.You) buried Nothing CardSelection.ByChoice EarlierChoices.Forgotten Nothing Nothing)] Map.empty}
             ),
             -- THE counter-example to the ObjectRef position accepted below, and
             -- the reason StandingHostFramed is a constructor of its own (#3320):
