@@ -3158,6 +3158,22 @@ componentCardOf object pid =
       ComponentCard.owner = Nothing
     }
 
+-- "A combined creature": a melded permanent, or a merged one -- a card combined
+-- with a host, or two creature cards combined into one, among them (Grusilda,
+-- Monster Masher's ruling, 2018-01-19).
+sourceIsCombined :: Source.Source -> Bool
+sourceIsCombined source = case source of
+  Source.OfMeld _ -> True
+  Source.OfMerge _ -> True
+  Source.OfCard _ -> False
+  Source.OfToken _ -> False
+  Source.OfAbility _ -> False
+  Source.OfTrigger _ -> False
+  Source.OfEmblem _ -> False
+  Source.OfSpellCopy _ -> False
+  Source.OfCardCopy _ -> False
+  Source.OfInherentTrigger _ -> False
+
 -- CR 111.8 / 704.5d: a token that has LEFT the battlefield.
 --
 -- Object.zone and NOT GameState.battlefield: a phased-out token is absent from

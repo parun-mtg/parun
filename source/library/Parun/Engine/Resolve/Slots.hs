@@ -1676,7 +1676,7 @@ turnUpRewriteReads rewrite = case rewrite of
   TurnUpRewrite.ChoiceOf _ -> ([], [])
 
 -- What a copy rewrite reads, on either event class: the eligible filter, its
--- amount, each clause's CR 707.9f condition and CR 707.9e counters, and a
+-- count and amount, each clause's CR 707.9f condition and CR 707.9e counters, and a
 -- domain's slot (CR 608.2h). Every duration an AsCopy states names no slot.
 asCopyReads :: AsCopy.AsCopy ability effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 asCopyReads asCopy =
@@ -1685,7 +1685,7 @@ asCopyReads asCopy =
         CopyDomain.InSlot slot -> [Filter.Type.IsBound slot]
         CopyDomain.InZone _ -> []
         CopyDomain.InPile _ -> []
-   in (AsCopy.eligible asCopy : domain, Maybe.maybeToList (AsCopy.amount asCopy) <> foldMap clause (AsCopy.clauses asCopy))
+   in (AsCopy.eligible asCopy : domain, AsCopy.count asCopy : Maybe.maybeToList (AsCopy.amount asCopy) <> foldMap clause (AsCopy.clauses asCopy))
 
 -- Every Quantity a Condition holds. A Quantity carries card text on two axes,
 -- the Filter of every Count under it and the Filter a CR 122.1b keyword counter

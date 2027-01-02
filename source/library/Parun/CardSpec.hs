@@ -1011,7 +1011,7 @@ objectRefPositions =
         ("return-during-next-untap", Effect.ReturnDuringNextUntap (plantedRef "ru"), [plantedRef "ru"]),
         ("transform", Effect.Transform (plantedRef "tr"), [plantedRef "tr"]),
         ("convert", Effect.Convert (plantedRef "cv"), [plantedRef "cv"]),
-        ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") () EntryRiders.defaultValue), [plantedRef "me"]),
+        ("meld", Effect.Meld (Meld.MkMeld (plantedRef "me") (Just ()) EntryRiders.defaultValue), [plantedRef "me"]),
         ("phase-out", Effect.PhaseOut (PhaseOut.MkPhaseOut (plantedRef "po") Nothing Nothing Nothing Nothing), [plantedRef "po"]),
         ("turn-face-down", Effect.TurnFaceDown (TurnFaceDown.MkTurnFaceDown (plantedRef "tf") FaceDownCharacteristics.defaultValue), [plantedRef "tf"]),
         ("turn-face-up", Effect.TurnFaceUp (plantedRef "tu"), [plantedRef "tu"]),
@@ -6295,7 +6295,7 @@ effectFilters effect = case effect of
   Effect.Transform ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Convert ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.Flip ref -> frame SourceHostFramed (objectRefFilters ref)
-  Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> overFaces cardFilters card
+  Effect.Meld (Meld.MkMeld ref card riders) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters Unframed riders) <> foldMap (overFaces cardFilters) card
   Effect.PhaseOut (PhaseOut.MkPhaseOut ref _duration _slot _phasesIn phasingIn) -> frame SourceHostFramed (objectRefFilters ref) <> unframed (Maybe.maybeToList phasingIn)
   Effect.AddPhases _ -> []
   Effect.AddStep _ -> []
@@ -7783,7 +7783,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         distinct = modalActivated [lintMode [tap creature] [creature], lintMode [tap victim] [victim]]
         collides = anyFaceOrMinted cardSlotNamesCollide
         sharing = (vanillaFace "Sharer" instantLine) {Face.activatedAbilities = [shared]}
-        melding result = Effect.Meld (Meld.MkMeld (plantedRef "me") (oneFaced result) EntryRiders.defaultValue)
+        melding result = Effect.Meld (Meld.MkMeld (plantedRef "me") (Just (oneFaced result)) EntryRiders.defaultValue)
         quoting ability = oneFaced ((vanillaFace "Granter" instantLine) {Face.spell = lintModal [Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility ability) (plantedRef "mt") Nothing)] []})
         sharedTrigger = (oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) (tap creature)) {TriggeredAbility.modal = ActivatedAbility.modal shared}
         -- Dream's Grip's own two modes, renamed to one shared slot: the exact
@@ -9241,7 +9241,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             asCopy <- do
               ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy a)) <- rows
               pure a
-            fmap readsOff (Maybe.maybeToList (AsCopy.amount asCopy))
+            fmap readsOff (AsCopy.count asCopy : Maybe.maybeToList (AsCopy.amount asCopy))
         offends f =
           let spellDeclaresX = Foldable.any declaresVariable (spellCostsOf f)
            in ((readsX f || (spellDeclaresX && (spellReadsSpent f || sunburstReadsSpent f))) /= (spellDeclaresX || turnUpDeclaresX f))

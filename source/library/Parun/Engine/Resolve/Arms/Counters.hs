@@ -1819,7 +1819,7 @@ flipArm resolution ref =
     Foldable.foldr Game.flipPermanent gs (Slots.objectRefObjects resolution gs ref)
 
 meld :: Settle.Settle -> Resolution.Resolution -> Meld.Meld Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-meld settle resolution (Meld.MkMeld ref resultCard riders) = do
+meld settle resolution (Meld.MkMeld ref result riders) = do
   gs <- State.get
   -- An ordinary read of the ref (CR 608.2c), not a question: the cards were
   -- bound an instruction earlier (CR 400.7j).
@@ -1833,7 +1833,11 @@ meld settle resolution (Meld.MkMeld ref resultCard riders) = do
   -- after the entry loop: Parun.Engine.Combat decides CR 506.3's no-op cases,
   -- and CR 508.3a's attack triggers see nothing.
   let mAttack = Common.entryAttack (Resolution.legal resolution) (Resolution.resolving resolution) riders gs
-  melded <- Event.meld settle (Resolution.controller resolution) (Slots.objectRefObjects resolution gs ref) resultCard (EntryRiders.tapped riders)
+  --
+  -- With no combined back face the cards are not melded but put there combined
+  -- (Event.combine), which refuses no pair.
+  let entering = maybe Event.combine (\card s who cards -> Event.meld s who cards card) result
+  melded <- entering settle (Resolution.controller resolution) (Slots.objectRefObjects resolution gs ref) (EntryRiders.tapped riders)
   Foldable.for_ melded (\newId -> Foldable.for_ mAttack (\x -> Combat.putOntoBattlefieldAttacking x newId))
 
 phaseOut :: Resolution.Resolution -> PhaseOut.PhaseOut -> Game.Type.Game ()

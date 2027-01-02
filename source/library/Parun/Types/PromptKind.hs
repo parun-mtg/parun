@@ -97,6 +97,7 @@ data PromptKind
   | ChooseSticker
   | ChooseStickerOrNone
   | ChooseNamePosition
+  | ChooseHostAbility
   | ChooseCompanion
   | ChooseFromOutsideTheGame
   | ChooseRoom

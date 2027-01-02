@@ -1223,6 +1223,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.IsPrototyped
       " {\"type\":\"IsPrototyped\"} "
+  Spec.it s "IsCombined" $
+    CommonSpec.assertCodec
+      s
+      codec
+      Filter.IsCombined
+      " {\"type\":\"IsCombined\"} "
   -- Codie, Ravenous Codex's "a prepared spell".
   Spec.it s "IsPreparedSpell" $
     CommonSpec.assertCodec
