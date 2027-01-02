@@ -704,7 +704,6 @@ section 6 says what is out of scope and why.
 | The Grand Calcutron | ULST, UST | Impossible | A hand that is an ordered row of revealed cards |  |
 | The Harvester | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Herald of Numot | UNK | Impossible | A token card shuffled into a library, as Bone Rattler and Gunk Slug want |  |
-| The Highland Runner | UNK | Not yet | A commander that stops being one, shuffled into a library | #16731 |
 | The Horizon Seeker | UNK | Not yet | How many differently named keywords and ability words are among some objects | #16731 |
 | The Hunter | THP1 | Not yet | A challenge deck that plays itself, or a Hero card beside one | #16379 |
 | The Inspector Inspector | UNK | Not yet | Entering as a copy of a card of the reference | #16731 |
@@ -749,7 +748,6 @@ section 6 says what is out of scope and why.
 | The Sprinkler of Stardust | UNK | Not yet | An instant or sorcery card on the battlefield, which CR 304.4 and 307.4 forbid | #16731 |
 | The Strixhaven-Lorwyn Rover | UNK | Not yet | A college and a creature type chosen before the game, the college giving its color identity | #16705 |
 | The Superlatorium | UNF | Impossible | People outside the game |  |
-| The Tale of Jimothy | UNK | Not yet | A token that is your commander | #16731 |
 | The Tokenator | UNK | Not yet | A token whose creator chooses its color, type and how a sum divides between power and toughness | #16731 |
 | The Traveling Postman | UNK | Not yet | Which tokens a card can create | #16731 |
 | The Trivia Mastermind | UNK | Not yet | A guess at the power, toughness or mana value of a card named | #16727 |
@@ -768,7 +766,6 @@ section 6 says what is out of scope and why.
 | The Wizardly Barge | UNK | Not yet | A random tournament-legal card, as The Urza Finder wants | #16731 |
 | The Wondrous Architect | UNK | Not yet | Basic lands that become other cards before the game begins | #16731 |
 | The Zabulous Cosplayer | UNK | Not yet | Entering as a copy of a random tournament-legal card of the reference | #16731 |
-| The Zassacre Zirl | UNK | Not yet | One of two commanders that stops being one | #16731 |
 | The Zonian Brawler | UNK | Not yet | A commander that changes the starting life total and the minimum deck size, and a trigger on lethal damage from a fight or a bite | #16731 |
 | Theopholos, Order Acolyte | UNK | Not yet | A starting life total raised by a commander, for a deck of one color | #16731 |
 | Third Stage of Magic Design | UNK | Impossible | Whether letters spell a word, which the players settle |  |

@@ -146,6 +146,12 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       ObjectRef.codec
       ObjectRef.EachCardInYourHand
       " {\"type\":\"EachCardInYourHand\"} "
+  Spec.it s "EachCommander" $
+    CommonSpec.assertCodec
+      s
+      ObjectRef.codec
+      (ObjectRef.EachCommander (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"EachCommander\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- The arm above's zone with a scope and a filter, which is what reaching
   -- ANOTHER player's hand costs: CR 400.1 makes "whose" a question, and the
   -- filter is what a printed reveal (CR 701.20a) lets a card state.

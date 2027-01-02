@@ -232,7 +232,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
         shown facing component = ShownComponent.MkShownComponent component Nothing facing
         down = Facing.faceDown FaceDownReason.Morphed
         melded = sourced (\o -> Source.OfMeld (MeldSource.MkMeldSource tokenId (Game.componentCardOf o boltId :| [Game.componentCardOf o bearsId])))
-        merged facing = sourced (\o -> Source.OfMerge (shown Facing.FaceUp (MergeComponent.OfCard (Game.componentCardOf o bearsId)) :| [shown Facing.FaceUp (MergeComponent.OfToken tokenId), shown facing (MergeComponent.OfCard (Game.componentCardOf o boltId))]))
+        merged facing = sourced (\o -> Source.OfMerge (shown Facing.FaceUp (MergeComponent.OfCard (Game.componentCardOf o bearsId)) :| [shown Facing.FaceUp (MergeComponent.OfToken tokenId Nothing), shown facing (MergeComponent.OfCard (Game.componentCardOf o boltId))]))
         printedTo :: PlayerId.PlayerId -> GameState.GameState -> IO [PrintedCard.PrintedCard]
         printedTo seat gs = Foldable.toList . ObjectView.printed <$> viewOf seat (oid :: ObjectId.ObjectId) gs
         both = [physical "Grizzly Bears" (at "LEA" "201"), physical "Lightning Bolt" lea]

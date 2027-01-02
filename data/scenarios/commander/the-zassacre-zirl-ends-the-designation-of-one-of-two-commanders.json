@@ -1,0 +1,191 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Swamp",
+            "label": "s2"
+          },
+          {
+            "card": "Swamp",
+            "label": "s3"
+          },
+          {
+            "card": "Swamp",
+            "label": "s4"
+          },
+          {
+            "card": "Swamp",
+            "label": "s5"
+          },
+          {
+            "card": "Swamp",
+            "label": "s6"
+          },
+          {
+            "card": "Swamp",
+            "label": "s7"
+          }
+        ],
+        "hand": [
+          {
+            "card": "The Zassacre Zirl",
+            "label": "zirl"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "alicelib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "alicelib7"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Isamaru, Hound of Konda",
+            "commander": true,
+            "label": "isa"
+          }
+        ],
+        "command": [
+          {
+            "card": "Akiri, Line-Slinger",
+            "commander": true,
+            "label": "akiri"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes",
+            "label": "boblib1"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib2"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib3"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib4"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib5"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib6"
+          },
+          {
+            "card": "Wastes",
+            "label": "boblib7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "The Zassacre Zirl destroys one of bob's two commanders, which stops being a commander: it stays in the graveyard with no offer of the command zone, and alice draws for a commander dying",
+  "final": [
+    {
+      "Count": {
+        "card": "Isamaru, Hound of Konda",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Akiri, Line-Slinger",
+        "count": 1,
+        "player": "bob",
+        "zone": "Command"
+      }
+    },
+    {
+      "Count": {
+        "card": "Wastes",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    }
+  ],
+  "note": "The draw reads Isamaru as it last existed, a commander, though it was none by the time the trigger went on the stack (CR 603.10a).",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s1",
+            "$s2",
+            "$s3",
+            "$s4",
+            "$s5",
+            "$s6",
+            "$s7"
+          ],
+          "object": "$zirl"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

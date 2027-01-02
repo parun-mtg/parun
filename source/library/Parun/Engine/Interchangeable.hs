@@ -225,7 +225,7 @@ lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.Vie
 lone pcs grants parents targeted gs oid =
   let -- An identity's serial is bookkeeping, on the object and on each card a
       -- merged or melded one is made of, save for the one rule that reads it:
-      -- CR 903.3's designation names one card (Commander.commanderCardsOf), so
+      -- CR 903.3's designation names one card or token (Commander.commandersOn), so
       -- a commander is never alike with another copy of its printing, and two
       -- commanders are never alike either. The starting owner is compared,
       -- since Ante.ownershipChanges tells two cards apart by it.
@@ -235,7 +235,7 @@ lone pcs grants parents targeted gs oid =
       unserialComponent component = case component of
         MergeComponent.OfCard card -> MergeComponent.OfCard (unserialCard card)
         MergeComponent.OfMeld meld -> MergeComponent.OfMeld (unserialMeld meld)
-        MergeComponent.OfToken _ -> component
+        MergeComponent.OfToken pid identity -> MergeComponent.OfToken pid (fmap unserial identity)
       unserialSource source = case source of
         Source.OfMerge components -> Source.OfMerge (fmap (\shown -> shown {ShownComponent.component = unserialComponent (ShownComponent.component shown)}) components)
         Source.OfMeld meld -> Source.OfMeld (unserialMeld meld)
@@ -262,7 +262,7 @@ lone pcs grants parents targeted gs oid =
         { loneId = oid,
           loneProjected = Map.lookup oid pcs,
           loneObject = fmap withoutSerials (Map.lookup oid (GameState.objects gs)),
-          loneCommander = fmap snd (Commander.commanderCardsOf oid gs),
+          loneCommander = Commander.commandersOn oid gs,
           loneView = Projection.viewOfObjectGiven pcs grants oid gs,
           loneBlockPartners = Count.blockPartnersThisTurn oid gs,
           -- What Quantity.DamageDealtThisTurn reads, which no View field carries.

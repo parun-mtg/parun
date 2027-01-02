@@ -88,9 +88,11 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.ChangeCommander as ChangeCommander
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.Clash as Clash
+import qualified Parun.Types.CommanderChange as CommanderChange
 import qualified Parun.Types.Connive as Connive.Type
 import qualified Parun.Types.Consequence as Consequence
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
@@ -182,7 +184,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
-import qualified Parun.Types.PromoteToCommander as PromoteToCommander
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -935,13 +936,17 @@ makePlotted resolution ref =
   State.modify' $ \gs ->
     Foldable.foldr Plot.becomePlotted gs (Slots.objectRefObjects resolution gs ref)
 
--- CR 903.3: a designation given during the game, beside those the decks made.
-promoteToCommander :: Resolution.Resolution -> PromoteToCommander.PromoteToCommander -> Game.Type.Game ()
-promoteToCommander resolution (PromoteToCommander.MkPromoteToCommander ref only) =
+-- CR 903.3: a designation given, or taken away, during the game. By the card,
+-- so one that has left stops as it last existed (CR 608.2h).
+changeCommander :: Resolution.Resolution -> ChangeCommander.ChangeCommander -> Game.Type.Game ()
+changeCommander resolution (ChangeCommander.MkChangeCommander ref change) =
   State.modify' $ \gs ->
-    let promoted = Slots.objectRefObjects resolution gs ref
-        cleared = if only then Foldable.foldr Commander.demoteAll gs (Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) promoted) else gs
-     in Foldable.foldr Commander.promote cleared promoted
+    let named = Slots.objectRefObjects resolution gs ref
+        promoted board = Foldable.foldr Commander.promote board named
+     in case change of
+          CommanderChange.Joins -> promoted gs
+          CommanderChange.Replaces -> promoted (Foldable.foldr Commander.demoteAll gs (Maybe.mapMaybe (\oid -> fmap Object.owner (Game.lookupObject oid gs)) named))
+          CommanderChange.Ends -> Commander.demote (foldMap (\oid -> Commander.commandersWithLastKnown oid gs) named) gs
 
 -- CR 903.8: the counter Commander.taxedCasts and PlayerRecord.CommanderCasts
 -- both read starts over.

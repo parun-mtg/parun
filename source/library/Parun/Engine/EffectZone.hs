@@ -87,6 +87,7 @@ zonesFunctionedAgainst itself delayed effect =
           ObjectRef.EachCardInYourHand -> Set.empty
           ObjectRef.EachCardInHiddenZone _ -> Set.empty
           ObjectRef.EachCard _ -> Set.empty
+          ObjectRef.EachCommander _ -> Set.empty
           ObjectRef.EachCardInExiledPile _ -> Set.empty
           ObjectRef.EachCardEncodedOnSource {} -> Set.empty
           ObjectRef.EachSpell _ -> Set.empty
@@ -262,7 +263,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Pair _ -> Set.empty
         Effect.GrantLookAtExiled _ -> Set.empty
         Effect.MakePlotted _ -> Set.empty
-        Effect.PromoteToCommander _ -> Set.empty
+        Effect.ChangeCommander _ -> Set.empty
         Effect.MakeForetold _ -> Set.empty
         Effect.MakeWarped _ -> Set.empty
         Effect.DoesNotUntapNext _ -> Set.empty

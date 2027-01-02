@@ -22,6 +22,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -612,6 +613,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.EachCardInYourHand -> Map.empty
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ scope filter_) -> joinTwo (zoneScopeSlots scope) (maybeFilterSlots filter_)
   ObjectRef.EachCard filter_ -> filterSlotsOf filter_
+  ObjectRef.EachCommander _ -> Map.empty
   ObjectRef.EachCardInExiledPile pile -> maybeFilterSlots (EachCardInExiledPile.filter pile)
   ObjectRef.EachCardEncodedOnSource filter_ -> maybeFilterSlots filter_
   ObjectRef.EachSpell filter_ -> filterSlotsOf filter_
@@ -676,6 +678,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.EachCardInYourHand -> []
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
+  ObjectRef.EachCommander _ -> []
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
   ObjectRef.EachSpell _ -> []
@@ -714,6 +717,7 @@ objectRefPlayerRefs ref = case ref of
   ObjectRef.EachCardInYourHand -> []
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone _ _ _) -> []
   ObjectRef.EachCard _ -> []
+  ObjectRef.EachCommander whose -> [whose]
   ObjectRef.EachCardInExiledPile _ -> []
   ObjectRef.EachCardEncodedOnSource _ -> []
   ObjectRef.EachSpell _ -> []
@@ -849,7 +853,7 @@ effectPlayerRefs effect = case effect of
   Effect.RedistributeLifeTotals -> []
   Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease ref _ _) -> [ref]
-  Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _ _) -> [creator]
+  Effect.Create (Create.MkCreate _ _ _ _ creator _ _ _ _ _ _ _ _) -> [creator]
   Effect.Conjure x -> Conjure.conjurer x : Foldable.toList (Conjure.owner x)
   Effect.CreateCopy x -> [CreateCopy.creator x]
   Effect.BecomeCopy x -> foldMap durationPlayerRefs (BecomeCopy.duration x)
@@ -1014,7 +1018,7 @@ effectPlayerRefs effect = case effect of
   Effect.GrantCopyCast x -> durationPlayerRefs (GrantCopyCast.duration x) <> [GrantCopyCast.player x]
   Effect.GrantLookAtExiled x -> [GrantLookAtExiled.player x]
   Effect.MakePlotted {} -> []
-  Effect.PromoteToCommander {} -> []
+  Effect.ChangeCommander {} -> []
   Effect.MakeForetold {} -> []
   Effect.MakeWarped {} -> []
   Effect.ForEach loop -> case ForEach.order loop of
@@ -1354,7 +1358,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Pair _ -> Map.empty
   Effect.GrantLookAtExiled _ -> Map.empty
   Effect.MakePlotted _ -> Map.empty
-  Effect.PromoteToCommander _ -> Map.empty
+  Effect.ChangeCommander _ -> Map.empty
   Effect.MakeForetold _ -> Map.empty
   Effect.MakeWarped _ -> Map.empty
   Effect.DoesNotUntapNext _ -> Map.empty
@@ -2178,7 +2182,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.Pair _ -> True
   Effect.GrantLookAtExiled _ -> True
   Effect.MakePlotted _ -> True
-  Effect.PromoteToCommander _ -> True
+  Effect.ChangeCommander _ -> True
   Effect.MakeForetold _ -> True
   Effect.MakeWarped _ -> True
   Effect.DoesNotUntapNext _ -> True
@@ -2474,7 +2478,7 @@ hasRead wanted =
         Effect.Pair _ -> False
         Effect.GrantLookAtExiled _ -> False
         Effect.MakePlotted _ -> False
-        Effect.PromoteToCommander _ -> False
+        Effect.ChangeCommander _ -> False
         Effect.MakeForetold _ -> False
         Effect.MakeWarped _ -> False
         Effect.DoesNotUntapNext _ -> False
@@ -2577,7 +2581,7 @@ boundSlots effect = case effect of
   Effect.SetOwner {} -> Set.empty
   Effect.ExchangeOwnership {} -> Set.empty
   -- The tokens this Create minted (CR 603.7c).
-  Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
+  Effect.Create (Create.MkCreate _ _ _ mSlot _ _ _ _ _ _ _ _ _) -> foldMap Set.singleton mSlot
   -- The conjured cards.
   Effect.Conjure (Conjure.MkConjure _ _ _ _ _ mSlot _ _ _) -> foldMap Set.singleton mSlot
   -- The copy tokens minted.
@@ -2784,7 +2788,7 @@ boundSlots effect = case effect of
   Effect.Pair _ -> Set.empty
   Effect.GrantLookAtExiled _ -> Set.empty
   Effect.MakePlotted _ -> Set.empty
-  Effect.PromoteToCommander _ -> Set.empty
+  Effect.ChangeCommander _ -> Set.empty
   Effect.MakeForetold _ -> Set.empty
   Effect.MakeWarped _ -> Set.empty
   Effect.DoesNotUntapNext _ -> Set.empty
@@ -3070,10 +3074,15 @@ objectRefObjects resolution gs ref = case ref of
   -- (ante-bronze-tablet-destroyed-in-response-trades-only-the-target,
   -- heart-shaped-herb-cannot-return-a-darksteel-colossus-from-its-library).
   ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere slot among reach) ->
-    let held named = objectRefObjects resolution gs (ObjectRef.InSlot named)
+    let held named = case (reach, Binding.objectsOf named (resolvingBindings (Resolution.resolving resolution) gs)) of
+          -- Past slotGroup, which leaves a phased-out member out
+          -- (docs/decisions/whether-the-highland-runner-finds-a-phased-out-commander.md).
+          (Reach.EvenPhasedOut, Just group) -> Foldable.toList group
+          _ -> objectRefObjects resolution gs (ObjectRef.InSlot named)
         follow = case reach of
           Reach.PublicZone -> Game.publicIncarnations
           Reach.AnyZone -> Game.currentIncarnations
+          Reach.EvenPhasedOut -> Game.currentIncarnations
         followed = Foldable.concatMap (\x -> follow x gs) (held slot)
      in maybe followed (\named -> filter (\x -> Foldable.elem x (held named)) followed) among
   ObjectRef.AllOf refs -> ListUtils.nubOrd (Foldable.concatMap (objectRefObjects resolution gs) refs)
@@ -3117,6 +3126,9 @@ objectRefObjects resolution gs ref = case ref of
         viewOf = Projection.viewsOf gs
         admitted oid _ = Map.notMember oid (GameState.phasedOut gs) && Game.isCardObject oid gs && Filter.matches context (viewOf oid) filter_
      in Map.keys (Map.filterWithKey admitted (GameState.objects gs))
+  -- CR 903.3: read off the designation and not through a filter, so a commander
+  -- CR 702.26b or a change of owner (CR 407.3) hides is still theirs.
+  ObjectRef.EachCommander whose -> Foldable.concatMap (\pid -> Commander.commandersOf pid gs) (playerRefPlayers resolution gs whose)
   -- CR 607.2a's linked set: the cards Game.linkedPile files against this
   -- effect's source, which a stated Filter then narrows. `source` and not
   -- `resolving`, since CR 607.2a links two abilities of one object and for a
@@ -4038,7 +4050,7 @@ foreseen effect = case effect of
   Effect.LoseLife {} -> Nothing
   Effect.MakeForetold {} -> Nothing
   Effect.MakePlotted {} -> Nothing
-  Effect.PromoteToCommander {} -> Nothing
+  Effect.ChangeCommander {} -> Nothing
   Effect.MakeWarped {} -> Nothing
   Effect.ManifestDread {} -> Nothing
   Effect.Meld {} -> Nothing
@@ -4136,6 +4148,7 @@ namesWithoutChoice ref = case ref of
   ObjectRef.EachCardInYourHand -> True
   ObjectRef.EachCardInHiddenZone _ -> True
   ObjectRef.EachCard _ -> True
+  ObjectRef.EachCommander _ -> True
   ObjectRef.EachCardInExiledPile _ -> True
   ObjectRef.EachCardEncodedOnSource _ -> True
   ObjectRef.EachSpell _ -> True

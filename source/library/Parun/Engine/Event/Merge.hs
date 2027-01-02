@@ -272,7 +272,7 @@ mergeComponents permanent =
         Source.OfCard pid -> alone (MergeComponent.OfCard (Game.componentCardOf permanent pid))
         Source.OfMerge components -> Just (NonEmpty.toList components)
         Source.OfMeld melded -> alone (MergeComponent.OfMeld melded)
-        Source.OfToken pid -> alone (MergeComponent.OfToken pid)
+        Source.OfToken pid -> alone (MergeComponent.OfToken pid (Object.identity permanent))
         Source.OfAbility _ -> Nothing
         Source.OfTrigger _ -> Nothing
         Source.OfEmblem _ -> Nothing
@@ -297,8 +297,8 @@ mergeComponents permanent =
 mergingComponent :: PlayerId.PlayerId -> Object.Object -> Maybe MergeComponent.MergeComponent
 mergingComponent owner spell = case Object.source spell of
   Source.OfCard pid -> Just (MergeComponent.OfCard (Game.componentCardOf spell pid) {ComponentCard.owner = if Object.owner spell == owner then Nothing else Just (Object.owner spell)})
-  Source.OfSpellCopy pid -> Just (MergeComponent.OfToken pid)
-  Source.OfCardCopy pid -> Just (MergeComponent.OfToken pid)
+  Source.OfSpellCopy pid -> Just (MergeComponent.OfToken pid Nothing)
+  Source.OfCardCopy pid -> Just (MergeComponent.OfToken pid Nothing)
   Source.OfMeld _ -> Nothing
   Source.OfMerge _ -> Nothing
   Source.OfToken _ -> Nothing

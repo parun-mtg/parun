@@ -32,7 +32,7 @@ investigated who = Effect.Create (creating who EntryRiders.defaultValue (Quantit
 
 -- | So many of a token, created by a player.
 creating :: PlayerRef.PlayerRef -> EntryRiders.EntryRiders Quantity.Quantity Ability -> Quantity.Quantity -> Card.Card -> Create.Create Card.Card Ability
-creating who riders n card = Create.MkCreate {Create.quantity = n, Create.card = card, Create.riders = riders, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = [], Create.named = False}
+creating who riders n card = Create.MkCreate {Create.quantity = n, Create.card = card, Create.riders = riders, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = [], Create.named = False, Create.alsoCommander = False}
 
 -- | Tokens created, which are then "it", "that token" or "them".
 minting :: Grammar Effect -> Grammar Effect

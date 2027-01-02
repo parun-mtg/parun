@@ -514,7 +514,7 @@ manaProduced effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -739,7 +739,7 @@ playerChoice effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -979,7 +979,7 @@ settles effect = case effect of
   Effect.Pair _ -> Nothing
   Effect.GrantLookAtExiled _ -> Nothing
   Effect.MakePlotted _ -> Nothing
-  Effect.PromoteToCommander _ -> Nothing
+  Effect.ChangeCommander _ -> Nothing
   Effect.MakeForetold _ -> Nothing
   Effect.MakeWarped _ -> Nothing
   Effect.DoesNotUntapNext _ -> Nothing
@@ -1278,7 +1278,7 @@ movesLibraryCard effect = case effect of
   Effect.Pair _ -> False
   Effect.GrantLookAtExiled _ -> False
   Effect.MakePlotted _ -> False
-  Effect.PromoteToCommander _ -> False
+  Effect.ChangeCommander _ -> False
   Effect.MakeForetold _ -> False
   Effect.MakeWarped _ -> False
   Effect.DoesNotUntapNext _ -> False
@@ -1375,6 +1375,7 @@ refReachesLibrary ref = case ref of
   -- TRUE for its library, among the other zones it names; a regression fence
   -- for the reason above.
   ObjectRef.EachCard _ -> True
+  ObjectRef.EachCommander _ -> True
   ObjectRef.InSlot _ -> False
   ObjectRef.EachMatching _ -> False
   ObjectRef.EachCardInGraveyard {} -> False

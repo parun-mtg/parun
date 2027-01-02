@@ -1138,6 +1138,13 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       (Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   -- CR 903.8's tax, likewise (Tax Bolt).
+  Spec.it s "Commanders" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.Recorded PlayerRecord.Commanders (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"Commanders\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+  -- CR 701.54c's tally, a PlayerRef and nothing else (Frodo, Sauron's Bane).
   Spec.it s "CommanderTax" $
     CommonSpec.assertCodec
       s

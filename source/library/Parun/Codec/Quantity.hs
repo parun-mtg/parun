@@ -295,6 +295,7 @@ codec =
       -- threshold that turns a count into "you've completed a dungeon" is the
       -- Comparison's, not this arm's.
       Arm.payload "DungeonsCompleted" PlayerRef.codec (Quantity.Recorded PlayerRecord.DungeonsCompleted) (\x -> case x of Quantity.Recorded PlayerRecord.DungeonsCompleted y -> Just y; _ -> Nothing),
+      Arm.payload "Commanders" PlayerRef.codec (Quantity.Recorded PlayerRecord.Commanders) (\x -> case x of Quantity.Recorded PlayerRecord.Commanders y -> Just y; _ -> Nothing),
       Arm.payload "CommanderCasts" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderCasts) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderCasts y -> Just y; _ -> Nothing),
       Arm.payload "CommanderTax" PlayerRef.codec (Quantity.Recorded PlayerRecord.CommanderTax) (\x -> case x of Quantity.Recorded PlayerRecord.CommanderTax y -> Just y; _ -> Nothing),
       Arm.payload "RingTemptations" PlayerRef.codec (Quantity.Recorded PlayerRecord.RingTemptations) (\x -> case x of Quantity.Recorded PlayerRecord.RingTemptations y -> Just y; _ -> Nothing),
@@ -540,6 +541,7 @@ tagOf x = case x of
   Quantity.PhasesBegunThisTurn {} -> "PhasesBegunThisTurn"
   Quantity.SubgamesThisMatch {} -> "SubgamesThisMatch"
   Quantity.Recorded PlayerRecord.DungeonsCompleted _ -> "DungeonsCompleted"
+  Quantity.Recorded PlayerRecord.Commanders _ -> "Commanders"
   Quantity.Recorded PlayerRecord.CommanderCasts _ -> "CommanderCasts"
   Quantity.Recorded PlayerRecord.CommanderTax _ -> "CommanderTax"
   Quantity.Recorded PlayerRecord.RingTemptations _ -> "RingTemptations"

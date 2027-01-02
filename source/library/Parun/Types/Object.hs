@@ -54,6 +54,8 @@ data Object = MkObject
   { -- | CR 108.3: who owns it. Change it through Game.setOwner, which pins control first.
     owner :: PlayerId.PlayerId,
     -- | CR 108.3: which card this is, across CR 400.7; Nothing if no card represents it (CR 111.6).
+    --
+    -- A token an effect made a commander has one too (Parun.Engine.Commander.designateToken).
     identity :: Maybe CardIdentity.CardIdentity,
     -- | CR 110.2: the player it arrived under the control of, by default; Nothing is the owner.
     --

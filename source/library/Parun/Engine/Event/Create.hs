@@ -17,6 +17,7 @@ import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Attach as Attach
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Counters as Counters
@@ -177,16 +178,17 @@ resolveTokens pid lots = do
 -- Nothing where the effect said nothing about an attachment, else the objects
 -- it named, none of them for rule 303.4i's undefined object.
 --
--- `marks` is what the creating ability gives the tokens (CR 702.128b).
+-- `marks` is what the creating ability gives the tokens (CR 702.128b), and
+-- `commanding` whether it makes each its creator's commander (CR 903.3).
 --
 -- Not an event bracket of its own: the caller is the one CR 608.2f event.
-createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy, Natural.Type.Natural) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe [Recipient.Recipient] -> Set.Set Designation.Designation -> Game.Type.Game [ObjectId.ObjectId]
-createTokens settle controller shapes die tapped entering attached marks = do
+createTokens :: Settle.Settle -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Card.Type.Card, Maybe TokenCopy.TokenCopy, Natural.Type.Natural) -> Maybe (ShownDie.ShownDie Natural.Type.Natural) -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe [Recipient.Recipient] -> Set.Set Designation.Designation -> Bool -> Game.Type.Game [ObjectId.ObjectId]
+createTokens settle controller shapes die tapped entering attached marks commanding = do
   gs <- State.get
   if Foldable.notElem controller (Game.stillPlaying gs)
     then pure []
     else do
-      let originals = fmap (\(card, copy, n) -> TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.count = n, TokenLot.byEffect = not (Scratch.payingOnResolution (GameState.scratch gs)), TokenLot.die = die}) shapes
+      let originals = fmap (\(card, copy, n) -> TokenLot.MkTokenLot {TokenLot.card = card, TokenLot.copy = copy, TokenLot.count = n, TokenLot.byEffect = not (Scratch.payingOnResolution (GameState.scratch gs)), TokenLot.die = die, TokenLot.commander = commanding}) shapes
           -- Interned ONCE per lot: its tokens are copies of one set of
           -- effect-defined characteristics (CR 111.3).
           mintLot owner holder lot = do
@@ -270,6 +272,10 @@ createTokens settle controller shapes die tapped entering attached marks = do
               State.put unminted
               pure []
             else do
+              -- CR 903.3: before any entry loop, which may ask (CR 614.12;
+              -- data/scenarios/commander/the-tale-of-jimothy-as-a-commander-makes-jimothy-one-as-he-enters.json).
+              let crowned = filter (\x -> Foldable.elem x kept) (Foldable.concat (Maybe.mapMaybe (\(lot, toks) -> if TokenLot.commander lot then Just toks else Nothing) (zip (Foldable.toList lots) byLot)))
+              State.modify' (\g -> Foldable.foldl' (flip (Commander.designateToken owner)) g crowned)
               -- CR 122.6a: into the pending map, so CR 614.16 applies inside
               -- each token's own entry loop. CR 614.12 rests on
               -- `Mint.placeObject` having materialized every token first, not

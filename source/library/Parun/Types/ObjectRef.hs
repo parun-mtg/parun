@@ -21,6 +21,7 @@ import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
@@ -47,6 +48,8 @@ data ObjectRef
     EachCardInHiddenZone EachCardInHiddenZone.EachCardInHiddenZone
   | -- | CR 108.2: every card the filter matches, in every zone at once, never a token or a copy.
     EachCard (Filter.Filter Keyword.Keyword)
+  | -- | CR 903.3: each commander of the players named, in every zone, phased out or a token included.
+    EachCommander PlayerRef.PlayerRef
   | -- | CR 607.2a: every matching card, or only the top one, of a linked exile pile of the source.
     EachCardInExiledPile EachCardInExiledPile.EachCardInExiledPile
   | -- | CR 702.99a: every matching card in exile encoded on this effect's source.

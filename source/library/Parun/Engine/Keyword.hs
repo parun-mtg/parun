@@ -5255,7 +5255,8 @@ mobilize n =
               Create.triggeredAbilitiesOf = Nothing,
               Create.individually = False,
               Create.also = [],
-              Create.named = False
+              Create.named = False,
+              Create.alsoCommander = False
             }
       arm =
         Effect.ArmDelayedTrigger
@@ -6213,7 +6214,8 @@ giftToken chosen tapped token =
         Create.triggeredAbilitiesOf = Nothing,
         Create.individually = False,
         Create.also = [],
-        Create.named = False
+        Create.named = False,
+        Create.alsoCommander = False
       }
 
 -- | CR 702.174f's 1\/1 and CR 702.174i's 8\/8 blue creature token of this type,
@@ -6301,7 +6303,8 @@ afterlife n =
               Create.triggeredAbilitiesOf = Nothing,
               Create.individually = False,
               Create.also = [],
-              Create.named = False
+              Create.named = False,
+              Create.alsoCommander = False
             }
    in Mint.trigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) (Seq.singleton spawn)
 
@@ -6375,7 +6378,8 @@ fabricate n =
               Create.triggeredAbilitiesOf = Nothing,
               Create.individually = False,
               Create.also = [],
-              Create.named = False
+              Create.named = False,
+              Create.alsoCommander = False
             }
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
@@ -6500,7 +6504,8 @@ attachToOwnToken token =
               Create.triggeredAbilitiesOf = Nothing,
               Create.individually = False,
               Create.also = [],
-              Create.named = False
+              Create.named = False,
+              Create.alsoCommander = False
             }
    in Mint.trigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Seq.fromList [spawn, Effect.Attach attachedTokenSlot])
 
