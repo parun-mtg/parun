@@ -115,6 +115,7 @@ codec abilityCodec =
           Arm.payload "GainCastingPermission" CastingPermission.codec Modification.GainCastingPermission (\x -> case x of Modification.GainCastingPermission y -> Just y; _ -> Nothing),
           Arm.payload "GainAbilitiesOfSource" (Common.set Keyword.codec) Modification.GainAbilitiesOfSource (\x -> case x of Modification.GainAbilitiesOfSource y -> Just y; _ -> Nothing),
           Arm.nullary "GainThisAbility" Modification.GainThisAbility,
+          Arm.nullary "GainChosenKeyword" Modification.GainChosenKeyword,
           Arm.payload "GainKeywordsAmong" keywordsAmong (\(d, h, f) -> Modification.GainKeywordsAmong d h f) (\x -> case x of Modification.GainKeywordsAmong d h f -> Just (d, h, f); _ -> Nothing),
           Arm.payload "GainCardAbilities" CardAbilities.codec Modification.GainCardAbilities (\x -> case x of Modification.GainCardAbilities y -> Just y; _ -> Nothing),
           Arm.payload "GainLentKeyword" LentKeyword.codec Modification.GainLentKeyword (\x -> case x of Modification.GainLentKeyword y -> Just y; _ -> Nothing),
@@ -174,6 +175,7 @@ tagOf x = case x of
   Modification.GainCastingPermission {} -> "GainCastingPermission"
   Modification.GainAbilitiesOfSource {} -> "GainAbilitiesOfSource"
   Modification.GainThisAbility {} -> "GainThisAbility"
+  Modification.GainChosenKeyword {} -> "GainChosenKeyword"
   Modification.GainKeywordsAmong {} -> "GainKeywordsAmong"
   Modification.GainCardAbilities {} -> "GainCardAbilities"
   Modification.GainLentKeyword {} -> "GainLentKeyword"

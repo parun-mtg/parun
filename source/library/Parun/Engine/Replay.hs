@@ -236,6 +236,7 @@ encode p answer = case p of
   Prompt.ChooseDesignation {} -> Response.ChoseDesignation answer
   Prompt.ChooseManaType {} -> Response.ChoseManaType answer
   Prompt.ChooseCardType {} -> Response.ChoseCardType answer
+  Prompt.ChooseKeyword {} -> Response.ChoseKeyword answer
   Prompt.ChooseCardName {} -> Response.ChoseCardName answer
   Prompt.NameToken {} -> Response.NamedToken answer
   Prompt.ChooseGuess {} -> Response.ChoseGuess answer
@@ -667,6 +668,9 @@ decode p response = case p of
   Prompt.ChooseCardType {} -> case response of
     Response.ChoseCardType t -> Just t
     _ -> Nothing
+  Prompt.ChooseKeyword {} -> case response of
+    Response.ChoseKeyword k -> Just k
+    _ -> Nothing
   Prompt.ChooseCardName {} -> case response of
     Response.ChoseCardName n -> Just n
     _ -> Nothing
@@ -1017,7 +1021,7 @@ defaultAnswer p = case p of
   Prompt.ChooseDivision _ _ _ dividing candidates -> Target.defaultDivision dividing candidates
   -- The same by permanent and kind, off the first permanent alone under a
   -- spread FromOne, whose offer holds only permanents carrying the count.
-  Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered -> Cost.fillMixedInOrder spread owed offered
+  Prompt.ChooseMixedCounterRemoval _ _ _ spread owed offered _ -> Cost.fillMixedInOrder spread owed offered
   Prompt.ChoosePlayerCounterRemoval _ _ _ spread owed offered -> Cost.fillMixedInOrder spread owed offered
   -- CR 701.38a: every listed choice is a legal vote, and so is none where it
   -- is offered.
@@ -1184,6 +1188,7 @@ defaultAnswer p = case p of
   -- CR 105.4.
   Prompt.ChooseManaType _ _ _ candidates -> NonEmpty.head candidates
   Prompt.ChooseCardType _ _ _ candidates -> NonEmpty.head candidates
+  Prompt.ChooseKeyword _ _ _ candidates -> NonEmpty.head candidates
   -- THE ONE ILLEGAL ANSWER, deliberately. No card is called "", so this names
   -- nothing (CR 201.4), and an object with no name has the same name as nothing
   -- (CR 201.2a), so the prompt's asker prohibits nothing. A REAL card's name

@@ -63,6 +63,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.Condition as Condition.Type
@@ -338,6 +339,7 @@ printedHasAbility activated face trait = case trait of
   Just (AbilityTrait.IsNamed name) -> printedHasNamedAbility name face
   Just AbilityTrait.IsManaAbility -> ManaAbility.anyManaAbility activated (Face.triggeredAbilities face)
   Just AbilityTrait.IsNotKeyword -> printedHasNonkeywordAbility face
+  Just (AbilityTrait.IsSacrificeForMana manaType) -> Foldable.any (ManaAbility.sacrificesForMana manaType) (Face.activatedAbilities face)
 
 -- CR 113.1a: does one of a printed face's own abilities carry this name? A
 -- regression fence, as printedHasAbility is. Count.keepNamedAbilities is the
@@ -1661,7 +1663,14 @@ staticAbilitiesOf carrier gs =
       withMinted held printed = case filter mints (Map.keys held) of
         [] -> printed
         keywords -> printed <> Keyword.mintedStaticAbilitiesOf (Set.fromList keywords)
-   in case carriedOrFaceOf carrier gs of
+      -- CR 607.2d: the keyword its linked ability chose, read in here so that
+      -- it is gathered as any other keyword grant is.
+      reading abilities = case Game.currentChoice Chosen.Keyword carrier gs of
+        Nothing -> abilities
+        Just keyword ->
+          let chosen m = if m == Modification.GainChosenKeyword then Modification.GainKeyword keyword else m
+           in fmap (\sa -> sa {StaticAbility.modifications = fmap chosen (StaticAbility.modifications sa)}) abilities
+   in reading $ case carriedOrFaceOf carrier gs of
         Right snapshot -> withMinted (PC.keywords snapshot) (PC.staticAbilities snapshot)
         -- The printed read reaches a copied Room too, and has to: Game.faceOf
         -- answers with the copied card's halves subtracted by THIS object's
@@ -1704,7 +1713,8 @@ mintsPaidStatics isPaid keyword oid gs = case Game.lookupObject oid gs of
 -- nothing (mintsPaidStatics; riveteers-provocateur-*).
 --
 -- A quoted static ability another static ability grants is gathered by
--- Parun.Engine.Projection.withStaticGrants.
+-- Parun.Engine.Projection.withStaticGrants, and so is a keyword's that asks for
+-- no payment (Keyword.mintsUnpaidStatic).
 grantedStaticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [(Timestamp.Timestamp, StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card))]
 grantedStaticAbilitiesOf oid gs =
   let grant eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
@@ -2357,7 +2367,7 @@ definedSubtypesOf face =
       foldMap definedSubtypes (Face.staticAbilities face)
     ]
 
--- CR 202.1b: a land has no mana cost at all.
+-- CR 202.1b: a land normally has no mana cost at all.
 manaCostColors :: Maybe ManaCost.ManaCost -> Set.Set Color.Color
 manaCostColors mc = case mc of
   Nothing -> Set.empty
