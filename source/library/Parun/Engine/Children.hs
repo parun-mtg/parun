@@ -4205,7 +4205,7 @@ objectRefChildren c ref = case ref of
           <*> pure selection
           <*> pure rest
       )
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong bound filter_) -> fmap ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong <$> refSlot c bound <*> refFilter c filter_)
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong bound filter_ first) -> fmap ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong <$> refSlot c bound <*> refFilter c filter_ <*> pure first)
   ObjectRef.RandomCard (RandomCard.MkRandomCard zone seat filter_ count) -> fmap ObjectRef.RandomCard (RandomCard.MkRandomCard zone <$> refPlayer c seat <*> refFilter c filter_ <*> refQuantity c count)
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard players filter_ count) -> fmap ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard <$> refZones c players <*> refFilter c filter_ <*> refQuantity c count)
   ObjectRef.OneAmong selection inner -> ObjectRef.OneAmong selection <$> refNested c inner

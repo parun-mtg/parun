@@ -837,7 +837,7 @@ split =
       make found =
         [ Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = ObjectRef.ChosenCardFromAmong (Pile.amongst found HowMany.one (Filter.And [])), BindObjects.slot = one, BindObjects.act = Nothing},
           Pile.putting (ObjectRef.InSlot one) (Zone.Battlefield, (TapState.Untapped, LibraryPlacement.defaultValue)),
-          Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just Reference.you, ShuffleIntoLibrary.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong found (Filter.Not (Filter.IsBound one))), ShuffleIntoLibrary.slot = Nothing}
+          Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just Reference.you, ShuffleIntoLibrary.ref = ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong found (Filter.Not (Filter.IsBound one)) False), ShuffleIntoLibrary.slot = Nothing}
         ]
       match es = case es of
         Effect.BindObjects b : _ | ObjectRef.ChosenCardFromAmong c <- BindObjects.objects b -> Just (ChosenCardFromAmong.slot c)

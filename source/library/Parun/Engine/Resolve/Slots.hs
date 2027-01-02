@@ -638,7 +638,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ filter_ count onePer) -> joinSlots (filterSlotsOf filter_ : foldMap onePerSlotsOf onePer : fmap quantitySlots (Foldable.toList (HowMany.quantity count)))
   -- Many: the ref reads every member of the group to offer them.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count total onePer _ _ _ _ _ _) -> joinSlots (Map.singleton slot SlotArity.Many : filterSlotsOf filter_ : foldMap onePerSlotsOf onePer : fmap quantitySlots (Foldable.toList (HowMany.quantity count) <> totalCapQuantities total))
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (filterSlotsOf filter_)
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ filter_ count) -> joinTwo (filterSlotsOf filter_) (quantitySlots count)
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard scope filter_ count) -> joinSlots [zoneScopeSlots scope, filterSlotsOf filter_, quantitySlots count]
   ObjectRef.OneAmong _ inner -> objectRefSlots inner
@@ -703,7 +703,7 @@ objectRefQuantities ref = case ref of
   ObjectRef.ChosenCardInGraveyard (ChosenCardInGraveyard.MkChosenCardInGraveyard _ _ _ count total _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
   ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand _ _ count _) -> Foldable.toList (HowMany.quantity count)
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ count total _ _ _ _ _ _ _) -> Foldable.toList (HowMany.quantity count) <> totalCapQuantities total
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _) -> []
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _ _) -> []
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ _ _ count) -> [count]
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ count) -> [count]
   ObjectRef.OneAmong _ inner -> objectRefQuantities inner
@@ -746,7 +746,7 @@ objectRefPlayerRefs ref = case ref of
   -- (CR 700.3). No card observes this report; Parun.CardSpec's planted
   -- objectRefPlayerRefPositions pins it and ChosenPermanents'.
   ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong _ _ _ _ _ _ chooser pileChooser _ _ _) -> chooser : Foldable.toList pileChooser
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _) -> []
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong _ _ _) -> []
   ObjectRef.RandomCard (RandomCard.MkRandomCard _ player _ _) -> [player]
   ObjectRef.RandomCardInGraveyard (RandomCardInGraveyard.MkRandomCardInGraveyard _ _ _) -> []
   ObjectRef.OneAmong _ inner -> objectRefPlayerRefs inner
@@ -3405,8 +3405,8 @@ objectRefObjects resolution gs ref = case ref of
   -- of the slot, so the sentence naming the matches and a later one naming the
   -- rest cannot see different groups. The group's mint order survives
   -- (CR 608.2f).
-  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) ->
-    matchingFromAmong resolution gs filter_ $
+  ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_ first) ->
+    (if first then take 1 else id) . matchingFromAmong resolution gs filter_ $
       objectRefObjects resolution gs (ObjectRef.InSlot slot)
   -- LEFT STANDING it names nothing: baked as its grant applies
   -- (Resolve.Common.bakeAtGrant).

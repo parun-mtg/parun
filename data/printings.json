@@ -20048,12 +20048,14 @@
       "85": {"card":"Vazal, the Compleat","rarity":"rare","marks":"rp"},
       "33": {"card":"Visitor from Planet Q","rarity":"rare","marks":"p"},
       "121": {"card":"Waste Land","rarity":"rare","marks":"rp"},
+      "70": {"card":"Whammy Burn","rarity":"rare","marks":"p"},
       "50": {"card":"Witty Demon","rarity":"rare","marks":"p"},
       "14": {"card":"Wizened Arbiter","rarity":"rare","marks":"p"},
       "103": {"card":"Wrath of Sod","rarity":"rare","marks":"p"},
       "51": {"card":"Xyru Specter","rarity":"rare","marks":"p"},
       "52": {"card":"Yawgmoth's Testament","rarity":"rare","marks":"p"},
-      "15": {"card":"You're in Command","rarity":"rare","marks":"p"}
+      "15": {"card":"You're in Command","rarity":"rare","marks":"p"},
+      "104": {"card":"Zyym, Mesmeric Lord","rarity":"rare","marks":"p"}
     },
     "CMB2": {
       "86": {"card":"A Good Thing","rarity":"rare","marks":"p"},
@@ -20139,12 +20141,14 @@
       "85": {"card":"Vazal, the Compleat","rarity":"rare","marks":"rp"},
       "33": {"card":"Visitor from Planet Q","rarity":"rare","marks":"p"},
       "121": {"card":"Waste Land","rarity":"rare","marks":"rp"},
+      "70": {"card":"Whammy Burn","rarity":"rare","marks":"p"},
       "50": {"card":"Witty Demon","rarity":"rare","marks":"p"},
       "14": {"card":"Wizened Arbiter","rarity":"rare","marks":"p"},
       "103": {"card":"Wrath of Sod","rarity":"rare","marks":"p"},
       "51": {"card":"Xyru Specter","rarity":"rare","marks":"p"},
       "52": {"card":"Yawgmoth's Testament","rarity":"rare","marks":"p"},
-      "15": {"card":"You're in Command","rarity":"rare","marks":"p"}
+      "15": {"card":"You're in Command","rarity":"rare","marks":"p"},
+      "104": {"card":"Zyym, Mesmeric Lord","rarity":"rare","marks":"p"}
     },
     "CMD": {
       "140": {"card":"Acidic Slime","rarity":"uncommon","marks":"r"},
