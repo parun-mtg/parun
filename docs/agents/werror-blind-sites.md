@@ -13,6 +13,12 @@ the build only in `anyTriggerReads`; grep the arms a sibling event reaches),
 `representativeEvents`, the position-tagging collectors
 (`Parun.CardSpec`'s `cardFilters` family, `Parun.EffectLintSpec`'s
 `effectObjectRefs`).
+A SELECTOR ends in a wildcard by design (`docs/style-guide.md`,
+"Expressions"): most of `Parun.Engine.PlayerEffect`'s readers, the `GameEvent`
+projections (`Parun.Engine.Game.castOf`). The build names none of them for a
+new constructor; the sibling grep does, since a reader that answers for the
+sibling names it.
+
 An `Arm.tagged` codec forces only the new constructor's tag; a tag with no
 arm encodes as `{}`, so it still owes a round-trip case. An `Arm.enum`
 codec needs neither.

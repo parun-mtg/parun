@@ -320,25 +320,8 @@ seatsOf acquisition source targets controller gs ref =
 perSeat :: Duration.Duration -> Maybe (PlayerId.PlayerId -> Duration.Duration)
 perSeat duration = case duration of
   Duration.UntilEndOfNextTurnOf PlayerRef.Candidate -> Just (Duration.UntilEndOfNextTurnOf . PlayerRef.Specific)
-  Duration.UntilEndOfNextTurnOf _ -> Nothing
   Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window PlayerRef.Candidate) -> Just (Duration.DuringNextOf . NextWindowOf.MkNextWindowOf window . PlayerRef.Specific)
-  Duration.DuringNextOf _ -> Nothing
-  Duration.UntilEndOfTurn -> Nothing
-  Duration.Indefinite -> Nothing
-  Duration.Perpetual -> Nothing
-  Duration.UntilNextTurnOf _ -> Nothing
-  Duration.UntilNextStepOf _ -> Nothing
-  Duration.UntilEndOfYourNextTurn -> Nothing
-  Duration.UntilEndOfNextTurn -> Nothing
-  Duration.DuringYourNextTurn -> Nothing
-  Duration.DuringThatExtraTurn -> Nothing
-  Duration.DuringThatCombatPhase _ -> Nothing
-  Duration.ForAsLongAs _ _ -> Nothing
-  Duration.UntilEndOfCombat -> Nothing
-  Duration.UntilEndOfCombatOnYourNextTurn -> Nothing
-  Duration.UntilPaid _ -> Nothing
-  Duration.UntilUsed _ _ -> Nothing
-  Duration.UntilEvent _ _ -> Nothing
+  _ -> Nothing
 
 -- CR 400.7: does a stored effect under this duration FOLLOW its objects across
 -- a zone change, as Alchemy's "perpetually" does? Asked here because this

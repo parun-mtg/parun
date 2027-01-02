@@ -1284,34 +1284,9 @@ measuresNames asking x = case x of
 measureNames :: (Monoid r) => Asking r -> Measure.Measure -> r
 measureNames asking x = case x of
   Measure.CastOrdinal -> keyed asking <> history asking HistoryRead.Casts
-  Measure.NameWords -> mempty
-  Measure.ReleaseCount -> mempty
-  Measure.CollectorNumber -> mempty
-  Measure.CapitalLetterCount -> mempty
-  Measure.NamedAbilityCount -> mempty
-  Measure.Power -> mempty
-  Measure.Toughness -> mempty
-  Measure.TotalPowerAndToughness -> mempty
-  Measure.TotalToughnessAndManaValue -> mempty
-  Measure.BasePower -> mempty
-  Measure.BaseToughness -> mempty
-  Measure.PrintedPower -> mempty
-  Measure.PrintedToughness -> mempty
-  Measure.ManaValue -> mempty
-  Measure.ColorCount -> mempty
-  Measure.NameCount -> mempty
-  Measure.CreatureTypeCount -> mempty
-  Measure.CardTypeCount -> mempty
-  Measure.Loyalty -> mempty
-  Measure.MarkedDamage -> mempty
-  Measure.UnlockedDoors -> mempty
-  Measure.LockedDoors -> mempty
-  Measure.AlphabeticalPlace -> mempty
-  Measure.ModesChosen -> mempty
   -- "With a single target", which is that target.
   Measure.TargetCount -> aimed asking (Filter.And [])
-  Measure.ActivatedAbilityCount -> mempty
-  Measure.TotalKeywordValue _ -> mempty
+  _ -> mempty
 
 modalNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Modal.Modal card ability -> r
 modalNames asking onCard onAbility = Const.getConst . Children.modalChildren (modalVisitors asking onCard onAbility)

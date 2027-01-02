@@ -1468,28 +1468,8 @@ forCandidate :: PlayerId.PlayerId -> Quantity.Quantity -> Quantity.Quantity
 forCandidate pid =
   let substitute ref = case ref of
         PlayerRef.Candidate -> PlayerRef.Specific pid
-        PlayerRef.EachPlayerExcept _ -> ref
-        PlayerRef.EachOpponentExcept _ -> ref
-        PlayerRef.RelativeToBound _ _ -> ref
-        PlayerRef.Relative _ -> ref
-        PlayerRef.InSlot _ -> ref
-        PlayerRef.EachInSlot _ -> ref
-        PlayerRef.Specific _ -> ref
-        PlayerRef.HolderOfBound {} -> ref
-        PlayerRef.HoldersOfBound {} -> ref
-        PlayerRef.OwnersOfExiledBy _ _ -> ref
-        PlayerRef.PlayerHostOfBound _ -> ref
-        PlayerRef.AttackedByBound _ _ -> ref
-        PlayerRef.DefendingPlayerOfBound _ -> ref
-        PlayerRef.HolderOfObject _ _ -> ref
-        PlayerRef.AtGrant _ -> ref
-        PlayerRef.ChosenPlayerOfBound _ _ -> ref
-        PlayerRef.Attacking _ -> ref
-        PlayerRef.Superlative _ -> ref
-        PlayerRef.InRole _ -> ref
-        PlayerRef.Neighbor _ _ -> ref
-        PlayerRef.LostTheGame -> ref
         PlayerRef.Together refs -> PlayerRef.Together (fmap substitute refs)
+        _ -> ref
       go =
         Identity.runIdentity
           . Children.quantityChildren

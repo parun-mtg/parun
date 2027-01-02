@@ -91,5 +91,8 @@ neither tool can state, or cannot state in full. Code compiles under
   compare .)` is not).
 - Prefer functions to operators, a `Fields` record's `<$>`/`<*>` aside.
 - Avoid multi-layered nesting of `case`: pull one value out at a time.
+- A `case` that answers for a few constructors of a large sum names those
+  and ends in a wildcard (`Parun.Engine.Game.castOf`). Name every constructor
+  only where a new one owes an answer, and say so in a comment at the site.
 - Avoid duplicate guards: `y | p y -> a | q y -> b`, not two `y | ...` arms.
 - `g $ f x` over `g (f x)`.

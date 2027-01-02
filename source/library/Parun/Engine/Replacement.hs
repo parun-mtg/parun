@@ -255,27 +255,7 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 asZoneChange :: ProposedEvent.ProposedEvent -> Maybe ZoneChange.ZoneChange
 asZoneChange event = case event of
   ProposedEvent.WouldChangeZone zc _ _ _ -> Just zc
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 -- Every replacement effect instance in the game, in the engine's canonical
 -- order, which is what the ChooseReplacement prompt indexes into:
@@ -1495,40 +1475,8 @@ entryCostOf :: EntryRewrite.EntryRewrite ability effect -> Maybe (Natural.Type.N
 entryCostOf rewrite = case rewrite of
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter count filter_ PayToEnterBy.Sacrificing) -> Just (count, filter_)
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter _ _ PayToEnterBy.MayDiscarding) -> Nothing
-  EntryRewrite.AsCopy _ -> Nothing
-  EntryRewrite.ChoiceOf _ -> Nothing
-  EntryRewrite.ChoiceByCoinFlip _ -> Nothing
-  EntryRewrite.ChooseQuality {} -> Nothing
-  EntryRewrite.ChoosePlayer {} -> Nothing
-  EntryRewrite.ChooseCardNames _ -> Nothing
-  EntryRewrite.NameIt _ -> Nothing
-  EntryRewrite.WithCounters _ -> Nothing
-  EntryRewrite.ChoiceOfCounters _ -> Nothing
-  EntryRewrite.WithCounterOfEachKind _ -> Nothing
-  EntryRewrite.EntersWith _ -> Nothing
-  EntryRewrite.UnderControlOf _ -> Nothing
-  EntryRewrite.ActOnPermanents _ -> Nothing
-  EntryRewrite.ExileFromGraveyard _ -> Nothing
-  EntryRewrite.EntersAttachedTo _ -> Nothing
-  EntryRewrite.MergeInto _ -> Nothing
-  EntryRewrite.Riot -> Nothing
-  EntryRewrite.ReadAhead -> Nothing
-  EntryRewrite.Unleash -> Nothing
-  EntryRewrite.ChooseSide -> Nothing
-  EntryRewrite.Sunburst -> Nothing
-  EntryRewrite.ModularSunburst -> Nothing
-  EntryRewrite.Bloodthirst _ -> Nothing
-  EntryRewrite.RevealAnyNumber _ -> Nothing
-  EntryRewrite.Tribute _ -> Nothing
-  EntryRewrite.Compleated _ -> Nothing
-  EntryRewrite.EntersTapState _ -> Nothing
-  EntryRewrite.Prepared -> Nothing
-  EntryRewrite.EntersAttacking -> Nothing
-  EntryRewrite.OrTapped _ -> Nothing
-  EntryRewrite.PayAnyLife _ -> Nothing
-  EntryRewrite.EntersTransformed -> Nothing
-  EntryRewrite.RunEffects _ _ -> Nothing
   EntryRewrite.InOrder _ rewrites -> Foldable.asum (fmap entryCostOf rewrites)
+  _ -> Nothing
 
 -- Every way to take exactly `n` of the candidates, in their order.
 subsetsOf :: Natural.Type.Natural -> [a] -> [[a]]
@@ -3496,32 +3444,10 @@ recordsAChoice effect = case effect of
     EntryRewrite.EntersTransformed -> False
     EntryRewrite.RunEffects _ _ -> False
     EntryRewrite.InOrder _ rewrites -> Foldable.all (recordsAChoice . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
-  ReplacementEffect.ZoneChangeR {} -> False
-  ReplacementEffect.DamageR {} -> False
-  ReplacementEffect.DestructionR {} -> False
-  ReplacementEffect.CounterR {} -> False
-  ReplacementEffect.CounterLossR {} -> False
-  ReplacementEffect.TokenR {} -> False
-  ReplacementEffect.TurnUpR {} -> False
   ReplacementEffect.AttachR (AttachR.MkAttachR _ rewrite) -> case rewrite of
     AttachRewrite.ChooseQuality _ -> True
     AttachRewrite.AsCopy _ -> False
-  ReplacementEffect.TransformR {} -> False
-  ReplacementEffect.SetInMotionR {} -> False
-  ReplacementEffect.UntapR {} -> False
-  ReplacementEffect.LifeLossR {} -> False
-  ReplacementEffect.LifeGainR {} -> False
-  ReplacementEffect.DrawR {} -> False
-  ReplacementEffect.DrawCountR {} -> False
-  ReplacementEffect.InstructionR {} -> False
-  ReplacementEffect.DieRollR {} -> False
-  ReplacementEffect.PerformerR {} -> False
-  ReplacementEffect.ManaR {} -> False
-  ReplacementEffect.BonusR {} -> False
-  ReplacementEffect.GameLossR {} -> False
-  ReplacementEffect.CounteringR {} -> False
-  ReplacementEffect.PlaneswalkR {} -> False
-  ReplacementEffect.PhaseR {} -> False
+  _ -> False
 
 -- What a candidate looks like to the player being asked: its source and the
 -- effect that distinguishes it from another of the same source.
@@ -5377,79 +5303,19 @@ bySeat gs seat =
 asDamageEvent :: ProposedEvent.ProposedEvent -> Maybe DamageEvent.DamageEvent
 asDamageEvent event = case event of
   ProposedEvent.WouldDealDamage de -> Just de
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 asDestruction :: ProposedEvent.ProposedEvent -> Maybe ObjectId.ObjectId
 asDestruction event = case event of
   ProposedEvent.WouldBeDestroyed target _ _ -> Just target
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 -- The permanent that actually becomes untapped, or Nothing when a replacement
 -- took the event.
 asUntap :: ProposedEvent.ProposedEvent -> Maybe ObjectId.ObjectId
 asUntap event = case event of
   ProposedEvent.WouldUntap oid -> Just oid
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 -- The player who actually draws a card, which draw it still is (DrawKind) and
 -- the card already settled on for it, or Nothing when a replacement took the
@@ -5457,27 +5323,7 @@ asUntap event = case event of
 asDraw :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, DrawKind.DrawKind, Maybe ObjectId.ObjectId)
 asDraw event = case event of
   ProposedEvent.WouldDraw pid kind settled -> Just (pid, kind, settled)
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
+  _ -> Nothing
 
 -- Who was instructed to carry out THIS instruction and how many times once CR
 -- 616.1's loop has settled it, or Nothing when a row replaced it outright (CR
@@ -5488,156 +5334,36 @@ asPerformed instruction event = case event of
   ProposedEvent.WouldPerform performed _ pid n
     | performed == instruction -> Just (pid, n)
     | otherwise -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
+  _ -> Nothing
 
 asThrow :: ProposedEvent.ProposedEvent -> Maybe Throw.Throw
 asThrow event = case event of
   ProposedEvent.WouldThrow throw -> Just throw
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
+  _ -> Nothing
 
 asCounters :: ProposedEvent.ProposedEvent -> Maybe (ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural))
 asCounters event = case event of
   ProposedEvent.WouldPutCounters oid shares -> Just (oid, shares)
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 asPlayerCounters :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Map.Map CounterCause.CounterCause (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural))
 asPlayerCounters event = case event of
   ProposedEvent.WouldPutPlayerCounters pid shares -> Just (pid, shares)
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 -- The player who would lose life and how much of the loss has survived, or
 -- Nothing when a replacement took the event outright.
 asLifeLoss :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Natural.Type.Natural)
 asLifeLoss event = case event of
   ProposedEvent.WouldLoseLife _ pid n -> Just (pid, n)
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 -- The permanent losing counters to damage, the kind, and how many of them the
 -- replacements left the removal at.
 asCounterLoss :: ProposedEvent.ProposedEvent -> Maybe (ObjectId.ObjectId, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)
 asCounterLoss event = case event of
   ProposedEvent.WouldLoseCountersToDamage oid kind n -> Just (oid, kind, n)
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 -- CR 122.1: how many counters of one kind an object has, zero for one that is
 -- not there.
@@ -5649,52 +5375,12 @@ countersOn = Projection.counterCount
 asLifeGain :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Natural.Type.Natural)
 asLifeGain event = case event of
   ProposedEvent.WouldGainLife _ pid n -> Just (pid, n)
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 asTokens :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, PlayerId.PlayerId, Seq.Seq TokenLot.TokenLot)
 asTokens event = case event of
   ProposedEvent.WouldCreateTokens creator controller lots -> Just (creator, controller, lots)
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldBeginPhase {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 -- CR 500.7 / 614.10a: whether a skip naming `named` takes the beginning the
 -- engine offers. A skip of any turn takes an extra turn too (Magosi, the
@@ -5858,27 +5544,7 @@ rowApplied spellId ts gs =
 asPhaseBegin :: ProposedEvent.ProposedEvent -> Maybe (SkipWindow.SkipWindow, PlayerId.PlayerId)
 asPhaseBegin event = case event of
   ProposedEvent.WouldBeginPhase selector pid -> Just (selector, pid)
-  ProposedEvent.WouldChangeZone {} -> Nothing
-  ProposedEvent.WouldEnter _ -> Nothing
-  ProposedEvent.WouldDealDamage _ -> Nothing
-  ProposedEvent.WouldBeDestroyed {} -> Nothing
-  ProposedEvent.WouldPutCounters {} -> Nothing
-  ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
-  ProposedEvent.WouldPutPlayerCounters {} -> Nothing
-  ProposedEvent.WouldCreateTokens {} -> Nothing
-  ProposedEvent.WouldTurnFaceUp {} -> Nothing
-  ProposedEvent.WouldBecomeAttached {} -> Nothing
-  ProposedEvent.WouldTransform {} -> Nothing
-  ProposedEvent.WouldSetInMotion {} -> Nothing
-  ProposedEvent.WouldUntap _ -> Nothing
-  ProposedEvent.WouldLoseLife {} -> Nothing
-  ProposedEvent.WouldGainLife {} -> Nothing
-  ProposedEvent.WouldDraw {} -> Nothing
-  ProposedEvent.WouldPerform {} -> Nothing
-  ProposedEvent.WouldThrow _ -> Nothing
-  ProposedEvent.WouldLoseGame {} -> Nothing
-  ProposedEvent.WouldCounter {} -> Nothing
-  ProposedEvent.WouldPlaneswalk {} -> Nothing
+  _ -> Nothing
 
 -- CR 614.3: one floating row from `src`, controlled by `controller`, with
 -- `slot` bound to `oid`, and the timestamp it was stored at.

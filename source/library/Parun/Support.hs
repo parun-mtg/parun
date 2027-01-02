@@ -766,30 +766,7 @@ playLandAnswer p = case p of
   Prompt.ChooseAction _ _ actions ->
     let isPlay a = case a of
           A.Play {} -> True
-          A.Pass -> False
-          A.Cast {} -> False
-          A.TurnFaceUp {} -> False
-          A.Unlock _ _ -> False
-          A.Activate _ _ -> False
-          A.DiscardFromHand _ -> False
-          A.Perform _ -> False
-          A.CastAsAnother _ _ -> False
-          A.Motivate _ -> False
-          A.SuperHaste _ -> False
-          A.TurnConspiracyFaceUp _ -> False
-          A.Plot {} -> False
-          A.Foretell _ -> False
-          A.Suspend _ -> False
-          A.PutCompanionIntoHand _ -> False
-          A.RollPlanarDie -> False
-          A.RepeatPass -> False
-          A.PassAhead -> False
-          A.RerollShownDie _ _ -> False
-          A.Ignore _ _ -> False
-          A.EndEffect {} -> False
-          A.MakeLaterPayment {} -> False
-          A.PayLifeForMana _ _ -> False
-          A.ActivateManaAbility _ -> False
+          _ -> False
      in case filter isPlay actions of
           h : _ -> h
           [] -> A.Pass
@@ -1847,30 +1824,7 @@ printingName = nameOf . Printing.card
 isCastOf :: ObjectId.ObjectId -> A.Action -> Bool
 isCastOf oid action = case action of
   A.Cast o _ _ -> o == oid
-  A.Pass -> False
-  A.Play {} -> False
-  A.Activate _ _ -> False
-  A.TurnFaceUp {} -> False
-  A.Unlock _ _ -> False
-  A.DiscardFromHand _ -> False
-  A.Perform _ -> False
-  A.CastAsAnother _ _ -> False
-  A.Motivate _ -> False
-  A.SuperHaste _ -> False
-  A.TurnConspiracyFaceUp _ -> False
-  A.Plot {} -> False
-  A.Foretell _ -> False
-  A.Suspend _ -> False
-  A.PutCompanionIntoHand _ -> False
-  A.RollPlanarDie -> False
-  A.RepeatPass -> False
-  A.PassAhead -> False
-  A.RerollShownDie _ _ -> False
-  A.Ignore _ _ -> False
-  A.EndEffect {} -> False
-  A.MakeLaterPayment {} -> False
-  A.PayLifeForMana _ _ -> False
-  A.ActivateManaAbility _ -> False
+  _ -> False
 
 -- bob's Piker on the battlefield; alice casts a Bolt at it under identityAnswer
 -- (lookupMin prefers ToCreature over ToPlayer, and the Piker is the only
