@@ -2877,6 +2877,30 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let keywords = Modification.GainKeywordsAmong (KeywordDesignator.OfKeyword Keyword.Flying) KeywordHolders.Bound (Filter.Type.And [])
     Spec.assertBool s (staticBoundLendOffends face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = NonEmpty.singleton keywords}) (Face.staticAbilities face)}) "and so is one of their keywords"
 
+  -- See resolvingChosenKeywordOffends and printedKeywordsOffends.
+  Spec.it s "CR 607.2d no card writes a resolving grant of a chosen keyword" $ do
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted resolvingChosenKeywordOffends . snd) pool)
+    Spec.assertEqWith s "no resolving grant of a chosen keyword" (fmap (S.nameOf . Printing.card) offenders) []
+  Spec.it s "no card writes a grant of printed keywords but by thoughtweft" $ do
+    let offenders = filter (CardSpec.anyFace printedKeywordsOffends . Printing.card . fst) pool
+    Spec.assertEqWith s "no grant of printed keywords" (fmap (S.nameOf . Printing.card . fst) offenders) []
+  -- The lints themselves, on Odric, Lunarch Marshal's grants doctored.
+  Spec.it s "the lints themselves catch a chosen and a printed keyword" $ do
+    odric <- S.printingOf s registry "Odric, Lunarch Marshal"
+    heroes <- S.printingOf s registry "Heroes of Bloomburrow"
+    let granting modification effect = case effect of
+          Effect.ModifyTarget modify -> Effect.ModifyTarget modify {ModifyTarget.modification = modification}
+          _ -> effect
+        doctor modification ability = ability {TriggeredAbility.modal = Identity.runIdentity (Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . granting modification} (TriggeredAbility.modal ability))}
+        face = S.combinedFace odric
+        doctored modification = face {Face.triggeredAbilities = fmap (doctor modification) (Face.triggeredAbilities face)}
+        printed = Modification.GainKeywordsAmong (KeywordDesignator.Printed Nothing) (KeywordHolders.InZone Zone.Battlefield) (Filter.Type.And [])
+    Spec.assertBool s (not (resolvingChosenKeywordOffends face || printedKeywordsOffends face)) "the real Odric, Lunarch Marshal is accepted"
+    Spec.assertBool s (not (CardSpec.anyFace resolvingChosenKeywordOffends (Printing.card heroes))) "the real Heroes of Bloomburrow is accepted"
+    Spec.assertBool s (resolvingChosenKeywordOffends (doctored Modification.GainChosenKeyword)) "a resolving grant of a chosen keyword is rejected"
+    Spec.assertBool s (printedKeywordsOffends (doctored printed)) "a resolving grant of printed keywords is rejected"
+    Spec.assertBool s (printedKeywordsOffends face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = NonEmpty.singleton printed}) (Face.staticAbilities (S.combinedFace heroes))}) "and so is a static one"
+
   Spec.it s "CR 613.1f no card writes a resolving lend of triggered abilities" $ do
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted resolvingTriggeredLendOffends . snd) pool)
     Spec.assertBool s (Foldable.any (CardSpec.anySurveyedOrMinted (not . Foldable.null . resolvingLends) . snd) pool) "the pool has a resolving lend"
@@ -2988,15 +3012,11 @@ playerEffectReads = Mentions.playerEffectNames Mentions.slotReads
 -- resolving lend reads them (Resolve.Common's expandGrant, Havengul Lich).
 staticBoundLendOffends :: (CardSpec.Surveyable a) => a -> Bool
 staticBoundLendOffends face =
-  let printed = Foldable.concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities (CardSpec.ownFace face))
-      granted = do
-        GrantedAbility.Static a <- Foldable.concatMap CardSpec.modificationAbilities (CardSpec.grantedModifications face)
-        NonEmpty.toList (StaticAbility.modifications a)
-      bound modification = case modification of
+  let bound modification = case modification of
         Modification.GainCardAbilities lend -> CardAbilities.from lend == LentCards.Bound
         Modification.GainKeywordsAmong _ holders _ -> holders == KeywordHolders.Bound
         _ -> False
-   in Foldable.any bound (printed <> granted)
+   in Foldable.any bound (staticModifications face)
 
 -- CR 613.1f: Parun.Engine.Resolve.Common.expandGrant lends a resolving
 -- GainCardAbilities' activated abilities and keywords but no triggered
@@ -3006,14 +3026,40 @@ staticBoundLendOffends face =
 resolvingTriggeredLendOffends :: (CardSpec.Surveyable a) => a -> Bool
 resolvingTriggeredLendOffends = Foldable.any CardAbilities.triggered . resolvingLends
 
--- Every GainCardAbilities a resolution applies, off Parun.Engine.Children's
+-- Unprinted: a resolving Modification.GainChosenKeyword, which Resolve.Common's
+-- expandGrant would leave inert: a choice is read into the source's own static
+-- abilities alone (Projection.View.staticAbilitiesOf).
+resolvingChosenKeywordOffends :: (CardSpec.Surveyable a) => a -> Bool
+resolvingChosenKeywordOffends = Foldable.elem Modification.GainChosenKeyword . resolvingModifications
+
+-- Unprinted: a grant of others' printed keywords but by thoughtweft, which
+-- expandGrant would take from their projected ones, and a static ability would
+-- leave without changeling's types (Parun.Engine.Projection.withStaticGrants).
+printedKeywordsOffends :: (CardSpec.Surveyable a) => a -> Bool
+printedKeywordsOffends face =
+  let printed modification = case modification of
+        Modification.GainKeywordsAmong (KeywordDesignator.Printed _) _ _ -> True
+        _ -> False
+   in Foldable.any printed (staticModifications face <> resolvingModifications face)
+
+-- Every modification a static ability of the card's, or one it grants, makes.
+staticModifications :: (CardSpec.Surveyable a) => a -> [Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)]
+staticModifications face =
+  Foldable.concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities (CardSpec.ownFace face)) <> do
+    GrantedAbility.Static a <- Foldable.concatMap CardSpec.modificationAbilities (CardSpec.grantedModifications face)
+    NonEmpty.toList (StaticAbility.modifications a)
+
+-- Every modification a resolution applies, off Parun.Engine.Children's
 -- traversal, so an opcode gaining a Modification is swept without an arm here.
+resolvingModifications :: (CardSpec.Surveyable a) => a -> [Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)]
+resolvingModifications =
+  Foldable.concatMap (Children.listEffectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}) . CardSpec.cardAuthoredEffects
+
+-- Every GainCardAbilities a resolution applies.
 resolvingLends :: (CardSpec.Surveyable a) => a -> [CardAbilities.CardAbilities]
-resolvingLends face =
-  let stored = Children.listEffectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
-   in do
-        Modification.GainCardAbilities lend <- Foldable.concatMap stored (CardSpec.cardAuthoredEffects face)
-        pure lend
+resolvingLends face = do
+  Modification.GainCardAbilities lend <- resolvingModifications face
+  pure lend
 
 -- Unprinted: a granted ability naming its granter (Binding.grantingPermanent)
 -- in a target slot's filter, which CR 601.2c judges at announcement before

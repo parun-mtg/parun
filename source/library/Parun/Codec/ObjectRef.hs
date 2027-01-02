@@ -46,6 +46,7 @@ codec =
           Arm.nullary "EachCardInYourHand" ObjectRef.EachCardInYourHand,
           Arm.payload "EachCardInHiddenZone" EachCardInHiddenZone.codec ObjectRef.EachCardInHiddenZone (\x -> case x of ObjectRef.EachCardInHiddenZone y -> Just y; _ -> Nothing),
           Arm.payload "EachCard" filterCodec ObjectRef.EachCard (\x -> case x of ObjectRef.EachCard y -> Just y; _ -> Nothing),
+          Arm.payload "EachAnywhere" filterCodec ObjectRef.EachAnywhere (\x -> case x of ObjectRef.EachAnywhere y -> Just y; _ -> Nothing),
           Arm.payload "EachCardInExiledPile" EachCardInExiledPile.codec ObjectRef.EachCardInExiledPile (\x -> case x of ObjectRef.EachCardInExiledPile y -> Just y; _ -> Nothing),
           Arm.optionalPayload "EachCardEncodedOnSource" filterCodec ObjectRef.EachCardEncodedOnSource (\x -> case x of ObjectRef.EachCardEncodedOnSource y -> Just y; _ -> Nothing),
           Arm.payload "EachSpell" filterCodec ObjectRef.EachSpell (\x -> case x of ObjectRef.EachSpell y -> Just y; _ -> Nothing),
@@ -87,6 +88,7 @@ tagOf x = case x of
   ObjectRef.EachCardInYourHand {} -> "EachCardInYourHand"
   ObjectRef.EachCardInHiddenZone {} -> "EachCardInHiddenZone"
   ObjectRef.EachCard {} -> "EachCard"
+  ObjectRef.EachAnywhere {} -> "EachAnywhere"
   ObjectRef.EachCardInExiledPile {} -> "EachCardInExiledPile"
   ObjectRef.EachCardEncodedOnSource {} -> "EachCardEncodedOnSource"
   ObjectRef.EachSpell {} -> "EachSpell"

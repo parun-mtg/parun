@@ -867,7 +867,7 @@ filterChildren children predicate = case predicate of
   Filter.FromSource f -> fmap Filter.FromSource (nest children f)
   Filter.IsTapped -> pure predicate
   Filter.IsFaceDown -> pure predicate
-  Filter.RepresentedByCard f -> fmap Filter.RepresentedByCard (nest children f)
+  Filter.RepresentedByCard side f -> fmap (Filter.RepresentedByCard side) (nest children f)
   Filter.IsExiledFaceDown -> pure predicate
   Filter.HasExileMark _ -> pure predicate
   Filter.Transformed -> pure predicate
@@ -1200,6 +1200,7 @@ aggregationChildren children aggregation = case aggregation of
   Aggregation.DistinctNames -> pure aggregation
   Aggregation.OneOfEach subtypes -> fmap Aggregation.OneOfEach (traverseSet (subtypeWord children) subtypes)
   Aggregation.Greatest q -> fmap Aggregation.Greatest (member children q)
+  Aggregation.LongestRun q -> fmap Aggregation.LongestRun (member children q)
   Aggregation.Total q -> fmap Aggregation.Total (member children q)
 
 dealtDamageChildren :: (Applicative f) => Children keyword f -> DealtDamage.DealtDamage PlayerRef.PlayerRef -> f (DealtDamage.DealtDamage PlayerRef.PlayerRef)
@@ -1949,7 +1950,7 @@ voteChoicesChildren c choices = case choices of
 -- and the keyword it is offered by.
 castOfferChildren :: (Applicative f) => EffectChildren card ability f -> CastOffer.CastOffer -> f CastOffer.CastOffer
 castOfferChildren c offer = case offer of
-  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana ->
+  CastOffer.MkCastOffer transformed withoutPaying payingInstead payingManaValue spending restriction offeredBy faceDown payableFromSpent reduction additionalMana x ->
     CastOffer.MkCastOffer transformed withoutPaying
       <$> traverse
         ( \instead -> case instead of
@@ -1966,6 +1967,7 @@ castOfferChildren c offer = case offer of
       <*> pure payableFromSpent
       <*> pure reduction
       <*> pure additionalMana
+      <*> pure x
 
 loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
 loopOrderChildren c order = case order of
@@ -2347,6 +2349,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Landwalk filter_ -> fmap Keyword.Landwalk (keywordFilter c filter_)
   Keyword.Lifelink -> pure keyword_
   Keyword.Tantrum -> pure keyword_
+  Keyword.Nimble -> pure keyword_
+  Keyword.Thoughtweft -> pure keyword_
   Keyword.LivingMetal -> pure keyword_
   Keyword.MoreThanMeetsTheEye cost -> fmap Keyword.MoreThanMeetsTheEye (keywordCost c cost)
   Keyword.Protection (Protection.MkProtection quality spares) -> fmap Keyword.Protection (Protection.MkProtection <$> keywordFilter c quality <*> traverse (keywordFilter c) spares)
@@ -2659,6 +2663,7 @@ costComponentChildren c component = case component of
   CostComponent.RevealTopOfLibrary _ -> pure component
   CostComponent.DrawCard -> pure component
   CostComponent.RevealSecretChoice -> pure component
+  CostComponent.GiveUpLandPlay -> pure component
   CostComponent.ChooseOpponent _ -> pure component
   -- Unprinted: a listed subtype, left as written rather than through
   -- costSubtype. Parun.Codec.CostComponent refuses it.
@@ -2667,6 +2672,7 @@ costComponentChildren c component = case component of
   CostComponent.WaterbendInstead amounts -> CostComponent.WaterbendInstead <$> traverse (costAmountChildren c) amounts
   CostComponent.TapInsteadOfMana criterion -> CostComponent.TapInsteadOfMana <$> costFilter c criterion
   CostComponent.VariableAtLeast _ -> pure component
+  CostComponent.VariableIs _ -> pure component
   CostComponent.OneInstruction _ -> pure component
   CostComponent.PayManaCostOf source ->
     CostComponent.PayManaCostOf <$> case source of
@@ -2844,7 +2850,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.TurnEffectsDontEnd -> pure effect
   PlayerEffect.StackReversed -> pure effect
   PlayerEffect.BlankPlanarDieRollsAreChaos -> pure effect
-  PlayerEffect.DrawsFromBottom -> pure effect
+  PlayerEffect.DrawsFrom _ -> pure effect
   PlayerEffect.TurnOrderReversed -> pure effect
   PlayerEffect.DrawsDuringDrawSteps _ -> pure effect
   PlayerEffect.EntriesTrigger (EntriesTrigger.MkEntriesTrigger entrants bearers move triggering) ->
@@ -3051,8 +3057,8 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.DrawR (DrawR.MkDrawR whose exceptFirst firstEachTurn sourceKeyword sourceFilter rewrite) ->
     fmap ReplacementEffect.DrawR (DrawR.MkDrawR <$> replacementWhose c whose <*> (exceptFirst <$ Monad.when exceptFirst (replacementLooksBack c HistoryRead.StepBegins)) <*> pure firstEachTurn <*> pure sourceKeyword <*> traverse (replacementFilter c) sourceFilter <*> drawRewriteChildren c rewrite)
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR whose atLeast rewrite) -> fmap ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR <$> replacementWhose c whose <*> pure atLeast <*> pure rewrite)
-  ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose rewrite) ->
-    fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> instructionRewriteChildren c rewrite)
+  ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction whose spellFilter rewrite) ->
+    fmap ReplacementEffect.InstructionR (InstructionR.MkInstructionR instruction <$> replacementWhose c whose <*> traverse (replacementFilter c) spellFilter <*> instructionRewriteChildren c rewrite)
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR whose rewrite) -> fmap ReplacementEffect.DieRollR (DieRollR.MkDieRollR <$> replacementWhose c whose <*> pure rewrite)
   ReplacementEffect.PerformerR (PerformerR.MkPerformerR instruction performer rewrite) ->
     fmap ReplacementEffect.PerformerR (PerformerR.MkPerformerR instruction <$> replacementFilter c performer <*> instructionRewriteChildren c rewrite)
@@ -3125,6 +3131,7 @@ chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Letter {} -> pure quality
   ChosenQuality.ExiledCard pile cards -> ChosenQuality.ExiledCard pile <$> onCards cards
   ChosenQuality.CardName names -> ChosenQuality.CardName <$> onCards names
+  ChosenQuality.Keyword holders -> ChosenQuality.Keyword <$> onCards holders
 
 -- | One option an entering permanent may be (CR 208.2b).
 entryOptionChildren :: (Applicative f) => ReplacementChildren card ability effect f -> EntryOption.EntryOption -> f EntryOption.EntryOption
@@ -3212,12 +3219,13 @@ untapRewriteChildren c rewrite = case rewrite of
   UntapRewrite.RunEffects effects -> UntapRewrite.RunEffects <$> traverse (replacementEffect c) effects
 
 -- | What a life loss replacement does (CR 614.1a).
-lifeLossRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> LifeLossRewrite.LifeLossRewrite -> f LifeLossRewrite.LifeLossRewrite
+lifeLossRewriteChildren :: (Applicative f) => ReplacementChildren card ability effect f -> LifeLossRewrite.LifeLossRewrite effect -> f (LifeLossRewrite.LifeLossRewrite effect)
 lifeLossRewriteChildren c rewrite = case rewrite of
   LifeLossRewrite.LeaveAtLeast _ -> pure rewrite
   LifeLossRewrite.Scaled scaling -> LifeLossRewrite.Scaled <$> scalingChildren c scaling
   LifeLossRewrite.ExileFromTopOfYourLibrary -> pure rewrite
   LifeLossRewrite.GainInstead -> pure rewrite
+  LifeLossRewrite.RunEffects effects ifCant -> LifeLossRewrite.RunEffects <$> traverse (replacementEffect c) effects <*> traverse (replacementEffect c) ifCant
   LifeLossRewrite.TransformSourceOrLose _ -> pure rewrite
 
 -- | What a life gain replacement does (CR 614.1a).
@@ -3759,7 +3767,7 @@ faceLeaves =
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
 {-# SPECIALIZE faceChildren :: FaceChildren card (Const.Const [a]) -> Face.Face card -> Const.Const [a] (Face.Face card) #-}
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand startingHandSize anteOnly circlesTwo deckLimit deckRules pregameExile draftAbilities countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices becomesAsPaid optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander commanderLife claimsStartingPlayer additionalHand startingHandSize anteOnly circlesTwo deckLimit deckRules pregameExile draftAbilities countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices becomesAsPaid optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3768,6 +3776,7 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> pure startingIntensity
     <*> pure vanguard
     <*> pure canBeYourCommander
+    <*> pure commanderLife
     <*> pure claimsStartingPlayer
     <*> pure additionalHand
     <*> traverse (faceStartingHandSize c) startingHandSize
@@ -4052,6 +4061,7 @@ objectRefChildren c ref = case ref of
   ObjectRef.EachCardInYourHand -> pure ref
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden zoneScope filter_) -> fmap ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden <$> refZones c zoneScope <*> traverse (refFilter c) filter_)
   ObjectRef.EachCard filter_ -> ObjectRef.EachCard <$> refFilter c filter_
+  ObjectRef.EachAnywhere filter_ -> ObjectRef.EachAnywhere <$> refFilter c filter_
   ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile filter_ top departed) -> fmap ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile <$> traverse (refFilter c) filter_ <*> pure top <*> pure departed)
   ObjectRef.EachCardEncodedOnSource filter_ -> ObjectRef.EachCardEncodedOnSource <$> traverse (refFilter c) filter_
   ObjectRef.EachSpell filter_ -> ObjectRef.EachSpell <$> refFilter c filter_
@@ -4409,6 +4419,7 @@ modificationChildren c modification = case modification of
   Modification.GainAbility ability -> Modification.GainAbility <$> modificationAbility c ability
   Modification.GainAbilitiesOfSource keywords -> Modification.GainAbilitiesOfSource . Set.fromList <$> traverse (modificationStampedKeyword c) (Set.toList keywords)
   Modification.GainThisAbility -> pure Modification.GainThisAbility
+  Modification.GainChosenKeyword -> pure Modification.GainChosenKeyword
   Modification.GainKeywordsAmong designator from among ->
     (\d -> Modification.GainKeywordsAmong d from) <$> modificationDesignator c designator <*> modificationFilter c among
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from cards triggered only loyalty restrictions) ->

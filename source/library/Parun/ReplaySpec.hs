@@ -1647,6 +1647,11 @@ combatReplaySpec s =
           let p = Prompt.ChooseCardType decider S.alice oid (CardType.Artifact :| [CardType.Creature, CardType.Land])
           Spec.assertEqWith s "choosing land round trips" (Replay.decode p (Replay.encode p CardType.Land)) (Just CardType.Land)
           Spec.assertEqWith s "choosing artifact round trips" (Replay.decode p (Replay.encode p CardType.Artifact)) (Just CardType.Artifact)
+        -- CR 607.2d: Heroes of Bloomburrow's choice.
+        Spec.it s "ChooseKeyword round-trips through the transcript" $ do
+          let p = Prompt.ChooseKeyword decider S.alice oid (Keyword.Flying :| [Keyword.Reach])
+          Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p Keyword.Reach)) (Just Keyword.Reach)
+          Spec.assertEqWith s "a short transcript takes the first" (Replay.defaultAnswer p) Keyword.Flying
         -- CR 701.47a: which Army an amassing player put the counters on is a
         -- decision, so it has to survive a transcript like any other.
         Spec.it s "ChooseAmass round-trips through the transcript" $ do

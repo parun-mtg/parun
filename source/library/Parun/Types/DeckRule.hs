@@ -9,7 +9,7 @@ import qualified Parun.Types.Keyword as Keyword
 
 -- | A deck-construction rule a card changes for one player's deck: the one it
 -- is the commander of (CR 903.5e), or the one its owner starts the game with
--- it as a conspiracy beside (CR 315.5a).
+-- it as a conspiracy (CR 315.5a) or a vanguard (CR 902.3) beside.
 data DeckRule
   = -- | "A deck with this commander has no maximum deck size." (CR 903.5a)
     NoMaximumDeckSize
@@ -21,7 +21,7 @@ data DeckRule
     MinimumReducedBy Natural.Natural
   | -- | "[Quality] cards in your deck have 'Your deck may contain any number of this card.'" (CR 101.1)
     AnyNumberOf (Filter.Filter Keyword.Keyword)
-  | -- | "Your starting deck can't have" matching cards (CR 101.1; Sovereign's Realm).
+  | -- | "Your starting deck can't have" matching cards, or contains only others (CR 101.1).
     NoneMatching (Filter.Filter Keyword.Keyword)
   | -- | "If this is your commander, a [quality] card can also be your commander" (CR 101.1, 903.3).
     AlsoCommander AlsoCommander.AlsoCommander

@@ -12,6 +12,8 @@ data Measure
     Toughness
   | -- | CR 208.1: power plus toughness, where the object has both.
     TotalPowerAndToughness
+  | -- | CR 208.1 / 202.3: toughness plus mana value, where the object has a toughness.
+    TotalToughnessAndManaValue
   | -- | CR 208.4b: power through layer 7b, before what modifies it.
     BasePower
   | -- | CR 208.4b: toughness through layer 7b, before what modifies it.
@@ -60,6 +62,7 @@ every =
   [ Power,
     Toughness,
     TotalPowerAndToughness,
+    TotalToughnessAndManaValue,
     BasePower,
     BaseToughness,
     PrintedPower,

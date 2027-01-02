@@ -332,6 +332,13 @@ chooseQuality quality chooser reader acquisition oid = case quality of
     name <- Game.choose (Prompt.ChooseCardName (Decide.deciderFor chooser gs) chooser oid restriction Seq.empty) >>= Game.lookUpChosenName
     State.modify' (Game.recordChoice Chosen.Names acquisition (const (Just (Map.singleton chooser (Set.singleton name)))) oid)
     pure [AnnouncedChoice.MkName name]
+  ChosenQuality.Keyword holders -> do
+    gs <- State.get
+    let context = Projection.sourceContext gs (Just chooser) oid
+        offered = foldMap (Map.keysSet . Filter.keywords) (filter (\view -> Filter.matches context view holders) (fmap (\holder -> Projection.viewOfObject holder gs) (Map.keys (GameState.objects gs))))
+    picked <- Game.chooseAmong (\decider who -> Prompt.ChooseKeyword decider who oid) chooser (Set.toAscList offered)
+    Foldable.for_ picked $ \keyword -> State.modify' (Game.recordChoice Chosen.Keyword acquisition (const (Just keyword)) oid)
+    pure (fmap AnnouncedChoice.MkKeyword (Maybe.maybeToList picked))
 
 -- The subtypes `choice` cannot pick for `oid` under `acquisition`:
 -- docs/decisions/illusionary-terrains-two-basic-land-types-differ.md.
@@ -376,6 +383,7 @@ secretsOffered quality acquisition oid gs = case quality of
   ChosenQuality.Letter {} -> []
   ChosenQuality.ExiledCard {} -> []
   ChosenQuality.CardName _ -> []
+  ChosenQuality.Keyword _ -> []
 
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
 -- above where Nothing) for `oid`, less those in `except`: Nothing where none is
@@ -505,3 +513,4 @@ restoreQuality quality acquisition oid before = case quality of
         marked = Map.keysSet (Map.filter ExileLink.chosen (Map.restrictKeys (Links.exiledWith (GameState.links before)) mine))
      in Game.markChosenExile mine (Set.lookupMin marked) gs
   ChosenQuality.CardName _ -> Game.restoreChoice Chosen.Names acquisition oid before
+  ChosenQuality.Keyword _ -> Game.restoreChoice Chosen.Keyword acquisition oid before

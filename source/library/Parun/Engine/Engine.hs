@@ -466,7 +466,10 @@ openTurn = do
     State.modify' $ \gs ->
       -- CR 305.2: the allowance is per TURN. DELETED rather than set to 0, so
       -- "has played none" has one representation.
-      gs {GameState.landsPlayed = Map.delete pid (GameState.landsPlayed gs)}
+      gs
+        { GameState.landsPlayed = Map.delete pid (GameState.landsPlayed gs),
+          GameState.landPlaysGivenUp = Map.delete pid (GameState.landPlaysGivenUp gs)
+        }
 
 -- CR 702.30a's clock as `pid`'s upkeep begins, `pid`'s alone: the rule measures
 -- the window in the upkeeps of the player whose control it asks about. A window
@@ -2015,7 +2018,7 @@ unrecordedDecision now handed trail = Restart.orElse (regranted trail) $ do
                         Action.Type.Play oid mName -> do
                           -- CR 116.2a: the special action, made under a
                           -- CR 601.3 permission (Cast.playLand).
-                          Restart.forPlayer p () . Event.takingSpecialAction $ Cast.playLand (Resolve.settleWith playSubgame) False p oid mName
+                          Restart.forPlayer p () . Monad.void . Event.takingSpecialAction $ Cast.playLand performManaAbility Nothing p oid mName
                           (,) (PriorityWindow.Open trail') <$> grantAfterAction gs p
                         Action.Type.Cast oid name facing -> do
                           -- CR 611.2a's spend of the permission is
@@ -3116,7 +3119,9 @@ playSubgame = do
   -- the state the main game resumes from under CR 730.5.
   State.modify' (\g -> g {GameState.match = (GameState.match g) {MatchScope.subgamesThisMatch = 1 + MatchScope.subgamesThisMatch (GameState.match g)}})
   counted <- State.get
-  let sub0 = Setup.subgameStateFrom starter counted
+  let -- A starting life total the instruction states replaces all of it.
+      raised = if Maybe.isJust (Scratch.subgameLife (GameState.scratch counted)) then id else Setup.increaseStartingLife
+      sub0 = raised (Setup.subgameStateFrom starter counted)
   -- CR 730.1a: every question the subgame raises passes outward through this
   -- frame, the one place that knows both games, so this is where the parent is
   -- pushed onto the tag -- once per level a nested question climbs (CR 730.6).

@@ -717,6 +717,7 @@ vanillaFace name typeLine =
       Face.startingIntensity = Nothing,
       Face.vanguard = Nothing,
       Face.canBeYourCommander = False,
+      Face.commanderLife = Nothing,
       Face.claimsStartingPlayer = False,
       Face.additionalHand = Nothing,
       Face.startingHandSize = Nothing,
@@ -1191,7 +1192,7 @@ plantedPlayer = PlayerRef.InSlot . SlotName.MkSlotName . Text.pack
 quantityCounts :: Quantity.Type.Quantity -> [Count.Type.Count Quantity.Type.Quantity]
 quantityCounts = QuantitySlot.nestedCounts
 
--- The Quantities a Count's AGGREGATION carries: Greatest and Total. Named so
+-- The Quantities a Count's AGGREGATION carries: Greatest, LongestRun and Total. Named so
 -- quantityKindFilters below and Parun.Engine.QuantitySlot's own Count descent
 -- reach the same field rather than each spelling the aggregation out.
 countQuantities :: Count.Type.Count Quantity.Type.Quantity -> [Quantity.Type.Quantity]
@@ -1202,6 +1203,7 @@ countQuantities count = case Count.Type.aggregation count of
   Aggregation.DistinctNames -> []
   Aggregation.OneOfEach _ -> []
   Aggregation.Greatest quantity -> [quantity]
+  Aggregation.LongestRun quantity -> [quantity]
   Aggregation.Total quantity -> [quantity]
 
 -- Every Count reachable from a Condition, off Resolve.conditionQuantities.
@@ -2027,6 +2029,7 @@ replacementRewriteEffects replacement = case replacement of
   -- CR 614.1a's instead-effects (Edge of Malacol).
   ReplacementEffect.UntapR (UntapR.MkUntapR _ _ (UntapRewrite.RunEffects effects)) -> Foldable.toList effects
   ReplacementEffect.UntapR _ -> []
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.RunEffects effects ifCant)) -> Foldable.toList (effects <> ifCant)
   ReplacementEffect.LifeLossR {} -> []
   ReplacementEffect.LifeGainR {} -> []
   ReplacementEffect.CounterLossR {} -> []
@@ -3245,7 +3248,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Incubator Dark Confidant Token"),
       CardName.MkCardName (Text.pack "Dark Confidant"),
       -- Koma and Toski's "token named Toski's Coil".
-      CardName.MkCardName (Text.pack "Toski's Coil")
+      CardName.MkCardName (Text.pack "Toski's Coil"),
+      -- Boulder Jockey's "Construct artifact creature token named Boulder".
+      CardName.MkCardName (Text.pack "Boulder")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3625,6 +3630,8 @@ keywordPayloadFilters keyword = case keyword of
   -- the damage event, not the keyword.
   Keyword.Lifelink -> []
   Keyword.Tantrum -> []
+  Keyword.Nimble -> []
+  Keyword.Thoughtweft -> []
   Keyword.LivingMetal -> []
   -- CR 702.16a's "[quality]", which every protection ability states, and CR
   -- 702.16n's exception, which Spectra Ward and White Ward state.
@@ -4002,6 +4009,7 @@ costComponentFilters component = case component of
   CostComponent.RevealTopOfLibrary _ -> []
   CostComponent.DrawCard -> []
   CostComponent.RevealSecretChoice -> []
+  CostComponent.GiveUpLandPlay -> []
   -- CR 119.3 / 111.2 has players gain life or create a token rather than
   -- naming an object, so this component carries no Filter either.
   CostComponent.PlayersAct _ -> []
@@ -4015,6 +4023,7 @@ costComponentFilters component = case component of
   -- Heirloom Epic's "an untapped creature you control".
   CostComponent.TapInsteadOfMana f -> [f]
   CostComponent.VariableAtLeast _ -> []
+  CostComponent.VariableIs _ -> []
   CostComponent.OneInstruction _ -> []
   CostComponent.PayManaCostOf _ -> []
 
@@ -4157,6 +4166,8 @@ objectRefFilters ref = case ref of
     HiddenZone.Library -> unframed (Foldable.toList f)
   -- Static Discharge's "cards you own named Static Discharge".
   ObjectRef.EachCard f -> unframed [f]
+  -- The Convincing General's "your creatures and creature cards everywhere".
+  ObjectRef.EachAnywhere f -> unframed [f]
   -- Hoarding Dragon's "the exiled card" usually holds none: CR 607.2a's set is
   -- named by which object exiled the cards rather than by their characteristics.
   -- Karn Liberated's "all non-Aura permanent cards exiled with Karn" is the one
@@ -4518,6 +4529,8 @@ modificationFilters amounts modification = case modification of
   Modification.GainAbilitiesOfSource _ -> []
   -- The ability it names is swept where it is written.
   Modification.GainThisAbility -> []
+  -- The choice it reads is swept where it is written.
+  Modification.GainChosenKeyword -> []
   -- The permanents swept for the keywords, and a written keyword's own Filter.
   Modification.GainKeywordsAmong designator _ among ->
     (Unframed, among) : designatorFilters designator
@@ -4981,7 +4994,7 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.TurnEffectsDontEnd -> []
   PlayerEffect.StackReversed -> []
   PlayerEffect.BlankPlanarDieRollsAreChaos -> []
-  PlayerEffect.DrawsFromBottom -> []
+  PlayerEffect.DrawsFrom _ -> []
   PlayerEffect.TurnOrderReversed -> []
   PlayerEffect.DrawsDuringDrawSteps _ -> []
   PlayerEffect.EntriesTrigger e -> [EntriesTrigger.entrants e, EntriesTrigger.bearers e]
@@ -5317,9 +5330,11 @@ replacementEffectFilters replacementEffect = case replacementEffect of
       DrawRewrite.KeepOneOfTopThenDraw keep -> foldMap quantityFilters keep
       DrawRewrite.RunEffects _ _ -> []
   ReplacementEffect.DrawCountR {} -> []
-  ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
-  ReplacementEffect.InstructionR (InstructionR.MkInstructionR _ _ (InstructionRewrite.PutCountersInstead row)) -> unframed [CountersInstead.filter row]
-  ReplacementEffect.InstructionR {} -> []
+  ReplacementEffect.InstructionR row ->
+    unframed (Maybe.maybeToList (InstructionR.spellFilter row)) <> case InstructionR.rewrite row of
+      InstructionRewrite.Scaled scaling -> scalingFilters scaling
+      InstructionRewrite.PutCountersInstead instead -> unframed [CountersInstead.filter instead]
+      _ -> []
   ReplacementEffect.DieRollR {} -> []
   ReplacementEffect.PerformerR (PerformerR.MkPerformerR _ _ (InstructionRewrite.Scaled scaling)) -> scalingFilters scaling
   ReplacementEffect.PerformerR {} -> []
@@ -5836,6 +5851,7 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.Letter {} -> []
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
+  ChosenQuality.Keyword holders -> unframed [holders]
 
 -- Tag a Filter position as a WISH's, matched against a printed face rather than
 -- an object (CR 400.11c).
