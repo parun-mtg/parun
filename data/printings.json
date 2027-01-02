@@ -42132,6 +42132,7 @@
       "513": {"card":"Skophos Reaver","marks":"r"},
       "384": {"card":"Skullsnatcher","marks":"r"},
       "136": {"card":"Skyblade's Boon","rarity":"uncommon"},
+      "29": {"card":"Skyshroud Ambush"},
       "30": {"card":"Skyshroud Lookout","rarity":"uncommon"},
       "514": {"card":"Slag Strider","rarity":"uncommon","marks":"r"},
       "386": {"card":"Sling-Gang Lieutenant","rarity":"uncommon"},
@@ -70696,6 +70697,7 @@
       "2": {"card":"Arteeoh, Dread Scavenger","rarity":"mythic","year":2021}
     },
     "PH22": {
+      "2": {"card":"Elusen, the Giving","rarity":"mythic"},
       "4": {"card":"Svega, the Unconventional","rarity":"mythic"}
     },
     "PH23": {
@@ -106735,11 +106737,13 @@
       "20230743": {"card":"Hadran, Naya Sunseeder","rarity":"rare","marks":"p"},
       "20230546": {"card":"Halana and Alena and Gisa and Geralf","rarity":"rare","marks":"p"},
       "20240218": {"card":"Halving Season","rarity":"uncommon","marks":"p","year":2024},
+      "20261127": {"card":"Ham Sandwich","rarity":"rare","marks":"p","year":2026},
       "20230218": {"card":"Hidetsugu's Poison Rite","rarity":"rare","marks":"p"},
       "20250612": {"card":"Higher Level Zone Monster","rarity":"uncommon","marks":"p","year":2025},
       "20241002": {"card":"Hosting Season","rarity":"rare","marks":"rp","year":2024},
       "20230227": {"card":"Hound of Urabrask","rarity":"rare","marks":"rp"},
       "20250203": {"card":"Htbr, Racetrack Referee","rarity":"rare","marks":"rp","year":2025},
+      "20230553": {"card":"Huge Truck","rarity":"rare","marks":"p"},
       "20260702": {"card":"I'm Going On An Adventure!","marks":"p","year":2026},
       "20240201": {"card":"Identify the Culprit","rarity":"uncommon","marks":"p","year":2024},
       "20240219": {"card":"Impressive Rat","rarity":"uncommon","marks":"rp","year":2024},

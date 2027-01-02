@@ -296,6 +296,7 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourceAbilities as SourceAbilities
 import qualified Parun.Types.Specialize as Specialize
 import qualified Parun.Types.SpecializeCondition as SpecializeCondition
 import qualified Parun.Types.SpecializeInto as SpecializeInto
@@ -329,6 +330,7 @@ import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.UnlistedSupertype as UnlistedSupertype
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.VanillaCreatureToken as VanillaCreatureToken
 import qualified Parun.Types.Ward as Ward
@@ -6188,7 +6190,7 @@ provoke =
               (Just (RestrictedCreatures.Named (ObjectRef.InSlot Binding.triggerSource)))
               RequirementArity.EachSubject
           )
-      untap = Effect.Untap (ObjectRef.InSlot provokeTarget)
+      untap = Effect.Untap (Untap.plain (ObjectRef.InSlot provokeTarget))
    in Mint.triggerOf
         (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue))
         Nothing
@@ -6575,7 +6577,7 @@ backup (Backup.MkBackup n kind above) =
         Effect.ModifyTarget
           ModifyTarget.MkModifyTarget
             { ModifyTarget.duration = Duration.UntilEndOfTurn,
-              ModifyTarget.modification = Modification.GainAbilitiesOfSource above,
+              ModifyTarget.modification = Modification.GainAbilitiesOfSource (SourceAbilities.Below above),
               ModifyTarget.ref = ObjectRef.InSlot backupTarget,
               ModifyTarget.each = Nothing
             }

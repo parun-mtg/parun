@@ -48,6 +48,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.Untap as Untap
 import qualified Parun.Types.Uses as Uses
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -66,7 +67,7 @@ status =
       suspecting = Grammar.embed suspected (\e -> case e of Effect.Designate d -> Just (Designate.slot d); _ -> Nothing)
    in Grammar.choice
         [ Grammar.embed (Effect.Tap . Tap.plain) (\e -> case e of Effect.Tap t -> Just (Tap.ref t); _ -> Nothing) (Grammar.before "tap " (Grammar.choice [Reference.objects, picks])),
-          Grammar.embed Effect.Untap (\e -> case e of Effect.Untap r -> Just r; _ -> Nothing) (Grammar.before "untap " (Grammar.choice [Reference.objects, picks])),
+          Grammar.embed (Effect.Untap . Untap.plain) (\e -> case e of Effect.Untap (Untap.MkUntap r Nothing) -> Just r; _ -> Nothing) (Grammar.before "untap " (Grammar.choice [Reference.objects, picks])),
           -- CR 701.35a.
           Grammar.embed Effect.Detain (\e -> case e of Effect.Detain r -> Just r; _ -> Nothing) (Grammar.before "detain " Reference.objects),
           -- CR 701.15a.
@@ -139,9 +140,9 @@ turning :: Natural.Natural -> Grammar [Clause.Clause Card.Card Ability]
 turning place =
   let index = ClauseIndex.MkClauseIndex
       instead how n e = (Sentence.clause how Nothing [e]) {Clause.orElse = Just OrElse.MkOrElse {OrElse.siblings = Set.singleton (index n), OrElse.chooser = Reference.you, OrElse.villainous = False, OrElse.selection = CardSelection.ByChoice, OrElse.count = 1, OrElse.drafted = False, OrElse.forEach = Nothing}}
-      make how r = [instead how (place + 1) (Effect.Tap (Tap.plain r)), instead how place (Effect.Untap r)]
+      make how r = [instead how (place + 1) (Effect.Tap (Tap.plain r)), instead how place (Effect.Untap (Untap.plain r))]
       match cs = case cs of
-        [_, c] | [Effect.Untap r] <- Sentence.effects c -> Just r
+        [_, c] | [Effect.Untap (Untap.MkUntap r Nothing)] <- Sentence.effects c -> Just r
         _ -> Nothing
       turned how opening = Grammar.embed (make how) match (Grammar.before opening (Reference.inSlot (Grammar.choice [Reference.that, Reference.pronoun "it", Reference.targetPermanent Oracle.Filter.Singular])))
    in Grammar.choice [turned Sentence.may "you may tap or untap ", turned Optionality.Mandatory "tap or untap "]

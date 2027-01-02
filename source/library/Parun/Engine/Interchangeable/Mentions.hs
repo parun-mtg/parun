@@ -1320,6 +1320,7 @@ modificationParts asking onAbility =
           Children.modificationAbilityName = \name -> Const.Const (names asking (\x -> Binding.Engine.isAcquiredFrom x name)),
           Children.modificationQuantity = Const.Const . quantityNames asking,
           Children.modificationPlayer = Const.Const . playerRefNames asking,
+          Children.modificationSlot = Const.Const . slotNames asking,
           Children.modificationLandSubtype = pure,
           Children.modificationCreatureSubtype = pure,
           Children.modificationColors = pure

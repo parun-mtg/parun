@@ -1087,6 +1087,7 @@ playerActed naming reader pid action =
         PlayerAction.Conjure -> does "conjures"
         PlayerAction.Seek -> does "seeks"
         PlayerAction.LoseUnspentMana -> does "loses unspent mana"
+        PlayerAction.Donate -> does "donates a permanent"
 
 -- | The objects whose arrival another witnessed entry already tells: a spell
 -- cast, a land played, a card discarded or milled. Only the move that made

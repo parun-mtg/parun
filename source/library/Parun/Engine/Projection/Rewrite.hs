@@ -125,6 +125,7 @@ rewriteModification pairs =
                   Children.modificationAbilityName = pure,
                   Children.modificationQuantity = Identity.Identity . rewriteQuantity pairs,
                   Children.modificationPlayer = pure,
+                  Children.modificationSlot = pure,
                   Children.modificationLandSubtype = Identity.Identity . swap Subtype.isLandType,
                   -- CR 612.2: a Turn to Frog's Frog on the stack.
                   Children.modificationCreatureSubtype = Identity.Identity . swap Subtype.isCreatureType,

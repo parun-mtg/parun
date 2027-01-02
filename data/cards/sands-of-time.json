@@ -147,10 +147,16 @@
                   {
                     "effects": [
                       {
-                        "type": "Untap",
+                        "type": "UntapBy",
                         "value": {
-                          "type": "InSlot",
-                          "value": "tapped"
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "tapped"
+                          },
+                          "untapper": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          }
                         }
                       },
                       {
