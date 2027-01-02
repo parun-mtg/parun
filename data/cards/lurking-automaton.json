@@ -31,10 +31,12 @@
                 "value": [
                   {
                     "count": {
-                      "type": "DraftNotes",
+                      "type": "NoteTally",
                       "value": {
-                        "card": "Lurking Automaton",
                         "fold": "Highest",
+                        "list": {
+                          "card": "Lurking Automaton"
+                        },
                         "player": {
                           "type": "Relative",
                           "value": "You"

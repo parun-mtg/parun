@@ -600,7 +600,7 @@ filtersView wrap extra browser =
           ]
           <> extra
           <> [ fmap wrap . Element.el "div" (["deck-filters"] <> (Monad.guard open *> ["open"])) [Element.attr "id" (Text.pack "deck-filters"), Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Filters")] $
-                 [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap toggle [minBound .. maxBound])]
+                 [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap toggle Color.five)]
                    <> menu "deck-format" "Legal in" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : fmap (\f -> (f, formatTitle f)) (formatsOf browser))
                    <> (if bySet then menu "deck-set" "Set" MkSet (setFilter browser) ((Text.empty, Text.pack "Any set") : fmap (\code -> (code, setTitle browser code)) (setsOf browser)) else [])
                    <> menu "deck-order" "Order" MkOrder (Just (orderKey (order browser))) (fmap (\o -> (orderKey o, Text.pack ("By " <> orderTitle o))) [minBound .. maxBound])

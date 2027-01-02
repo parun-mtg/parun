@@ -326,7 +326,7 @@ wordSwapsOf :: ObjectId.ObjectId -> GameState.GameState -> Modification.Modifica
 wordSwapsOf src gs m = case m of
   Modification.ChangeWord swap -> [swap]
   Modification.ChosenColorWord -> case fmap Set.toList (Game.currentChoice Chosen.Colors src gs) of
-    Just [chosen] -> fmap (\c -> ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen)) (filter (\c -> c /= chosen) [minBound .. maxBound])
+    Just [chosen] -> fmap (\c -> ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen)) (filter (\c -> c /= chosen) Color.five)
     _ -> []
   _ -> []
 
@@ -5201,6 +5201,7 @@ filterReads f = case f of
   -- What CR 701.60c hangs off `Suspected` IS in layer 6, but that is what the
   -- designation WRITES, not what this reads.
   Filter.Type.HasDesignation _ -> Set.empty
+  Filter.Type.OnSideOfSource _ -> Set.empty
   -- The count reads nothing: counters are no characteristic (CR 109.3). The
   -- operand reads what a Measures atom's does.
   Filter.Type.HasCounters _ operand _ -> operandReads operand
@@ -5418,6 +5419,7 @@ filterReadsPeers f = case f of
   Filter.Type.IsBlockPartnerOf anchor _ -> Maybe.isJust (Filter.anchorFilter anchor)
   Filter.Type.BandmateOfSource -> False
   Filter.Type.HasDesignation _ -> False
+  Filter.Type.OnSideOfSource _ -> False
   Filter.Type.HasCounters _ operand _ -> operandReadsOthers operand
   Filter.Type.HasCountersOfAnyKind -> False
   Filter.Type.HasSticker _ -> False
@@ -5777,7 +5779,7 @@ quantityReads q = case q of
   -- CR 903.4a: read off the printed cards, which no layer writes.
   Quantity.Type.CommanderColors _ -> Set.empty
   Quantity.Type.CompletedDungeon {} -> Set.empty
-  Quantity.Type.DraftNotes {} -> Set.empty
+  Quantity.Type.NoteTally {} -> Set.empty
   Quantity.Type.EnteredThisTurn -> Set.empty
   Quantity.Type.PlaneswalkedTo _ -> Set.empty
   Quantity.Type.EnteredFrom _ -> Set.empty

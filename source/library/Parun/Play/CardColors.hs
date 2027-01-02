@@ -62,7 +62,7 @@ payable colors symbol =
 
 -- | All five colours.
 every :: Set.Set Color.Color
-every = Set.fromList [minBound .. maxBound]
+every = Set.fromList Color.five
 
 -- | The colours of mana a land makes: by its basic land types (CR 305.6) and
 -- its activated abilities, but for mana only some things may be paid with.

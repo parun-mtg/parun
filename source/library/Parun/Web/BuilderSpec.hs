@@ -29,7 +29,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s =
   let page = Html.toText . Builder.view
       card name = CardIndex.MkEntry (CardName.MkCardName (Text.pack name)) [printed name []] Nothing 1 Set.empty Set.empty (Text.toCaseFold (Text.pack name)) False Map.empty True
-      colours n = DeckList.MkOffer (fmap (\c -> (DeckList.Color c, 0)) [minBound .. maxBound]) n n
+      colours n = DeckList.MkOffer (fmap (\c -> (DeckList.Color c, 0)) Color.five) n n
       printed name said = CardIndex.MkPrinted (Text.pack name) Nothing (Text.pack "Instant") (fmap Text.pack said) []
       spires = named "Cryptic Spires"
       indexed = Builder.withIndex (Seq.fromList [(card "Cryptic Spires") {CardIndex.choices = Map.fromList (fmap (\section -> ((section, DeckList.CircledColors), colours 2)) [DeckList.Main, DeckList.Side, DeckList.Commander])}, (card "Lightning Bolt") {CardIndex.faces = [printed "Lightning Bolt" ["Lightning Bolt deals 3 damage to any target."]]}, (card "Mountain") {CardIndex.basic = True}, card "Shock", (card "Front Face") {CardIndex.faces = [printed "Front Face" [], printed "Back Face" []]}]) fresh
@@ -74,7 +74,7 @@ spec s =
         Spec.describe s "view" $ do
           Spec.it s "names each colour filter by its colour, and every button" $ do
             let names = fmap Html.spoken (Html.elements (Text.pack "button") (Builder.view fresh))
-            Spec.assertEqWith s "colours" (filter (\x -> Foldable.elem x (fmap (Text.pack . show) [minBound .. maxBound :: Color.Color])) names) (fmap Text.pack ["White", "Blue", "Black", "Red", "Green"])
+            Spec.assertEqWith s "colours" (filter (\x -> Foldable.elem x (fmap (Text.pack . show) Color.five)) names) (fmap Text.pack ["White", "Blue", "Black", "Red", "Green"])
             Spec.assertEqWith s "unnamed" (filter (Text.null . Text.strip) names) []
 
           Spec.it s "draws its colour filters and menus as the decks screen does" $ do

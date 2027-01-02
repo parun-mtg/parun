@@ -68,13 +68,7 @@ pool registry identities =
 -- may join the pool (CR 100.2b).
 basics :: (Monad m) => Registry.Registry m -> m (Either InvalidCorpus.InvalidCorpus (Map.Map Color.Color Printing.Printing))
 basics registry =
-  let named color = Text.pack $ case color of
-        Color.White -> "Plains"
-        Color.Blue -> "Island"
-        Color.Black -> "Swamp"
-        Color.Red -> "Mountain"
-        Color.Green -> "Forest"
-      lands = Map.fromList (fmap (\color -> (color, named color)) [minBound .. maxBound])
+  let lands = Map.fromList (zip Color.five (fmap Text.pack ["Plains", "Island", "Swamp", "Mountain", "Forest"]))
    in fmap (Map.mapMaybe id) . sequenceA <$> traverse (\name -> printed registry name Nothing) lands
 
 -- | A deck with the basic lands a limited player has outside the game without

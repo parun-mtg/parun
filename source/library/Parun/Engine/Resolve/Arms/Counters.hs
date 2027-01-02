@@ -73,6 +73,7 @@ import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Ring as Ring
+import qualified Parun.Engine.Side as Side
 import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Target as Target
@@ -104,6 +105,7 @@ import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
@@ -554,7 +556,7 @@ chooseQuality resolution choice = do
       had <- heldBy held (Set.filter offered . Filter.subtypes)
       pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList had)))
     (Just held, ChosenQuality.Colors range colorless among selection) -> do
-      let listed = maybe (Set.fromList [minBound .. maxBound]) (Set.fromList . NonEmpty.toList) among
+      let listed = maybe (Set.fromList Color.five) (Set.fromList . NonEmpty.toList) among
       had <- heldBy held (Set.intersection listed . Filter.colors)
       let offered = if QualitiesHeld.share held == HeldShare.None then Set.difference listed had else had
           atMost = min (Natural.length offered)
@@ -1702,6 +1704,15 @@ goad resolution ref =
     -- (CR 109.5), sampled here for detain's reason. The same player goading
     -- again keeps one entry (CR 701.15d).
     Foldable.foldr (Goad.goad (Resolution.controller resolution)) gs (Slots.objectRefObjects resolution gs ref)
+
+-- Each object's own controller chooses, in the order the ref names them: the
+-- card's loop over the players is what sets whose turn it is to choose.
+chooseSides :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
+chooseSides resolution ref = do
+  creatures <- State.gets (\gs -> Slots.objectRefObjects resolution gs ref)
+  Foldable.for_ creatures $ \creature -> do
+    gs <- State.get
+    Foldable.for_ (Projection.controllerOf creature gs) $ \controller -> Side.choose (Resolution.source resolution) controller creature
 
 pair :: Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game ()
 pair resolution chosen ref = do

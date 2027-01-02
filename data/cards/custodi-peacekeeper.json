@@ -40,10 +40,12 @@
                 "targetSlots": {
                   "target": {
                     "amount": {
-                      "type": "DraftNotes",
+                      "type": "NoteTally",
                       "value": {
-                        "card": "Custodi Peacekeeper",
                         "fold": "Highest",
+                        "list": {
+                          "card": "Custodi Peacekeeper"
+                        },
                         "player": {
                           "type": "Relative",
                           "value": "You"

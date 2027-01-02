@@ -34,6 +34,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Choices as Choices
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
@@ -528,7 +529,7 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     let friends = ["Applejack", "Fluttershy", "Pinkie Pie", "Rainbow Dash", "Rarity"]
         named friend = bears {Card.faces = fmap (\face -> face {Face.name = CardName.MkCardName (Text.pack friend)}) (Card.faces bears)}
         stable = S.fixtureRegistry (twilight : fmap named friends)
-        wubrg = fmap ManaType.Colored [minBound ..]
+        wubrg = fmap ManaType.Colored Color.five
         resultWith present =
           let mine = (S.battlefield S.alice (S.permanent "Princess Twilight Sparkle" : fmap S.permanent present)) {Seat.manaPool = wubrg}
               seats = mine :| [S.playerSetup S.bob, S.playerSetup S.carol]

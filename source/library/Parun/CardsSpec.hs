@@ -14,6 +14,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Card as Card
+import qualified Parun.Codec.Color as Codec.Color
 import qualified Parun.Codec.Printing as Printing
 import qualified Parun.Codec.Schema as Schema
 import qualified Parun.Extra.Encoding as Encoding.Extra
@@ -30,6 +31,7 @@ import qualified Parun.JsonSchema.Validate as Validate
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario.Load as Load
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Printing as Printing
 
@@ -60,6 +62,13 @@ spec s dataRoot names = Spec.describe s "Parun.Cards" $ do
     Spec.assertEqWith s "neither matches the other's branch" (fmap (Validate.validate Schema.document {Define.root = Schema.scenario}) card == Right [], fmap (Validate.validate Schema.document {Define.root = Schema.card}) scenario == Right []) (False, False)
     Spec.assertEqWith s "a card without faces and a scenario without a description do not" (fmap (valid . without "faces") card, fmap (valid . without "description") scenario) (Right False, Right False)
 
+  -- CR 106.1a's five colors of mana: what each file's check rejects.
+  Spec.it s "CR 106.1a a gold or pink mana symbol or mana is rejected" $ do
+    let decoded = Common.parse . Text.pack
+        rejects = fmap (Foldable.length . unlistedMana) . decoded
+    Spec.assertEqWith s "a cost's, a mana ability's and each Phyrexian symbol's" (fmap rejects ["[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Gold\"}}]", "{\"type\":\"Colored\",\"value\":\"Pink\"}", "{\"type\":\"Phyrexian\",\"value\":\"Pink\"}", "{\"type\":\"HybridPhyrexian\",\"value\":{\"left\":\"Red\",\"right\":\"Gold\"}}"]) [Right 1, Right 1, Right 1, Right 1]
+    Spec.assertEqWith s "not red mana, nor a gold object" (fmap rejects ["{\"type\":\"Colored\",\"value\":\"Red\"}", "{\"colorIndicator\":[\"Gold\"],\"filter\":{\"type\":\"HasColor\",\"value\":\"Gold\"}}"]) [Right 0, Right 0]
+
   Foldable.for_ names $ \name ->
     Spec.it s (Text.unpack (Text.dropEnd (Foldable.length (".json" :: String)) name)) $ do
       checkFile s root schema (Registry.beneath root name)
@@ -82,6 +91,7 @@ checkFile s root schema path = do
           -- Asserted BEFORE the decode and re-encoding below, which would
           -- otherwise absorb a schema defect and report itself instead.
           Spec.assertEqWith s (path <> ": schema") (Validate.validate schema value) []
+          Spec.assertEqWith s (path <> ": CR 106.1a no gold or pink mana") (fmap Common.render (unlistedMana value)) []
           -- What Registry.parseCard answers, of the value already parsed.
           case Codec.decode Card.codec value of
             Left err -> Spec.assertFailure s (path <> ": " <> Text.unpack err)
@@ -106,6 +116,22 @@ checkFile s root schema path = do
               let reread = Common.parse (Common.render encoded)
               Monad.unless (reread == Right encoded) $
                 Spec.assertEqWith s (path <> ": round trip through text") (reread >>= Codec.decode Printing.codec) (Right p)
+
+-- The mana symbols and types of mana in a card's JSON that are of a color CR
+-- 105.1 doesn't list, which no card prints: CR 106.1a and 107.4a have the five.
+unlistedMana :: Value.Value -> [Value.Value]
+unlistedMana value = case value of
+  Value.Array a -> Foldable.concatMap unlistedMana (Array.unwrap a)
+  Value.Object o ->
+    let fields = fmap (\f -> (Text.unpack (String.unwrap (Pair.name f)), Pair.value f)) (Object.unwrap o)
+        unlisted v = Foldable.elem v (fmap (Codec.encode Codec.Color.codec) (filter (\c -> Foldable.notElem c Color.five) Color.every))
+        offends = case (lookup "type" fields, lookup "value" fields) of
+          (Just (Value.String tag), Just payload) -> case (Text.unpack (String.unwrap tag), payload) of
+            ("HybridPhyrexian", Value.Object halves) -> Foldable.any (unlisted . Pair.value) (Object.unwrap halves)
+            (named, _) -> Foldable.elem named ["Colored", "Phyrexian"] && unlisted payload
+          _ -> False
+     in (Monad.guard offends *> [value]) <> Foldable.concatMap (unlistedMana . snd) fields
+  _ -> []
 
 -- | Where two JSON values part, as (path, left, right) with each side rendered;
 -- Nothing is a side lacking the path. Objects are compared by key, arrays by

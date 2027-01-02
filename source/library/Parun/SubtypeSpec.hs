@@ -27,6 +27,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityWord as AbilityWord
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.ListedSubtype as ListedSubtype
 import qualified Parun.Types.ListedSupertype as ListedSupertype
@@ -47,7 +48,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
   Spec.it s "CR 205.4a each supertype's word is the one the CR prints" $
     printed dataRoot s "205.4a" ["The supertypes are "] (fmap (Text.toLower . Oracle.Filter.supertypeWord . Supertype.Listed) enumerate)
   Spec.it s "CR 105.1 each colour's word is the one the CR prints" $
-    printed dataRoot s "105.1." ["There are five colors in the Magic game: "] (fmap (Text.toLower . Oracle.Filter.colorWord) enumerate)
+    printed dataRoot s "105.1." ["There are five colors in the Magic game: "] (fmap (Text.toLower . Oracle.Filter.colorWord) Color.five)
   Foldable.traverse_
     ( \(rule, markers, cardTypes) ->
         Spec.it s ("CR " <> rule <> " the subtypes it lists are exactly those correlatedCardTypes files under " <> show cardTypes) $
@@ -138,6 +139,7 @@ spec s dataRoot = Spec.describe s "Parun.Engine.Subtype" $ do
                 "Sothera System",
                 "Stained Glass",
                 "Thunder Junction",
+                "Teddy",
                 "Tree",
                 "Ulamog's",
                 "Windmill",

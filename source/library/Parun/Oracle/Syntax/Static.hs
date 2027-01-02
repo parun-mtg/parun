@@ -1685,7 +1685,7 @@ aiming =
       colored negated c = (if negated then Filter.Not else id) (Filter.HasColor c)
       sources =
         Grammar.spelled $ do
-          c <- [minBound .. maxBound :: Color.Color]
+          c <- Color.five
           (prefix, negated) <- [("", False), ("non", True)]
           let w = Text.pack prefix <> Oracle.Filter.color c
           pure (w <> Text.pack " spells or abilities from " <> w <> Text.pack " sources", colored negated c)
@@ -2440,7 +2440,7 @@ choosable =
       -- "Artifact, creature, or enchantment", in the order the card gives.
       oneOf :: (Ord a) => [(Text.Text, a)] -> Grammar (NonEmpty.NonEmpty a)
       oneOf options = Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . NonEmpty.nonEmpty) (Monad.mfilter ((> 1) . Foldable.length) . Just . Foldable.toList) (Grammar.listed "or" (Grammar.spelled options))
-      every = [minBound .. maxBound] :: [Color.Color]
+      every = Color.five :: [Color.Color]
       hues = fmap (\c -> (Oracle.Filter.color c, c)) every
       otherThan :: Grammar (ChosenQuality.ChosenQuality Keyword.Keyword)
       otherThan = Grammar.partial (\c -> fmap among (NonEmpty.nonEmpty (filter (/= c) every))) (\q -> Foldable.find (\c -> fmap among (NonEmpty.nonEmpty (filter (/= c) every)) == Just q) every) (Grammar.spelled hues)

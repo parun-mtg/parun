@@ -43,10 +43,12 @@
                 "value": [
                   {
                     "count": {
-                      "type": "DraftNotes",
+                      "type": "NoteTally",
                       "value": {
-                        "card": "Pyretic Hunter",
                         "fold": "Highest",
+                        "list": {
+                          "card": "Pyretic Hunter"
+                        },
                         "player": {
                           "type": "Relative",
                           "value": "You"
